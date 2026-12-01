@@ -4,8 +4,21 @@
 [advisories]
 # Remove this exception when Soroban's dependency chain replaces paste.
 # https://rustsec.org/advisories/RUSTSEC-2024-0436.html
+#
+# The two vulnerability exceptions below cover crates that reach this workspace
+# only through soroban-env-host, which soroban-sdk pulls in for native builds.
+# Neither crate is in the wasm32v1-none dependency graph, so neither is compiled
+# into a contract. The fixed releases are in incompatible major versions that
+# need ed25519-dalek 3 and elliptic-curve 0.14, so they cannot be selected until
+# soroban-env-host moves to them. Remove each entry when `cargo update` can drop
+# the affected version from Cargo.lock.
+# https://rustsec.org/advisories/RUSTSEC-2026-0620.html
+# https://rustsec.org/advisories/RUSTSEC-2026-0387.html
+# https://github.com/stellar/rs-soroban-env/issues/1776
 ignore = [
     { id = "RUSTSEC-2024-0436", reason = "Transitive Soroban SDK dependency; awaiting upstream replacement of unmaintained paste." },
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 via ed25519-dalek 2.x in soroban-env-host; native builds only. Fixed in 5.1.0, which requires ed25519-dalek 3. For 4.1.3 the affected AVX-512 backend is used only when compiled with nightly Rust." },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5.5 via elliptic-curve 0.13 (k256, p256) in soroban-env-host; native builds only. Fixed in 0.7.6, which requires elliptic-curve 0.14." },
 ]
 
 [licenses]
