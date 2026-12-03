@@ -157,8 +157,8 @@ jobs:
 
       - name: Check committed fixtures match the fresh build
         run: |
-          git status --porcelain -- 'circuits/*/fixtures'
-          test -z "$(git status --porcelain -- 'circuits/*/fixtures')"
+          git status --porcelain -- 'circuits/*/fixtures/*'
+          test -z "$(git status --porcelain -- 'circuits/*/fixtures/*')"
 
       - name: Run workspace tests
         run: cargo test --workspace --verbose
