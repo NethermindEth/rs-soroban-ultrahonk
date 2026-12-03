@@ -96,6 +96,9 @@ build_circuit() {
     nargo execute
     # A second witness for the same circuit, so it proves against the same vk.
     prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
+    mkdir fixtures/e2e
+    cp target/e2e/commitment target/e2e/non_zk/public_inputs fixtures/e2e/
+    cp target/e2e/non_zk/proof fixtures/e2e/non_zk.proof
   fi
 
   popd >/dev/null
