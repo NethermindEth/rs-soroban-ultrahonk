@@ -40,7 +40,7 @@ jobs:
         with:
           node-version: '18'
 
-      - name: Install pinned Noir and bb (see noir-toolchain)
+      - name: Install pinned Noir and bb
         run: ./circuits/scripts/install_toolchain.sh
 
       - name: Cache cargo directories
