@@ -19,7 +19,8 @@ fn verify_proof_with_constructor_vk() {
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     assert_eq!(proof_bin.len(), PROOF_BYTES);
 
