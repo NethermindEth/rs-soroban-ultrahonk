@@ -49,7 +49,6 @@ circuits/<name>/fixtures/
   zk.proof       bb -t evm, Keccak
 ```
 
-<<<<<<< HEAD
 Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
 committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
