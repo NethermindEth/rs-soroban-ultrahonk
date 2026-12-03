@@ -139,7 +139,7 @@ Expects a dataset folder with `public_inputs`, `proof` (the VK is already on-cha
 cd scripts/invoke_ultrahonk
 npm install
 npx ts-node invoke_ultrahonk.ts invoke \
-  --dataset ../../circuits/simple_circuit/fixtures \
+  --dataset ../../circuits/simple_circuit/target \
   --contract-id $(cat ../../.contract_id) \
   --network local \
   --source-account alice \

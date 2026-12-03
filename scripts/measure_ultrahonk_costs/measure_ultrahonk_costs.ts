@@ -10,7 +10,7 @@
  *     --contract-id <CONTRACT_ID> \
  *     --source-secret <SECRET> \
  *     --rpc-url http://localhost:8000/soroban/rpc \
- *     --dataset ../../circuits/simple_circuit/fixtures
+ *     --dataset ../../circuits/simple_circuit/target
  */
 
 import * as fs from 'fs';
@@ -28,7 +28,7 @@ import {
 } from '@stellar/stellar-sdk';
 
 const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_DATASET_DIR = path.join(PROJECT_ROOT, 'circuits', 'simple_circuit', 'fixtures');
+const DEFAULT_DATASET_DIR = path.join(PROJECT_ROOT, 'circuits', 'simple_circuit', 'target');
 const DEFAULT_RPC_URL = 'http://localhost:8000/soroban/rpc';
 const DEFAULT_NETWORK_PASSPHRASE = Networks.STANDALONE;
 const FIELD_BYTES = 32;
@@ -60,7 +60,7 @@ interface ActualResult {
 }
 
 function loadArtifacts(datasetDir: string): Artifacts {
-  const proofPath = path.resolve(datasetDir, 'non_zk.proof');
+  const proofPath = path.resolve(datasetDir, 'proof');
   const publicInputsPath = path.resolve(datasetDir, 'public_inputs');
   for (const file of [proofPath, publicInputsPath]) {
     if (!fs.existsSync(file)) {
@@ -264,7 +264,7 @@ async function main() {
   });
   parser.add_argument('--dataset', {
     default: DEFAULT_DATASET_DIR,
-    help: 'Directory with public_inputs and non_zk.proof',
+    help: 'Directory with public_inputs and proof',
   });
   parser.add_argument('--rpc-url', {
     default: DEFAULT_RPC_URL,

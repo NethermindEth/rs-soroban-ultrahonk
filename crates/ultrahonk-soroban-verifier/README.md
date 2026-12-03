@@ -100,7 +100,7 @@ cargo test -p ultrahonk_soroban_verifier --locked
 cargo test -p ultrahonk_soroban_verifier --locked --all-features
 ```
 
-Fixtures are committed under `circuits/<name>/fixtures/` and are not distributed
+Fixtures are generated under `circuits/<name>/target/` and are not distributed
 in the crate. Cargo removes the path-only `ultrahonk-test-utils` development
 dependency when packaging; it is not a dependency of applications using this
 library.

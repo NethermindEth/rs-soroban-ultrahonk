@@ -12,7 +12,7 @@ Scope
 - Educational sample: no token flow; proof/key artifacts are generated locally.
 
 Layout
-- `circuits/tornado/`: Noir project; its proof artifacts are committed in `fixtures/`.
+- `circuit/`: Noir project + scripts to build proof artifacts (`target/vk`, `target/vk_fields.json`, `proof`, `public_inputs`).
 - `contracts/`: Rust tests wiring `UltraHonkVerifierContract` and `MixerContract` in a simulated Soroban environment.
 
 Requirements

@@ -9,7 +9,7 @@ fn run(dir: &str) -> Result<(), String> {
     env.cost_estimate().budget().reset_unlimited();
 
     // Proof bytes
-    let proof_bytes: Vec<u8> = fs::read(path.join("non_zk.proof")).map_err(|e| e.to_string())?;
+    let proof_bytes: Vec<u8> = fs::read(path.join("proof")).map_err(|e| e.to_string())?;
     let proof = Bytes::from_slice(&env, &proof_bytes);
 
     // Use binary VK
@@ -28,12 +28,12 @@ fn run(dir: &str) -> Result<(), String> {
 
 #[test]
 fn simple_circuit_proof_verifies() -> Result<(), String> {
-    run("../../circuits/simple_circuit/fixtures")
+    run("../../circuits/simple_circuit/target")
 }
 
 #[test]
 fn fib_chain_proof_verifies() -> Result<(), String> {
-    run("../../circuits/fib_chain/fixtures")
+    run("../../circuits/fib_chain/target")
 }
 
 // ---------------------------------------------------------------------------

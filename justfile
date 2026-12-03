@@ -99,7 +99,7 @@ deploy-identity:
       --source "$STELLAR_SOURCE_ACCOUNT" \
       --network "$STELLAR_NETWORK_NAME" \
       -- \
-      --vk_bytes-file-path "$CIRCUIT_DIR/fixtures/vk")
+      --vk_bytes-file-path "$CIRCUIT_DIR/target/vk")
     echo "$CONTRACT_ID" > "$ROOT_DIR/.identity_contract_id"
     echo "Identity contract deployed: $CONTRACT_ID"
 
@@ -122,8 +122,8 @@ verify-identity contract_id="":
       --send yes \
       -- \
       prove_identity \
-      --public_inputs-file-path "$CIRCUIT_DIR/fixtures/public_inputs" \
-      --proof_bytes-file-path "$CIRCUIT_DIR/fixtures/non_zk.proof"
+      --public_inputs-file-path "$CIRCUIT_DIR/target/public_inputs" \
+      --proof_bytes-file-path "$CIRCUIT_DIR/target/proof"
 
 # Run the full Identity E2E pipeline (build circuit → build contract → deploy → prove)
 identity-e2e network="local":

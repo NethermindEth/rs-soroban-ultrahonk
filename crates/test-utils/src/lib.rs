@@ -1,6 +1,6 @@
 //! Shared test utilities for the UltraHonk workspace.
 //!
-//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`
+//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/target/`
 //! and helpers for creating negative-test inputs.
 
 use soroban_sdk::{Bytes, Env};
@@ -14,7 +14,7 @@ pub struct Fixture {
 }
 
 impl Fixture {
-    /// Loads a circuit's committed fixtures.
+    /// Loads a circuit's built artifacts.
     ///
     /// `name` must match a directory under the top-level `circuits/` directory
     /// (e.g. `"simple_circuit"`, `"fib_chain"`).
@@ -22,9 +22,9 @@ impl Fixture {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../circuits")
             .join(name)
-            .join("fixtures");
+            .join("target");
         Self {
-            proof: fs::read(root.join("non_zk.proof")).expect("missing proof"),
+            proof: fs::read(root.join("proof")).expect("missing proof"),
             vk: fs::read(root.join("vk")).expect("missing vk"),
             public_inputs: fs::read(root.join("public_inputs")).expect("missing public_inputs"),
         }
