@@ -28,7 +28,7 @@ Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or ne
 ### 3. Noir and Barretenberg
 The versions are pinned in [`noir-toolchain`](noir-toolchain) (currently Noir `1.0.0-beta.9` and Barretenberg `0.87.0`), together with the SHA-256 of every release archive. `circuits/scripts/build_all.sh` installs them when missing and refuses to build with any other version. To install them on their own:
 ```bash
-./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin
+./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
 ```
 
 ### 4. Node.js

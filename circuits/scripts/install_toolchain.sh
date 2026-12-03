@@ -19,8 +19,8 @@ case "$(uname -s)_$(uname -m)" in
   *) echo "unsupported platform: $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 
-# install <tool> <url> <sha256> <dest-dir>
-install() {
+# install_tool <tool> <url> <sha256> <dest-dir>
+install_tool() {
   local tool="$1" url="$2" sha="$3" dest="$4" tmp
   if command -v "${tool}" >/dev/null 2>&1; then
     echo "• ${tool} already on PATH ($(command -v "${tool}")); not replacing it"
@@ -35,16 +35,19 @@ install() {
     rm -f "${tmp}"; echo "sha256 mismatch for ${url} (expected ${sha})" >&2; exit 1
   fi
   mkdir -p "${dest}"
-  tar -xzf "${tmp}" -C "${dest}"
+  if ! tar -xzf "${tmp}" -C "${dest}"; then
+    rm -f "${tmp}"; echo "extracting ${url} failed" >&2; exit 1
+  fi
   rm -f "${tmp}"
   if [[ -n "${GITHUB_PATH:-}" ]]; then echo "${dest}" >> "${GITHUB_PATH}"; fi
 }
 
 noir_sha="NOIR_SHA256_${PLATFORM}"
 bb_sha="BB_SHA256_${PLATFORM}"
-install nargo \
+: "${!noir_sha:?missing ${noir_sha} in noir-toolchain}" "${!bb_sha:?missing ${bb_sha} in noir-toolchain}"
+install_tool nargo \
   "https://github.com/noir-lang/noir/releases/download/v${NOIR_VERSION}/noir-${NOIR_ASSET}.tar.gz" \
   "${!noir_sha}" "${HOME}/.nargo/bin"
-install bb \
+install_tool bb \
   "https://github.com/AztecProtocol/aztec-packages/releases/download/v${BB_VERSION}/barretenberg-${BB_ASSET}.tar.gz" \
   "${!bb_sha}" "${HOME}/.bb/bin"

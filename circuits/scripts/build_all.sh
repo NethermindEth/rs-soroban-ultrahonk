@@ -28,8 +28,8 @@ resolve_toolchain() {
 # x.y.z is rejected too.
 assert_versions() {
   local nv bv
-  nv="$("${NARGO_BIN}" --version 2>/dev/null | sed -n '1s/^nargo version = //p')"
-  bv="$("${BB_BIN}" --version 2>/dev/null | head -n1)"
+  nv="$("${NARGO_BIN}" --version 2>/dev/null | sed -n '1s/^nargo version = //p' || true)"
+  bv="$("${BB_BIN}" --version 2>/dev/null | sed -n 1p || true)"
   if [[ "${nv}" != "${NOIR_VERSION}" ]]; then
     echo "nargo version mismatch at '${NARGO_BIN}': found '${nv}', require '${NOIR_VERSION}'" >&2; exit 1
   fi

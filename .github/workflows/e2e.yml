@@ -11,6 +11,9 @@ on:
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'noir-toolchain'
+      - 'circuits/**'
+      - '.github/workflows/e2e.yml'
 
 permissions:
   contents: read

@@ -1,12 +1,14 @@
 # The Noir and Barretenberg (bb) toolchain this repository builds circuits with.
 # This is the only place their versions and download hashes live: every script
-# and workflow reads it. Plain KEY=value lines (not TOML), so that bash can
-# `source` it and GitHub Actions can append it to $GITHUB_ENV.
+# and workflow reads it (docs that describe the verifier's compatibility still
+# name versions). Plain KEY=value lines, not TOML, so that bash can `source` it.
 #
 # *_SHA256_* is the SHA-256 of the release archive for each platform. Installs
 # fail closed: an archive that does not match is never extracted. To re-derive,
 # download the asset named by circuits/scripts/install_toolchain.sh and run
-# `sha256sum` on it; the GitHub release API also lists a digest for most assets.
+# `sha256sum` on it. Newer release assets also carry a `digest` in GitHub's
+# release API to cross-check against; bb 0.87.0's linux asset has none, so its
+# pin is the hash of the archive this project was built with.
 
 NOIR_VERSION=1.0.0-beta.9
 NOIR_SHA256_LINUX_X64=4cf8114deb1f99bfeca415974a7e504ce2d773c483bc16e92f69af01ba94707d
