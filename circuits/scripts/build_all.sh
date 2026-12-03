@@ -108,6 +108,17 @@ build_circuit() {
     mv target/vk.tmp target/vk
   fi
 
+  # The committed copy that tests read; CI fails if a fresh build changes it.
+  rm -rf fixtures
+  mkdir fixtures
+  cp target/vk target/public_inputs fixtures/
+  cp target/proof fixtures/non_zk.proof
+  if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
+    mkdir fixtures/e2e
+    cp target/e2e/public_inputs target/e2e/commitment fixtures/e2e/
+    cp target/e2e/proof fixtures/e2e/non_zk.proof
+  fi
+
   popd >/dev/null
 }
 

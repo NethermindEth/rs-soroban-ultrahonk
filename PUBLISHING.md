@@ -51,7 +51,7 @@ rustup target add wasm32v1-none
 cargo fmt --all -- --check
 cargo deny --locked --all-features check licenses
 ./circuits/scripts/build_all.sh
-./circuits/scripts/check_artifact_hashes.sh
+git status --porcelain -- 'circuits/*/fixtures/*'   # must print nothing
 cargo test -p ultrahonk_soroban_verifier --locked
 cargo test -p ultrahonk_soroban_verifier --locked --all-features
 stellar contract build --package rs-soroban-ultrahonk
