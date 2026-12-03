@@ -6,7 +6,6 @@ ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
 # Pinned NOIR_VERSION and BB_VERSION (and download hashes) live in noir-toolchain.
-# shellcheck source=SCRIPTDIR/../../noir-toolchain
 source "${REPO_ROOT}/noir-toolchain"
 
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"

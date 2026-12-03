@@ -9,7 +9,6 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-# shellcheck source=SCRIPTDIR/../../noir-toolchain
 source "${REPO_ROOT}/noir-toolchain"
 
 case "$(uname -s)_$(uname -m)" in
