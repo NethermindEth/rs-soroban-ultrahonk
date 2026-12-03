@@ -47,7 +47,6 @@ circuits/<name>/fixtures/
   non_zk.proof   bb -t evm-no-zk, Keccak
 ```
 
-<<<<<<< HEAD
 Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. A changed `vk` is a changed on-chain verification key.
 
