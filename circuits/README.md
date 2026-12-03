@@ -60,7 +60,7 @@ changed on-chain verification key.
 2. Add `circuits/<name>/Nargo.toml`.
 3. Add or generate `circuits/<name>/Prover.toml`.
 4. Run `./circuits/scripts/build_all.sh <name>`.
-5. Point tests or example contracts at `circuits/<name>/target/`.
+5. Commit `circuits/<name>/fixtures/` and point tests or example contracts at it.
 
 For `tornado`, the build script regenerates `Prover.toml` through `contracts/tornado_classic/contracts/examples/populate_publics.rs` by default.
 Set `GENERATE_PROVER=0` to keep existing prover inputs.
