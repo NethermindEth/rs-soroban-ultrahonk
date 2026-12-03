@@ -28,15 +28,6 @@ Build every circuit, one circuit, or a selected list:
 The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
 repository root, installing them (sha256-checked) when missing from `PATH`.
 
-## Known-Good Hashes
-
-The `target/` directories are gitignored, so `circuits/ARTIFACT_HASHES.txt` records the
-SHA-256 of every circuit's `vk` as reviewed. CI rebuilds all circuits and runs
-`circuits/scripts/check_artifact_hashes.sh`, which fails on any mismatch or on a circuit
-with no entry. Regenerate the manifest with `--update` only after an intentional change
-to a circuit, the vendored Poseidon2 source, or the pinned toolchain; each changed entry
-is a changed on-chain verification key.
-
 ## Target Files
 
 After a successful build, `circuits/<name>/target/` contains:
@@ -45,6 +36,24 @@ After a successful build, `circuits/<name>/target/` contains:
 - `proof` and `proof_fields.json`
 - `vk` and `vk_fields.json`
 - `public_inputs` and `public_inputs_fields.json`
+
+## Committed Fixtures
+
+`target/` is gitignored, so `build_all.sh` also copies each circuit's outputs into a
+committed `fixtures/` directory. Tests and tools can use those without Noir or bb:
+
+```text
+circuits/<name>/fixtures/
+  vk             verification key
+  public_inputs  32 bytes per public input
+  non_zk.proof   UltraHonk, Keccak transcript
+```
+
+The fixtures are the repository's record of each circuit's reviewed verification key
+and proof (OpenZeppelin audit N-06). Proving is deterministic, so a rebuild with the
+same circuit and pins gives the same files. CI rebuilds every circuit and fails if
+`fixtures/` changes or a circuit has none committed; commit new fixtures only after an
+intentional change. A changed `vk` is a changed on-chain verification key.
 
 ## Add A Circuit
 

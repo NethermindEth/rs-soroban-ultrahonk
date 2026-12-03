@@ -108,6 +108,12 @@ build_circuit() {
     mv target/vk.tmp target/vk
   fi
 
+  # The committed copy that tests read; CI fails if a fresh build changes it.
+  rm -rf fixtures
+  mkdir fixtures
+  cp target/vk target/public_inputs fixtures/
+  cp target/proof fixtures/non_zk.proof
+
   popd >/dev/null
 }
 
