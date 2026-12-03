@@ -12,7 +12,7 @@
  *
  * Example (local Quickstart):
  *     npx ts-node invoke_ultrahonk.ts invoke \
- *         --dataset ../../circuits/simple_circuit/target \
+ *         --dataset ../../circuits/simple_circuit/fixtures \
  *         --contract-id CCJFN27YH2D5HGI5SOZYNYPJZ6W776QCSJSGVIMUZSCEDR52XXLMRSHG \
  *         --network local --source-account alice --send yes
  */
@@ -27,7 +27,7 @@ import { ArgumentParser } from 'argparse';
 
 const DEFAULT_CONTRACT_ID = 'CD6HGS5V7XJPSPJ5HHPHUZXLYGZAJJC3L6QWR4YZG4NIRO65UYQ6KIYP';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_DATASET_DIR = path.resolve(REPO_ROOT, 'circuits', 'simple_circuit', 'target');
+const DEFAULT_DATASET_DIR = path.resolve(REPO_ROOT, 'circuits', 'simple_circuit', 'fixtures');
 
 // === Data loading / packing ==================================================
 
@@ -61,7 +61,7 @@ function loadArtifacts(
   }
 
   const publicInputsPath = publicInputs ?? path.join(datasetDir, 'public_inputs');
-  const proofPath = proof ?? path.join(datasetDir, 'proof');
+  const proofPath = proof ?? path.join(datasetDir, 'non_zk.proof');
 
   const resolvedPublicInputs = path.resolve(publicInputsPath);
   const resolvedProof = path.resolve(proofPath);
@@ -256,7 +256,7 @@ function buildParser(): ArgumentParser {
   const addArtifactArgs = (p: ArgumentParser): void => {
     p.add_argument('--dataset', {
       type: 'str',
-      help: `Directory containing public_inputs and proof. Defaults to ${DEFAULT_DATASET_DIR}`,
+      help: `Directory containing public_inputs and non_zk.proof. Defaults to ${DEFAULT_DATASET_DIR}`,
       default: null,
     });
     p.add_argument('--public-inputs', {
