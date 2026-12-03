@@ -228,7 +228,8 @@ fn mixer_withdraw_and_double_spend_rejected() {
     // Artifacts
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     // Register contracts
@@ -298,7 +299,8 @@ fn withdraw_rejects_invalid_public_inputs() {
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -417,7 +419,8 @@ fn withdraw_rejects_root_mismatch() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = vk_bytes(&env);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -473,7 +476,8 @@ fn print_wasm_budget_for_deposit_and_withdraw() {
 
     let vk_bytes: Bytes = vk_bytes(&env);
     let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let verifier_id: Address = register_wasm_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_wasm_mixer(&env, verifier_id.clone());
