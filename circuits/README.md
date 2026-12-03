@@ -25,8 +25,8 @@ Build every circuit, one circuit, or a selected list:
 ./circuits/scripts/build_all.sh simple_circuit fib_chain
 ```
 
-The scripts use Noir `1.0.0-beta.9` and Barretenberg `0.87.0`, installing them
-when missing from `PATH`.
+The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
+repository root, installing them (sha256-checked) when missing from `PATH`.
 
 ## Known-Good Hashes
 

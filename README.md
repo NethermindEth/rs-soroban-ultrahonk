@@ -26,15 +26,9 @@ cargo install --locked stellar-cli@28.0.0
 Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or newer.
 
 ### 3. Noir and Barretenberg
-This project uses **Noir `1.0.0-beta.9`** and **Barretenberg `0.87.0`**. Install them using their respective version managers:
+The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. To run it on its own:
 ```bash
-# Install noirup and switch to Noir 1.0.0-beta.9
-curl -L https://raw.githubusercontent.com/noir-lang/noirup/main/install | bash
-noirup -v 1.0.0-beta.9
-
-# Install bbup and switch to Barretenberg 0.87.0
-curl -L https://raw.githubusercontent.com/AztecProtocol/aztec-packages/master/barretenberg/cpp/installation/install | bash
-bbup -v 0.87.0
+./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
 ```
 
 ### 4. Node.js

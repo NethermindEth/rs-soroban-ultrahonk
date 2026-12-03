@@ -1,0 +1,21 @@
+# The Noir and Barretenberg (bb) toolchain this repository builds circuits with.
+# This is the only place their versions and download hashes live: every script
+# and workflow reads it (docs that describe the verifier's compatibility still
+# name versions). Plain KEY=value lines, not TOML, so that bash can `source` it.
+#
+# *_SHA256_* is the SHA-256 of the release archive for each platform. Installs
+# fail closed: an archive that does not match is never extracted. To re-derive,
+# download the asset named by circuits/scripts/install_toolchain.sh and run
+# `sha256sum` on it. Newer release assets also carry a `digest` in GitHub's
+# release API to cross-check against; bb 0.87.0's linux asset has none, so its
+# pin is the hash of the archive this project was built with.
+
+NOIR_VERSION=1.0.0-beta.9
+NOIR_SHA256_LINUX_X64=4cf8114deb1f99bfeca415974a7e504ce2d773c483bc16e92f69af01ba94707d
+NOIR_SHA256_DARWIN_ARM64=bb3bd4007075991067c73267346edf44ffe30eb6a1ce93bce8bf5f1667f60659
+NOIR_SHA256_DARWIN_X64=1097b1c64806d21469a512bf7730edb65a90d8e1426a9388f3f98f611ea39322
+
+BB_VERSION=0.87.0
+BB_SHA256_LINUX_X64=829b714287085ff4562ba2c64f9c8128463650d833bdd1db5d5a33471dcd67cb
+BB_SHA256_DARWIN_ARM64=29007919d4badea047f660f55bcbc38acd6e88f07722cc63f84baec816be1751
+BB_SHA256_DARWIN_X64=a996534031c898b65123197979284aa92bd377c1ebc13318a82476a82f9cc781
