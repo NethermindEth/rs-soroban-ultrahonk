@@ -32,7 +32,8 @@ fn verify_simple_circuit_proof_succeeds() {
 fn verify_fib_chain_proof_succeeds() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/public_inputs");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../circuits/fib_chain/fixtures/public_inputs");
 
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
