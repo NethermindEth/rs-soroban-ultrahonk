@@ -28,6 +28,15 @@ run_tornado_public_inputs_generation() {
   )
 }
 
+# prove_and_verify <bb-target> <acir.json> <witness.gz> <out-dir> <vk>
+prove_and_verify() {
+  local target="$1" json="$2" gz="$3" out="$4" vk="$5"
+  bb prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
+  if ! bb verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
+    echo "bb verify rejected ${PWD}/${out}/proof (-t ${target})" >&2; exit 1
+  fi
+}
+
 build_circuit() {
   local name="$1"
   local dir="${ROOT}/${name}"
@@ -62,20 +71,18 @@ build_circuit() {
     exit 1
   fi
 
-  bb prove \
-    --scheme ultra_honk \
-    --oracle_hash keccak \
-    --bytecode_path "${json}" \
-    --witness_path "${gz}" \
-    --output_path target \
-    --output_format bytes_and_fields
+  # Non-ZK proof with the Keccak transcript (bb -t evm-no-zk) in target/non_zk/:
+  # vk, vk_hash, proof and public_inputs. The proof is checked with bb verify
+  # straight away, so a build never leaves behind one bb rejects.
+  rm -rf target/non_zk target/e2e/non_zk
+  bb write_vk -t evm-no-zk -b "${json}" -o target/non_zk
+  prove_and_verify evm-no-zk "${json}" "${gz}" target/non_zk target/non_zk/vk
 
-  bb write_vk \
-    --scheme ultra_honk \
-    --oracle_hash keccak \
-    --bytecode_path "${json}" \
-    --output_path target \
-    --output_format bytes_and_fields
+  # The committed copy that tests read; CI fails if a fresh build changes it.
+  rm -rf fixtures
+  mkdir fixtures
+  cp target/non_zk/vk target/non_zk/public_inputs fixtures/
+  cp target/non_zk/proof fixtures/non_zk.proof
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -87,32 +94,9 @@ build_circuit() {
         --features std
     )
     nargo execute
-    bb prove \
-      --scheme ultra_honk \
-      --oracle_hash keccak \
-      --bytecode_path "${json}" \
-      --witness_path "${gz}" \
-      --output_path target/e2e \
-      --output_format bytes_and_fields
+    # A second witness for the same circuit, so it proves against the same vk.
+    prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
   fi
-
-  if [[ -d target/vk_fields.json && -f target/vk_fields.json/vk_fields.json ]]; then
-    mv target/vk_fields.json/vk_fields.json target/vk_fields.json.tmp
-    rmdir target/vk_fields.json
-    mv target/vk_fields.json.tmp target/vk_fields.json
-  fi
-
-  if [[ -d target/vk && -f target/vk/vk ]]; then
-    mv target/vk/vk target/vk.tmp
-    rmdir target/vk
-    mv target/vk.tmp target/vk
-  fi
-
-  # The committed copy that tests read; CI fails if a fresh build changes it.
-  rm -rf fixtures
-  mkdir fixtures
-  cp target/vk target/public_inputs fixtures/
-  cp target/proof fixtures/non_zk.proof
 
   popd >/dev/null
 }
