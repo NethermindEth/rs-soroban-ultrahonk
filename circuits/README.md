@@ -49,13 +49,11 @@ circuits/<name>/fixtures/
   zk.proof       bb -t evm, Keccak
 ```
 
-The fixtures are the repository's record of each circuit's reviewed verification key
-and proofs (OpenZeppelin audit N-06). Non-ZK proving is deterministic, so a rebuild
-with the same circuit and pins gives the same files. ZK proofs are randomized, so
-`build_all.sh` keeps the committed `zk.proof` as long as it verifies against the fresh
-`vk`, and replaces it only when it does not. CI rebuilds every circuit and fails if
-`fixtures/` changes or a circuit has none committed; commit new fixtures only after an
-intentional change. A changed `vk` is a changed on-chain verification key.
+<<<<<<< HEAD
+Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
+changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
+committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
+changed on-chain verification key.
 
 ## Add A Circuit
 
