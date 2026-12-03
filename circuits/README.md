@@ -49,11 +49,8 @@ circuits/<name>/fixtures/
   non_zk.proof   UltraHonk, Keccak transcript
 ```
 
-The fixtures are the repository's record of each circuit's reviewed verification key
-and proof (OpenZeppelin audit N-06). Proving is deterministic, so a rebuild with the
-same circuit and pins gives the same files. CI rebuilds every circuit and fails if
-`fixtures/` changes or a circuit has none committed; commit new fixtures only after an
-intentional change. A changed `vk` is a changed on-chain verification key.
+Proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
+changes or a circuit has none. A changed `vk` is a changed on-chain verification key.
 
 ## Add A Circuit
 
