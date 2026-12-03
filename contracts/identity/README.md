@@ -133,7 +133,7 @@ Run the unit test (in-memory Soroban environment, no network needed):
 cargo test -p identity
 ```
 
-The test loads circuit artifacts from `circuits/identity/target/` using `ultrahonk-test-utils::Fixture`.
+The test loads circuit artifacts from `circuits/identity/fixtures/` using `ultrahonk-test-utils::Fixture`.
 
 ## Customizing the circuit
 

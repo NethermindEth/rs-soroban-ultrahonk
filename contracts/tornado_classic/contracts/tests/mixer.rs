@@ -35,7 +35,7 @@ fn verify_lock() -> &'static Mutex<()> {
 fn vk_bytes(env: &Env) -> Bytes {
     Bytes::from_slice(
         env,
-        include_bytes!("../../../../circuits/tornado/target/vk"),
+        include_bytes!("../../../../circuits/tornado/fixtures/vk"),
     )
 }
 
@@ -226,9 +226,10 @@ fn mixer_withdraw_and_double_spend_rejected() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     // Artifacts
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/public_inputs");
+    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     // Register contracts
@@ -296,9 +297,10 @@ fn withdraw_rejects_invalid_public_inputs() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/public_inputs");
+    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -348,8 +350,8 @@ fn withdraw_rejects_short_public_inputs() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
+    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -382,8 +384,8 @@ fn withdraw_rejects_long_public_inputs() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
+    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -416,8 +418,9 @@ fn withdraw_rejects_root_mismatch() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/public_inputs");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = vk_bytes(&env);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -472,8 +475,9 @@ fn print_wasm_budget_for_deposit_and_withdraw() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bytes: Bytes = vk_bytes(&env);
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/public_inputs");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let verifier_id: Address = register_wasm_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_wasm_mixer(&env, verifier_id.clone());
@@ -536,12 +540,12 @@ fn deposit_then_withdraw_against_real_root_succeeds() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/target/e2e/proof");
+    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/e2e/non_zk.proof");
     let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../../circuits/tornado/target/e2e/public_inputs");
+        include_bytes!("../../../../circuits/tornado/fixtures/e2e/public_inputs");
     let commitment_bin: &[u8] =
-        include_bytes!("../../../../circuits/tornado/target/e2e/commitment");
+        include_bytes!("../../../../circuits/tornado/fixtures/e2e/commitment");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);

@@ -10,10 +10,10 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 
 #[test]
 fn verify_simple_circuit_proof_succeeds() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/proof");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
     let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/target/public_inputs");
+        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
 
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -30,9 +30,10 @@ fn verify_simple_circuit_proof_succeeds() {
 
 #[test]
 fn verify_fib_chain_proof_succeeds() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/fib_chain/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/target/proof");
-    let pub_inputs_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/target/public_inputs");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../circuits/fib_chain/fixtures/public_inputs");
 
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -49,10 +50,10 @@ fn verify_fib_chain_proof_succeeds() {
 
 #[test]
 fn print_budget_for_deploy_and_verify() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/proof");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
     let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/target/public_inputs");
+        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
 
     let env = Env::default();
 
@@ -101,7 +102,7 @@ fn constructor_rejects_empty_vk() {
 
 #[test]
 fn constructor_rejects_truncated_vk() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
 
     let result = std::panic::catch_unwind(|| {
         let env = Env::default();
@@ -123,7 +124,7 @@ fn constructor_rejects_truncated_vk() {
 
 #[test]
 fn constructor_rejects_invalid_parameters() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
 
     let result = std::panic::catch_unwind(|| {
         let env = Env::default();
@@ -149,7 +150,7 @@ fn constructor_rejects_invalid_parameters() {
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
     let vk = Bytes::from_slice(&env, vk_bytes_raw);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
@@ -170,9 +171,9 @@ fn constructor_rejects_double_initialization() {
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
     let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/target/public_inputs");
+        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
     let vk = Bytes::from_slice(&env, vk_bytes_raw);
     let public_inputs = Bytes::from_slice(&env, pub_inputs_bin);
 
@@ -195,10 +196,10 @@ fn verify_proof_with_bad_proof_length_fails() {
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/target/proof");
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
     let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/target/public_inputs");
+        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
     let vk = Bytes::from_slice(&env, vk_bytes_raw);
     let proof = Bytes::from_slice(&env, proof_bin);
     let public_inputs = Bytes::from_slice(&env, pub_inputs_bin);
