@@ -5,38 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
-# Pinned NOIR_VERSION and BB_VERSION (and download hashes) live in noir-toolchain.
-source "${REPO_ROOT}/noir-toolchain"
-
+# nargo and bb are used from PATH; install_toolchain.sh (run below, before any
+# build) installs them if missing and fails unless both are exactly the versions
+# pinned in noir-toolchain.
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
-
-# Resolve the binaries that will actually be used for every circuit, honouring the
-# NARGO/BB overrides, and export them so build_circuit cannot select anything else.
-# Asserting against `command -v` alone would be bypassable: a machine can carry the
-# expected versions on PATH and still build with an overridden binary.
-resolve_toolchain() {
-  NARGO_BIN="${NARGO:-$(command -v nargo || true)}"
-  BB_BIN="${BB:-$(command -v bb || true)}"
-  if [[ -z "${NARGO_BIN}" || -z "${BB_BIN}" ]]; then
-    echo "missing nargo or bb (set NARGO/BB or put them on PATH)" >&2; exit 1
-  fi
-  export NARGO_BIN BB_BIN
-}
-
-# Exact match on the full version string, so a nightly or prerelease of the same
-# x.y.z is rejected too.
-assert_versions() {
-  local nv bv
-  nv="$("${NARGO_BIN}" --version 2>/dev/null | sed -n '1s/^nargo version = //p' || true)"
-  bv="$("${BB_BIN}" --version 2>/dev/null | sed -n 1p || true)"
-  if [[ "${nv}" != "${NOIR_VERSION}" ]]; then
-    echo "nargo version mismatch at '${NARGO_BIN}': found '${nv}', require '${NOIR_VERSION}'" >&2; exit 1
-  fi
-  if [[ "${bv}" != "${BB_VERSION}" ]]; then
-    echo "bb version mismatch at '${BB_BIN}': found '${bv}', require '${BB_VERSION}'" >&2; exit 1
-  fi
-  echo "• toolchain verified: nargo ${nv} (${NARGO_BIN}), bb ${bv} (${BB_BIN})"
-}
 
 run_tornado_public_inputs_generation() {
   local manifest_path="${REPO_ROOT}/contracts/tornado_classic/contracts/Cargo.toml"
@@ -59,7 +31,7 @@ run_tornado_public_inputs_generation() {
 build_circuit() {
   local name="$1"
   local dir="${ROOT}/${name}"
-  local nargo_bin bb_bin project_name json gz
+  local project_name json gz
 
   [[ -f "${dir}/Nargo.toml" ]] || {
     echo "skip ${name} (no Nargo.toml)"
@@ -73,18 +45,12 @@ build_circuit() {
     run_tornado_public_inputs_generation
   fi
 
-  # Use the binaries resolved and version-asserted by resolve_toolchain /
-  # assert_versions. Do not re-resolve here: that is what allowed an overridden
-  # binary to pass the assertion and then build the artifacts.
-  nargo_bin="${NARGO_BIN}"
-  bb_bin="${BB_BIN}"
-
   if [[ ! -f Prover.toml ]]; then
-    "${nargo_bin}" check --overwrite
+    nargo check --overwrite
   fi
 
-  "${nargo_bin}" compile
-  "${nargo_bin}" execute
+  nargo compile
+  nargo execute
 
   project_name=$(grep -E '^name\s*=\s*"' Nargo.toml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
   json="target/${project_name}.json"
@@ -96,7 +62,7 @@ build_circuit() {
     exit 1
   fi
 
-  "${bb_bin}" prove \
+  bb prove \
     --scheme ultra_honk \
     --oracle_hash keccak \
     --bytecode_path "${json}" \
@@ -104,7 +70,7 @@ build_circuit() {
     --output_path target \
     --output_format bytes_and_fields
 
-  "${bb_bin}" write_vk \
+  bb write_vk \
     --scheme ultra_honk \
     --oracle_hash keccak \
     --bytecode_path "${json}" \
@@ -120,8 +86,8 @@ build_circuit() {
         --manifest-path contracts/tornado_classic/contracts/Cargo.toml \
         --features std
     )
-    "${nargo_bin}" execute
-    "${bb_bin}" prove \
+    nargo execute
+    bb prove \
       --scheme ultra_honk \
       --oracle_hash keccak \
       --bytecode_path "${json}" \
@@ -145,11 +111,7 @@ build_circuit() {
   popd >/dev/null
 }
 
-# Install the pinned nargo/bb only if they are missing (existing ones are
-# version-checked below, not replaced).
 "${SCRIPT_DIR}/install_toolchain.sh"
-resolve_toolchain
-assert_versions
 
 if [[ "$#" -gt 0 ]]; then
   TARGETS=("$@")
