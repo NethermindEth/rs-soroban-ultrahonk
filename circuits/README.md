@@ -31,8 +31,9 @@ repository root, installing them (sha256-checked) when missing from `PATH`.
 ## Target Files
 
 After a successful build, `circuits/<name>/target/` contains `<project>.json` and
-`<project>.gz` from `nargo compile` / `nargo execute`, and `non_zk/` (`bb -t evm-no-zk`,
-Keccak transcript) with `vk`, `vk_hash`, `proof` and `public_inputs`. The proof has
+`<project>.gz` from `nargo compile` / `nargo execute`, and one directory per proof
+flavour, both with the Keccak transcript: `non_zk/` (`bb -t evm-no-zk`) and `zk/`
+(`bb -t evm`), each with `vk`, `vk_hash`, `proof` and `public_inputs`. Every proof has
 passed `bb verify`.
 
 ## Committed Fixtures
@@ -42,14 +43,17 @@ committed `fixtures/` directory. Tests and tools can use those without Noir or b
 
 ```text
 circuits/<name>/fixtures/
-  vk             verification key
+  vk             verification key (the same for both flavours)
   public_inputs  32 bytes per public input
   non_zk.proof   bb -t evm-no-zk, Keccak
+  zk.proof       bb -t evm, Keccak
 ```
 
 The fixtures are the repository's record of each circuit's reviewed verification key
-and proof (OpenZeppelin audit N-06). Non-ZK proving is deterministic, so a rebuild with the
-same circuit and pins gives the same files. CI rebuilds every circuit and fails if
+and proofs (OpenZeppelin audit N-06). Non-ZK proving is deterministic, so a rebuild
+with the same circuit and pins gives the same files. ZK proofs are randomized, so
+`build_all.sh` keeps the committed `zk.proof` as long as it verifies against the fresh
+`vk`, and replaces it only when it does not. CI rebuilds every circuit and fails if
 `fixtures/` changes or a circuit has none committed; commit new fixtures only after an
 intentional change. A changed `vk` is a changed on-chain verification key.
 

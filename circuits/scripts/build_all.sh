@@ -71,18 +71,30 @@ build_circuit() {
     exit 1
   fi
 
-  # Non-ZK proof with the Keccak transcript (bb -t evm-no-zk) in target/non_zk/:
-  # vk, vk_hash, proof and public_inputs. The proof is checked with bb verify
-  # straight away, so a build never leaves behind one bb rejects.
-  rm -rf target/non_zk target/e2e/non_zk
+  # Both proof flavours, each with the Keccak transcript:
+  #   target/non_zk/  bb -t evm-no-zk
+  #   target/zk/      bb -t evm
+  # each holding vk, vk_hash, proof and public_inputs. Every proof is checked with
+  # bb verify straight away, so a build never leaves behind one bb rejects.
+  rm -rf target/non_zk target/zk target/e2e
   bb write_vk -t evm-no-zk -b "${json}" -o target/non_zk
+  bb write_vk -t evm -b "${json}" -o target/zk
+  if ! cmp -s target/zk/vk target/non_zk/vk; then
+    echo "${name}: the zk and non_zk vk differ" >&2; exit 1
+  fi
   prove_and_verify evm-no-zk "${json}" "${gz}" target/non_zk target/non_zk/vk
+  prove_and_verify evm "${json}" "${gz}" target/zk target/zk/vk
 
   # The committed copy that tests read; CI fails if a fresh build changes it.
-  rm -rf fixtures
-  mkdir fixtures
+  # ZK proofs are randomized, so zk.proof is only replaced when it is missing or
+  # no longer verifies against the fresh vk.
+  mkdir -p fixtures
   cp target/non_zk/vk target/non_zk/public_inputs fixtures/
   cp target/non_zk/proof fixtures/non_zk.proof
+  if [[ ! -f fixtures/zk.proof ]] || ! bb verify -t evm -k fixtures/vk \
+      -p fixtures/zk.proof -i fixtures/public_inputs >/dev/null 2>&1; then
+    cp target/zk/proof fixtures/zk.proof
+  fi
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -96,6 +108,7 @@ build_circuit() {
     nargo execute
     # A second witness for the same circuit, so it proves against the same vk.
     prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
+    prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
   fi
 
   popd >/dev/null
