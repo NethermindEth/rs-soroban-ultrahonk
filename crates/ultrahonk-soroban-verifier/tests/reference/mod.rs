@@ -7,6 +7,11 @@
 //! inputs, and loading fails when they do not match, so the values can never be
 //! compared against a different proof by accident.
 //!
+//! The proofs are bb 6.1 proofs for the `evm` and `evm-no-zk` targets. They
+//! differ from bb 0.87 proofs in length and in how the transcript starts, so
+//! a stage can be checked against these values only after it is ported to
+//! bb 6.1.
+//!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`, and are returned as
 //! big-endian 32-byte words.

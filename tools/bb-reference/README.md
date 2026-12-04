@@ -4,6 +4,8 @@ When a proof fails in our verifier, the only signal is that the final pairing ch
 
 It targets bb 6.1.0 and covers both verifier targets: `evm` (zero-knowledge) and `evm-no-zk`.
 
+The values belong to those two targets and to no other proof format. A proof from an older bb release, or one made for a different target, has another length and another transcript: bb 6.1's Solidity verifier starts its transcript from the VK hash. A verifier can only be compared with these values once it reads bb 6.1 proofs of the same target.
+
 ## What it writes
 
 One JSON file per proof. All field elements are `0x` followed by 64 hex digits, big-endian, and the names are the ones bb's Solidity verifier uses.
@@ -27,9 +29,26 @@ The tool needs `bb` 6.1.0 and Foundry's `forge`. It takes the binaries from `PAT
 tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>
 ```
 
-The proof, VK and public inputs are the binary files `bb prove` and `bb write_vk` write for the same target. The circuit name is only recorded in `meta`.
+The proof, VK and public inputs are the binary files `bb write_vk` and `bb prove` write for the same target. The circuit name is only recorded in `meta`.
 
-The committed fixture for `simple_circuit` was produced with:
+### Producing the inputs
+
+`circuits/scripts/build_all.sh` does not write these files. It builds with the toolchain pinned in `noir-toolchain`, and it writes one proof per circuit into `target/`, not one per verifier target. The inputs for this tool are made by hand with bb 6.1.0 and Noir 1.0.0, whose bytecode bb 6.1.0 reads.
+
+From the circuit's directory, compile the circuit and solve the witness, then write the key and the proof for one target. `bb prove` reads the key, so `write_vk` comes first:
+
+```bash
+cd circuits/simple_circuit
+nargo execute
+bb write_vk -b target/simple_circuit.json -o target/evm-no-zk -t evm-no-zk
+bb prove -b target/simple_circuit.json -w target/simple_circuit.gz -k target/evm-no-zk/vk -o target/evm-no-zk -t evm-no-zk
+```
+
+The directory then holds `vk`, `proof` and `public_inputs`. For the ZK flavour, use `evm` in place of `evm-no-zk` in both the target and the output path.
+
+### Running the tool on them
+
+The committed non-ZK fixture for `simple_circuit` was produced with:
 
 ```bash
 tools/bb-reference/run.sh evm-no-zk simple_circuit \
