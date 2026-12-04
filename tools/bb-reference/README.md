@@ -1,0 +1,54 @@
+# bb-reference
+
+When a proof fails in our verifier, the only signal is that the final pairing check did not hold. Nothing says whether a challenge, a relation or an MSM scalar was the first value to go wrong. This tool produces the values Barretenberg's own Solidity verifier computes at each step for a given proof, so that a stage of the Rust verifier can be tested against them on its own.
+
+It targets bb 6.1.0 and covers both verifier targets: `evm` (zero-knowledge) and `evm-no-zk`.
+
+## What it writes
+
+One JSON file per proof. All field elements are `0x` followed by 64 hex digits, big-endian, and the names are the ones bb's Solidity verifier uses.
+
+| Object | Contents |
+| --- | --- |
+| `meta` | Circuit name, bb version, flavour, `logN`, the number of public inputs as bb counts them, the VK hash, and the SHA-256 of the proof, VK and public inputs files |
+| `challenges` | `eta`, `romLogupGamma`, `beta`, `gamma`, the 30 `alphas`, `gateChallenges`, `sumCheckUChallenges`, `rho`, `geminiR`, `shplonkNu`, `shplonkZ`; ZK adds `libraChallenge` |
+| `publicInputsDelta` | The public input delta |
+| `sumcheck` | `roundTargets`, `powPartialEvaluation`, the 31 `subrelations`, `grandHonkRelationSum`; ZK adds `rowDisablingProduct` and `maskedRelationSum` |
+
+bb stores the gate and sumcheck challenges in arrays of 25. The file keeps the first `logN` entries, which are the only ones the verifier fills. `roundTargets` has `logN + 1` entries: entry `i` is the target that round `i` is checked against, and the last one is the value the relation sum must equal.
+
+The values of the opening check (MSM scalars and commitments, and the pairing points before and after the recursion fold) are not written yet.
+
+## Running it
+
+The tool needs `bb` 6.1.0 and Foundry's `forge`. It takes the binaries from `PATH`, or from the `BB` and `FORGE` variables, and stops if `bb` reports any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
+
+```bash
+tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>
+```
+
+The proof, VK and public inputs are the binary files `bb prove` and `bb write_vk` write for the same target. The circuit name is only recorded in `meta`.
+
+The committed fixture for `simple_circuit` was produced with:
+
+```bash
+tools/bb-reference/run.sh evm-no-zk simple_circuit \
+  circuits/simple_circuit/target/evm-no-zk/vk \
+  circuits/simple_circuit/target/evm-no-zk/proof \
+  circuits/simple_circuit/target/evm-no-zk/public_inputs \
+  crates/ultrahonk-soroban-verifier/tests/fixtures/reference/simple_circuit/evm-no-zk/reference.json
+```
+
+## How it works
+
+`bb write_solidity_verifier` emits a verifier with the verification key compiled in, so the script generates a fresh one for every run. The harness in `harness/` is a contract that inherits that verifier. It first calls the unmodified `verify` and stops if bb rejects the proof. It then calls the verifier's internal functions in the order `verify` and `verifySumcheck` call them, and writes down the intermediate values.
+
+The generated verifier is never edited. Two parts of bb's control flow are repeated in the harness because bb keeps their results in local variables: the sumcheck round loop, and the list of ten relation calls inside `accumulateRelationEvaluations`. The harness checks itself against bb for both. The 31 subrelation values must batch to the number bb's `accumulateRelationEvaluations` returns, which is written as `grandHonkRelationSum`. For `evm-no-zk` that number must equal the final round target. For `evm` it is masked first: `maskedRelationSum` is `grandHonkRelationSum * (1 - rowDisablingProduct) + libraEvaluation * libraChallenge`, where `rowDisablingProduct` is the product of `1 - u_i` over the sumcheck challenges from index 2 and `libraEvaluation` is read from the proof. The masked sum is what must equal the final round target. If a later bb release changes either piece of code, the run fails instead of writing values that no longer match.
+
+The build happens in `.build/<flavour>/`, which is ignored by git.
+
+## Fixtures and the proofs they belong to
+
+Reference values describe one proof. A ZK proof contains random masking, so proving the same circuit twice gives two different proofs with different challenges; a non-ZK proof is reproducible. For that reason a fixture is always committed together with the proof, VK and public inputs it was computed from, under `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/<flavour>/`. The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with those files and refuses to load on a mismatch.
+
+To refresh a fixture, generate the proof, copy the proof, VK and public inputs into the fixture directory, and run the tool on those copies. Regenerating a ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
