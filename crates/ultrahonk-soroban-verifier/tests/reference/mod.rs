@@ -13,8 +13,9 @@
 //! bb 6.1.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
-//! `challenges.shplonkZ` or `sumcheck.subrelations`, and are returned as
-//! big-endian 32-byte words.
+//! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
+//! returned as big-endian 32-byte words, and curve points as 64 bytes: x, then
+//! y.
 
 #![allow(dead_code)]
 
@@ -102,23 +103,47 @@ impl Reference {
 
     /// A single value, such as `challenges.eta`.
     pub fn word(&self, path: &str) -> [u8; 32] {
-        parse_word(path, self.get(path))
+        parse_hex(path, self.get(path))
     }
 
     /// An array of values, such as `sumcheck.subrelations`.
     pub fn words(&self, path: &str) -> Vec<[u8; 32]> {
-        self.get(path)
-            .as_array()
-            .unwrap_or_else(|| panic!("{path} is not an array"))
+        self.array(path)
             .iter()
-            .map(|v| parse_word(path, v))
+            .map(|v| parse_hex(path, v))
             .collect()
+    }
+
+    /// A curve point, such as `shplemini.P0`.
+    pub fn point(&self, path: &str) -> [u8; 64] {
+        parse_hex(path, self.get(path))
+    }
+
+    /// An array of curve points, such as `shplemini.commitments`.
+    pub fn points(&self, path: &str) -> Vec<[u8; 64]> {
+        self.array(path)
+            .iter()
+            .map(|v| parse_hex(path, v))
+            .collect()
+    }
+
+    /// A boolean, such as `shplemini.pairingPointsDefault`.
+    pub fn flag(&self, path: &str) -> bool {
+        self.get(path)
+            .as_bool()
+            .unwrap_or_else(|| panic!("{path} is not a boolean"))
     }
 
     /// Whether the file has a value at `path`. Some values exist for one
     /// flavour only.
     pub fn has(&self, path: &str) -> bool {
         self.lookup(path).is_some()
+    }
+
+    fn array(&self, path: &str) -> &[Value] {
+        self.get(path)
+            .as_array()
+            .unwrap_or_else(|| panic!("{path} is not an array"))
     }
 
     fn string(&self, path: &str) -> &str {
@@ -137,17 +162,17 @@ impl Reference {
     }
 }
 
-/// Parses `0x` followed by 64 hex digits.
-fn parse_word(path: &str, value: &Value) -> [u8; 32] {
+/// Parses `0x` followed by exactly `2 * N` hex digits.
+fn parse_hex<const N: usize>(path: &str, value: &Value) -> [u8; N] {
     let digits = value
         .as_str()
         .and_then(|s| s.strip_prefix("0x"))
-        .filter(|s| s.len() == 64 && s.is_ascii())
-        .unwrap_or_else(|| panic!("{path} is not a 32-byte hex value"));
-    let mut out = [0u8; 32];
+        .filter(|s| s.len() == 2 * N && s.is_ascii())
+        .unwrap_or_else(|| panic!("{path} is not a {N}-byte hex value"));
+    let mut out = [0u8; N];
     for (i, byte) in out.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&digits[2 * i..2 * i + 2], 16)
-            .unwrap_or_else(|_| panic!("{path} is not a 32-byte hex value"));
+            .unwrap_or_else(|_| panic!("{path} is not a {N}-byte hex value"));
     }
     out
 }
