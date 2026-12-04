@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.92"
 publish = ["crates-io"]
+# The integration tests exercise the bb 0.87 verifier. They stay in `tests/`
+# and are listed here again as the stages they cover are ported to bb 6.1.
+autotests = false
 
 license.workspace = true
 description = "UltraHonk proof verifier for Soroban smart contracts using the non-ZK UltraKeccak flavor"

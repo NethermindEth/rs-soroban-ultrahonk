@@ -1,81 +1,124 @@
-//! Core type definitions for the UltraHonk verifier.
+//! Shared types and constants for the UltraHonk verifier.
 //!
-//! `VerificationKey`, `Proof`, `Transcript`, and `RelationParameters` layouts
-//! match Barretenberg v0.87.0 `UltraKeccakFlavor` (non-ZK, Keccak transcript),
-//! which is the declared target. They were originally written against v0.82.2;
-//! see VERIFIER_PROVENANCE.md for lineage versus target.
+//! The layouts follow Barretenberg 6.1.0 and cover both proof flavours of its
+//! Keccak verifier: `UltraKeccakFlavor` (non-ZK) and `UltraKeccakZKFlavor`.
+//! Every stage of the verifier reads its indices from this module, so a
+//! constant or a `Wire` position changed here changes all of them together.
 //!
-//! BB reference: `barretenberg/stdlib_circuit_builders/ultra_flavor.hpp`
+//! BB reference (v6.1.0): `dsl/acir_proofs/honk_contract.hpp` and
+//! `honk_zk_contract.hpp` for the constants, the `WIRE` enum and the structs;
+//! `flavor/generated/ultra_flavor_generated.hpp` for the entity order.
 
 use crate::field::Fr;
 use soroban_sdk::crypto::bn254::Bn254G1Affine;
 use soroban_sdk::Env;
 
-pub const CONST_PROOF_SIZE_LOG_N: usize = 28;
-pub const NUMBER_OF_SUBRELATIONS: usize = 26;
-pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
-pub const NUMBER_OF_ENTITIES: usize = 40;
-pub const NUMBER_UNSHIFTED: usize = 35;
-pub const NUMBER_TO_BE_SHIFTED: usize = 5;
-pub const PAIRING_POINTS_SIZE: usize = 16;
+/// Upper bound on `log_circuit_size`. Arrays indexed by sumcheck round have
+/// this length; a proof fills the first `log_circuit_size` entries.
+pub const CONST_PROOF_SIZE_LOG_N: usize = 25;
+pub const NUMBER_OF_SUBRELATIONS: usize = 31;
+/// Powers of alpha that batch the subrelations: `alpha, ..., alpha^30`.
 pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
+/// Coefficients in one sumcheck round univariate of a non-ZK proof.
+pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
+/// Coefficients in one sumcheck round univariate of a ZK proof.
+pub const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
+pub const NUMBER_OF_ENTITIES: usize = 41;
+/// Entities a ZK proof adds in front of the others: the Gemini masking
+/// polynomial.
+pub const NUM_MASKING_POLYNOMIALS: usize = 1;
+pub const NUMBER_OF_ENTITIES_ZK: usize = NUMBER_OF_ENTITIES + NUM_MASKING_POLYNOMIALS;
+pub const NUMBER_UNSHIFTED: usize = 36;
+pub const NUMBER_UNSHIFTED_ZK: usize = NUMBER_UNSHIFTED + NUM_MASKING_POLYNOMIALS;
+pub const NUMBER_TO_BE_SHIFTED: usize = 5;
+/// Commitments stored in the verification key: `Wire::Sigma1` up to
+/// `Wire::QPoseidon2Internal`.
+pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+/// Commitments to witness polynomials at the start of every proof.
+pub const NUMBER_OF_WITNESS_ENTITIES: usize = 8;
+/// Limbs of the pairing-point object: two G1 points, each coordinate split
+/// into a low limb of 136 bits and a high limb of 120 bits.
+pub const PAIRING_POINTS_SIZE: usize = 8;
+/// Commitments to the Libra polynomials in a ZK proof.
+pub const LIBRA_COMMITMENTS: usize = 3;
+/// Evaluations of the Libra polynomials in a ZK proof.
+pub const LIBRA_EVALUATIONS: usize = 4;
+/// Added to the public-input offset in the numerator of the public-input
+/// delta.
+pub const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
 
-/// Wire indices for the UltraHonk protocol.
+pub const FIELD_ELEMENT_SIZE: usize = 32;
+pub const GROUP_ELEMENT_SIZE: usize = 64;
+
+/// Position of every polynomial in bb's entity order.
 ///
-/// Maps every polynomial entity (selectors, sigmas, IDs, tables, witness wires,
-/// shifted wires) to its position in the `AllEntities` tuple.  Indices 0–34 are
-/// unshifted; 35–39 are the shifted counterparts of `Wl`, `Wr`, `Wo`, `W4`, `ZPerm`.
+/// Indices 0–27 are the precomputed polynomials, in the order their
+/// commitments are stored in the verification key. Indices 28–35 are the
+/// witness polynomials, and 36–40 are the shifts of `Wl`, `Wr`, `Wo`, `W4`
+/// and `ZPerm`. Sumcheck evaluations use the same positions. In a ZK proof
+/// the evaluation of the Gemini masking polynomial is sent before them and is
+/// kept apart in [`ZkProof`], so these indices hold for both flavours.
 ///
-/// BB: `stdlib_circuit_builders/ultra_flavor.hpp::AllEntities` / `CommitmentLabels`
-#[derive(Copy, Clone, Debug)]
+/// BB: `WIRE` in `honk_contract.hpp`, which mirrors
+/// `UltraFlavor_Generated::EntityId`.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Wire {
-    Qm = 0,
-    Qc = 1,
-    Ql = 2,
-    Qr = 3,
-    Qo = 4,
-    Q4 = 5,
-    QLookup = 6,
-    QArith = 7,
-    QRange = 8,
-    QElliptic = 9,
-    QAux = 10,
-    QPoseidon2External = 11,
-    QPoseidon2Internal = 12,
-    Sigma1 = 13,
-    Sigma2 = 14,
-    Sigma3 = 15,
-    Sigma4 = 16,
-    Id1 = 17,
-    Id2 = 18,
-    Id3 = 19,
-    Id4 = 20,
-    Table1 = 21,
-    Table2 = 22,
-    Table3 = 23,
-    Table4 = 24,
-    LagrangeFirst = 25,
-    LagrangeLast = 26,
-    Wl = 27,
-    Wr = 28,
-    Wo = 29,
-    W4 = 30,
-    ZPerm = 31,
-    LookupInverses = 32,
-    LookupReadCounts = 33,
-    LookupReadTags = 34,
-    WlShift = 35,
-    WrShift = 36,
-    WoShift = 37,
-    W4Shift = 38,
-    ZPermShift = 39,
+    Sigma1 = 0,
+    Sigma2 = 1,
+    Sigma3 = 2,
+    Sigma4 = 3,
+    Id1 = 4,
+    Id2 = 5,
+    Id3 = 6,
+    Id4 = 7,
+    LagrangeFirst = 8,
+    LagrangeLast = 9,
+    QLookup = 10,
+    Table1 = 11,
+    Table2 = 12,
+    Table3 = 13,
+    Table4 = 14,
+    Qm = 15,
+    Qr = 16,
+    Qo = 17,
+    Qc = 18,
+    Ql = 19,
+    Q4 = 20,
+    QArith = 21,
+    QRange = 22,
+    QElliptic = 23,
+    QMemory = 24,
+    QNnf = 25,
+    QPoseidon2External = 26,
+    QPoseidon2Internal = 27,
+    Wl = 28,
+    Wr = 29,
+    Wo = 30,
+    W4 = 31,
+    ZPerm = 32,
+    LookupInverses = 33,
+    LookupReadCounts = 34,
+    LookupReadTags = 35,
+    WlShift = 36,
+    WrShift = 37,
+    WoShift = 38,
+    W4Shift = 39,
+    ZPermShift = 40,
 }
 
 impl Wire {
-    pub fn index(&self) -> usize {
-        *self as usize
+    pub const fn index(self) -> usize {
+        self as usize
     }
 }
+
+const _: () = {
+    assert!(Wire::QPoseidon2Internal.index() + 1 == NUMBER_OF_PRECOMPUTED_ENTITIES);
+    assert!(Wire::LookupReadTags.index() + 1 == NUMBER_UNSHIFTED);
+    assert!(Wire::ZPermShift.index() + 1 == NUMBER_OF_ENTITIES);
+    assert!(NUMBER_UNSHIFTED + NUMBER_TO_BE_SHIFTED == NUMBER_OF_ENTITIES);
+    assert!(NUMBER_OF_PRECOMPUTED_ENTITIES + NUMBER_OF_WITNESS_ENTITIES == NUMBER_UNSHIFTED);
+};
 
 /// BN254 base-field modulus `p`, big-endian.
 pub(crate) const BN254_FP_MODULUS_BE: [u8; 32] = [
@@ -93,6 +136,7 @@ pub(crate) fn fp_in_range(v: &[u8; 32]) -> bool {
 }
 
 /// BN254 scalar-field modulus `r`, big-endian.
+#[allow(dead_code)] // used by proof loading, which is not ported yet
 pub(crate) const BN254_FR_MODULUS_BE: [u8; 32] = [
     0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
     0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
@@ -100,6 +144,7 @@ pub(crate) const BN254_FR_MODULUS_BE: [u8; 32] = [
 
 /// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
 #[inline]
+#[allow(dead_code)] // used by proof loading, which is not ported yet
 pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
     *v < BN254_FR_MODULUS_BE
 }
@@ -203,114 +248,116 @@ impl G1Point {
     }
 }
 
-/// Verification key for UltraHonk circuits.
+/// Verification key of a bb 6.1 Keccak circuit. Both flavours use the same
+/// key.
 ///
-/// Header: 4 big-endian `u64` fields (`circuit_size`, `log_circuit_size`,
-/// `public_inputs_size`, `pub_inputs_offset`) followed by 27 G1 commitments
-/// (64 bytes each) in `PrecomputedEntities` order.
+/// The binary key is three 32-byte big-endian integers followed by 28 G1
+/// commitments of 64 bytes each (`x || y`), 1,888 bytes in total.
 ///
-/// BB: `ultra_keccak_flavor.hpp:132`
-/// (`UltraKeccakFlavor::VerificationKey::MSGPACK_FIELDS`) — not
-/// `UltraFlavor::VerificationKey`, which serialises an extra header field.
+/// BB: `NativeVerificationKey_` in `flavor/flavor.hpp`, whose
+/// `to_field_elements` gives the field order.
 #[derive(Clone, Debug)]
 pub struct VerificationKey {
-    pub circuit_size: u64,
     pub log_circuit_size: u64,
-    pub public_inputs_size: u64,
+    /// Number of public inputs including the `PAIRING_POINTS_SIZE` limbs of
+    /// the pairing-point object.
+    pub num_public_inputs: u64,
     pub pub_inputs_offset: u64,
-    // Selectors and wire commitments:
-    pub qm: G1Point,
-    pub qc: G1Point,
-    pub ql: G1Point,
-    pub qr: G1Point,
-    pub qo: G1Point,
-    pub q4: G1Point,
-    pub q_lookup: G1Point,
-    pub q_arith: G1Point,
-    pub q_delta_range: G1Point,
-    pub q_elliptic: G1Point,
-    pub q_aux: G1Point,
-    pub q_poseidon2_external: G1Point,
-    pub q_poseidon2_internal: G1Point,
-    // Copy constraints:
-    pub s1: G1Point,
-    pub s2: G1Point,
-    pub s3: G1Point,
-    pub s4: G1Point,
-    pub id1: G1Point,
-    pub id2: G1Point,
-    pub id3: G1Point,
-    pub id4: G1Point,
-    // Lookup table commitments:
-    pub t1: G1Point,
-    pub t2: G1Point,
-    pub t3: G1Point,
-    pub t4: G1Point,
-    // Fixed first/last
-    pub lagrange_first: G1Point,
-    pub lagrange_last: G1Point,
+    /// Commitments to the precomputed polynomials, indexed by [`Wire`].
+    pub commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
-/// UltraHonk proof structure.
+impl VerificationKey {
+    pub const fn circuit_size(&self) -> u64 {
+        1 << self.log_circuit_size
+    }
+
+    /// Commitment to a precomputed polynomial, or `None` when `wire` is a
+    /// witness or shifted polynomial, whose commitment is in the proof.
+    pub fn commitment(&self, wire: Wire) -> Option<&G1Point> {
+        self.commitments.get(wire.index())
+    }
+}
+
+/// A parsed UltraHonk proof of either flavour.
 ///
-/// Fixed-size layout (14 592 bytes = `PROOF_BYTES`):
-/// - 16 Fr elements (pairing point object)
-/// - 8 G1 commitments (wire + lookup)
-/// - 28 × 8 Fr elements (sumcheck univariates)
-/// - 40 Fr elements (sumcheck evaluations)
-/// - 27 G1 commitments (Gemini fold)
-/// - 28 Fr elements (Gemini fold evaluations)
-/// - 2 G1 commitments (Shplonk Q + KZG quotient)
+/// The fields every proof has are at the top level, and those only a ZK proof
+/// has are in [`Self::zk`]. bb writes a proof without padding, so its length
+/// depends on the flavour and on `log_circuit_size`
+/// (see [`crate::Flavour::proof_bytes`]). The arrays here are sized for the
+/// largest circuit. A proof fills the first `log_circuit_size` rounds and the
+/// first `log_circuit_size - 1` fold commitments, and a non-ZK proof leaves
+/// the ninth coefficient of each round univariate unused.
 ///
-/// BB: `ultra_flavor.hpp:110` (`PROOF_LENGTH_WITHOUT_PUB_INPUTS`) and `:683-760`
-/// (`Transcript_::{de,}serialize_full_transcript`)
+/// BB: `Honk.Proof` and `Honk.ZKProof`; the order on the wire is that of
+/// `TranscriptLib.loadProof` and `ZKTranscriptLib.loadProof`.
 #[derive(Clone, Debug)]
 pub struct Proof {
-    // Pairing point object (16 Fr elements)
     pub pairing_point_object: [Fr; PAIRING_POINTS_SIZE],
     // Wire commitments
     pub w1: G1Point,
     pub w2: G1Point,
     pub w3: G1Point,
     pub w4: G1Point,
-    // Lookup helpers
+    // Lookup and permutation helpers
     pub lookup_read_counts: G1Point,
     pub lookup_read_tags: G1Point,
     pub lookup_inverses: G1Point,
     pub z_perm: G1Point,
-    // Sumcheck polynomials
-    pub sumcheck_univariates: [[Fr; BATCHED_RELATION_PARTIAL_LENGTH]; CONST_PROOF_SIZE_LOG_N],
+    // Sumcheck
+    pub sumcheck_univariates: [[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH]; CONST_PROOF_SIZE_LOG_N],
+    /// Evaluations indexed by [`Wire`].
     pub sumcheck_evaluations: [Fr; NUMBER_OF_ENTITIES],
-    // Gemini fold commitments
+    // Gemini
     pub gemini_fold_comms: [G1Point; CONST_PROOF_SIZE_LOG_N - 1],
     pub gemini_a_evaluations: [Fr; CONST_PROOF_SIZE_LOG_N],
-    // Shplonk
+    // Shplonk and KZG
     pub shplonk_q: G1Point,
     pub kzg_quotient: G1Point,
+    /// The ZK-only part: `Some` for a ZK proof, `None` otherwise.
+    pub zk: Option<ZkProof>,
 }
 
-/// Relation parameters used by all subrelation accumulators.
+/// The fields a ZK proof carries in addition to those of a non-ZK proof.
 ///
-/// BB: `relations/relation_parameters.hpp::RelationParameters`
+/// BB: the extra members of `Honk.ZKProof`.
+#[derive(Clone, Debug)]
+pub struct ZkProof {
+    /// Commitment to the Gemini masking polynomial, sent right after the
+    /// pairing-point object.
+    pub gemini_masking_poly: G1Point,
+    /// Evaluation of the Gemini masking polynomial. bb stores it at index 0
+    /// of `sumcheckEvaluations`, ahead of the 41 entity evaluations.
+    pub gemini_masking_eval: Fr,
+    pub libra_commitments: [G1Point; LIBRA_COMMITMENTS],
+    pub libra_sum: Fr,
+    pub libra_evaluation: Fr,
+    pub libra_poly_evals: [Fr; LIBRA_EVALUATIONS],
+}
+
+/// Challenges and derived values the relations take as parameters.
+///
+/// BB: `Honk.RelationParameters`
 #[derive(Clone, Debug)]
 pub struct RelationParameters {
     pub eta: Fr,
-    pub eta_two: Fr,
-    pub eta_three: Fr,
+    /// Additive offset of the ROM log-derivative relation.
+    pub rom_logup_gamma: Fr,
     pub beta: Fr,
     pub gamma: Fr,
     pub public_inputs_delta: Fr,
 }
 
-/// Container for all Fiat–Shamir challenges derived by the transcript.
+/// All Fiat–Shamir challenges of one proof.
 ///
-/// BB: Fields are scattered across `DeciderVerificationKey_` and the
-///      transcript itself in the C++ codebase.
+/// BB: `Transcript` and `ZKTranscript`
 #[derive(Clone, Debug)]
 pub struct Transcript {
     pub rel_params: RelationParameters,
     pub alphas: [Fr; NUMBER_OF_ALPHAS],
     pub gate_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
+    /// `Some` for a ZK proof, `None` otherwise.
+    pub libra_challenge: Option<Fr>,
     pub sumcheck_u_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
     pub rho: Fr,
     pub gemini_r: Fr,
