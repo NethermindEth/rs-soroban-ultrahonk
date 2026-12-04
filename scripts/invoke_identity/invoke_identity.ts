@@ -8,13 +8,13 @@
  * Example (localnet):
  *   npx ts-node invoke_identity.ts prove \
  *       --contract-id CDB... \
- *       --dataset ../../circuits/identity/target \
+ *       --dataset ../../circuits/identity/fixtures \
  *       --network local --source-account alice --send yes
  *
  * Example (testnet):
  *   npx ts-node invoke_identity.ts prove \
  *       --contract-id CDB... \
- *       --dataset ../../circuits/identity/target \
+ *       --dataset ../../circuits/identity/fixtures \
  *       --network testnet --source-account alice --send yes
  */
 
@@ -24,13 +24,13 @@ import { spawn } from 'child_process';
 import { ArgumentParser } from 'argparse';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_DATASET_DIR = path.resolve(REPO_ROOT, 'circuits', 'identity', 'target');
+const DEFAULT_DATASET_DIR = path.resolve(REPO_ROOT, 'circuits', 'identity', 'fixtures');
 
 // === Data loading ============================================================
 
 function loadArtifacts(dataset: string): { publicInputsBytes: Buffer; proofBytes: Buffer } {
   const publicInputsPath = path.join(dataset, 'public_inputs');
-  const proofPath = path.join(dataset, 'proof');
+  const proofPath = path.join(dataset, 'non_zk.proof');
 
   if (!fs.existsSync(publicInputsPath)) {
     throw new Error(`public inputs not found: ${publicInputsPath}`);
@@ -144,7 +144,7 @@ async function main() {
   // prove command
   const proveParser = subparsers.add_parser('prove', { help: 'Invoke prove_identity on the contract' });
   proveParser.add_argument('--contract-id', { required: true, help: 'Contract address (C...)' });
-  proveParser.add_argument('--dataset', { default: DEFAULT_DATASET_DIR, help: 'Path to circuit target/ directory' });
+  proveParser.add_argument('--dataset', { default: DEFAULT_DATASET_DIR, help: 'Path to circuit fixtures/ directory' });
   proveParser.add_argument('--source-account', { default: 'alice', help: 'Stellar source account' });
   proveParser.add_argument('--network', { default: 'local', help: 'Network name (local, testnet, mainnet)' });
   proveParser.add_argument('--send', { default: 'yes', choices: ['yes', 'no'], help: 'Actually submit tx' });
@@ -152,7 +152,7 @@ async function main() {
 
   // info command
   const infoParser = subparsers.add_parser('info', { help: 'Print artifact sizes' });
-  infoParser.add_argument('--dataset', { default: DEFAULT_DATASET_DIR, help: 'Path to circuit target/ directory' });
+  infoParser.add_argument('--dataset', { default: DEFAULT_DATASET_DIR, help: 'Path to circuit fixtures/ directory' });
 
   const args = parser.parse_args();
 
