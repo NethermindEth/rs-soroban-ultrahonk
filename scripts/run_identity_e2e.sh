@@ -43,7 +43,7 @@ fi
 
 CIRCUIT_NAME="identity"
 CIRCUIT_DIR="${ROOT_DIR}/circuits/${CIRCUIT_NAME}"
-TARGET_DIR="${CIRCUIT_DIR}/target"
+FIXTURES_DIR="${CIRCUIT_DIR}/fixtures"
 CONTRACT_WASM="${ROOT_DIR}/target/wasm32v1-none/release/identity.wasm"
 IDENTITY_CONTRACT_ID_FILE="${ROOT_DIR}/.identity_contract_id"
 
@@ -53,19 +53,19 @@ IDENTITY_CONTRACT_ID_FILE="${ROOT_DIR}/.identity_contract_id"
 echo -e "${BLUE}=== Step 1: Building identity circuit ===${NC}"
 just build-circuits "${CIRCUIT_NAME}"
 
-if [[ ! -f "${TARGET_DIR}/proof" || ! -f "${TARGET_DIR}/vk" || ! -f "${TARGET_DIR}/public_inputs" ]]; then
-  echo -e "${RED}Circuit artifacts missing in ${TARGET_DIR}${NC}"
+if [[ ! -f "${FIXTURES_DIR}/non_zk.proof" || ! -f "${FIXTURES_DIR}/vk" || ! -f "${FIXTURES_DIR}/public_inputs" ]]; then
+  echo -e "${RED}Circuit artifacts missing in ${FIXTURES_DIR}${NC}"
   exit 1
 fi
 
 if [ "$(uname)" = "Darwin" ]; then
-    PI_SIZE=$(stat -f%z "${TARGET_DIR}/public_inputs")
-    PROOF_SIZE=$(stat -f%z "${TARGET_DIR}/proof")
-    VK_SIZE=$(stat -f%z "${TARGET_DIR}/vk")
+    PI_SIZE=$(stat -f%z "${FIXTURES_DIR}/public_inputs")
+    PROOF_SIZE=$(stat -f%z "${FIXTURES_DIR}/non_zk.proof")
+    VK_SIZE=$(stat -f%z "${FIXTURES_DIR}/vk")
 else
-    PI_SIZE=$(stat -c%s "${TARGET_DIR}/public_inputs")
-    PROOF_SIZE=$(stat -c%s "${TARGET_DIR}/proof")
-    VK_SIZE=$(stat -c%s "${TARGET_DIR}/vk")
+    PI_SIZE=$(stat -c%s "${FIXTURES_DIR}/public_inputs")
+    PROOF_SIZE=$(stat -c%s "${FIXTURES_DIR}/non_zk.proof")
+    VK_SIZE=$(stat -c%s "${FIXTURES_DIR}/vk")
 fi
 
 echo "  Public inputs : ${PI_SIZE} bytes"
@@ -101,7 +101,7 @@ for attempt in $(seq 1 "${STELLAR_DEPLOY_RETRIES}"); do
     --source "${STELLAR_SOURCE_ACCOUNT}" \
     --network "${STELLAR_NETWORK_NAME}" \
     -- \
-    --vk_bytes-file-path "${TARGET_DIR}/vk"); then
+    --vk_bytes-file-path "${FIXTURES_DIR}/vk"); then
     DEPLOY_OK=1
     break
   fi
@@ -129,8 +129,8 @@ stellar contract invoke \
   --send yes \
   -- \
   prove_identity \
-  --public_inputs-file-path "${TARGET_DIR}/public_inputs" \
-  --proof_bytes-file-path "${TARGET_DIR}/proof"
+  --public_inputs-file-path "${FIXTURES_DIR}/public_inputs" \
+  --proof_bytes-file-path "${FIXTURES_DIR}/non_zk.proof"
 
 echo -e "\n${GREEN}=== Identity proven successfully! ===${NC}"
 echo "  Contract: ${CONTRACT_ID}"
@@ -146,7 +146,7 @@ if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
   npm run measure -- \
     --contract-id "${CONTRACT_ID}" \
     --source-secret "${SOURCE_SECRET}" \
-    --dataset "${TARGET_DIR}" \
+    --dataset "${FIXTURES_DIR}" \
     --rpc-url "${STELLAR_RPC_URL}" \
     --network-passphrase "${STELLAR_NETWORK_PASSPHRASE}" \
     --method prove_identity

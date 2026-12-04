@@ -17,7 +17,7 @@ else
 fi
 
 PUBLIC_INPUTS="$DATASET_DIR/public_inputs"
-PROOF="$DATASET_DIR/proof"
+PROOF="$DATASET_DIR/non_zk.proof"
 
 if [ ! -f "$PUBLIC_INPUTS" ] || [ ! -f "$PROOF" ]; then
   echo -e "${RED}Error: Verification artifacts not found at $PUBLIC_INPUTS or $PROOF${NC}"
