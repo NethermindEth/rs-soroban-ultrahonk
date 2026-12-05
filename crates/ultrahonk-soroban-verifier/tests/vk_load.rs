@@ -129,6 +129,22 @@ fn vk_points_match_bb() {
 }
 
 #[test]
+fn vk_hash_equals_bb_for_every_fixture() {
+    let env = test_env();
+    for name in circuits() {
+        for flavour in [Flavour::NonZk, Flavour::Zk] {
+            let f = Fixture::load(&name, flavour);
+            let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk)).unwrap();
+            assert_eq!(
+                v.vk_hash().to_bytes(),
+                f.reference.word("meta.vkHash"),
+                "{name} {flavour:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn every_length_but_1888_is_rejected() {
     let env = test_env();
     let raw = simple_circuit_vk();

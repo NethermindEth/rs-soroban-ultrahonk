@@ -8,6 +8,7 @@
 //! BB reference (v6.1.0): `verify` in `dsl/acir_proofs/honk_contract.hpp` and
 //! `honk_zk_contract.hpp`.
 
+use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::types::VerificationKey;
 use crate::vk;
@@ -83,6 +84,7 @@ pub struct UltraHonkVerifier {
     env: Env,
     flavour: Flavour,
     vk: VerificationKey,
+    vk_hash: Fr,
 }
 
 impl UltraHonkVerifier {
@@ -106,6 +108,7 @@ impl UltraHonkVerifier {
             env: env.clone(),
             flavour,
             vk: vk::load_vk_from_bytes(env, vk_bytes)?,
+            vk_hash: vk::compute_vk_hash(vk_bytes),
         })
     }
 
@@ -117,6 +120,13 @@ impl UltraHonkVerifier {
     /// The parsed verification key.
     pub fn vk(&self) -> &VerificationKey {
         &self.vk
+    }
+
+    /// Returns the key's hash: keccak-256 of its bytes, reduced mod r.
+    ///
+    /// bb v6.1.0: honk_contract.hpp, `$VK_HASH`.
+    pub fn vk_hash(&self) -> &Fr {
+        &self.vk_hash
     }
 
     /// Verify a proof against the loaded key.
