@@ -41,8 +41,6 @@ impl From<VkLoadError> for Error {
             VkLoadError::InvalidLength => Error::VkInvalidLength,
             VkLoadError::InvalidParameters => Error::VkInvalidParameters,
             VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-            // Key loading is not ported to bb 6.1 yet, so no key is accepted.
-            VkLoadError::NotImplemented => Error::VkInvalidParameters,
         }
     }
 }
