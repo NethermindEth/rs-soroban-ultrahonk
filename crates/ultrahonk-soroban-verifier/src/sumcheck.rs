@@ -68,32 +68,35 @@ fn check_sum(
 
 // bb v6.1.0: honk_contract.hpp, computeNextTargetSum
 #[inline(always)]
-fn compute_next_target_sum(
-    round_univariate: &[Fr; BATCHED_RELATION_PARTIAL_LENGTH],
+fn compute_next_target_sum<const N: usize>(
+    round_univariate: &[Fr; N],
     round_challenge: &Fr,
-    denominators: &[Fr; BATCHED_RELATION_PARTIAL_LENGTH],
-    points: &[Fr; BATCHED_RELATION_PARTIAL_LENGTH],
+    denominators: &[Fr; N],
+    points: &[Fr; N],
     one: &Fr,
     zero: &Fr,
 ) -> Result<Fr, VerifyError> {
-    // B(u) = ∏ (u - i) for i in 0..8
-    // Also collect denominators for batch inversion
-    let mut denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] = array::from_fn(|_| zero.clone());
+    // B(u) = ∏ (u - i) over the domain points
+    let mut scaled_denominators: [Fr; N] = array::from_fn(|_| zero.clone());
     let mut b_poly = one.clone();
-    for i in 0..BATCHED_RELATION_PARTIAL_LENGTH {
-        let diff = round_challenge - &points[i];
+    for ((point, denominator), scaled) in points
+        .iter()
+        .zip(denominators)
+        .zip(&mut scaled_denominators)
+    {
+        let diff = round_challenge - point;
         b_poly = b_poly * &diff;
-        denoms[i] = &denominators[i] * &diff;
+        *scaled = denominator * &diff;
     }
 
-    // Batch invert all 8 denominators with a single Fr::inverse()
-    let mut inv_denoms: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] = array::from_fn(|_| zero.clone());
-    batch_inverse(&denoms, &mut inv_denoms).map_err(|_| VerifyError::SumcheckFailed)?;
+    let mut denominator_inverses: [Fr; N] = array::from_fn(|_| zero.clone());
+    batch_inverse(&scaled_denominators, &mut denominator_inverses)
+        .map_err(|_| VerifyError::SumcheckFailed)?;
 
     // Σ y_i * inv_denom_i, where y_i are the round univariate's evaluations
     // (the summed values are the y_i; the round challenge `u` is not summed)
     let mut acc = zero.clone();
-    for (univariate, inv_denom) in round_univariate.iter().zip(inv_denoms.iter()) {
+    for (univariate, inv_denom) in round_univariate.iter().zip(denominator_inverses.iter()) {
         acc = acc + (univariate * inv_denom);
     }
 
