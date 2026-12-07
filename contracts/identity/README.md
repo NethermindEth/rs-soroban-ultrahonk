@@ -91,8 +91,8 @@ The contract itself is ~24KB WASM. Verification costs ~81M CPU instructions on S
 just build-circuits identity
 ```
 
-This generates in `circuits/identity/target/`:
-- `proof` — the UltraHonk proof (14,592 bytes)
+This writes to `circuits/identity/fixtures/`:
+- `non_zk.proof` — the UltraHonk proof (14,592 bytes)
 - `vk` — the verification key
 - `public_inputs` — the public hash (32 bytes)
 
@@ -119,7 +119,7 @@ cd scripts/invoke_identity
 npm install
 npx ts-node invoke_identity.ts prove \
   --contract-id <CONTRACT_ID> \
-  --dataset ../../circuits/identity/target \
+  --dataset ../../circuits/identity/fixtures \
   --network local \
   --source-account alice \
   --send yes

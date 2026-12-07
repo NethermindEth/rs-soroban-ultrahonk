@@ -5,7 +5,7 @@
 // - Aligns with on-chain frontier Merkle: H = Poseidon2_2to1 (first limb),
 //   zero[0] = 0; zero[i+1] = H(zero[i], zero[i])
 
-use dep::poseidon::poseidon2::Poseidon2;
+use poseidon::poseidon2::Poseidon2;
 
 fn hash2(a: Field, b: Field) -> Field {
     Poseidon2::hash([a, b], 2)

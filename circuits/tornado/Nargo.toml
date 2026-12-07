@@ -4,4 +4,4 @@ type = "bin"
 authors = ["demo"]
 
 [dependencies]
-poseidon = { path = "../vendor/poseidon" }
+poseidon = { tag = "v0.4.0", git = "https://github.com/noir-lang/poseidon" }
