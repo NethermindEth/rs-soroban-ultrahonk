@@ -30,12 +30,10 @@ repository root, installing them (sha256-checked) when missing from `PATH`.
 
 ## Target Files
 
-After a successful build, `circuits/<name>/target/` contains:
-
-- `<project>.json` and `<project>.gz` from `nargo compile` / `nargo execute`
-- `proof` and `proof_fields.json`
-- `vk` and `vk_fields.json`
-- `public_inputs` and `public_inputs_fields.json`
+After a successful build, `circuits/<name>/target/` contains `<project>.json` and
+`<project>.gz` from `nargo compile` / `nargo execute`, and `non_zk/` (`bb -t evm-no-zk`,
+Keccak transcript) with `vk`, `vk_hash`, `proof` and `public_inputs`. The proof has
+passed `bb verify`.
 
 ## Committed Fixtures
 
@@ -46,10 +44,10 @@ committed `fixtures/` directory. Tests and tools can use those without Noir or b
 circuits/<name>/fixtures/
   vk             verification key
   public_inputs  32 bytes per public input
-  non_zk.proof   UltraHonk, Keccak transcript
+  non_zk.proof   bb -t evm-no-zk, Keccak
 ```
 
-Proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
+Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. A changed `vk` is a changed on-chain verification key.
 
 ## Add A Circuit
