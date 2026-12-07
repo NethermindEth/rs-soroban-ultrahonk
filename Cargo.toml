@@ -4,11 +4,8 @@ members = [
     "crates/ultrahonk-soroban-verifier",
     "crates/test-utils",
     "contracts/rs-soroban-ultrahonk",
-]
-# Out of the workspace until the contracts are moved to bb 6.1 proofs.
-exclude = [
     "contracts/tornado_classic/contracts",
-    "contracts/identity",
+    "contracts/identity"
 ]
 
 [workspace.package]

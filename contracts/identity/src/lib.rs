@@ -1,6 +1,6 @@
 #![no_std]
 use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Bytes, Env, Symbol};
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, VkLoadError, PROOF_BYTES};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 
 /// Identity verification contract.
 ///
@@ -37,6 +37,19 @@ pub enum Error {
 
 #[contractimpl]
 impl IdentityContract {
+    /// The contract checks non-ZK proofs.
+    const FLAVOUR: Flavour = Flavour::NonZk;
+
+    fn load_error(e: VkLoadError) -> Error {
+        match e {
+            VkLoadError::WrongLength => Error::VkInvalidLength,
+            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
+            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
+            // Key loading is not ported to bb 6.1 yet, so no key is accepted.
+            VkLoadError::NotImplemented => Error::VkInvalidParameters,
+        }
+    }
+
     fn key_vk() -> Symbol {
         symbol_short!("vk")
     }
@@ -47,11 +60,7 @@ impl IdentityContract {
         }
         // Validate VK bytes by attempting to parse them before storing.
         // This rejects empty, truncated, or structurally invalid VKs at deploy time.
-        let _ = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
+        let _ = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes).map_err(Self::load_error)?;
         env.storage().instance().set(&Self::key_vk(), &vk_bytes);
         Ok(())
     }
@@ -65,21 +74,14 @@ impl IdentityContract {
     }
 
     pub fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error> {
-        if proof_bytes.len() as usize != PROOF_BYTES {
-            return Err(Error::ProofParseError);
-        }
-
         let vk_bytes: Bytes = env
             .storage()
             .instance()
             .get(&Self::key_vk())
             .ok_or(Error::VkNotSet)?;
 
-        let verifier = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
+        let verifier =
+            UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes).map_err(Self::load_error)?;
 
         verifier
             .verify(&proof_bytes, &public_inputs)
