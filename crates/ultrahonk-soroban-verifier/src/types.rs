@@ -268,10 +268,6 @@ pub struct VerificationKey {
 }
 
 impl VerificationKey {
-    pub const fn circuit_size(&self) -> u64 {
-        1 << self.log_circuit_size
-    }
-
     /// Commitment to a precomputed polynomial, or `None` when `wire` is a
     /// witness or shifted polynomial, whose commitment is in the proof.
     pub fn commitment(&self, wire: Wire) -> Option<&G1Point> {
