@@ -177,7 +177,8 @@ impl G1Point {
     /// Decodes 64 zero bytes or 64 0xFF bytes as the point at infinity. A caller that must
     /// exclude infinity checks [`Self::is_infinity`].
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
-        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes.
+        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes:
+        // https://github.com/AztecProtocol/aztec-packages/blob/v0.87.0/barretenberg/cpp/src/barretenberg/ecc/groups/affine_element.hpp#L117-L120
         let is_inf = |b: u8| *x == [b; 32] && *y == [b; 32];
         if is_inf(0x00) || is_inf(0xFF) {
             return Ok(Self::infinity(env));
