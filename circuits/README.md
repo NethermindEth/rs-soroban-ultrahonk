@@ -28,6 +28,10 @@ Build every circuit, one circuit, or a selected list:
 The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
 repository root, installing them (sha256-checked) when missing from `PATH`.
 
+The build also needs Foundry's `forge` on `PATH`, because the reference values are made
+with the Solidity verifier bb generates. Set `GENERATE_REFERENCE=0` to build without
+`forge`; the committed reference files are then left as they are.
+
 ## Target Files
 
 After a successful build, `circuits/<name>/target/` contains `<project>.json` and
@@ -43,16 +47,27 @@ committed `fixtures/` directory. Tests and tools can use those without Noir or b
 
 ```text
 circuits/<name>/fixtures/
-  vk             verification key (the same for both flavours)
-  public_inputs  32 bytes per public input
-  non_zk.proof   bb -t evm-no-zk, Keccak
-  zk.proof       bb -t evm, Keccak
+  vk                     verification key (the same for both flavours)
+  public_inputs          32 bytes per public input
+  non_zk.proof           bb -t evm-no-zk, Keccak
+  non_zk.reference.json  what bb's verifier computes for non_zk.proof
+  zk.proof               bb -t evm, Keccak
+  zk.reference.json      what bb's verifier computes for zk.proof
 ```
 
 Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
 committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
 changed on-chain verification key.
+
+The two reference files hold the values bb's own verifier computes on the way to
+accepting each proof: the challenges, the sumcheck targets, the relation values and the
+opening check. [`tools/bb-reference`](../tools/bb-reference/README.md) writes them and
+describes their contents. They are made from the committed proofs, so the ZK values stay
+the same for as long as `zk.proof` is kept, and the CI check covers them too.
+
+Rust tests read all of this through `Fixture::load(name, flavour)` in
+`crates/test-utils`, which refuses reference values that do not belong to the proof.
 
 ## Add A Circuit
 

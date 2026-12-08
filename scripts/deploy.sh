@@ -7,8 +7,9 @@ echo -e "${BLUE}1. Ensuring $STELLAR_SOURCE_ACCOUNT account is set up...${NC}"
 ./scripts/fund_account.sh
 
 echo -e "${BLUE}2. Rebuilding circuits...${NC}"
-# Run the build circuit script to generate the VK, proof, public_inputs
-bash "$BUILD_CIRCUITS_SCRIPT"
+# Run the build circuit script to generate the VK, proof, public_inputs.
+# A deployment does not use the reference values, so it does not need forge.
+GENERATE_REFERENCE=0 bash "$BUILD_CIRCUITS_SCRIPT"
 
 echo -e "${BLUE}3. Building the Soroban contract...${NC}"
 stellar contract build
