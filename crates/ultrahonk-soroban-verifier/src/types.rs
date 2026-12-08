@@ -183,7 +183,8 @@ impl G1Point {
         let mut bytes: [u8; 64] = [0u8; 64];
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
-        // Zeros encode infinity (bb and host); no honest bb 0.87 proof or VK commits to it.
+        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes,
+        // rejected above. No honest bb 0.87 proof or VK commits to infinity.
         if bytes == [0u8; 64] {
             return Err(PointError::NotOnCurve);
         }
