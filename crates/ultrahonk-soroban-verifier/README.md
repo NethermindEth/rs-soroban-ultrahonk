@@ -11,6 +11,8 @@
 > **From 0.1.1, `verify` rejects recursive proofs** (a pairing-point object other than
 > Barretenberg's default) with `VerifyError::InvalidInput`. 0.1.0 accepts them without
 > checking the nested proof: upgrade. Recursive-proof support is planned for 0.2.
+> A proof without recursion from a modified prover may carry a different pairing-point
+> object; `verify` rejects it too.
 >
 > A successful verification also does **not** bind the proof to the transaction
 > submitter and provides no replay protection; see the contract READMEs.

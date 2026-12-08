@@ -68,13 +68,6 @@ The verifier implements **exactly** the following BB path:
 | `PROOF_FIELDS`                    | 456   | `stdlib_circuit_builders/ultra_flavor.hpp` (`PROOF_LENGTH_WITHOUT_PUB_INPUTS` + `PAIRING_POINTS_SIZE`) |
 | `DEFAULT_PAIRING_POINTS`          | 16 limbs | `stdlib/pairing_points.hpp` (`PairingPoints::construct_default`) |
 
-`construct_default` is one (P0, P1) pair taken from a valid proof, because bb's in-circuit
-group type cannot represent the point at infinity (barretenberg#911).
-
-**Note:** the circuit does not fix these values. A modified prover can put a different valid
-pair in a proof without recursion, and `verify` rejects that proof. The object has no meaning
-without recursion, so the rejection loses nothing.
-
 ---
 
 ## 2. Architecture Map
