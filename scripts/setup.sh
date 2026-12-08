@@ -52,12 +52,8 @@ echo -e "${GREEN}✓ Target wasm32v1-none added${NC}"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# 4. Install the pinned nargo and bb
-echo -e "\n${BLUE}4. Installing the pinned nargo and bb...${NC}"
-"$ROOT_DIR/circuits/scripts/install_toolchain.sh" nargo bb
-
-# 5. Install NPM dependencies for helpers
-echo -e "\n${BLUE}5. Installing Node.js dependencies...${NC}"
+# 4. Install NPM dependencies for helpers
+echo -e "\n${BLUE}4. Installing Node.js dependencies...${NC}"
 NPM_CMD="install"
 if [[ "${GITHUB_ACTIONS:-false}" == "true" ]]; then
     NPM_CMD="ci"
