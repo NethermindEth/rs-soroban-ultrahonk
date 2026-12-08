@@ -33,11 +33,11 @@ with this SDK require Stellar protocol **28 or newer**.
 
 ## Installation
 
-For applications consuming the published 0.1.0 release:
+For applications consuming the published 0.1.1 release:
 
 ```toml
 [dependencies]
-ultrahonk_soroban_verifier = "0.1.0"
+ultrahonk_soroban_verifier = "0.1.1"
 soroban-sdk = { version = "28.0.0", default-features = false }
 ```
 
