@@ -19,7 +19,7 @@ use soroban_sdk::{Bytes, Env};
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VkLoadError {
     /// The byte length is not that of a bb 6.1 key (1,888 bytes).
-    WrongLength,
+    InvalidLength,
     /// The header holds out-of-range or inconsistent values.
     InvalidParameters,
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
@@ -109,7 +109,7 @@ impl UltraHonkVerifier {
     }
 
     /// The parsed verification key.
-    pub fn get_vk(&self) -> &VerificationKey {
+    pub fn vk(&self) -> &VerificationKey {
         &self.vk
     }
 

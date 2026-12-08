@@ -8,7 +8,7 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_simple_circuit_proof_succeeds() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
@@ -28,7 +28,7 @@ fn verify_simple_circuit_proof_succeeds() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_fib_chain_proof_succeeds() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/non_zk.proof");
@@ -48,7 +48,7 @@ fn verify_fib_chain_proof_succeeds() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn print_budget_for_deploy_and_verify() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
     let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
@@ -81,7 +81,7 @@ fn print_budget_for_deploy_and_verify() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_empty_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = Env::default();
@@ -101,7 +101,7 @@ fn constructor_rejects_empty_vk() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_truncated_vk() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
 
@@ -148,7 +148,7 @@ fn constructor_rejects_invalid_parameters() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -170,7 +170,7 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -196,7 +196,7 @@ fn verify_proof_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();

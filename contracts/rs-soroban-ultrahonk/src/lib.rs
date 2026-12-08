@@ -1,6 +1,6 @@
 #![no_std]
 use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Bytes, Env, Symbol};
-use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// On-chain UltraHonk proof verifier.
 ///
@@ -38,21 +38,32 @@ pub enum Error {
     VkInvalidPoint = 7,
 }
 
-#[contractimpl]
-impl UltraHonkVerifierContract {
-    /// The contract checks non-ZK proofs until it takes the flavour at
-    /// deployment.
-    const FLAVOUR: Flavour = Flavour::NonZk;
-
-    fn load_error(e: VkLoadError) -> Error {
+impl From<VkLoadError> for Error {
+    fn from(e: VkLoadError) -> Self {
         match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
+            VkLoadError::InvalidLength => Error::VkInvalidLength,
             VkLoadError::InvalidParameters => Error::VkInvalidParameters,
             VkLoadError::InvalidPoint => Error::VkInvalidPoint,
             // Key loading is not ported to bb 6.1 yet, so no key is accepted.
             VkLoadError::NotImplemented => Error::VkInvalidParameters,
         }
     }
+}
+
+impl From<VerifyError> for Error {
+    fn from(e: VerifyError) -> Self {
+        match e {
+            VerifyError::ProofLength => Error::ProofParseError,
+            _ => Error::VerificationFailed,
+        }
+    }
+}
+
+#[contractimpl]
+impl UltraHonkVerifierContract {
+    /// The contract checks non-ZK proofs until it takes the flavour at
+    /// deployment.
+    const FLAVOUR: Flavour = Flavour::NonZk;
 
     fn key_vk() -> Symbol {
         symbol_short!("vk")
@@ -65,7 +76,7 @@ impl UltraHonkVerifierContract {
         if env.storage().instance().has(&Self::key_vk()) {
             return Err(Error::AlreadyInitialized);
         }
-        let _ = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes).map_err(Self::load_error)?;
+        let _ = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes)?;
         env.storage().instance().set(&Self::key_vk(), &vk_bytes);
         Ok(())
     }
@@ -86,13 +97,10 @@ impl UltraHonkVerifierContract {
             .get(&Self::key_vk())
             .ok_or(Error::VkNotSet)?;
         // Deserialize verification key bytes
-        let verifier =
-            UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes).map_err(Self::load_error)?;
+        let verifier = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes)?;
 
         // Verify
-        verifier
-            .verify(&proof_bytes, &public_inputs)
-            .map_err(|_| Error::VerificationFailed)?;
+        verifier.verify(&proof_bytes, &public_inputs)?;
         Ok(())
     }
 }

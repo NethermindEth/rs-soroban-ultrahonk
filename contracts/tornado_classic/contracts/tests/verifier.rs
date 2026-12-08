@@ -10,7 +10,7 @@ fn verify_lock() -> &'static Mutex<()> {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier"]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_constructor_vk() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();

@@ -309,7 +309,7 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
     const POINT_BLOB_LEN: usize = NUM_POINTS * 64;
     const EXPECTED_LEN: usize = HEADER_WORDS * 8 + POINT_BLOB_LEN;
     if bytes.len() as usize != EXPECTED_LEN {
-        return Err(VkLoadError::WrongLength);
+        return Err(VkLoadError::InvalidLength);
     }
 
     fn read_u64(bytes: &Bytes, idx: &mut u32) -> u64 {
@@ -447,7 +447,7 @@ mod tests {
         let bytes_short = Bytes::from_slice(&env, &[0u8; 10]);
         assert_eq!(
             load_vk_from_bytes(&env, &bytes_short).unwrap_err(),
-            VkLoadError::WrongLength
+            VkLoadError::InvalidLength
         );
 
         // Too long
@@ -459,7 +459,7 @@ mod tests {
         let bytes_long = Bytes::from_slice(&env, &long_bytes);
         assert_eq!(
             load_vk_from_bytes(&env, &bytes_long).unwrap_err(),
-            VkLoadError::WrongLength
+            VkLoadError::InvalidLength
         );
 
         // Correct length but log_circuit_size = 0
