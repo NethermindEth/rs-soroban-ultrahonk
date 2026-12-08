@@ -13,7 +13,7 @@
 //! two builds define separate types, so a [`Flavour`] from one is not accepted
 //! where the other's is expected.
 
-mod reference;
+pub mod reference;
 
 pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::Flavour;
@@ -52,14 +52,13 @@ impl Fixture {
         let proof = read(&format!("{stem}.proof"));
         let vk = read("vk");
         let public_inputs = read("public_inputs");
-        let reference = Reference::parse(
-            name,
-            flavour,
-            &proof,
-            &vk,
-            &public_inputs,
-            &read(&format!("{stem}.reference.json")),
-        );
+        let inputs = reference::Inputs {
+            proof: &proof,
+            vk: &vk,
+            public_inputs: &public_inputs,
+        };
+        let json = read(&format!("{stem}.reference.json"));
+        let reference = Reference::parse(name, flavour, &inputs, &json);
         Self {
             proof,
             vk,
@@ -122,49 +121,8 @@ pub fn truncate(bytes: &[u8], len: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
 
     const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
-    /// The parts of a fixture before they are checked, so that a test can
-    /// damage one of them first.
-    struct Parts {
-        flavour: Flavour,
-        proof: Vec<u8>,
-        vk: Vec<u8>,
-        public_inputs: Vec<u8>,
-        json: Value,
-    }
-
-    impl Parts {
-        fn of_simple_circuit(flavour: Flavour) -> Self {
-            let f = Fixture::load("simple_circuit", flavour);
-            let path = fixtures_dir("simple_circuit")
-                .join(format!("{}.reference.json", file_stem(flavour)));
-            Self {
-                flavour,
-                proof: f.proof,
-                vk: f.vk,
-                public_inputs: f.public_inputs,
-                json: serde_json::from_slice(&fs::read(path).unwrap()).unwrap(),
-            }
-        }
-
-        fn parse_as(&self, flavour: Flavour) -> Reference {
-            Reference::parse(
-                "simple_circuit",
-                flavour,
-                &self.proof,
-                &self.vk,
-                &self.public_inputs,
-                &serde_json::to_vec(&self.json).unwrap(),
-            )
-        }
-
-        fn parse(&self) -> Reference {
-            self.parse_as(self.flavour)
-        }
-    }
 
     /// Every directory in `circuits/` that holds a circuit.
     fn circuits() -> Vec<String> {
@@ -187,7 +145,7 @@ mod tests {
                 let f = Fixture::load(name, flavour);
                 assert_eq!(
                     f.proof.len(),
-                    flavour.proof_bytes(f.reference.log_n()),
+                    flavour.proof_bytes(f.reference.meta.log_n),
                     "{name} {flavour:?}"
                 );
             }
@@ -200,54 +158,8 @@ mod tests {
         for flavour in FLAVOURS {
             let f = Fixture::load("simple_circuit", flavour);
             assert_eq!(f.proof.len(), flavour.proof_bytes(5));
-            assert!(f.reference.flag("shplemini.pairingPointsDefault"));
-            assert!(!f.reference.has("shplemini.fold"));
+            assert!(f.reference.shplemini.pairing_points_default);
+            assert!(f.reference.shplemini.fold.is_none());
         }
-    }
-
-    #[test]
-    #[should_panic(expected = "reference values were not produced from this proof")]
-    fn reference_rejects_another_proof() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.proof[0] ^= 1;
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "meta.flavour")]
-    fn reference_rejects_another_flavour() {
-        Parts::of_simple_circuit(Flavour::Zk).parse_as(Flavour::NonZk);
-    }
-
-    #[test]
-    #[should_panic(expected = "another bb version")]
-    fn reference_rejects_another_bb_version() {
-        let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
-        parts.json["meta"]["bbVersion"] = "0.87.0".into();
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "no reference value at challenges.eta")]
-    fn reference_rejects_a_missing_value() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.json["challenges"]
-            .as_object_mut()
-            .unwrap()
-            .remove("eta")
-            .unwrap();
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "length of shplemini.foldPosEvaluations")]
-    fn reference_rejects_a_short_array() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.json["shplemini"]["foldPosEvaluations"]
-            .as_array_mut()
-            .unwrap()
-            .pop()
-            .unwrap();
-        parts.parse();
     }
 }

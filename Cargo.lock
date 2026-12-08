@@ -1739,6 +1739,7 @@ name = "ultrahonk-test-utils"
 version = "0.0.0"
 dependencies = [
  "hex",
+ "serde",
  "serde_json",
  "sha2",
  "soroban-sdk",
