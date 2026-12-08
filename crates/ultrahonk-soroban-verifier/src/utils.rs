@@ -113,12 +113,11 @@ pub(crate) fn try_g1_from_proof_chunk128(env: &Env, b: &[u8; 128]) -> Result<G1P
     }
     let x = combine_limbs(x_lo, x_hi);
     let y = combine_limbs(y_lo, y_hi);
-    let pt = G1Point::try_from_xy(env, &x, &y)?;
-    // No honest bb 0.87 proof commits to infinity.
-    if pt.is_infinity() {
+    // Rejects infinity: no honest bb 0.87 proof contains it.
+    if G1Point::encodes_infinity(&x, &y) {
         return Err(PointError::NotOnCurve);
     }
-    Ok(pt)
+    G1Point::try_from_xy(env, &x, &y)
 }
 
 #[inline]
@@ -366,12 +365,12 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
         let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
             .try_into()
             .expect("vk point chunk");
-        let pt = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
-        // No honest bb 0.87 VK commits to infinity.
-        if pt.is_infinity() {
+        let (x, y) = chunk.split_at(32);
+        // Rejects infinity: no honest bb 0.87 VK contains it.
+        if G1Point::encodes_infinity(x.try_into().expect("x"), y.try_into().expect("y")) {
             return Err(VkLoadError::InvalidPoint);
         }
-        *slot = pt;
+        *slot = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
     }
     debug_assert_eq!(idx as usize, EXPECTED_LEN);
 
@@ -442,6 +441,15 @@ mod tests {
         let recombined = combine_limbs(&lo, &hi);
 
         assert_eq!(original, recombined);
+    }
+
+    #[test]
+    fn both_infinity_encodings_decode_to_infinity() {
+        let env = Env::default();
+        for fill in [0x00, 0xFF] {
+            let pt = G1Point::try_from_bytes(&env, &[fill; 64]).expect("infinity decodes");
+            assert!(pt.is_infinity(), "fill {fill:#04x}");
+        }
     }
 
     #[test]

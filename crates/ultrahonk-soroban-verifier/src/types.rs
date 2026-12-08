@@ -132,7 +132,7 @@ pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
 pub enum PointError {
     /// A coordinate was greater than or equal to the base-field modulus.
     CoordinateOutOfRange,
-    /// Coordinates were in range but the point is not on the curve, or is infinity.
+    /// Coordinates were in range but the point is not on the curve, or a proof point is infinity.
     NotOnCurve,
     /// A G1 limb carried non-zero padding outside its declared width.
     NonCanonicalLimb,
@@ -175,12 +175,11 @@ impl G1Point {
     /// range check must therefore come first.
     ///
     /// Decodes 64 zero bytes or 64 0xFF bytes as the point at infinity. A caller that must
-    /// exclude infinity checks [`Self::is_infinity`].
+    /// exclude infinity checks [`Self::encodes_infinity`] or [`Self::is_infinity`].
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
         // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes:
         // https://github.com/AztecProtocol/aztec-packages/blob/v0.87.0/barretenberg/cpp/src/barretenberg/ecc/groups/affine_element.hpp#L117-L120
-        let is_inf = |b: u8| *x == [b; 32] && *y == [b; 32];
-        if is_inf(0x00) || is_inf(0xFF) {
+        if Self::encodes_infinity(x, y) {
             return Ok(Self::infinity(env));
         }
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
@@ -222,9 +221,17 @@ impl G1Point {
         G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
     }
 
+    /// True for the point at infinity. Costs one host call; prefer [`Self::encodes_infinity`]
+    /// on raw bytes.
     #[inline(always)]
     pub fn is_infinity(&self) -> bool {
         self.to_bytes() == [0u8; 64]
+    }
+
+    /// True if `x || y` is an encoding of infinity that [`Self::try_from_xy`] accepts.
+    pub fn encodes_infinity(x: &[u8; 32], y: &[u8; 32]) -> bool {
+        let all = |b: u8| *x == [b; 32] && *y == [b; 32];
+        all(0x00) || all(0xFF)
     }
 
     pub fn generator(env: &Env) -> Self {
