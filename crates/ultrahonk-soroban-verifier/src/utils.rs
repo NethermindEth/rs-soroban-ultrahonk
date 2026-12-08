@@ -361,7 +361,7 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
         let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
             .try_into()
             .expect("vk point chunk");
-        // 64 zero bytes is the host's point at infinity; bb's (0xFF bytes) fails the range check.
+        // 64 zero bytes is the host's point at infinity.
         if chunk == &[0u8; 64] {
             return Err(VkLoadError::InvalidPoint);
         }
