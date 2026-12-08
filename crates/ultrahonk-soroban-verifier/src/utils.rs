@@ -532,15 +532,6 @@ mod tests {
         );
     }
 
-    /// Limb `i` of a 32-byte big-endian coordinate: bits `[68*i, 68*i + 68)`.
-    fn limb68(coord: &[u8; 32], i: usize) -> u128 {
-        (0..68).fold(0u128, |acc, b| {
-            let bit = 68 * i + b;
-            let set = bit < 256 && (coord[31 - bit / 8] >> (bit % 8)) & 1 == 1;
-            acc | (u128::from(set) << b)
-        })
-    }
-
     #[test]
     fn default_pairing_points_are_bb_construct_default() {
         // bb v0.87.0 stdlib/pairing_points.hpp, construct_default: x0, y0, x1, y1.
@@ -553,9 +544,15 @@ mod tests {
         for (c, hex) in coords.iter().enumerate() {
             let coord = crate::debug::hex_to_bytes(hex);
             for i in 0..4 {
+                // Limb i of the big-endian coordinate: bits [68 * i, 68 * i + 68).
+                let limb = (0..68).fold(0u128, |acc, b| {
+                    let bit = 68 * i + b;
+                    let set = bit < 256 && (coord[31 - bit / 8] >> (bit % 8)) & 1 == 1;
+                    acc | (u128::from(set) << b)
+                });
                 assert_eq!(
                     DEFAULT_PAIRING_POINTS[4 * c + i],
-                    limb68(&coord, i),
+                    limb,
                     "coord {c} limb {i}"
                 );
             }
