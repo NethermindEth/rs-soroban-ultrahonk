@@ -9,7 +9,7 @@
 # the same version is rejected too. Exits non-zero on any mismatch.
 #
 #   install_toolchain.sh               ensure nargo and bb
-#   install_toolchain.sh --path <tool> ensure <tool> only; print its absolute path
+#   install_toolchain.sh --path <tool> ensure <tool> only; print its path
 #
 # Progress goes to stderr, so `--path` leaves only the path on stdout.
 set -euo pipefail
@@ -24,9 +24,9 @@ case "$(uname -s)_$(uname -m)" in
   *) echo "unsupported platform: $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 
-case "$*" in
-  "")                         tools=(nargo bb); print_path=false ;;
-  "--path nargo"|"--path bb") tools=("$2");     print_path=true ;;
+case "$#:${1:-}:${2:-}" in
+  0::)                          tools=(nargo bb); print_path=false ;;
+  2:--path:nargo|2:--path:bb)   tools=("$2");     print_path=true ;;
   *) echo "usage: $0 [--path nargo|bb]" >&2; exit 1 ;;
 esac
 
@@ -59,7 +59,6 @@ ensure_tool() {
   echo "• ${tool} ${found} ($(command -v "${tool}"))" >&2
 }
 
-# ensure_nargo and ensure_bb install and check one pinned tool each.
 ensure_nargo() {
   local sha="NOIR_SHA256_${PLATFORM}"
   : "${!sha:?missing ${sha} in noir-toolchain}"
