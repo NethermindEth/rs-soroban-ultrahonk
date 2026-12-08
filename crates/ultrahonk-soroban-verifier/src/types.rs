@@ -22,6 +22,8 @@ pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
 
 /// Pairing-point object of a proof without recursion: bb 0.87 `construct_default`
 /// (`stdlib/pairing_points.hpp`) as 68-bit limbs, each the low half of a 32-byte word.
+/// bb adds these as witnesses, not constants (barretenberg#911), so a modified prover can
+/// emit another valid pair in a proof without recursion; `verify` rejects that proof.
 pub(crate) const DEFAULT_PAIRING_POINTS: [u128; PAIRING_POINTS_SIZE] = [
     0x42ab5d6d1986846cf,
     0xb75c020998797da78,
