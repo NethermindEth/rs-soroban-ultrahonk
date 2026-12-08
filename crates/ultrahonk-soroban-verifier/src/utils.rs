@@ -444,12 +444,14 @@ mod tests {
     }
 
     #[test]
-    fn both_infinity_encodings_decode_to_infinity() {
-        let env = Env::default();
+    fn encodes_infinity_matches_both_bb_encodings() {
         for fill in [0x00, 0xFF] {
-            let pt = G1Point::try_from_bytes(&env, &[fill; 64]).expect("infinity decodes");
-            assert!(pt.is_infinity(), "fill {fill:#04x}");
+            assert!(
+                G1Point::encodes_infinity(&[fill; 32], &[fill; 32]),
+                "fill {fill:#04x}"
+            );
         }
+        assert!(!G1Point::encodes_infinity(&[0x00; 32], &[0xFF; 32]));
     }
 
     #[test]

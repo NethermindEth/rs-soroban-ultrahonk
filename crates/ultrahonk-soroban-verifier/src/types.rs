@@ -174,14 +174,9 @@ impl G1Point {
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
     ///
-    /// Decodes 64 zero bytes or 64 0xFF bytes as the point at infinity. A caller that must
-    /// exclude infinity checks [`Self::encodes_infinity`] or [`Self::is_infinity`].
+    /// Accepts 64 zero bytes as the point at infinity. A caller that must exclude infinity
+    /// checks [`Self::encodes_infinity`] first.
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
-        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes:
-        // https://github.com/AztecProtocol/aztec-packages/blob/v0.87.0/barretenberg/cpp/src/barretenberg/ecc/groups/affine_element.hpp#L117-L120
-        if Self::encodes_infinity(x, y) {
-            return Ok(Self::infinity(env));
-        }
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
             return Err(PointError::CoordinateOutOfRange);
@@ -228,7 +223,8 @@ impl G1Point {
         self.to_bytes() == [0u8; 64]
     }
 
-    /// True if `x || y` is an encoding of infinity that [`Self::try_from_xy`] accepts.
+    /// True if `x || y` encodes infinity: zeros (host, bb proofs) or 0xFF bytes (bb VK files,
+    /// <https://github.com/AztecProtocol/aztec-packages/blob/v0.87.0/barretenberg/cpp/src/barretenberg/ecc/groups/affine_element.hpp#L117-L120>).
     pub fn encodes_infinity(x: &[u8; 32], y: &[u8; 32]) -> bool {
         let all = |b: u8| *x == [b; 32] && *y == [b; 32];
         all(0x00) || all(0xFF)
