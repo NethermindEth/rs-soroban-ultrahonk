@@ -8,7 +8,6 @@ on:
     paths:
       - 'contracts/**'
       - 'scripts/**'
-      - 'tools/**'
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'

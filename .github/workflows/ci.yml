@@ -167,6 +167,8 @@ jobs:
         with:
           name: circuit-fixtures
           path: circuits/*/fixtures/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Run workspace tests
         run: cargo test --workspace --verbose

@@ -44,7 +44,8 @@ export PATH="${HOME}/.nargo/bin:${HOME}/.bb/bin:${PATH}"
 # ensure_tool <tool> <version> <sed-expr printing its version> <url> <sha256> <dest-dir> [pinned]
 # Sets TOOL_BIN. With a seventh argument the binary is ${dest}/<tool> only; PATH is not searched.
 ensure_tool() {
-  local tool="$1" version="$2" parse="$3" url="$4" sha="$5" dest="$6" pinned="${7:-}" tmp found
+  local tool="$1" version="$2" parse="$3" url="$4" sha="$5" dest="$6" pinned="${7:-}"
+  local tmp stage f found
   if [[ -n "${pinned}" ]]; then
     TOOL_BIN="${dest}/${tool}"
   else
@@ -59,11 +60,22 @@ ensure_tool() {
     if ! echo "${sha}  ${tmp}" | shasum -a 256 -c - >/dev/null; then
       rm -f "${tmp}"; echo "sha256 mismatch for ${url} (expected ${sha})" >&2; exit 1
     fi
+    # Staged on the same filesystem, so each mv is an atomic rename and an
+    # interrupted install never leaves a partial binary at ${dest}/<tool>.
     mkdir -p "${dest}"
-    if ! tar -xzf "${tmp}" -C "${dest}"; then
-      rm -f "${tmp}"; echo "extracting ${url} failed" >&2; exit 1
+    stage="$(mktemp -d "${dest}/.install.XXXXXX")"
+    if ! tar -xzf "${tmp}" -C "${stage}"; then
+      rm -rf "${tmp}" "${stage}"; echo "extracting ${url} failed" >&2; exit 1
     fi
     rm -f "${tmp}"
+    if [[ ! -f "${stage}/${tool}" ]]; then
+      rm -rf "${stage}"; echo "${url} did not provide ${tool}" >&2; exit 1
+    fi
+    for f in "${stage}"/*; do
+      [[ "${f}" == "${stage}/${tool}" ]] || mv -f "${f}" "${dest}/"
+    done
+    mv -f "${stage}/${tool}" "${dest}/${tool}"
+    rm -rf "${stage}"
     if [[ -z "${pinned}" && -n "${GITHUB_PATH:-}" ]]; then echo "${dest}" >> "${GITHUB_PATH}"; fi
     if [[ -z "${pinned}" ]]; then TOOL_BIN="$(command -v "${tool}" || true)"; fi
     if [[ ! -x "${TOOL_BIN}" ]]; then
