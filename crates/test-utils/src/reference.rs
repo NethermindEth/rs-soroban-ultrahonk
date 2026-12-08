@@ -6,21 +6,26 @@
 //! for every circuit, so CI notices a file that no longer matches its proof.
 //!
 //! [`crate::Fixture::load`] loads a [`Reference`] together with the proof it
-//! was computed from. The types below fix the file's shape: an unknown field
+//! was computed from. [`Reference::parse`] checks the file alone and
+//! `Fixture::load` checks that it belongs to the files it loaded.
+//!
+//! The types below fix the file's shape: an unknown field
 //! or a missing required field is an error, every value is `0x` hex of its
 //! exact width, and the arrays whose length does not depend on the circuit
 //! have the length of the verifier's own constant. An `Option` field may be
-//! absent or `null`. Loading then checks what a type cannot:
+//! absent or `null`. Parsing then checks what a type cannot:
 //!
-//! - the file was produced from this proof, key and public inputs, by their
-//!   SHA-256 in `meta`, and for this circuit and flavour;
+//! - the file is for this circuit and flavour;
 //! - it was produced by the bb version pinned in `toolchain`;
-//! - `meta.numPublicInputs` counts these public inputs and the pairing points;
 //! - the arrays that grow with the circuit have the lengths `meta.logN` and
 //!   [`Flavour`] give them;
 //! - the ZK-only values are present exactly in a ZK file, and `fold` exactly
 //!   when the pairing points are not the default;
 //! - the last sumcheck round target is the relation sum.
+//!
+//! `Fixture::load` then checks, against the files it loaded, the SHA-256 of
+//! the proof, key and public inputs in `meta`, the proof length, and
+//! `meta.numPublicInputs`.
 //!
 //! The length checks work in both directions. They reject a damaged file, and
 //! they fail when a constant in `ultrahonk_soroban_verifier` disagrees with
@@ -29,12 +34,11 @@
 //! Field names are the ones bb's Solidity verifier uses, in snake case.
 
 use serde::{de::Error as _, Deserialize, Deserializer};
-use sha2::{Digest, Sha256};
 use std::{fmt::Debug, fs, ops::Deref, path::PathBuf};
 use ultrahonk_soroban_verifier::{
     types::{
-        CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
-        NUM_SMALL_IPA_OPENING_CLAIMS, PAIRING_POINTS_SIZE,
+        CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
+        NUM_SMALL_IPA_OPENING_CLAIMS,
     },
     Flavour,
 };
@@ -203,38 +207,26 @@ pub struct Consistency {
     pub lagrange_last: Word,
 }
 
-/// The files a reference file is checked against.
-pub(crate) struct Inputs<'a> {
-    pub proof: &'a [u8],
-    pub vk: &'a [u8],
-    pub public_inputs: &'a [u8],
-}
-
 impl Reference {
-    /// Parses a reference file and checks it against `circuit`, `flavour` and
-    /// `inputs`. Panics with the reason when a check fails.
-    pub(crate) fn parse(circuit: &str, flavour: Flavour, inputs: &Inputs, json: &[u8]) -> Self {
-        Self::try_parse(circuit, flavour, inputs, json)
+    /// Parses a reference file and checks it against `circuit` and `flavour`.
+    /// Panics with the reason when a check fails.
+    pub(crate) fn parse(circuit: &str, flavour: Flavour, json: &[u8]) -> Self {
+        Self::try_parse(circuit, flavour, json)
             .unwrap_or_else(|e| panic!("{circuit} {flavour:?} reference values: {e}"))
     }
 
     /// [`Reference::parse`], returning the reason instead of panicking.
-    fn try_parse(
-        circuit: &str,
-        flavour: Flavour,
-        inputs: &Inputs,
-        json: &[u8],
-    ) -> Result<Self, String> {
+    fn try_parse(circuit: &str, flavour: Flavour, json: &[u8]) -> Result<Self, String> {
         // From bytes, so that a serde error names its line and column.
         let reference: Self = serde_json::from_slice(json).map_err(|e| e.to_string())?;
-        reference.check_origin(circuit, flavour, inputs)?;
-        reference.check_lengths(flavour, inputs)?;
+        reference.check_origin(circuit, flavour)?;
+        reference.check_lengths(flavour)?;
         reference.check_consistency(flavour)?;
         Ok(reference)
     }
 
-    /// Checks that the file was produced from these inputs by the pinned bb.
-    fn check_origin(&self, circuit: &str, flavour: Flavour, inputs: &Inputs) -> Result<(), String> {
+    /// Checks that the file is for this circuit and flavour and came from the pinned bb.
+    fn check_origin(&self, circuit: &str, flavour: Flavour) -> Result<(), String> {
         let meta = &self.meta;
         ensure_eq(meta.circuit.as_str(), circuit, "meta.circuit")?;
         ensure_eq(meta.flavour.as_str(), bb_target(flavour), "meta.flavour")?;
@@ -246,42 +238,20 @@ impl Reference {
                 meta.bb_version
             ));
         }
-        for (name, bytes, expected) in [
-            ("proof", inputs.proof, meta.proof_sha256),
-            ("vk", inputs.vk, meta.vk_sha256),
-            (
-                "publicInputs",
-                inputs.public_inputs,
-                meta.public_inputs_sha256,
-            ),
-        ] {
-            let actual: [u8; 32] = Sha256::digest(bytes).into();
-            if actual != *expected {
-                return Err(format!(
-                    "meta.{name}Sha256: reference values were not produced from this {name}"
-                ));
-            }
-        }
         Ok(())
     }
 
     /// Checks every count that depends on the circuit.
-    fn check_lengths(&self, flavour: Flavour, inputs: &Inputs) -> Result<(), String> {
+    fn check_lengths(&self, flavour: Flavour) -> Result<(), String> {
         let log_n = self.meta.log_n;
         if log_n > CONST_PROOF_SIZE_LOG_N {
             return Err(format!(
                 "meta.logN is {log_n}, above CONST_PROOF_SIZE_LOG_N = {CONST_PROOF_SIZE_LOG_N}"
             ));
         }
-        ensure_eq(
-            self.meta.num_public_inputs,
-            inputs.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE,
-            "meta.numPublicInputs",
-        )?;
         let msm_size = flavour.msm_size(log_n);
         let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
         for (name, len, expected) in [
-            ("the proof", inputs.proof.len(), flavour.proof_bytes(log_n)),
             ("challenges.gateChallenges", c.gate_challenges.len(), log_n),
             (
                 "challenges.sumCheckUChallenges",
@@ -349,7 +319,11 @@ impl Reference {
     }
 }
 
-fn ensure_eq<T: PartialEq + Debug>(actual: T, expected: T, what: &str) -> Result<(), String> {
+pub(crate) fn ensure_eq<T: PartialEq + Debug>(
+    actual: T,
+    expected: T,
+    what: &str,
+) -> Result<(), String> {
     if actual == expected {
         Ok(())
     } else {
@@ -389,9 +363,6 @@ mod tests {
     /// damage one of them first.
     struct Parts {
         flavour: Flavour,
-        proof: Vec<u8>,
-        vk: Vec<u8>,
-        public_inputs: Vec<u8>,
         json: Value,
     }
 
@@ -402,25 +373,12 @@ mod tests {
             let stem = file_stem(flavour);
             Self {
                 flavour,
-                proof: read(&format!("{stem}.proof")),
-                vk: read("vk"),
-                public_inputs: read("public_inputs"),
                 json: serde_json::from_slice(&read(&format!("{stem}.reference.json"))).unwrap(),
             }
         }
 
         fn try_parse_as(&self, flavour: Flavour) -> Result<Reference, String> {
-            let inputs = Inputs {
-                proof: &self.proof,
-                vk: &self.vk,
-                public_inputs: &self.public_inputs,
-            };
-            Reference::try_parse(
-                CIRCUIT,
-                flavour,
-                &inputs,
-                &serde_json::to_vec(&self.json).unwrap(),
-            )
+            Reference::try_parse(CIRCUIT, flavour, &serde_json::to_vec(&self.json).unwrap())
         }
 
         fn error(&self) -> String {
@@ -560,16 +518,11 @@ mod tests {
     #[test]
     fn rejects_lengths_that_do_not_match_log_n() {
         use Flavour::{NonZk, Zk};
-        let cases: [Case; 9] = [
-            (
-                Zk,
-                |j| *at(j, "/meta/numPublicInputs") = json!(8),
-                "meta.numPublicInputs: expected 9, found 8",
-            ),
+        let cases: [Case; 8] = [
             (
                 Zk,
                 |j| *at(j, "/meta/logN") = json!(6),
-                "length of the proof",
+                "length of challenges.gateChallenges",
             ),
             (
                 NonZk,
@@ -698,42 +651,5 @@ mod tests {
             .try_parse_as(Flavour::NonZk)
             .unwrap_err();
         assert!(error.starts_with("meta.flavour"), "{error}");
-    }
-
-    #[test]
-    fn rejects_other_inputs() {
-        type Damage = fn(&mut Parts);
-        let edits: [(Damage, &str); 3] = [
-            (|p| p.proof[0] ^= 1, "not produced from this proof"),
-            (|p| p.vk[0] ^= 1, "not produced from this vk"),
-            (
-                |p| p.public_inputs[0] ^= 1,
-                "not produced from this publicInputs",
-            ),
-        ];
-        for (edit, expected) in edits {
-            let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-            edit(&mut parts);
-            let error = parts.error();
-            assert!(error.contains(expected), "{error}");
-        }
-    }
-
-    #[test]
-    #[should_panic(expected = "simple_circuit Zk reference values: meta.proofSha256")]
-    fn parse_panics_with_the_reason() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.proof[0] ^= 1;
-        let inputs = Inputs {
-            proof: &parts.proof,
-            vk: &parts.vk,
-            public_inputs: &parts.public_inputs,
-        };
-        Reference::parse(
-            CIRCUIT,
-            Flavour::Zk,
-            &inputs,
-            &serde_json::to_vec(&parts.json).unwrap(),
-        );
     }
 }

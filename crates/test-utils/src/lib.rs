@@ -18,8 +18,11 @@ pub mod reference;
 pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::Flavour;
 
+use reference::ensure_eq;
+use sha2::{Digest, Sha256};
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
+use ultrahonk_soroban_verifier::types::{FIELD_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
 
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
@@ -52,19 +55,50 @@ impl Fixture {
         let proof = read(&format!("{stem}.proof"));
         let vk = read("vk");
         let public_inputs = read("public_inputs");
-        let inputs = reference::Inputs {
-            proof: &proof,
-            vk: &vk,
-            public_inputs: &public_inputs,
-        };
         let json = read(&format!("{stem}.reference.json"));
-        let reference = Reference::parse(name, flavour, &inputs, &json);
-        Self {
+        let reference = Reference::parse(name, flavour, &json);
+        let fixture = Self {
             proof,
             vk,
             public_inputs,
             reference,
+        };
+        fixture
+            .check_binding(flavour)
+            .unwrap_or_else(|e| panic!("{name} {flavour:?} reference values: {e}"));
+        fixture
+    }
+
+    /// Checks that the reference values belong to the other three files:
+    /// their SHA-256, the proof length and the public input count.
+    fn check_binding(&self, flavour: Flavour) -> Result<(), String> {
+        let meta = &self.reference.meta;
+        for (name, bytes, expected) in [
+            ("proof", &self.proof, meta.proof_sha256),
+            ("vk", &self.vk, meta.vk_sha256),
+            (
+                "publicInputs",
+                &self.public_inputs,
+                meta.public_inputs_sha256,
+            ),
+        ] {
+            let actual: [u8; 32] = Sha256::digest(bytes).into();
+            if actual != *expected {
+                return Err(format!(
+                    "meta.{name}Sha256: reference values were not produced from this {name}"
+                ));
+            }
         }
+        ensure_eq(
+            self.proof.len(),
+            flavour.proof_bytes(meta.log_n),
+            "length of the proof",
+        )?;
+        ensure_eq(
+            meta.num_public_inputs,
+            self.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE,
+            "meta.numPublicInputs",
+        )
     }
 
     /// Converts the raw byte vectors into Soroban `Bytes` values.
@@ -134,6 +168,50 @@ mod tests {
             .collect();
         names.sort();
         names
+    }
+
+    /// Runs `check_binding` on a loaded fixture after `damage` edits it.
+    fn binding_error(flavour: Flavour, damage: fn(&mut Fixture)) -> String {
+        let mut f = Fixture::load("simple_circuit", flavour);
+        damage(&mut f);
+        f.check_binding(flavour).unwrap_err()
+    }
+
+    #[test]
+    fn rejects_other_inputs() {
+        type Damage = fn(&mut Fixture);
+        let edits: [(Damage, &str); 3] = [
+            (|f| f.proof[0] ^= 1, "not produced from this proof"),
+            (|f| f.vk[0] ^= 1, "not produced from this vk"),
+            (
+                |f| f.public_inputs[0] ^= 1,
+                "not produced from this publicInputs",
+            ),
+        ];
+        for (edit, expected) in edits {
+            let error = binding_error(Flavour::Zk, edit);
+            assert!(error.contains(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn rejects_counts_that_do_not_match_the_files() {
+        let error = binding_error(Flavour::Zk, |f| f.reference.meta.num_public_inputs = 8);
+        assert!(
+            error.contains("meta.numPublicInputs: expected 9, found 8"),
+            "{error}"
+        );
+        let error = binding_error(Flavour::Zk, |f| f.reference.meta.log_n = 6);
+        assert!(error.contains("length of the proof"), "{error}");
+    }
+
+    #[test]
+    #[should_panic(expected = "simple_circuit Zk reference values: meta.proofSha256")]
+    fn load_panics_with_the_reason() {
+        let mut f = Fixture::load("simple_circuit", Flavour::Zk);
+        f.proof[0] ^= 1;
+        f.check_binding(Flavour::Zk)
+            .unwrap_or_else(|e| panic!("simple_circuit Zk reference values: {e}"));
     }
 
     #[test]
