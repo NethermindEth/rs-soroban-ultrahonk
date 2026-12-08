@@ -48,7 +48,7 @@ The verifier implements **exactly** the following BB path:
 | 26 subrelations (8 families)                     | ✅ Full support    |
 | Shplemini batch-opening (Gemini + Shplonk + KZG) | ✅ Full support    |
 | UltraZKFlavor (hiding polynomial, Libra)         | ❌ Not implemented |
-| Recursive / stdlib verifier                      | ❌ Not implemented |
+| Recursive / stdlib verifier                      | ❌ Rejected: a non-default pairing-point object fails with `InvalidInput` |
 | Mega / Goblin flavors                            | ❌ Not implemented |
 | Rollup / IPA (Grumpkin)                          | ❌ Not implemented |
 | Poseidon2 transcript                             | ❌ Not implemented |
@@ -66,6 +66,7 @@ The verifier implements **exactly** the following BB path:
 | `PAIRING_POINTS_SIZE`             | 16    | `stdlib_circuit_builders/ultra_flavor.hpp` |
 | `NUMBER_OF_ALPHAS`                | 25    | `stdlib_circuit_builders/ultra_flavor.hpp` |
 | `PROOF_FIELDS`                    | 456   | `stdlib_circuit_builders/ultra_flavor.hpp` (`PROOF_LENGTH_WITHOUT_PUB_INPUTS` + `PAIRING_POINTS_SIZE`) |
+| `DEFAULT_PAIRING_POINTS`          | 16 limbs | `stdlib/pairing_points.hpp` (`PairingPoints::construct_default`) |
 
 ---
 

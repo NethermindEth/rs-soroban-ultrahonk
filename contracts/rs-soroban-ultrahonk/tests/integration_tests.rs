@@ -218,3 +218,29 @@ fn verify_proof_with_mutated_proof_fails() {
         .expect_err("expected VerificationFailed");
     assert_eq!(err as u32, Error::VerificationFailed as u32);
 }
+
+#[test]
+fn verify_proof_with_recursive_proof_fails() {
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/recursive/fixtures/vk");
+    let proof_bin: &[u8] = include_bytes!("../../../circuits/recursive/fixtures/non_zk.proof");
+    let pub_inputs_bin: &[u8] =
+        include_bytes!("../../../circuits/recursive/fixtures/public_inputs");
+    let vk = Bytes::from_slice(&env, vk_bytes_raw);
+    let proof = Bytes::from_slice(&env, proof_bin);
+    let public_inputs = Bytes::from_slice(&env, pub_inputs_bin);
+
+    let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
+
+    let err = env
+        .as_contract(&contract_id, || {
+            UltraHonkVerifierContract::verify_proof(
+                env.clone(),
+                public_inputs.clone(),
+                proof.clone(),
+            )
+        })
+        .expect_err("expected VerificationFailed");
+    assert_eq!(err as u32, Error::VerificationFailed as u32);
+}

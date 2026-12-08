@@ -18,7 +18,7 @@
 use crate::field::Fr;
 use crate::types::{
     fr_is_canonical, G1Point, PointError, Proof, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH,
-    CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+    CONST_PROOF_SIZE_LOG_N, DEFAULT_PAIRING_POINTS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::{VkLoadError, PROOF_BYTES};
 use core::array;
@@ -225,6 +225,15 @@ pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Result<Proof, &'static str>
         shplonk_q,
         kzg_quotient,
     })
+}
+
+/// True when the proof's pairing-point object equals [`DEFAULT_PAIRING_POINTS`].
+pub(crate) fn has_default_pairing_points(proof_bytes: &Bytes) -> bool {
+    if (proof_bytes.len() as usize) < PAIRING_OBJ_BYTES {
+        return false;
+    }
+    let ppo = read_bytes::<PAIRING_OBJ_BYTES>(proof_bytes, &mut 0);
+    ppo[..] == *DEFAULT_PAIRING_POINTS.as_flattened()
 }
 
 /// Reject non-canonical public-input encodings.
@@ -516,5 +525,56 @@ mod tests {
             load_vk_from_bytes(&env, &bytes_bad_offset).unwrap_err(),
             VkLoadError::InvalidParameters
         );
+    }
+
+    /// Limb `i` of a 32-byte big-endian coordinate: bits `[68*i, 68*i + 68)`.
+    fn limb68(coord: &[u8; 32], i: usize) -> u128 {
+        (0..68).fold(0u128, |acc, b| {
+            let bit = 68 * i + b;
+            let set = bit < 256 && (coord[31 - bit / 8] >> (bit % 8)) & 1 == 1;
+            acc | (u128::from(set) << b)
+        })
+    }
+
+    #[test]
+    fn default_pairing_points_are_bb_construct_default() {
+        // bb v0.87.0 stdlib/pairing_points.hpp, construct_default: x0, y0, x1, y1.
+        let coords = [
+            "031e97a575e9d05a107acb64952ecab75c020998797da7842ab5d6d1986846cf",
+            "178cbf4206471d722669117f9758a4c410db10a01750aebb5666547acf8bd5a4",
+            "0f94656a2ca489889939f81e9c74027fd51009034b3357f0e91b8a11e7842c38",
+            "1b52c2020d7464a0c80c0da527a08193fe27776f50224bd6fb128b46c1ddb67f",
+        ];
+        for (c, hex) in coords.iter().enumerate() {
+            let coord = crate::debug::hex_to_bytes(hex);
+            for i in 0..4 {
+                let mut want = [0u8; 32];
+                want[16..].copy_from_slice(&limb68(&coord, i).to_be_bytes());
+                assert_eq!(
+                    DEFAULT_PAIRING_POINTS[4 * c + i],
+                    want,
+                    "coord {c} limb {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn has_default_pairing_points_checks_every_word() {
+        let env = Env::default();
+        let default = DEFAULT_PAIRING_POINTS.as_flattened();
+        assert!(has_default_pairing_points(&Bytes::from_slice(
+            &env, default
+        )));
+        for word in 0..PAIRING_POINTS_SIZE {
+            let mut bad = default.to_vec();
+            bad[word * 32 + 31] ^= 0x01;
+            assert!(
+                !has_default_pairing_points(&Bytes::from_slice(&env, &bad)),
+                "word {word}"
+            );
+        }
+        let short = &default[..PAIRING_OBJ_BYTES - 1];
+        assert!(!has_default_pairing_points(&Bytes::from_slice(&env, short)));
     }
 }

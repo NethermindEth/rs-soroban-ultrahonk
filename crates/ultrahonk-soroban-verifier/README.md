@@ -8,6 +8,9 @@
 > circuits, and do not treat a private circuit input as secret merely because it
 > is not a public input. `UltraZKFlavor` is not implemented.
 >
+> **0.1.x rejects recursive proofs** (a pairing-point object other than the default).
+> To verify recursive proofs, upgrade to 0.2. `verify` returns `VerifyError::InvalidInput`.
+>
 > A successful verification also does **not** bind the proof to the transaction
 > submitter and provides no replay protection; see the contract READMEs.
 >

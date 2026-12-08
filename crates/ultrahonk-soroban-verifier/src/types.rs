@@ -20,6 +20,39 @@ pub const NUMBER_TO_BE_SHIFTED: usize = 5;
 pub const PAIRING_POINTS_SIZE: usize = 16;
 pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
 
+/// Pairing-point object of a proof without recursion: bb 0.87 `construct_default`
+/// (`stdlib/pairing_points.hpp`) as 68-bit limbs, one big-endian 32-byte word each.
+pub(crate) const DEFAULT_PAIRING_POINTS: [[u8; 32]; PAIRING_POINTS_SIZE] = [
+    limb_word(0x42ab5d6d1986846cf),
+    limb_word(0xb75c020998797da78),
+    limb_word(0x5a107acb64952eca),
+    limb_word(0x31e97a575e9d),
+    limb_word(0xb5666547acf8bd5a4),
+    limb_word(0xc410db10a01750aeb),
+    limb_word(0xd722669117f9758a4),
+    limb_word(0x178cbf4206471),
+    limb_word(0xe91b8a11e7842c38),
+    limb_word(0x7fd51009034b3357f),
+    limb_word(0x9889939f81e9c7402),
+    limb_word(0xf94656a2ca48),
+    limb_word(0x6fb128b46c1ddb67f),
+    limb_word(0x93fe27776f50224bd),
+    limb_word(0x4a0c80c0da527a081),
+    limb_word(0x1b52c2020d746),
+];
+
+/// Encodes `limb` as a big-endian 32-byte word.
+const fn limb_word(limb: u128) -> [u8; 32] {
+    let be = limb.to_be_bytes();
+    let mut out = [0u8; 32];
+    let mut i = 0;
+    while i < 16 {
+        out[16 + i] = be[i];
+        i += 1;
+    }
+    out
+}
+
 /// Wire indices for the UltraHonk protocol.
 ///
 /// Maps every polynomial entity (selectors, sigmas, IDs, tables, witness wires,
