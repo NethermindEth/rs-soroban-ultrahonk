@@ -233,7 +233,11 @@ pub(crate) fn has_default_pairing_points(proof_bytes: &Bytes) -> bool {
         return false;
     }
     let ppo = read_bytes::<PAIRING_OBJ_BYTES>(proof_bytes, &mut 0);
-    ppo[..] == *DEFAULT_PAIRING_POINTS.as_flattened()
+    ppo.as_chunks::<32>()
+        .0
+        .iter()
+        .zip(DEFAULT_PAIRING_POINTS)
+        .all(|(word, limb)| word[..16] == [0u8; 16] && word[16..] == limb.to_be_bytes())
 }
 
 /// Reject non-canonical public-input encodings.
@@ -548,11 +552,9 @@ mod tests {
         for (c, hex) in coords.iter().enumerate() {
             let coord = crate::debug::hex_to_bytes(hex);
             for i in 0..4 {
-                let mut want = [0u8; 32];
-                want[16..].copy_from_slice(&limb68(&coord, i).to_be_bytes());
                 assert_eq!(
                     DEFAULT_PAIRING_POINTS[4 * c + i],
-                    want,
+                    limb68(&coord, i),
                     "coord {c} limb {i}"
                 );
             }
@@ -562,12 +564,20 @@ mod tests {
     #[test]
     fn has_default_pairing_points_checks_every_word() {
         let env = Env::default();
-        let default = DEFAULT_PAIRING_POINTS.as_flattened();
+        let mut default = [0u8; PAIRING_OBJ_BYTES];
+        for (word, limb) in default
+            .as_chunks_mut::<32>()
+            .0
+            .iter_mut()
+            .zip(DEFAULT_PAIRING_POINTS)
+        {
+            word[16..].copy_from_slice(&limb.to_be_bytes());
+        }
         assert!(has_default_pairing_points(&Bytes::from_slice(
-            &env, default
+            &env, &default
         )));
         for word in 0..PAIRING_POINTS_SIZE {
-            let mut bad = default.to_vec();
+            let mut bad = default;
             bad[word * 32 + 31] ^= 0x01;
             assert!(
                 !has_default_pairing_points(&Bytes::from_slice(&env, &bad)),
