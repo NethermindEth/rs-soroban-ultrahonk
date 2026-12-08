@@ -62,3 +62,8 @@ changes or a circuit has none. A changed `vk` is a changed on-chain verification
 
 For `tornado`, the build script regenerates `Prover.toml` through `contracts/tornado_classic/contracts/examples/populate_publics.rs` by default.
 Set `GENERATE_PROVER=0` to keep existing prover inputs.
+
+`recursive` verifies an UltraHonk proof of `simple_circuit` inside the circuit, so its
+proof carries a non-default pairing-point object. The build script first proves
+`simple_circuit` with the Poseidon2 transcript and writes the result to
+`recursive/Prover.toml`.

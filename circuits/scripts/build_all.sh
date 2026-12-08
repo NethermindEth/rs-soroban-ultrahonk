@@ -28,6 +28,37 @@ run_tornado_public_inputs_generation() {
   )
 }
 
+# Proves simple_circuit with the Poseidon2 transcript the in-circuit verifier uses,
+# and writes its VK, proof and public inputs as fields into recursive/Prover.toml.
+run_recursive_inner_proof() {
+  local out="target/poseidon2"
+  echo "[recursive] proving simple_circuit as the inner proof"
+  (
+    cd "${ROOT}/simple_circuit"
+    nargo compile
+    nargo execute
+    bb prove \
+      --scheme ultra_honk \
+      --oracle_hash poseidon2 \
+      --bytecode_path target/simple_circuit.json \
+      --witness_path target/simple_circuit.gz \
+      --output_path "${out}" \
+      --output_format fields
+    bb write_vk \
+      --scheme ultra_honk \
+      --oracle_hash poseidon2 \
+      --bytecode_path target/simple_circuit.json \
+      --output_path "${out}" \
+      --output_format fields
+    # A JSON array of strings is also a valid TOML array.
+    {
+      echo "verification_key = $(cat "${out}/vk_fields.json")"
+      echo "proof = $(cat "${out}/proof_fields.json")"
+      echo "public_inputs = $(cat "${out}/public_inputs_fields.json")"
+    } > "${ROOT}/recursive/Prover.toml"
+  )
+}
+
 build_circuit() {
   local name="$1"
   local dir="${ROOT}/${name}"
@@ -43,6 +74,10 @@ build_circuit() {
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     run_tornado_public_inputs_generation
+  fi
+
+  if [[ "${name}" == "recursive" ]]; then
+    run_recursive_inner_proof
   fi
 
   if [[ ! -f Prover.toml ]]; then
