@@ -74,6 +74,6 @@ Both proofs are committed in `circuits/<circuit>/fixtures/`, and each has its re
 
 CI runs the build and fails if any file in `fixtures/` changes. A reference file goes stale when its proof, the harness or the bb version changes and the build is not run again. In each case the fresh file differs from the committed one, and CI reports it.
 
-Rust tests read the files through `Fixture::load(name, flavour)` in `crates/test-utils`. It loads the proof of that flavour together with its reference file and keeps the values in the fixture's `reference` field. Reference values cannot be loaded on their own, so a test cannot pair them with another circuit or flavour.
+Rust tests read the files through `Fixture::load(name, flavour)` in `crates/test-utils`. It loads the proof of that flavour together with its reference file and keeps the values in the fixture's `reference` field. Tests read reference values only through a fixture, so a test does not pair them with another circuit or flavour.
 
 The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `noir-toolchain`. The file must also hold every value of its flavour and no field the loader does not know, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.

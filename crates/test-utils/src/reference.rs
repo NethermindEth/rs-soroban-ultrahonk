@@ -5,39 +5,83 @@
 //! verifier bb generates, and `circuits/scripts/build_all.sh` runs the tool
 //! for every circuit, so CI notices a file that no longer matches its proof.
 //!
-//! A [`Reference`] exists only inside a [`crate::Fixture`], which loads it
-//! together with the proof it was computed from. The types below fix the
-//! file's shape: every name is known, a missing or unknown field is an error,
-//! and the arrays whose length does not depend on the circuit have the length
-//! of the verifier's own constant. Loading then checks what a type cannot:
+//! [`crate::Fixture::load`] loads a [`Reference`] together with the proof it
+//! was computed from. The types below fix the file's shape: an unknown field
+//! or a missing required field is an error, every value is `0x` hex of its
+//! exact width, and the arrays whose length does not depend on the circuit
+//! have the length of the verifier's own constant. An `Option` field may be
+//! absent or `null`. Loading then checks what a type cannot:
 //!
 //! - the file was produced from this proof, key and public inputs, by their
 //!   SHA-256 in `meta`, and for this circuit and flavour;
 //! - it was produced by the bb version pinned in `noir-toolchain`;
+//! - `meta.numPublicInputs` counts these public inputs and the pairing points;
 //! - the arrays that grow with the circuit have the lengths `meta.logN` and
 //!   [`Flavour`] give them;
-//! - the ZK-only values are present exactly in a ZK file;
+//! - the ZK-only values are present exactly in a ZK file, and `fold` exactly
+//!   when the pairing points are not the default;
 //! - the last sumcheck round target is the relation sum.
 //!
 //! The length checks work in both directions. They reject a damaged file, and
 //! they fail when a constant in `ultrahonk_soroban_verifier` disagrees with
 //! what bb produced.
 //!
-//! Field names are the ones bb's Solidity verifier uses, in snake case. A
-//! [`Word`] is a big-endian field element, and a [`Point`] is x, then y.
+//! Field names are the ones bb's Solidity verifier uses, in snake case.
 
 use serde::{de::Error as _, Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
-use std::{fmt::Debug, fs, path::PathBuf};
+use std::{fmt::Debug, fs, ops::Deref, path::PathBuf};
 use ultrahonk_soroban_verifier::{
-    types::{CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS},
+    types::{
+        CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
+        PAIRING_POINTS_SIZE,
+    },
     Flavour,
 };
 
-/// A field element, big-endian.
-pub type Word = [u8; 32];
-/// A G1 point: x, then y, each big-endian.
-pub type Point = [u8; 64];
+/// A field element, big-endian. Written as `0x` and 64 hex digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word(pub [u8; 32]);
+
+/// A G1 point: x, then y, each big-endian. Written as `0x` and 128 hex digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Point(pub [u8; 64]);
+
+impl Deref for Word {
+    type Target = [u8; 32];
+    fn deref(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+impl Deref for Point {
+    type Target = [u8; 64];
+    fn deref(&self) -> &[u8; 64] {
+        &self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for Word {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        hex_bytes(d).map(Word)
+    }
+}
+
+impl<'de> Deserialize<'de> for Point {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        hex_bytes(d).map(Point)
+    }
+}
+
+/// Reads a string of `0x` followed by exactly `2 * N` hex digits.
+fn hex_bytes<'de, D: Deserializer<'de>, const N: usize>(d: D) -> Result<[u8; N], D::Error> {
+    let s = String::deserialize(d)?;
+    let mut out = [0; N];
+    s.strip_prefix("0x")
+        .and_then(|digits| hex::decode_to_slice(digits, &mut out).ok())
+        .ok_or_else(|| D::Error::custom(format!("{s:?} is not 0x and {} hex digits", 2 * N)))?;
+    Ok(out)
+}
 
 /// Openings of the Libra polynomials that the ZK opening check batches.
 ///
@@ -45,27 +89,18 @@ pub type Point = [u8; 64];
 /// crate has no constant for it yet.
 pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 
-/// bb's reference values for one proof. Built only by [`crate::Fixture::load`].
-#[derive(Debug)]
-#[non_exhaustive]
+/// bb's reference values for one proof.
+///
+/// Get one from [`crate::Fixture::load`]. Deserialising one directly skips
+/// every check in the module docs except the types.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Reference {
     pub meta: Meta,
     pub challenges: Challenges,
     pub public_inputs_delta: Word,
     pub sumcheck: Sumcheck,
     pub shplemini: Shplemini,
-}
-
-/// The JSON file. Private, so that a [`Reference`] cannot skip the checks.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct File {
-    meta: Meta,
-    challenges: Challenges,
-    #[serde(deserialize_with = "de_hex")]
-    public_inputs_delta: Word,
-    sumcheck: Sumcheck,
-    shplemini: Shplemini,
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,45 +113,29 @@ pub struct Meta {
     pub log_n: usize,
     /// As bb counts them, with the pairing-point limbs.
     pub num_public_inputs: usize,
-    #[serde(deserialize_with = "de_hex")]
     pub vk_hash: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub proof_sha256: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub vk_sha256: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub public_inputs_sha256: Word,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Challenges {
-    #[serde(deserialize_with = "de_hex")]
     pub eta: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub rom_logup_gamma: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub beta: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub gamma: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub alphas: [Word; NUMBER_OF_ALPHAS],
     /// `logN` entries.
-    #[serde(deserialize_with = "de_hex")]
     pub gate_challenges: Vec<Word>,
     /// `logN` entries.
-    #[serde(deserialize_with = "de_hex")]
     pub sum_check_u_challenges: Vec<Word>,
-    #[serde(deserialize_with = "de_hex")]
     pub rho: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub gemini_r: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub shplonk_nu: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub shplonk_z: Word,
     /// ZK only.
-    #[serde(default, deserialize_with = "de_hex")]
     pub libra_challenge: Option<Word>,
 }
 
@@ -124,19 +143,13 @@ pub struct Challenges {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Sumcheck {
     /// `logN + 1` entries: one per round, then the relation sum.
-    #[serde(deserialize_with = "de_hex")]
     pub round_targets: Vec<Word>,
-    #[serde(deserialize_with = "de_hex")]
     pub pow_partial_evaluation: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub subrelations: [Word; NUMBER_OF_SUBRELATIONS],
-    #[serde(deserialize_with = "de_hex")]
     pub grand_honk_relation_sum: Word,
     /// ZK only.
-    #[serde(default, deserialize_with = "de_hex")]
     pub row_disabling_product: Option<Word>,
     /// ZK only.
-    #[serde(default, deserialize_with = "de_hex")]
     pub masked_relation_sum: Option<Word>,
 }
 
@@ -144,37 +157,27 @@ pub struct Sumcheck {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Shplemini {
     /// `logN` entries.
-    #[serde(deserialize_with = "de_hex")]
     pub powers_of_evaluation_challenge: Vec<Word>,
-    #[serde(deserialize_with = "de_hex")]
     pub unshifted_scalar: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub shifted_scalar: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub batched_evaluation: Word,
     /// `logN` entries.
-    #[serde(deserialize_with = "de_hex")]
     pub fold_pos_evaluations: Vec<Word>,
-    #[serde(deserialize_with = "de_hex")]
     pub constant_term_accumulator: Word,
     /// `Flavour::msm_size(logN)` entries.
-    #[serde(deserialize_with = "de_hex")]
     pub scalars: Vec<Word>,
     /// `commitments[i]` is the point `scalars[i]` multiplies.
-    #[serde(deserialize_with = "de_hex")]
     pub commitments: Vec<Point>,
     pub pairing_points_default: bool,
     /// Present exactly when `pairing_points_default` is false.
     pub fold: Option<Fold>,
-    #[serde(rename = "P0", deserialize_with = "de_hex")]
+    #[serde(rename = "P0")]
     pub p0: Point,
-    #[serde(rename = "P1", deserialize_with = "de_hex")]
+    #[serde(rename = "P1")]
     pub p1: Point,
     /// ZK only.
-    #[serde(default, deserialize_with = "de_hex")]
     pub denominators: Option<[Word; NUM_SMALL_IPA_OPENING_CLAIMS]>,
     /// ZK only.
-    #[serde(default, deserialize_with = "de_hex")]
     pub batching_scalars: Option<[Word; NUM_SMALL_IPA_OPENING_CLAIMS]>,
     /// ZK only.
     pub consistency: Option<Consistency>,
@@ -184,15 +187,15 @@ pub struct Shplemini {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fold {
-    #[serde(rename = "P0BeforeFold", deserialize_with = "de_hex")]
+    #[serde(rename = "P0BeforeFold")]
     pub p0_before_fold: Point,
-    #[serde(rename = "P1BeforeFold", deserialize_with = "de_hex")]
+    #[serde(rename = "P1BeforeFold")]
     pub p1_before_fold: Point,
-    #[serde(rename = "P0Other", deserialize_with = "de_hex")]
+    #[serde(rename = "P0Other")]
     pub p0_other: Point,
-    #[serde(rename = "P1Other", deserialize_with = "de_hex")]
+    #[serde(rename = "P1Other")]
     pub p1_other: Point,
-    #[serde(rename = "recursionSeparator", deserialize_with = "de_hex")]
+    #[serde(rename = "recursionSeparator")]
     pub recursion_separator: Word,
 }
 
@@ -200,13 +203,9 @@ pub struct Fold {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Consistency {
-    #[serde(deserialize_with = "de_hex")]
     pub vanishing_poly_eval: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub challenge_poly_eval: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub lagrange_first: Word,
-    #[serde(deserialize_with = "de_hex")]
     pub lagrange_last: Word,
 }
 
@@ -233,17 +232,10 @@ impl Reference {
         json: &[u8],
     ) -> Result<Self, String> {
         // From bytes, so that a serde error names its line and column.
-        let file: File = serde_json::from_slice(json).map_err(|e| e.to_string())?;
-        let reference = Self {
-            meta: file.meta,
-            challenges: file.challenges,
-            public_inputs_delta: file.public_inputs_delta,
-            sumcheck: file.sumcheck,
-            shplemini: file.shplemini,
-        };
+        let reference: Self = serde_json::from_slice(json).map_err(|e| e.to_string())?;
         reference.check_origin(circuit, flavour, inputs)?;
-        reference.check_lengths(flavour, inputs.proof.len())?;
-        reference.check_flavour_values(flavour)?;
+        reference.check_lengths(flavour, inputs)?;
+        reference.check_consistency(flavour)?;
         Ok(reference)
     }
 
@@ -269,8 +261,8 @@ impl Reference {
                 meta.public_inputs_sha256,
             ),
         ] {
-            let actual: Word = Sha256::digest(bytes).into();
-            if actual != expected {
+            let actual: [u8; 32] = Sha256::digest(bytes).into();
+            if actual != *expected {
                 return Err(format!(
                     "meta.{name}Sha256: reference values were not produced from this {name}"
                 ));
@@ -279,18 +271,23 @@ impl Reference {
         Ok(())
     }
 
-    /// Checks every length that grows with the circuit.
-    fn check_lengths(&self, flavour: Flavour, proof_len: usize) -> Result<(), String> {
+    /// Checks every count that depends on the circuit.
+    fn check_lengths(&self, flavour: Flavour, inputs: &Inputs) -> Result<(), String> {
         let log_n = self.meta.log_n;
         if log_n > CONST_PROOF_SIZE_LOG_N {
             return Err(format!(
                 "meta.logN is {log_n}, above CONST_PROOF_SIZE_LOG_N = {CONST_PROOF_SIZE_LOG_N}"
             ));
         }
+        ensure_eq(
+            self.meta.num_public_inputs,
+            inputs.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE,
+            "meta.numPublicInputs",
+        )?;
         let msm_size = flavour.msm_size(log_n);
         let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
         for (name, len, expected) in [
-            ("the proof", proof_len, flavour.proof_bytes(log_n)),
+            ("the proof", inputs.proof.len(), flavour.proof_bytes(log_n)),
             ("challenges.gateChallenges", c.gate_challenges.len(), log_n),
             (
                 "challenges.sumCheckUChallenges",
@@ -317,7 +314,7 @@ impl Reference {
     }
 
     /// Checks which optional values are present, and the final round target.
-    fn check_flavour_values(&self, flavour: Flavour) -> Result<(), String> {
+    fn check_consistency(&self, flavour: Flavour) -> Result<(), String> {
         let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
         let zk = flavour.is_zk();
         for (name, present) in [
@@ -379,78 +376,11 @@ fn bb_target(flavour: Flavour) -> &'static str {
 fn pinned_bb_version() -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../noir-toolchain");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    bb_version_in(&text)
-        .unwrap_or_else(|| panic!("{}: no BB_VERSION line", path.display()))
+    text.lines()
+        .find_map(|line| line.strip_prefix("BB_VERSION="))
+        .expect("noir-toolchain has no BB_VERSION line")
+        .trim()
         .to_owned()
-}
-
-/// The value of the first `BB_VERSION=` line, without surrounding whitespace,
-/// `\r` or one pair of matching quotes.
-fn bb_version_in(text: &str) -> Option<&str> {
-    let value = text
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("BB_VERSION="))?
-        .trim();
-    let unquoted = ['"', '\'']
-        .into_iter()
-        .find_map(|q| value.strip_prefix(q).and_then(|rest| rest.strip_suffix(q)));
-    Some(unquoted.unwrap_or(value))
-}
-
-fn de_hex<'de, D: Deserializer<'de>, T: Hex>(d: D) -> Result<T, D::Error> {
-    T::de(d)
-}
-
-/// A value written as `0x` hex strings: a byte array, or a container of them.
-trait Hex: Sized {
-    fn de<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error>;
-}
-
-/// Wraps a [`Hex`] value so that it can sit inside a serde container.
-struct HexItem<T>(T);
-
-impl<'de, T: Hex> Deserialize<'de> for HexItem<T> {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        T::de(d).map(HexItem)
-    }
-}
-
-/// `0x` followed by exactly `2 * N` hex digits.
-impl<const N: usize> Hex for [u8; N] {
-    fn de<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(d)?;
-        let mut out = [0; N];
-        s.strip_prefix("0x")
-            .and_then(|digits| hex::decode_to_slice(digits, &mut out).ok())
-            .ok_or_else(|| D::Error::custom(format!("{s:?} is not 0x and {} hex digits", 2 * N)))?;
-        Ok(out)
-    }
-}
-
-impl<T: Hex> Hex for Vec<T> {
-    fn de<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Ok(Vec::<HexItem<T>>::deserialize(d)?
-            .into_iter()
-            .map(|item| item.0)
-            .collect())
-    }
-}
-
-/// Exactly `M` entries.
-impl<T: Hex, const M: usize> Hex for [T; M] {
-    fn de<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let entries = Vec::<T>::de(d)?;
-        let len = entries.len();
-        entries
-            .try_into()
-            .map_err(|_| D::Error::invalid_length(len, &format!("{M} entries").as_str()))
-    }
-}
-
-impl<T: Hex> Hex for Option<T> {
-    fn de<'de, D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Ok(Option::<HexItem<T>>::deserialize(d)?.map(|item| item.0))
-    }
 }
 
 #[cfg(test)]
@@ -563,21 +493,21 @@ mod tests {
         "/shplemini/consistency",
     ];
 
-    #[test]
-    fn committed_files_parse() {
-        for flavour in [Flavour::NonZk, Flavour::Zk] {
-            let reference = Parts::of_simple_circuit(flavour)
-                .try_parse_as(flavour)
-                .unwrap();
-            assert_eq!(reference.meta.log_n, 5);
-        }
-    }
-
     /// Errors that deserialisation reports, with the line and column.
     #[test]
     fn rejects_a_file_of_another_shape() {
         use Flavour::{NonZk, Zk};
-        let cases: [Case; 12] = [
+        let cases: [Case; 13] = [
+            (
+                NonZk,
+                |j| {
+                    at(j, "/challenges/alphas")
+                        .as_array_mut()
+                        .unwrap()
+                        .push(word("00"))
+                },
+                "trailing characters",
+            ),
             (
                 Zk,
                 |j| insert(j, "/challenges/extra", word("00")),
@@ -593,17 +523,17 @@ mod tests {
             (
                 Zk,
                 |j| pop(j, "/challenges/alphas"),
-                "invalid length 29, expected 30 entries",
+                "invalid length 29, expected an array of length 30",
             ),
             (
                 Zk,
                 |j| pop(j, "/sumcheck/subrelations"),
-                "invalid length 30, expected 31 entries",
+                "invalid length 30, expected an array of length 31",
             ),
             (
                 Zk,
                 |j| pop(j, "/shplemini/denominators"),
-                "invalid length 4, expected 5 entries",
+                "invalid length 4, expected an array of length 5",
             ),
             (
                 Zk,
@@ -636,7 +566,12 @@ mod tests {
     #[test]
     fn rejects_lengths_that_do_not_match_log_n() {
         use Flavour::{NonZk, Zk};
-        let cases: [Case; 8] = [
+        let cases: [Case; 9] = [
+            (
+                Zk,
+                |j| *at(j, "/meta/numPublicInputs") = json!(8),
+                "meta.numPublicInputs: expected 9, found 8",
+            ),
             (
                 Zk,
                 |j| *at(j, "/meta/logN") = json!(6),
@@ -679,6 +614,15 @@ mod tests {
             ),
         ];
         run(&cases);
+    }
+
+    #[test]
+    fn accepts_null_for_an_absent_value() {
+        let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
+        for pointer in ZK_ONLY.iter().chain(&["/shplemini/fold"]) {
+            insert(&mut parts.json, pointer, Value::Null);
+        }
+        parts.try_parse_as(Flavour::NonZk).unwrap();
     }
 
     #[test]
@@ -797,22 +741,5 @@ mod tests {
             &inputs,
             &serde_json::to_vec(&parts.json).unwrap(),
         );
-    }
-
-    #[test]
-    fn reads_bb_version_in_every_form_bash_sources() {
-        for text in [
-            "BB_VERSION=6.1.0\n",
-            "BB_VERSION=\"6.1.0\"\n",
-            "BB_VERSION='6.1.0'\n",
-            "# comment\r\nBB_VERSION=6.1.0\r\nX=1\r\n",
-            "BB_VERSION=\"6.1.0\"\r\n",
-            "  BB_VERSION= 6.1.0  \n",
-            "NOIR_VERSION=1.0.0\nBB_VERSION=6.1.0",
-        ] {
-            assert_eq!(bb_version_in(text), Some("6.1.0"), "{text:?}");
-        }
-        assert_eq!(bb_version_in("# BB_VERSION=6.1.0\n"), None);
-        assert_eq!(bb_version_in("NOIR_VERSION=1.0.0\n"), None);
     }
 }
