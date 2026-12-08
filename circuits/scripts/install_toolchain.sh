@@ -2,8 +2,10 @@
 # Make sure the nargo, bb and forge this repository uses are exactly the versions
 # pinned in toolchain (repo root). Run it before using any of them.
 #
-#   install_toolchain.sh               ensure nargo and bb
-#   install_toolchain.sh --path <tool> ensure one of nargo, bb or forge; print its path
+#   install_toolchain.sh [tool...]     ensure each listed tool; default: nargo bb
+#   install_toolchain.sh which <tool>  ensure one tool; print its absolute path
+#
+# A tool is nargo, bb or forge.
 #
 # nargo and bb come from PATH, after ~/.nargo/bin and ~/.bb/bin. A missing one is
 # installed there. forge never comes from PATH: it lives in
@@ -14,7 +16,7 @@
 # nargo or bb install dir is appended to $GITHUB_PATH in GitHub Actions. Exits
 # non-zero on any mismatch.
 #
-# Progress goes to stderr, so `--path` leaves only the path on stdout.
+# Progress goes to stderr, so `which` leaves only the path on stdout.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -33,11 +35,23 @@ case "$(uname -s)_$(uname -m)" in
   *) echo "unsupported platform: $(uname -s) $(uname -m)" >&2; exit 1 ;;
 esac
 
-case "$#:${1:-}:${2:-}" in
-  0::)                                       tools=(nargo bb); print_path=false ;;
-  2:--path:nargo|2:--path:bb|2:--path:forge) tools=("$2");     print_path=true ;;
-  *) echo "usage: $0 [--path nargo|bb|forge]" >&2; exit 1 ;;
-esac
+usage() {
+  echo "usage: $0 [nargo|bb|forge...] | which nargo|bb|forge" >&2
+  exit 1
+}
+
+is_tool() { [[ "$1" == nargo || "$1" == bb || "$1" == forge ]]; }
+
+print_path=false
+if [[ "${1:-}" == which ]]; then
+  if [[ "$#" -ne 2 ]] || ! is_tool "$2"; then usage; fi
+  tools=("$2"); print_path=true
+elif [[ "$#" -eq 0 ]]; then
+  tools=(nargo bb)
+else
+  for t in "$@"; do is_tool "${t}" || usage; done
+  tools=("$@")
+fi
 
 export PATH="${HOME}/.nargo/bin:${HOME}/.bb/bin:${PATH}"
 

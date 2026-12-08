@@ -128,10 +128,11 @@ build_circuit() {
   popd >/dev/null
 }
 
-"${SCRIPT_DIR}/install_toolchain.sh"
-# Installs forge before the first circuit, so a failed download stops the build early.
+# Installs every tool before the first circuit, so a failed download stops the build early.
 if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-  "${SCRIPT_DIR}/install_toolchain.sh" --path forge >/dev/null
+  "${SCRIPT_DIR}/install_toolchain.sh" nargo bb forge
+else
+  "${SCRIPT_DIR}/install_toolchain.sh" nargo bb
 fi
 
 if [[ "$#" -gt 0 ]]; then

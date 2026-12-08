@@ -26,7 +26,7 @@ The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes bef
 
 ## Running it
 
-The tool runs the `bb` and `forge` versions pinned in `toolchain`. It gets both from `circuits/scripts/install_toolchain.sh --path`, which installs a missing one and stops on any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
+The tool runs the `bb` and `forge` versions pinned in `toolchain`. It gets both from `circuits/scripts/install_toolchain.sh which`, which installs a missing one and stops on any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
 
 ```bash
 tools/bb-reference/run.sh <circuit-name> <fixtures-dir>

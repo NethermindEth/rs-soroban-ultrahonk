@@ -19,8 +19,8 @@ if [[ "$#" -ne 2 ]]; then
 fi
 circuit="$1"; dir="$2"
 
-bb="$("${repo}/circuits/scripts/install_toolchain.sh" --path bb)"
-forge="$("${repo}/circuits/scripts/install_toolchain.sh" --path forge)"
+bb="$("${repo}/circuits/scripts/install_toolchain.sh" which bb)"
+forge="$("${repo}/circuits/scripts/install_toolchain.sh" which forge)"
 
 # dump <flavour> <bb-target> <harness>
 dump() {

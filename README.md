@@ -32,7 +32,7 @@ The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 o
 ```
 
 ### 4. Foundry
-`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `toolchain` like nargo and bb, and `install_toolchain.sh --path forge` installs it on first use into `~/.cache/ultrahonk-toolchain/`, apart from any foundryup install. A `forge` on `PATH` is not used.
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `toolchain` like nargo and bb, and `install_toolchain.sh forge` installs it on first use into `~/.cache/ultrahonk-toolchain/`, apart from any foundryup install. A `forge` on `PATH` is not used.
 
 Deploying and the end-to-end runs do not read the reference values, so they skip forge. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
 
