@@ -40,8 +40,8 @@ The crate's declared minimum supported Rust version is **1.92.0**. CI builds
 the extracted package with default and all features and its Soroban contract
 integration on that version, using the committed dependency lockfile. Confirm
 the MSRV job passes for the release commit, including after dependency updates.
-Use Rust 1.92.0 or newer, Stellar CLI 28.0.0, Nargo 1.0.0-beta.9, and Barretenberg
-0.87.0 for the checks below.
+Use Rust 1.92.0 or newer, Stellar CLI 28.0.0, and the Nargo and Barretenberg
+versions pinned in `toolchain` for the checks below.
 The Noir tools and Foundry's `forge` are required to rebuild the fixtures, not
 for package consumers; `circuits/scripts/install_toolchain.sh` installs the pinned
 versions.

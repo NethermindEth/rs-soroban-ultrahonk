@@ -85,7 +85,11 @@ ensure_tool() {
     mv -f "${stage}/${tool}" "${TOOL_BIN}"
     rm -rf "${stage}"
   fi
-  found="$("${TOOL_BIN}" --version 2>/dev/null | sed -n "${parse}" || true)"
+  found="$("${TOOL_BIN}" --version | sed -n "${parse}" || true)"
+  if [[ -z "${found}" ]]; then
+    echo "${tool} at '${TOOL_BIN}' does not run on this machine." >&2
+    exit 1
+  fi
   if [[ "${found}" != "${version}" ]]; then
     echo "${tool} at '${TOOL_BIN}' reports '${found}', not '${version}'." >&2
     echo "Delete ${dir} and run this script again." >&2
