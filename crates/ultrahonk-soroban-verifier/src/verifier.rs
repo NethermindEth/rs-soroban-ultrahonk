@@ -48,7 +48,7 @@ pub enum VerifyError {
     /// Proof parsing, padding or public-input validation, or transcript/public-input
     /// calculations failed. This includes an incorrect proof length, non-canonical
     /// encodings, a public-input count that does not match the key, and a recursive
-    /// proof (a pairing-point object other than the default; 0.2 verifies those).
+    /// proof (a pairing-point object other than the default).
     InvalidInput,
     /// The sumcheck rounds or final relation evaluation failed verification.
     SumcheckFailed,
