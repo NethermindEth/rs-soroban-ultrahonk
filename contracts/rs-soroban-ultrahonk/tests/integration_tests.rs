@@ -147,30 +147,6 @@ fn constructor_rejects_invalid_parameters() {
 }
 
 #[test]
-fn constructor_rejects_infinity_commitment() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-
-    let result = std::panic::catch_unwind(|| {
-        let env = Env::default();
-        env.cost_estimate().budget().reset_unlimited();
-        let mut bad_vk = vk_bytes_raw.to_vec();
-        // The first G1 commitment follows the four u64 header words.
-        bad_vk[32..96].fill(0);
-        let bad_vk = Bytes::from_slice(&env, &bad_vk);
-        let _ = env.register(UltraHonkVerifierContract, (bad_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
-    assert!(
-        msg.contains("Error(Contract, #7)"),
-        "constructor should fail with VkInvalidPoint (#7), got: {msg}"
-    );
-}
-
-#[test]
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();

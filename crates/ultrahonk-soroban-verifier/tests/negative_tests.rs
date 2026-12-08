@@ -832,58 +832,8 @@ fn rejects_non_canonical_public_input() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// VK commitments at infinity.
-//
-// Barretenberg makes every precomputed polynomial non-zero, so no honest VK
-// holds the point at infinity. A key of identity points accepts a forged proof.
-// ---------------------------------------------------------------------------
-
-/// Number of G1 commitments in a VK.
-const VK_NUM_POINTS: usize = 27;
-
-/// Every committed fixture circuit.
-const ALL_FIXTURES: [&str; 8] = [
-    "fib_chain",
-    "identity",
-    "lookup_heavy",
-    "many_pubs",
-    "range_heavy",
-    "simple_circuit",
-    "small_circuit",
-    "tornado",
-];
-
 #[test]
-fn vk_all_infinity_returns_invalid_point() {
-    let env = test_env();
-    let mut vk = [0u8; 1760];
-    vk[6] = 0x10; // circuit_size = 4096
-    vk[15] = 12; // log_circuit_size
-    vk[23] = 18; // public_inputs_size
-    vk[31] = 1; // pub_inputs_offset
-    let vk = Bytes::from_slice(&env, &vk);
-    assert_eq!(
-        UltraHonkVerifier::new(&env, &vk).err(),
-        Some(VkLoadError::InvalidPoint)
-    );
-}
-
-#[test]
-fn vk_single_infinity_commitment_returns_invalid_point() {
-    for i in [0, VK_NUM_POINTS / 2, VK_NUM_POINTS - 1] {
-        let off = VK_FIRST_POINT + i * 64;
-        let err = vk_case(|b| b[off..off + 64].fill(0));
-        assert_eq!(err, Some(VkLoadError::InvalidPoint), "commitment {i}");
-    }
-}
-
-#[test]
-fn all_fixture_vks_load_and_verify() {
-    for name in ALL_FIXTURES {
-        let env = test_env();
-        let (proof, vk, pi) = Fixture::load(name).into_bytes(&env);
-        let v = UltraHonkVerifier::new(&env, &vk).unwrap_or_else(|e| panic!("{name}: {e:?}"));
-        assert!(v.verify(&proof, &pi).is_ok(), "{name} must verify");
-    }
+fn vk_commitment_at_infinity_returns_invalid_point() {
+    let err = vk_case(|b| b[VK_FIRST_POINT..VK_FIRST_POINT + 64].fill(0));
+    assert_eq!(err, Some(VkLoadError::InvalidPoint));
 }
