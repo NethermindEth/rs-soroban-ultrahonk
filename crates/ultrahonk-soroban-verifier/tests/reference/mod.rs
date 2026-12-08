@@ -1,11 +1,15 @@
 //! Reads the reference values in `tests/fixtures/reference/`.
 //!
-//! Each fixture directory holds one proof with its verification key and public
-//! inputs, and a `reference.json` with the values bb 6.1's Solidity verifier
-//! computes while verifying exactly that proof. The file is produced by
-//! `tools/bb-reference`. Its `meta` object records the SHA-256 of the three
-//! inputs, and loading fails when they do not match, so the values can never be
-//! compared against a different proof by accident.
+//! A `reference.json` holds the values bb 6.1's Solidity verifier computes
+//! while verifying one proof. The file is produced by `tools/bb-reference`.
+//! Its `meta` object records the SHA-256 of the proof, the verification key
+//! and the public inputs, and loading fails when they do not match, so the
+//! values can never be compared against a different proof by accident.
+//!
+//! The key, the public inputs and the non-ZK proof are the circuit's
+//! committed fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and
+//! compares. A ZK proof is masked with fresh randomness every time it is
+//! made, so the one the values belong to is committed here, next to them.
 //!
 //! The proofs are bb 6.1 proofs for the `evm` and `evm-no-zk` targets. They
 //! differ from bb 0.87 proofs in length and in how the transcript starts, so
@@ -22,6 +26,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
+use ultrahonk_test_utils::Fixture;
 
 /// The bb verifier target a fixture was produced for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,7 +56,8 @@ pub struct Reference {
 }
 
 impl Reference {
-    /// Loads `tests/fixtures/reference/<circuit>/<flavour>/`.
+    /// Loads the values in `tests/fixtures/reference/<circuit>/<flavour>/`
+    /// and the inputs they were computed from.
     pub fn load(circuit: &str, flavour: Flavour) -> Self {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/reference")
@@ -60,10 +66,15 @@ impl Reference {
         let read = |name: &str| {
             fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{}/{name}: {e}", dir.display()))
         };
+        let fixture = Fixture::load(circuit);
+        let proof = match flavour {
+            Flavour::NonZk => fixture.proof,
+            Flavour::Zk => read("proof"),
+        };
         let reference = Self::from_parts(
-            read("proof"),
-            read("vk"),
-            read("public_inputs"),
+            proof,
+            fixture.vk,
+            fixture.public_inputs,
             &read("reference.json"),
         );
         assert_eq!(reference.string("meta.flavour"), flavour.target());
@@ -71,8 +82,8 @@ impl Reference {
         reference
     }
 
-    /// Builds a reference from its four files, checking that the values were
-    /// produced from these inputs.
+    /// Builds a reference from the three inputs and the JSON file, checking
+    /// that the values were produced from these inputs.
     pub fn from_parts(proof: Vec<u8>, vk: Vec<u8>, public_inputs: Vec<u8>, json: &[u8]) -> Self {
         let values = serde_json::from_slice(json).expect("reference.json is not valid JSON");
         let reference = Self {
@@ -103,27 +114,27 @@ impl Reference {
 
     /// A single value, such as `challenges.eta`.
     pub fn word(&self, path: &str) -> [u8; 32] {
-        parse_hex(path, self.get(path))
+        expect_hex(path, self.get(path))
     }
 
     /// An array of values, such as `sumcheck.subrelations`.
     pub fn words(&self, path: &str) -> Vec<[u8; 32]> {
         self.array(path)
             .iter()
-            .map(|v| parse_hex(path, v))
+            .map(|v| expect_hex(path, v))
             .collect()
     }
 
     /// A curve point, such as `shplemini.P0`.
     pub fn point(&self, path: &str) -> [u8; 64] {
-        parse_hex(path, self.get(path))
+        expect_hex(path, self.get(path))
     }
 
     /// An array of curve points, such as `shplemini.commitments`.
     pub fn points(&self, path: &str) -> Vec<[u8; 64]> {
         self.array(path)
             .iter()
-            .map(|v| parse_hex(path, v))
+            .map(|v| expect_hex(path, v))
             .collect()
     }
 
@@ -162,17 +173,15 @@ impl Reference {
     }
 }
 
+/// Parses a hex value of `N` bytes, naming `path` when it is malformed.
+fn expect_hex<const N: usize>(path: &str, value: &Value) -> [u8; N] {
+    parse_hex(value).unwrap_or_else(|| panic!("{path} is not a {N}-byte hex value"))
+}
+
 /// Parses `0x` followed by exactly `2 * N` hex digits.
-fn parse_hex<const N: usize>(path: &str, value: &Value) -> [u8; N] {
-    let digits = value
-        .as_str()
-        .and_then(|s| s.strip_prefix("0x"))
-        .filter(|s| s.len() == 2 * N && s.is_ascii())
-        .unwrap_or_else(|| panic!("{path} is not a {N}-byte hex value"));
+fn parse_hex<const N: usize>(value: &Value) -> Option<[u8; N]> {
+    let digits = value.as_str()?.strip_prefix("0x")?;
     let mut out = [0u8; N];
-    for (i, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&digits[2 * i..2 * i + 2], 16)
-            .unwrap_or_else(|_| panic!("{path} is not a {N}-byte hex value"));
-    }
-    out
+    hex::decode_to_slice(digits, &mut out).ok()?;
+    Some(out)
 }

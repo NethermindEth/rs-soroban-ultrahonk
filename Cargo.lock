@@ -1746,6 +1746,7 @@ dependencies = [
 name = "ultrahonk_soroban_verifier"
 version = "0.1.0"
 dependencies = [
+ "hex",
  "serde_json",
  "sha2",
  "soroban-sdk",

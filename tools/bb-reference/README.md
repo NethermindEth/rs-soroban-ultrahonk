@@ -36,30 +36,31 @@ The proof, VK and public inputs are the binary files `bb write_vk` and `bb prove
 
 ### Producing the inputs
 
-`circuits/scripts/build_all.sh` does not write these files. It builds with the toolchain pinned in `noir-toolchain`, and it writes one proof per circuit into `target/`, not one per verifier target. The inputs for this tool are made by hand with bb 6.1.0 and Noir 1.0.0, whose bytecode bb 6.1.0 reads.
+`circuits/scripts/build_all.sh` writes the non-ZK inputs. For every circuit it leaves `vk`, `public_inputs` and `non_zk.proof` in `circuits/<name>/fixtures/`, made for the `evm-no-zk` target, and CI fails when a fresh build changes them. The key and the public inputs are the same for both targets, so only the ZK proof has to be made by hand.
 
-From the circuit's directory, compile the circuit and solve the witness, then write the key and the proof for one target. `bb prove` reads the key, so `write_vk` comes first:
+From the circuit's directory, solve the witness and prove for the `evm` target with the committed key:
 
 ```bash
 cd circuits/simple_circuit
 nargo execute
-bb write_vk -b target/simple_circuit.json -o target/evm-no-zk -t evm-no-zk
-bb prove -b target/simple_circuit.json -w target/simple_circuit.gz -k target/evm-no-zk/vk -o target/evm-no-zk -t evm-no-zk
+bb prove -t evm -b target/simple_circuit.json -w target/simple_circuit.gz -k fixtures/vk -o target/zk
 ```
 
-The directory then holds `vk`, `proof` and `public_inputs`. For the ZK flavour, use `evm` in place of `evm-no-zk` in both the target and the output path.
+`target/zk/proof` is the ZK proof.
 
 ### Running the tool on them
 
-The committed non-ZK fixture for `simple_circuit` was produced with:
+The committed non-ZK values for `simple_circuit` were produced with:
 
 ```bash
 tools/bb-reference/run.sh evm-no-zk simple_circuit \
-  circuits/simple_circuit/target/evm-no-zk/vk \
-  circuits/simple_circuit/target/evm-no-zk/proof \
-  circuits/simple_circuit/target/evm-no-zk/public_inputs \
+  circuits/simple_circuit/fixtures/vk \
+  circuits/simple_circuit/fixtures/non_zk.proof \
+  circuits/simple_circuit/fixtures/public_inputs \
   crates/ultrahonk-soroban-verifier/tests/fixtures/reference/simple_circuit/evm-no-zk/reference.json
 ```
+
+For the ZK values, pass `evm`, the ZK proof, and `evm/reference.json` as the output.
 
 ## How it works
 
@@ -75,6 +76,10 @@ The build happens in `.build/<flavour>/`, which is ignored by git.
 
 ## Fixtures and the proofs they belong to
 
-Reference values describe one proof. A ZK proof contains random masking, so proving the same circuit twice gives two different proofs with different challenges; a non-ZK proof is reproducible. For that reason a fixture is always committed together with the proof, VK and public inputs it was computed from, under `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/<flavour>/`. The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with those files and refuses to load on a mismatch.
+Reference values describe one proof. A ZK proof contains random masking, so proving the same circuit twice gives two different proofs with different challenges; a non-ZK proof is reproducible.
 
-To refresh a fixture, generate the proof, copy the proof, VK and public inputs into the fixture directory, and run the tool on those copies. Regenerating a ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
+That decides where each input lives. The key, the public inputs and the non-ZK proof are the circuit fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and compares on every run. The ZK proof cannot be rebuilt to the same bytes, so it is committed next to its values. `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/` holds `evm-no-zk/reference.json`, `evm/reference.json` and `evm/proof`.
+
+The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
+
+To refresh the non-ZK values, run the tool on the circuit fixtures. To refresh the ZK values, make a new ZK proof, copy it to `evm/proof`, and run the tool on that copy. Replacing the ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
