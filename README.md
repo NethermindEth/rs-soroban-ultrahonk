@@ -151,6 +151,7 @@ npx ts-node invoke_ultrahonk.ts invoke \
 This contract does not enforce access control:
 - `__constructor` stores the VK once at deploy time (immutable after first set).
 - `verify_proof` always uses the stored VK set at deploy.
+- Anyone can deploy an instance with any VK, so check `vk_bytes()` against the VK you expect before you trust an instance.
 
 ## Tests
 
