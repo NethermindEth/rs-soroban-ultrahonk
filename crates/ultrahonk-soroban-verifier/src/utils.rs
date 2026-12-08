@@ -113,7 +113,12 @@ pub(crate) fn try_g1_from_proof_chunk128(env: &Env, b: &[u8; 128]) -> Result<G1P
     }
     let x = combine_limbs(x_lo, x_hi);
     let y = combine_limbs(y_lo, y_hi);
-    G1Point::try_from_xy(env, &x, &y)
+    let pt = G1Point::try_from_xy(env, &x, &y)?;
+    // No honest bb 0.87 proof commits to infinity.
+    if pt.is_infinity() {
+        return Err(PointError::NotOnCurve);
+    }
+    Ok(pt)
 }
 
 #[inline]
@@ -361,7 +366,12 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
         let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
             .try_into()
             .expect("vk point chunk");
-        *slot = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
+        let pt = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
+        // No honest bb 0.87 VK commits to infinity.
+        if pt.is_infinity() {
+            return Err(VkLoadError::InvalidPoint);
+        }
+        *slot = pt;
     }
     debug_assert_eq!(idx as usize, EXPECTED_LEN);
 

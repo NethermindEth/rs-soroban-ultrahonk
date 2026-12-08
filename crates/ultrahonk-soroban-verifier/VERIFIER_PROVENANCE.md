@@ -249,7 +249,7 @@ its accepted proof language explicitly rather than leaving it implicit:
 | Public inputs | **Canonical only** — rejected at or above `r` | Stricter than a bare reduction; see note 3 |
 | Padded Gemini evaluations | **Zero required** — rejected at parse time (slots `log_n..28`) | Matches bb: bb binds these via its constant-term accumulator and rejects non-zero |
 | Padded sumcheck rounds, unused fold commitments | Any on-curve, non-infinity point | Matches bb, which masks both, apart from the infinity row below |
-| G1 point at infinity (all-zero limbs or VK bytes) | **Rejected** at parse time, proof and VK | **Deliberate narrowing**: bb encodes infinity as zeros and accepts it. Honest bb 0.87 proofs and VKs never contain it (`ensure_nonzero` gates; padded folds are the generator) |
+| G1 point at infinity (all-zero proof limbs; all-zero or all-0xFF VK bytes) | **Rejected** at parse time, proof and VK | **Deliberate narrowing**: bb encodes infinity as zeros in proofs and 0xFF bytes in VK files, and accepts it. Honest bb 0.87 proofs and VKs never contain it (`ensure_nonzero` gates; padded folds are the generator) |
 
 Two consequences a reader must not have to infer:
 

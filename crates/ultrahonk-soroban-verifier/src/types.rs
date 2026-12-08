@@ -174,8 +174,14 @@ impl G1Point {
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
     ///
-    /// Rejects 64 zero bytes, the encoding of the point at infinity, with `NotOnCurve`.
+    /// Decodes 64 zero bytes or 64 0xFF bytes as the point at infinity. A caller that must
+    /// exclude infinity checks [`Self::is_infinity`].
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
+        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes.
+        let is_inf = |b: u8| *x == [b; 32] && *y == [b; 32];
+        if is_inf(0x00) || is_inf(0xFF) {
+            return Ok(Self::infinity(env));
+        }
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
             return Err(PointError::CoordinateOutOfRange);
@@ -183,11 +189,6 @@ impl G1Point {
         let mut bytes: [u8; 64] = [0u8; 64];
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
-        // The host and bb proofs encode infinity as zeros; bb VK files use 0xFF bytes,
-        // rejected above. No honest bb 0.87 proof or VK commits to infinity.
-        if bytes == [0u8; 64] {
-            return Err(PointError::NotOnCurve);
-        }
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
         // 2) Only now is the host curve check safe to call.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
@@ -218,6 +219,11 @@ impl G1Point {
     #[inline(always)]
     pub fn infinity(env: &Env) -> Self {
         G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
+    }
+
+    #[inline(always)]
+    pub fn is_infinity(&self) -> bool {
+        self.to_bytes() == [0u8; 64]
     }
 
     pub fn generator(env: &Env) -> Self {
