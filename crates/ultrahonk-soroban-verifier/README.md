@@ -90,8 +90,8 @@ rustup target add wasm32v1-none
 stellar contract build --package rs-soroban-ultrahonk
 ```
 
-Tests need the private workspace helper crate and circuit fixtures. Run them
-from a repository checkout, not from the downloaded crates.io archive:
+The workspace tests need the private helper crate and the circuit fixtures. Run
+them from a repository checkout, not from the downloaded crates.io archive:
 
 ```bash
 # Requires Nargo 1.0.0-beta.9 and Barretenberg 0.87.0.
@@ -101,9 +101,8 @@ cargo test -p ultrahonk_soroban_verifier --locked --all-features
 ```
 
 Fixtures are committed under `circuits/<name>/fixtures/` and are not distributed
-in the crate. Cargo removes the path-only `ultrahonk-test-utils` development
-dependency when packaging; it is not a dependency of applications using this
-library.
+in the crate. The workspace helper crate `ultrahonk-test-utils` is not part of
+the package and is not a dependency of applications using this library.
 
 ## Audit status
 

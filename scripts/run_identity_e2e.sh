@@ -51,7 +51,9 @@ IDENTITY_CONTRACT_ID_FILE="${ROOT_DIR}/.identity_contract_id"
 # 1. Build circuit
 # ---------------------------------------------------------------------------
 echo -e "${BLUE}=== Step 1: Building identity circuit ===${NC}"
-just build-circuits "${CIRCUIT_NAME}"
+# The deployment reads the key, the proof and the public inputs only, so the
+# build skips the reference values and does not need forge.
+GENERATE_REFERENCE=0 just build-circuits "${CIRCUIT_NAME}"
 
 if [[ ! -f "${FIXTURES_DIR}/non_zk.proof" || ! -f "${FIXTURES_DIR}/vk" || ! -f "${FIXTURES_DIR}/public_inputs" ]]; then
   echo -e "${RED}Circuit artifacts missing in ${FIXTURES_DIR}${NC}"

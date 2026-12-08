@@ -30,7 +30,8 @@ repository root, installing them (sha256-checked) when missing from `PATH`.
 
 The build also needs Foundry's `forge` on `PATH`, because the reference values are made
 with the Solidity verifier bb generates. Set `GENERATE_REFERENCE=0` to build without
-`forge`; the committed reference files are then left as they are.
+`forge`; the committed reference files are then left as they are. CI compares the files
+byte for byte and uses forge 1.10.1, the version the committed ones were made with.
 
 ## Target Files
 

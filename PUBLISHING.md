@@ -42,7 +42,8 @@ integration on that version, using the committed dependency lockfile. Confirm
 the MSRV job passes for the release commit, including after dependency updates.
 Use Rust 1.92.0 or newer, Stellar CLI 28.0.0, Nargo 1.0.0-beta.9, and Barretenberg
 0.87.0 for the checks below.
-The Noir tools are required for repository tests, not for package consumers.
+The Noir tools and Foundry's `forge` are required to rebuild the fixtures, not
+for package consumers.
 The regular CI job builds the fixtures and Wasm; the package CI job checks both
 feature configurations and documentation without publishing.
 
@@ -62,8 +63,10 @@ RUSTDOCFLAGS="-D warnings" cargo doc \
 Inspect the documentation and usage example. The repository test suite uses
 `ultrahonk-test-utils` and generated circuit files outside the library directory.
 Those are intentionally not registry dependencies or distributed fixtures;
-run the full tests from the checkout. Cargo drops the versionless path-only
-development dependency when it normalizes the package manifest.
+run the full tests from the checkout. `ultrahonk-test-utils` depends on the
+library, and the library does not depend on it. If a verifier test brings it
+back as a development dependency, it has to stay versionless and path-only, so
+that Cargo drops it when it normalizes the package manifest.
 
 Review and commit the release changes through the normal project workflow.
 The final release checks should run on the exact commit being released, with

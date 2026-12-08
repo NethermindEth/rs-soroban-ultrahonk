@@ -4,10 +4,12 @@
 //! and helpers for creating negative-test inputs.
 //!
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
-//! verifier's constants, and the verifier dev-depends on this crate. Cargo
-//! allows that for the integration tests in a `tests/` directory. Inside the
-//! verifier's own `#[cfg(test)]` unit tests the two copies of the verifier's
-//! types do not match, so [`Fixture`] is for integration tests only.
+//! verifier's constants. The verifier does not depend on this crate. A verifier
+//! test that needs a [`Fixture`] adds it as a dev-dependency, which Cargo
+//! allows, and has to be an integration test in the verifier's `tests/`
+//! directory. Inside the verifier's own `#[cfg(test)]` unit tests the crate
+//! under test and the copy this crate links are two different crates, so the
+//! types of one do not match the other.
 
 mod reference;
 
