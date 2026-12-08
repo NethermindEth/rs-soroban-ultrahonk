@@ -361,7 +361,7 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
         let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
             .try_into()
             .expect("vk point chunk");
-        // Barretenberg commits only to non-zero polynomials, so no honest VK holds infinity.
+        // bb writes infinity as 0xFF bytes and (0,0) is off-curve, so zeros never come from bb.
         if chunk == &[0u8; 64] {
             return Err(VkLoadError::InvalidPoint);
         }
