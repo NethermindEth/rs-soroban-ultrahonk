@@ -26,7 +26,7 @@ The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes bef
 
 ## Running it
 
-The tool needs Foundry's `forge` and the `bb` version pinned in `noir-toolchain`, which is 6.1.0. It takes the binaries from `PATH`, or from the `BB` and `FORGE` variables, and stops if `bb` reports any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
+The tool needs Foundry's `forge` and the `bb` version pinned in `noir-toolchain`. It gets `bb` from `circuits/scripts/install_toolchain.sh --path bb`, which installs the pinned version when it is missing and fails on any other version. It takes `forge` from `PATH`, or from the `FORGE` variable. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
 
 ```bash
 tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>
