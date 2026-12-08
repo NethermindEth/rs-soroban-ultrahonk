@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Make sure the nargo, bb and forge this repository uses are exactly the versions
-# pinned in noir-toolchain (repo root). Run it before using any of them.
+# pinned in toolchain (repo root). Run it before using any of them.
 #
 #   install_toolchain.sh               ensure nargo and bb
 #   install_toolchain.sh --path <tool> ensure one of nargo, bb or forge; print its path
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-source "${REPO_ROOT}/noir-toolchain"
+source "${REPO_ROOT}/toolchain"
 
 case "$(uname -s)_$(uname -m)" in
   Linux_x86_64)
@@ -93,7 +93,7 @@ ensure_tool() {
 ensure_nargo() {
   local sha="NOIR_SHA256_${PLATFORM}" v="${NOIR_VERSION}"
   local url="https://github.com/noir-lang/noir/releases/download/v${v}"
-  : "${!sha:?missing ${sha} in noir-toolchain}"
+  : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool nargo "${v}" '1s/^nargo version = //p' \
     "${url}/noir-${NOIR_ASSET}.tar.gz" "${!sha}" "${HOME}/.nargo/bin"
 }
@@ -101,7 +101,7 @@ ensure_nargo() {
 ensure_bb() {
   local sha="BB_SHA256_${PLATFORM}" v="${BB_VERSION}"
   local url="https://github.com/AztecProtocol/aztec-packages/releases/download/v${v}"
-  : "${!sha:?missing ${sha} in noir-toolchain}"
+  : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool bb "${v}" '1p' \
     "${url}/barretenberg-${BB_ASSET}.tar.gz" "${!sha}" "${HOME}/.bb/bin"
 }
@@ -109,7 +109,7 @@ ensure_bb() {
 ensure_forge() {
   local sha="FOUNDRY_SHA256_${PLATFORM}" v="${FOUNDRY_VERSION}"
   local url="https://github.com/foundry-rs/foundry/releases/download/v${v}"
-  : "${!sha:?missing ${sha} in noir-toolchain}"
+  : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool forge "${v}" '1s/^forge Version: //p' \
     "${url}/foundry_v${v}_${FOUNDRY_ASSET}.tar.gz" "${!sha}" \
     "${HOME}/.cache/ultrahonk-toolchain/foundry-${v}/bin" pinned

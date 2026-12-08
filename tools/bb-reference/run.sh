@@ -10,8 +10,8 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "${here}/../.." && pwd)"
 # shellcheck source-path=SCRIPTDIR/../..
-# shellcheck source=noir-toolchain
-source "${repo}/noir-toolchain"
+# shellcheck source=toolchain
+source "${repo}/toolchain"
 
 if [[ "$#" -ne 2 ]]; then
   echo "usage: $0 <circuit-name> <fixtures-dir>" >&2

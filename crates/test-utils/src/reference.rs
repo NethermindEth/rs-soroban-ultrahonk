@@ -11,7 +11,7 @@
 //!
 //! - the file was produced from this proof, key and public inputs, by their
 //!   SHA-256 in `meta`;
-//! - it was produced by the bb version pinned in `noir-toolchain`;
+//! - it was produced by the bb version pinned in `toolchain`;
 //! - it has the shape of its flavour: every value a stage test reads is
 //!   present, and the arrays have the lengths the verifier's own constants
 //!   give them.
@@ -48,13 +48,13 @@ fn bb_target(flavour: Flavour) -> &'static str {
     }
 }
 
-/// `BB_VERSION` from `noir-toolchain`, the one place the bb version is pinned.
+/// `BB_VERSION` from `toolchain`, the one place the bb version is pinned.
 fn pinned_bb_version() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../noir-toolchain");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../toolchain");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.lines()
         .find_map(|line| line.strip_prefix("BB_VERSION="))
-        .expect("noir-toolchain has no BB_VERSION line")
+        .expect("toolchain has no BB_VERSION line")
         .trim()
         .to_owned()
 }
@@ -87,7 +87,7 @@ impl Reference {
         assert_eq!(
             reference.string("meta.bbVersion"),
             pinned_bb_version(),
-            "reference values were produced by another bb version than noir-toolchain pins"
+            "reference values were produced by another bb version than toolchain pins"
         );
         for (name, bytes) in [
             ("proof", proof),

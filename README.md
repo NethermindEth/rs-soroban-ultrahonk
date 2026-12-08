@@ -26,13 +26,13 @@ cargo install --locked stellar-cli@28.0.0
 Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or newer.
 
 ### 3. Noir and Barretenberg
-The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run it on its own:
+The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run it on its own:
 ```bash
 ./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
 ```
 
 ### 4. Foundry
-`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `noir-toolchain` like nargo and bb, and `install_toolchain.sh --path forge` installs it on first use into `~/.cache/ultrahonk-toolchain/`, apart from any foundryup install. A `forge` on `PATH` is not used.
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `toolchain` like nargo and bb, and `install_toolchain.sh --path forge` installs it on first use into `~/.cache/ultrahonk-toolchain/`, apart from any foundryup install. A `forge` on `PATH` is not used.
 
 Deploying and the end-to-end runs do not read the reference values, so they skip forge. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
 
