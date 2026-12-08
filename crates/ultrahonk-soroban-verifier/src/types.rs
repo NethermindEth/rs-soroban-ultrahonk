@@ -132,7 +132,7 @@ pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
 pub enum PointError {
     /// A coordinate was greater than or equal to the base-field modulus.
     CoordinateOutOfRange,
-    /// Coordinates were in range but the point is not on the curve.
+    /// Coordinates were in range but the point is not on the curve, or a proof point is infinity.
     NotOnCurve,
     /// A G1 limb carried non-zero padding outside its declared width.
     NonCanonicalLimb,
@@ -173,6 +173,9 @@ impl G1Point {
     /// or above the base modulus makes that call itself error — which is a trap
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
+    ///
+    /// Accepts 64 zero bytes as the point at infinity. A caller that must exclude infinity
+    /// checks [`Self::encodes_infinity`] first.
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
@@ -182,10 +185,6 @@ impl G1Point {
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The point at infinity is encoded as 64 zero bytes and is on the curve.
-        if bytes == [0u8; 64] {
-            return Ok(pt);
-        }
         // 2) Only now is the host curve check safe to call.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
             return Err(PointError::NotOnCurve);
@@ -215,6 +214,20 @@ impl G1Point {
     #[inline(always)]
     pub fn infinity(env: &Env) -> Self {
         G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
+    }
+
+    /// True for the point at infinity. Costs one host call; prefer [`Self::encodes_infinity`]
+    /// on raw bytes.
+    #[inline(always)]
+    pub fn is_infinity(&self) -> bool {
+        self.to_bytes() == [0u8; 64]
+    }
+
+    /// True if `x || y` encodes infinity: zeros (host, bb proofs) or 0xFF bytes (bb VK files,
+    /// <https://github.com/AztecProtocol/aztec-packages/blob/v0.87.0/barretenberg/cpp/src/barretenberg/ecc/groups/affine_element.hpp#L117-L120>).
+    pub fn encodes_infinity(x: &[u8; 32], y: &[u8; 32]) -> bool {
+        let all = |b: u8| *x == [b; 32] && *y == [b; 32];
+        all(0x00) || all(0xFF)
     }
 
     pub fn generator(env: &Env) -> Self {

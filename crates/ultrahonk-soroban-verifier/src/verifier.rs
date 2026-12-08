@@ -33,8 +33,9 @@ pub enum VkLoadError {
     WrongLength,
     /// Header parsed successfully but contains out-of-range or inconsistent values.
     InvalidParameters,
-    /// A verification-key G1 commitment was malformed: either a coordinate at or
-    /// above the base field modulus, or a point that is not on the BN254 curve.
+    /// A verification-key G1 commitment was malformed: a coordinate at or above
+    /// the base field modulus, a point not on the BN254 curve, or the point at
+    /// infinity, which no Barretenberg key contains.
     ///
     /// Note there is no limb-canonicality case here, unlike the proof path: the VK
     /// stores each point as a plain 64-byte `x || y`, so there are no limbs to
@@ -92,12 +93,16 @@ impl UltraHonkVerifier {
     /// The verifier retains a clone of the environment handle and the parsed key,
     /// so the input byte buffer does not need to outlive it.
     ///
+    /// The integrator must fix the key, hardcoded or stored at deploy, and never
+    /// take it from a caller: a proof only shows that the circuit behind this key
+    /// accepts the public inputs.
+    ///
     /// # Errors
     ///
     /// Returns [`VkLoadError::WrongLength`] for an incorrect byte count,
     /// [`VkLoadError::InvalidParameters`] for inconsistent or out-of-range header
-    /// values, or [`VkLoadError::InvalidPoint`] for a non-canonical or off-curve
-    /// G1 commitment.
+    /// values, or [`VkLoadError::InvalidPoint`] for an out-of-range, off-curve or
+    /// infinity G1 commitment.
     pub fn new(env: &Env, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
         load_vk_from_bytes(env, vk_bytes).map(|vk| Self::new_with_vk(env, vk))
     }

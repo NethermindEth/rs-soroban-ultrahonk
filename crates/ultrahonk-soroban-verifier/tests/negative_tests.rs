@@ -5,7 +5,10 @@
 //! the tampered input.
 
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
+use ultrahonk_soroban_verifier::types::{
+    BATCHED_RELATION_PARTIAL_LENGTH, CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ENTITIES,
+};
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError, VkLoadError, PROOF_BYTES};
 use ultrahonk_test_utils::{mutate_byte, truncate, Fixture};
 
 // ---------------------------------------------------------------------------
@@ -830,4 +833,47 @@ fn rejects_non_canonical_public_input() {
         matches!(got, Err(VerifyError::InvalidInput)),
         "non-canonical public input must be rejected as InvalidInput, got {got:?}"
     );
+}
+
+/// Infinity as zeros (host, bb proofs) and as 0xFF bytes (bb VK files).
+const INFINITY_FILLS: [u8; 2] = [0x00, 0xFF];
+
+/// Byte offsets of the 27 VK commitments.
+fn vk_point_offsets() -> impl Iterator<Item = usize> {
+    (0..27).map(|i| VK_FIRST_POINT + i * 64)
+}
+
+/// Byte offsets of the 37 proof G1 points, in `load_proof` order.
+fn proof_point_offsets() -> impl Iterator<Item = usize> {
+    const G1: usize = 128;
+    let su = CONST_PROOF_SIZE_LOG_N * BATCHED_RELATION_PARTIAL_LENGTH * 32;
+    let se = NUMBER_OF_ENTITIES * 32;
+    let folds = FIRST_G1 + 8 * G1 + su + se;
+    let tail = folds + (CONST_PROOF_SIZE_LOG_N - 1) * G1 + CONST_PROOF_SIZE_LOG_N * 32;
+    let head = (0..8).map(|i| FIRST_G1 + i * G1);
+    let folds = (0..CONST_PROOF_SIZE_LOG_N - 1).map(move |i| folds + i * G1);
+    head.chain(folds).chain([tail, tail + G1])
+}
+
+#[test]
+fn vk_commitment_at_infinity_returns_invalid_point() {
+    let vk_len = Fixture::load("simple_circuit").vk.len();
+    assert_eq!(vk_point_offsets().last(), Some(vk_len - 64));
+    for (off, fill) in vk_point_offsets().flat_map(|o| INFINITY_FILLS.map(|f| (o, f))) {
+        let err = vk_case(|b| b[off..off + 64].fill(fill));
+        assert_eq!(
+            err,
+            Some(VkLoadError::InvalidPoint),
+            "offset {off}, fill {fill:#04x}"
+        );
+    }
+}
+
+#[test]
+fn proof_point_at_infinity_is_rejected() {
+    assert_eq!(proof_point_offsets().last(), Some(PROOF_BYTES - 128));
+    for (off, fill) in proof_point_offsets().flat_map(|o| INFINITY_FILLS.map(|f| (o, f))) {
+        let rejected = remediation_case(|b| b[off..off + 128].fill(fill));
+        assert!(rejected, "offset {off}, fill {fill:#04x}");
+    }
 }
