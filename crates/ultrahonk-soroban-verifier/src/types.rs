@@ -181,11 +181,11 @@ impl G1Point {
         let mut bytes: [u8; 64] = [0u8; 64];
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
-        let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The point at infinity is encoded as 64 zero bytes and is on the curve.
+        // Zeros are no bb point ((0,0) is off-curve), but the host reads them as infinity.
         if bytes == [0u8; 64] {
-            return Ok(pt);
+            return Err(PointError::NotOnCurve);
         }
+        let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
         // 2) Only now is the host curve check safe to call.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
             return Err(PointError::NotOnCurve);

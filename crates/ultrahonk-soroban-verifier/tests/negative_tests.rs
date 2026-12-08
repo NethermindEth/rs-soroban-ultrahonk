@@ -837,3 +837,8 @@ fn vk_commitment_at_infinity_returns_invalid_point() {
     let err = vk_case(|b| b[VK_FIRST_POINT..VK_FIRST_POINT + 64].fill(0));
     assert_eq!(err, Some(VkLoadError::InvalidPoint));
 }
+
+#[test]
+fn proof_point_at_infinity_is_rejected() {
+    assert!(remediation_case(|b| b[FIRST_G1..FIRST_G1 + 128].fill(0)));
+}
