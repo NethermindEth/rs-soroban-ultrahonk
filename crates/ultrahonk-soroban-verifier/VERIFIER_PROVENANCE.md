@@ -69,10 +69,11 @@ The verifier implements **exactly** the following BB path:
 | `DEFAULT_PAIRING_POINTS`          | 16 limbs | `stdlib/pairing_points.hpp` (`PairingPoints::construct_default`) |
 
 `construct_default` is one (P0, P1) pair taken from a valid proof, because bb's in-circuit
-group type cannot represent the point at infinity (barretenberg#911). bb adds it as witnesses,
-not circuit constants. The circuit therefore does not fix the object: a modified prover can
-emit a different valid pair in a proof without recursion. `verify` rejects such a proof.
-The object has no meaning without recursion, so this rejection loses nothing.
+group type cannot represent the point at infinity (barretenberg#911).
+
+**Note:** the circuit does not fix these values. A modified prover can put a different valid
+pair in a proof without recursion, and `verify` rejects that proof. The object has no meaning
+without recursion, so the rejection loses nothing.
 
 ---
 
