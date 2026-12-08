@@ -132,7 +132,7 @@ pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
 pub enum PointError {
     /// A coordinate was greater than or equal to the base-field modulus.
     CoordinateOutOfRange,
-    /// Coordinates were in range but the point is not on the curve.
+    /// Coordinates were in range but the point is not on the curve, or is infinity.
     NotOnCurve,
     /// A G1 limb carried non-zero padding outside its declared width.
     NonCanonicalLimb,
@@ -173,6 +173,8 @@ impl G1Point {
     /// or above the base modulus makes that call itself error — which is a trap
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
+    ///
+    /// Rejects 64 zero bytes, the encoding of the point at infinity, with `NotOnCurve`.
     pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
@@ -181,7 +183,7 @@ impl G1Point {
         let mut bytes: [u8; 64] = [0u8; 64];
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
-        // Zeros are no bb point ((0,0) is off-curve), but the host reads them as infinity.
+        // Zeros encode infinity (bb and host); no honest bb 0.87 proof or VK commits to it.
         if bytes == [0u8; 64] {
             return Err(PointError::NotOnCurve);
         }

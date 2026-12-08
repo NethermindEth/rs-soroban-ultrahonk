@@ -248,7 +248,8 @@ its accepted proof language explicitly rather than leaving it implicit:
 | Proof scalar words | **Canonical only** — rejected at or above `r` | **Deliberate narrowing**: bb's native decode reduces silently |
 | Public inputs | **Canonical only** — rejected at or above `r` | Stricter than a bare reduction; see note 3 |
 | Padded Gemini evaluations | **Zero required** — rejected at parse time (slots `log_n..28`) | Matches bb: bb binds these via its constant-term accumulator and rejects non-zero |
-| Padded sumcheck rounds, unused fold commitments | Unconstrained | Matches bb, which masks both |
+| Padded sumcheck rounds, unused fold commitments | Any on-curve, non-infinity point | Matches bb, which masks both, apart from the infinity row below |
+| G1 point at infinity (all-zero limbs or VK bytes) | **Rejected** at parse time, proof and VK | **Deliberate narrowing**: bb encodes infinity as zeros and accepts it. Honest bb 0.87 proofs and VKs never contain it (`ensure_nonzero` gates; padded folds are the generator) |
 
 Two consequences a reader must not have to infer:
 
@@ -265,7 +266,7 @@ Two consequences a reader must not have to infer:
    those slots at parse time, reaching bb's accept/reject outcome without
    reimplementing its constant-term accumulation over the fixed 28-slot layout.
 
-   The unused fold commitments are deliberately left unconstrained. Rejecting
+   The unused fold commitments are otherwise left unconstrained. Rejecting
    non-generator values there would make this verifier *stricter* than bb, and would
    rest on a padding convention confirmed only at `log_circuit_size` 12 and 13.
 
@@ -289,8 +290,8 @@ Two consequences a reader must not have to infer:
    Reduce before calling.
 
 The contract is therefore: **canonical encodings throughout the verified tuple —
-proof and public inputs — zero-padded Gemini evaluations, and bb-compatible padding
-elsewhere.**
+proof and public inputs — zero-padded Gemini evaluations, no point at infinity, and
+bb-compatible padding elsewhere.**
 
 Note that proof bytes remain non-unique as a statement identifier even under a fully
 canonical policy: an active prover can still vary padding. Do not key deduplication,
