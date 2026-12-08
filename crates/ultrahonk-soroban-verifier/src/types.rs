@@ -20,6 +20,29 @@ pub const NUMBER_TO_BE_SHIFTED: usize = 5;
 pub const PAIRING_POINTS_SIZE: usize = 16;
 pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
 
+/// Pairing-point object of a proof without recursion: bb 0.87 `construct_default`
+/// (`stdlib/pairing_points.hpp`) as 68-bit limbs, each the low half of a 32-byte word.
+/// Note: the circuit does not fix these values (barretenberg#911). A modified prover can put
+/// another valid pair in a proof without recursion; `verify` rejects that proof.
+pub(crate) const DEFAULT_PAIRING_POINTS: [u128; PAIRING_POINTS_SIZE] = [
+    0x42ab5d6d1986846cf,
+    0xb75c020998797da78,
+    0x5a107acb64952eca,
+    0x31e97a575e9d,
+    0xb5666547acf8bd5a4,
+    0xc410db10a01750aeb,
+    0xd722669117f9758a4,
+    0x178cbf4206471,
+    0xe91b8a11e7842c38,
+    0x7fd51009034b3357f,
+    0x9889939f81e9c7402,
+    0xf94656a2ca48,
+    0x6fb128b46c1ddb67f,
+    0x93fe27776f50224bd,
+    0x4a0c80c0da527a081,
+    0x1b52c2020d746,
+];
+
 /// Wire indices for the UltraHonk protocol.
 ///
 /// Maps every polynomial entity (selectors, sigmas, IDs, tables, witness wires,

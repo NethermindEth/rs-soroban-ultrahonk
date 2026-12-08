@@ -62,3 +62,9 @@ changes or a circuit has none. A changed `vk` is a changed on-chain verification
 
 For `tornado`, the build script regenerates `Prover.toml` through `contracts/tornado_classic/contracts/examples/populate_publics.rs` by default.
 Set `GENERATE_PROVER=0` to keep existing prover inputs.
+
+`recursive` verifies a `simple_circuit` proof inside the circuit, so its proof carries a
+non-default pairing-point object. Noir's in-circuit verifier uses the Poseidon2 transcript,
+so the build script first proves `simple_circuit` with `--oracle_hash poseidon2` and writes
+that proof to `recursive/Prover.toml`. bb 0.87 cannot prove the outer circuit over a Keccak
+inner proof.

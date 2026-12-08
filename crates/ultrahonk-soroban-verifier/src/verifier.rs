@@ -16,7 +16,8 @@ use crate::{
     transcript::generate_transcript,
     types::PAIRING_POINTS_SIZE,
     utils::{
-        load_proof, load_vk_from_bytes, validate_gemini_padding, validate_public_inputs_canonical,
+        has_default_pairing_points, load_proof, load_vk_from_bytes, validate_gemini_padding,
+        validate_public_inputs_canonical,
     },
 };
 use soroban_sdk::{Bytes, Env};
@@ -46,7 +47,8 @@ pub enum VkLoadError {
 pub enum VerifyError {
     /// Proof parsing, padding or public-input validation, or transcript/public-input
     /// calculations failed. This includes an incorrect proof length, non-canonical
-    /// encodings, and a public-input count that does not match the key.
+    /// encodings, a public-input count that does not match the key, and a recursive
+    /// proof (a pairing-point object other than the default).
     InvalidInput,
     /// The sumcheck rounds or final relation evaluation failed verification.
     SumcheckFailed,
@@ -126,13 +128,14 @@ impl UltraHonkVerifier {
     /// the body, so a step traced by number lands on the block that performs it:
     /// 1. Parse proof bytes (canonical G1 limbs, coordinates and scalars enforced
     ///    at parse time; see VERIFIER_PROVENANCE.md §4.3).
-    /// 2. Reject non-zero padding in the unused Gemini evaluation slots.
-    /// 3. Validate the public inputs: 32-byte alignment, canonical encodings, and
+    /// 2. Reject a pairing-point object other than the bb 0.87 default (recursive proofs).
+    /// 3. Reject non-zero padding in the unused Gemini evaluation slots.
+    /// 4. Validate the public inputs: 32-byte alignment, canonical encodings, and
     ///    count against VK metadata.
-    /// 4. Generate Fiat–Shamir challenges (Oink rounds).
-    /// 5. Compute `public_inputs_delta` (grand-product permutation argument).
-    /// 6. Run sumcheck verification.
-    /// 7. Run Shplemini batch-opening (Gemini + Shplonk + KZG pairing check).
+    /// 5. Generate Fiat–Shamir challenges (Oink rounds).
+    /// 6. Compute `public_inputs_delta` (grand-product permutation argument).
+    /// 7. Run sumcheck verification.
+    /// 8. Run Shplemini batch-opening (Gemini + Shplonk + KZG pairing check).
     ///
     /// BB: `ultra_verifier.cpp::UltraVerifier_::verify_proof`
     /// The verifier's stored environment handle is used throughout; callers must
@@ -146,13 +149,18 @@ impl UltraHonkVerifier {
         // 1) parse proof
         let proof = load_proof(env, proof_bytes).map_err(|_| VerifyError::InvalidInput)?;
 
-        // 2) reject non-canonical padding in the unused Gemini evaluation slots.
+        // 2) reject recursive proofs: their nested pairing points are never checked here.
+        if !has_default_pairing_points(proof_bytes) {
+            return Err(VerifyError::InvalidInput);
+        }
+
+        // 3) reject non-canonical padding in the unused Gemini evaluation slots.
         // Done here rather than in `load_proof` because it needs log_circuit_size,
         // which comes from the VK. Runs before transcript generation.
         validate_gemini_padding(&proof, self.vk.log_circuit_size as usize)
             .map_err(|_| VerifyError::InvalidInput)?;
 
-        // 3) validate public inputs (alignment, canonical encodings, count vs VK)
+        // 4) validate public inputs (alignment, canonical encodings, count vs VK)
         if !public_inputs_bytes.len().is_multiple_of(32) {
             return Err(VerifyError::InvalidInput);
         }
@@ -168,7 +176,7 @@ impl UltraHonkVerifier {
             return Err(VerifyError::InvalidInput);
         }
 
-        // 4) Fiat–Shamir transcript
+        // 5) Fiat–Shamir transcript
         let pis_total = provided + PAIRING_POINTS_SIZE as u64;
         let pub_inputs_offset = self.vk.pub_inputs_offset;
         let mut t = generate_transcript(
@@ -181,7 +189,7 @@ impl UltraHonkVerifier {
         )
         .map_err(|_| VerifyError::InvalidInput)?;
 
-        // 5) Public delta
+        // 6) Public delta
         t.rel_params.public_inputs_delta = Self::compute_public_input_delta(
             env,
             public_inputs_bytes,
@@ -193,10 +201,10 @@ impl UltraHonkVerifier {
         )
         .map_err(|_| VerifyError::InvalidInput)?;
 
-        // 6) Sum-check
+        // 7) Sum-check
         verify_sumcheck(env, &proof, &t, &self.vk).map_err(|_| VerifyError::SumcheckFailed)?;
 
-        // 7) Shplemini (Gemini + Shplonk + KZG)
+        // 8) Shplemini (Gemini + Shplonk + KZG)
         verify_shplemini(env, &proof, &self.vk, &t).map_err(|_| VerifyError::ShplonkFailed)?;
 
         Ok(())
