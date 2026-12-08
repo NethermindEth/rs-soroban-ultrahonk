@@ -32,9 +32,7 @@ yourself, use the path `circuits/scripts/install_toolchain.sh which <tool>` prin
 
 The reference values in `fixtures/` come from the Solidity verifier bb generates, run
 with Foundry's `forge`. forge is pinned in `toolchain` too, and the build installs
-it into the same cache. With `GENERATE_REFERENCE=0` the build skips that step and
-leaves the committed reference files as they are, which is enough for anything that
-needs only a key and a proof.
+it into the same cache.
 
 ## Target Files
 

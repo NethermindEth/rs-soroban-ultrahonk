@@ -6,7 +6,6 @@ ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
 # Writes the reference values of a circuit's proofs, with the pinned forge.
-# GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
 
 run_tornado_public_inputs_generation() {
@@ -98,9 +97,7 @@ build_circuit() {
   # The values bb's own verifier computes for each committed proof, which the
   # stage tests compare against. They are made from the fixtures, not from
   # target/, so the ZK values belong to the zk.proof that was kept.
-  if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-    "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
-  fi
+  "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -126,9 +123,7 @@ build_circuit() {
 # Installs every tool before the first circuit, so a failed download stops the build early.
 nargo="$("${SCRIPT_DIR}/install_toolchain.sh" which nargo)"
 bb="$("${SCRIPT_DIR}/install_toolchain.sh" which bb)"
-if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-  "${SCRIPT_DIR}/install_toolchain.sh" forge
-fi
+"${SCRIPT_DIR}/install_toolchain.sh" forge
 
 if [[ "$#" -gt 0 ]]; then
   TARGETS=("$@")

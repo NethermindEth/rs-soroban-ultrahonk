@@ -91,8 +91,6 @@ deploy-identity:
     source ./scripts/config.sh
     CIRCUIT_DIR="$ROOT_DIR/circuits/identity"
     CONTRACT_WASM="$ROOT_DIR/target/wasm32v1-none/release/identity.wasm"
-    # A deployment does not use the reference values, so it does not need forge.
-    GENERATE_REFERENCE=0 just build-circuits identity
     stellar contract build
     ./scripts/fund_account.sh
     CONTRACT_ID=$(stellar contract deploy \

@@ -35,8 +35,6 @@ To call a pinned tool yourself, use the path that `./circuits/scripts/install_to
 ### 4. Foundry
 `just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `toolchain` like nargo and bb, and `install_toolchain.sh forge` installs it on first use into the same cache, apart from any foundryup install.
 
-Deploying and the end-to-end runs do not read the reference values, so they skip forge. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
-
 ### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
 - [Install Node.js](https://nodejs.org/)

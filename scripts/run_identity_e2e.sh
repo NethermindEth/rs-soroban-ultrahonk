@@ -6,10 +6,9 @@ set -euo pipefail
 # =============================================================================
 # This script demonstrates the full flow of proving identity on-chain:
 #
-#   1. Build the Noir circuit (generate proof, vk, public inputs)
-#   2. Build the Soroban identity contract
-#   3. Deploy the contract with the verification key
-#   4. Call prove_identity() with the proof and public inputs
+#   1. Build the Soroban identity contract
+#   2. Deploy the contract with the verification key
+#   3. Call prove_identity() with the proof and public inputs
 #
 # Usage:
 #   ./scripts/run_identity_e2e.sh [network]
@@ -47,16 +46,10 @@ FIXTURES_DIR="${CIRCUIT_DIR}/fixtures"
 CONTRACT_WASM="${ROOT_DIR}/target/wasm32v1-none/release/identity.wasm"
 IDENTITY_CONTRACT_ID_FILE="${ROOT_DIR}/.identity_contract_id"
 
-# ---------------------------------------------------------------------------
-# 1. Build circuit
-# ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 1: Building identity circuit ===${NC}"
-# The deployment reads the key, the proof and the public inputs only, so the
-# build skips the reference values and does not need forge.
-GENERATE_REFERENCE=0 just build-circuits "${CIRCUIT_NAME}"
-
-if [[ ! -f "${FIXTURES_DIR}/non_zk.proof" || ! -f "${FIXTURES_DIR}/vk" || ! -f "${FIXTURES_DIR}/public_inputs" ]]; then
-  echo -e "${RED}Circuit artifacts missing in ${FIXTURES_DIR}${NC}"
+if [[ ! -f "${FIXTURES_DIR}/non_zk.proof" || ! -f "${FIXTURES_DIR}/vk" \
+  || ! -f "${FIXTURES_DIR}/public_inputs" ]]; then
+  echo -e "${RED}Circuit fixtures missing in ${FIXTURES_DIR}${NC}"
+  echo "Run ./circuits/scripts/build_all.sh ${CIRCUIT_NAME}"
   exit 1
 fi
 
@@ -75,9 +68,9 @@ echo "  Proof         : ${PROOF_SIZE} bytes"
 echo "  VK            : ${VK_SIZE} bytes"
 
 # ---------------------------------------------------------------------------
-# 2. Build contract
+# 1. Build contract
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 2: Building identity contract ===${NC}"
+echo -e "${BLUE}=== Step 1: Building identity contract ===${NC}"
 stellar contract build
 
 if [[ ! -f "${CONTRACT_WASM}" ]]; then
@@ -86,15 +79,15 @@ if [[ ! -f "${CONTRACT_WASM}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Fund account
+# 2. Fund account
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 3: Ensuring account is funded ===${NC}"
+echo -e "${BLUE}=== Step 2: Ensuring account is funded ===${NC}"
 "${SCRIPT_DIR}/fund_account.sh"
 
 # ---------------------------------------------------------------------------
-# 4. Deploy contract with VK
+# 3. Deploy contract with VK
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 4: Deploying identity contract ===${NC}"
+echo -e "${BLUE}=== Step 3: Deploying identity contract ===${NC}"
 DEPLOY_OK=0
 for attempt in $(seq 1 "${STELLAR_DEPLOY_RETRIES}"); do
   echo "  Deployment attempt ${attempt}/${STELLAR_DEPLOY_RETRIES}..."
@@ -121,9 +114,9 @@ echo -e "${GREEN}  Contract deployed: ${CONTRACT_ID}${NC}"
 echo "  (saved to ${IDENTITY_CONTRACT_ID_FILE})"
 
 # ---------------------------------------------------------------------------
-# 5. Invoke prove_identity
+# 4. Invoke prove_identity
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 5: Proving identity on-chain ===${NC}"
+echo -e "${BLUE}=== Step 4: Proving identity on-chain ===${NC}"
 stellar contract invoke \
   --id "${CONTRACT_ID}" \
   --source "${STELLAR_SOURCE_ACCOUNT}" \
@@ -139,10 +132,10 @@ echo "  Contract: ${CONTRACT_ID}"
 echo "  Network:  ${STELLAR_NETWORK_NAME}"
 
 # ---------------------------------------------------------------------------
-# 6. Measure costs
+# 5. Measure costs
 # ---------------------------------------------------------------------------
 if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
-  echo -e "${BLUE}=== Step 6: Measuring resource costs ===${NC}"
+  echo -e "${BLUE}=== Step 5: Measuring resource costs ===${NC}"
   SOURCE_SECRET=$(stellar keys secret "${STELLAR_SOURCE_ACCOUNT}" | tail -n 1 | tr -d '[:space:]')
   pushd "$ROOT_DIR/scripts/measure_ultrahonk_costs" >/dev/null
   npm run measure -- \
