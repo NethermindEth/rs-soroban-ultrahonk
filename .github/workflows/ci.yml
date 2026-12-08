@@ -153,19 +153,9 @@ jobs:
         run: ./circuits/scripts/build_all.sh
 
       - name: Check committed fixtures match the fresh build
-        id: fixtures
         run: |
           git status --porcelain -- 'circuits/*/fixtures/*'
           test -z "$(git status --porcelain -- 'circuits/*/fixtures/*')"
-
-      - name: Upload regenerated fixtures
-        if: failure() && steps.fixtures.outcome == 'failure'
-        uses: actions/upload-artifact@v7
-        with:
-          name: circuit-fixtures
-          path: circuits/*/fixtures/
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Run workspace tests
         run: cargo test --workspace --verbose

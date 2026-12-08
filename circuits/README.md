@@ -60,8 +60,7 @@ circuits/<name>/fixtures/
 Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
 committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
-changed on-chain verification key. On a mismatch, CI uploads the regenerated
-fixtures as the `circuit-fixtures` artifact.
+changed on-chain verification key.
 
 Each proof has a reference file beside it. The file holds the values bb's own verifier
 computes on the way to accepting that proof: the challenges, the sumcheck targets, the
