@@ -28,10 +28,12 @@ Build every circuit, one circuit, or a selected list:
 The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
 repository root, installing them (sha256-checked) when missing from `PATH`.
 
-The build also needs Foundry's `forge` on `PATH`, because the reference values are made
-with the Solidity verifier bb generates. Set `GENERATE_REFERENCE=0` to build without
-`forge`; the committed reference files are then left as they are. CI compares the files
-byte for byte and uses forge 1.10.1, the version the committed ones were made with.
+The build also needs Foundry's `forge` on `PATH`. The reference values in `fixtures/`
+come from the Solidity verifier bb generates, and `forge` is what runs it. With
+`GENERATE_REFERENCE=0` the build skips that step and leaves the committed reference
+files as they are, which is enough for anything that needs only a key and a proof. CI
+compares the files byte for byte and uses forge 1.10.1, the version the committed ones
+were made with.
 
 ## Target Files
 
@@ -61,14 +63,21 @@ changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps
 committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
 changed on-chain verification key.
 
-The two reference files hold the values bb's own verifier computes on the way to
-accepting each proof: the challenges, the sumcheck targets, the relation values and the
-opening check. [`tools/bb-reference`](../tools/bb-reference/README.md) writes them and
-describes their contents. They are made from the committed proofs, so the ZK values stay
-the same for as long as `zk.proof` is kept, and the CI check covers them too.
+Each proof has a reference file beside it. The file holds the values bb's own verifier
+computes on the way to accepting that proof: the challenges, the sumcheck targets, the
+relation values and the opening check. A test of one verifier stage compares against
+them, so a wrong value shows up at the stage that produced it and not at the final
+pairing check. [`tools/bb-reference`](../tools/bb-reference/README.md) writes the files
+and describes their contents.
 
-Rust tests read all of this through `Fixture::load(name, flavour)` in
-`crates/test-utils`, which refuses reference values that do not belong to the proof.
+The build makes the reference files from the committed proofs, not from the fresh ones
+in `target/`. That matters for ZK, where a new proof would have different values. As
+long as `zk.proof` is kept, its reference file comes out the same on every build, so the
+CI check covers it too.
+
+Rust tests read a proof and its reference values together, through
+`Fixture::load(name, flavour)` in `crates/test-utils`. The loader refuses reference
+values that do not belong to the proof.
 
 ## Add A Circuit
 

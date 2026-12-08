@@ -32,7 +32,9 @@ The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the
 ```
 
 ### 4. Foundry
-`just build-circuits` also writes the reference values that the tests compare the verifier against, and it makes them with the Solidity verifier bb generates. That needs `forge` from [Foundry](https://getfoundry.sh) on `PATH`. CI uses forge 1.10.1. Deploying and the end-to-end runs do not need it, and `GENERATE_REFERENCE=0 just build-circuits` builds the circuits without it.
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). Without `forge` on `PATH` the build stops before the first circuit.
+
+CI compares the reference files byte for byte and uses forge 1.10.1, the version the committed files were made with. Deploying and the end-to-end runs do not read the reference values, so they do not need `forge`. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
 
 ### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
