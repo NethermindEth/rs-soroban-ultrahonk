@@ -28,6 +28,39 @@ run_tornado_public_inputs_generation() {
   )
 }
 
+# bb_prove <project> <hash> <format> <out-dir>, run from the circuit directory.
+bb_prove() {
+  bb prove --scheme ultra_honk --oracle_hash "$2" --output_format "$3" \
+    --bytecode_path "target/$1.json" --witness_path "target/$1.gz" --output_path "$4"
+}
+
+# bb_write_vk <project> <hash> <format> <out-dir>, run from the circuit directory.
+bb_write_vk() {
+  bb write_vk --scheme ultra_honk --oracle_hash "$2" --output_format "$3" \
+    --bytecode_path "target/$1.json" --output_path "$4"
+}
+
+# Writes recursive/Prover.toml from a simple_circuit proof with the Poseidon2 transcript.
+# Noir's in-circuit verifier hashes with Poseidon2; bb 0.87 cannot prove the outer
+# circuit over a Keccak inner proof.
+write_recursive_inputs() {
+  local out="target/poseidon2"
+  echo "[recursive] proving simple_circuit with the Poseidon2 transcript"
+  (
+    cd "${ROOT}/simple_circuit"
+    nargo compile
+    nargo execute
+    bb_prove simple_circuit poseidon2 fields "${out}"
+    bb_write_vk simple_circuit poseidon2 fields "${out}"
+    # A JSON array of strings is also a valid TOML array.
+    {
+      echo "verification_key = $(cat "${out}/vk_fields.json")"
+      echo "proof = $(cat "${out}/proof_fields.json")"
+      echo "public_inputs = $(cat "${out}/public_inputs_fields.json")"
+    } > "${ROOT}/recursive/Prover.toml"
+  )
+}
+
 build_circuit() {
   local name="$1"
   local dir="${ROOT}/${name}"
@@ -43,6 +76,10 @@ build_circuit() {
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     run_tornado_public_inputs_generation
+  fi
+
+  if [[ "${name}" == "recursive" ]]; then
+    write_recursive_inputs
   fi
 
   if [[ ! -f Prover.toml ]]; then
@@ -62,20 +99,8 @@ build_circuit() {
     exit 1
   fi
 
-  bb prove \
-    --scheme ultra_honk \
-    --oracle_hash keccak \
-    --bytecode_path "${json}" \
-    --witness_path "${gz}" \
-    --output_path target \
-    --output_format bytes_and_fields
-
-  bb write_vk \
-    --scheme ultra_honk \
-    --oracle_hash keccak \
-    --bytecode_path "${json}" \
-    --output_path target \
-    --output_format bytes_and_fields
+  bb_prove "${project_name}" keccak bytes_and_fields target
+  bb_write_vk "${project_name}" keccak bytes_and_fields target
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -87,13 +112,7 @@ build_circuit() {
         --features std
     )
     nargo execute
-    bb prove \
-      --scheme ultra_honk \
-      --oracle_hash keccak \
-      --bytecode_path "${json}" \
-      --witness_path "${gz}" \
-      --output_path target/e2e \
-      --output_format bytes_and_fields
+    bb_prove "${project_name}" keccak bytes_and_fields target/e2e
   fi
 
   if [[ -d target/vk_fields.json && -f target/vk_fields.json/vk_fields.json ]]; then
