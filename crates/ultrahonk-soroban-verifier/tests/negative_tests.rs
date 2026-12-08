@@ -832,13 +832,23 @@ fn rejects_non_canonical_public_input() {
     );
 }
 
+/// Infinity as zeros (host, bb proofs) and as 0xFF bytes (bb VK files).
+const INFINITY_FILLS: [u8; 2] = [0x00, 0xFF];
+
 #[test]
 fn vk_commitment_at_infinity_returns_invalid_point() {
-    let err = vk_case(|b| b[VK_FIRST_POINT..VK_FIRST_POINT + 64].fill(0));
-    assert_eq!(err, Some(VkLoadError::InvalidPoint));
+    for fill in INFINITY_FILLS {
+        let err = vk_case(|b| b[VK_FIRST_POINT..VK_FIRST_POINT + 64].fill(fill));
+        assert_eq!(err, Some(VkLoadError::InvalidPoint), "fill {fill:#04x}");
+    }
 }
 
 #[test]
 fn proof_point_at_infinity_is_rejected() {
-    assert!(remediation_case(|b| b[FIRST_G1..FIRST_G1 + 128].fill(0)));
+    for fill in INFINITY_FILLS {
+        assert!(
+            remediation_case(|b| b[FIRST_G1..FIRST_G1 + 128].fill(fill)),
+            "fill {fill:#04x}"
+        );
+    }
 }
