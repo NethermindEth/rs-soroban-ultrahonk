@@ -80,6 +80,6 @@ Reference values describe one proof. A ZK proof contains random masking, so prov
 
 That decides where each input lives. The key, the public inputs and the non-ZK proof are the circuit fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and compares on every run. The ZK proof cannot be rebuilt to the same bytes, so it is committed next to its values. `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/` holds `evm-no-zk/reference.json`, `evm/reference.json` and `evm/proof`.
 
-The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
+The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. It also checks that the file holds every value of its flavour, with arrays of the lengths bb gives them. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
 
 To refresh the non-ZK values, run the tool on the circuit fixtures. To refresh the ZK values, make a new ZK proof, copy it to `evm/proof`, and run the tool on that copy. Replacing the ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
