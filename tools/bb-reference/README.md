@@ -8,7 +8,7 @@ The values belong to those two targets and to no other proof format. A proof fro
 
 ## What it writes
 
-One JSON file per proof. All field elements are `0x` followed by 64 hex digits, big-endian, and the names are the ones bb's Solidity verifier uses.
+One JSON file per proof. A field element is `0x` followed by 64 hex digits, big-endian. A curve point is `0x` followed by 128 hex digits: x, then y. The names are the ones bb's Solidity verifier uses.
 
 | Object | Contents |
 | --- | --- |
@@ -16,10 +16,13 @@ One JSON file per proof. All field elements are `0x` followed by 64 hex digits, 
 | `challenges` | `eta`, `romLogupGamma`, `beta`, `gamma`, the 30 `alphas`, `gateChallenges`, `sumCheckUChallenges`, `rho`, `geminiR`, `shplonkNu`, `shplonkZ`; ZK adds `libraChallenge` |
 | `publicInputsDelta` | The public input delta |
 | `sumcheck` | `roundTargets`, `powPartialEvaluation`, the 31 `subrelations`, `grandHonkRelationSum`; ZK adds `rowDisablingProduct` and `maskedRelationSum` |
+| `shplemini` | The MSM `scalars` and the `commitments` they multiply, in bb's order; the values behind the scalars (`powersOfEvaluationChallenge`, `unshiftedScalar`, `shiftedScalar`, `batchedEvaluation`, `foldPosEvaluations`, `constantTermAccumulator`); the pairing points `P0` and `P1`; `pairingPointsDefault`. ZK adds `denominators`, `batchingScalars` and a `consistency` object |
 
 bb stores the gate and sumcheck challenges in arrays of 25. The file keeps the first `logN` entries, which are the only ones the verifier fills. `roundTargets` has `logN + 1` entries: entry `i` is the target that round `i` is checked against, and the last one is the value the relation sum must equal.
 
-The values of the opening check (MSM scalars and commitments, and the pairing points before and after the recursion fold) are not written yet.
+`P0` and `P1` are the points bb passes to the pairing check. A proof from a circuit that verifies another proof carries pairing points of its own, and bb folds them into `P0` and `P1` first. For such a proof `pairingPointsDefault` is `false` and `shplemini` gains a `fold` object with `P0BeforeFold`, `P1BeforeFold`, the proof's points `P0Other` and `P1Other`, and the `recursionSeparator`. None of the committed fixtures is such a proof yet, so this part of the harness has not run on real data.
+
+The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes before it compares: `vanishingPolyEval`, `challengePolyEval`, `lagrangeFirst` and `lagrangeLast`.
 
 ## Running it
 
@@ -63,7 +66,11 @@ For the ZK values, pass `evm`, the ZK proof, and `evm/reference.json` as the out
 
 `bb write_solidity_verifier` emits a verifier with the verification key compiled in, so the script generates a fresh one for every run. The harness in `harness/` is a contract that inherits that verifier. It first calls the unmodified `verify` and stops if bb rejects the proof. It then calls the verifier's internal functions in the order `verify` and `verifySumcheck` call them, and writes down the intermediate values.
 
-The generated verifier is never edited. Two parts of bb's control flow are repeated in the harness because bb keeps their results in local variables: the sumcheck round loop, and the list of ten relation calls inside `accumulateRelationEvaluations`. The harness checks itself against bb for both. The 31 subrelation values must batch to the number bb's `accumulateRelationEvaluations` returns, which is written as `grandHonkRelationSum`. For `evm-no-zk` that number must equal the final round target. For `evm` it is masked first: `maskedRelationSum` is `grandHonkRelationSum * (1 - rowDisablingProduct) + libraEvaluation * libraChallenge`, where `rowDisablingProduct` is the product of `1 - u_i` over the sumcheck challenges from index 2 and `libraEvaluation` is read from the proof. The masked sum is what must equal the final round target. If a later bb release changes either piece of code, the run fails instead of writing values that no longer match.
+The generated verifier is never edited. Where bb keeps results in local variables, the harness has to repeat bb's code to see them, and each repeated part is checked against bb.
+
+The first two parts are short: the sumcheck round loop, and the list of ten relation calls inside `accumulateRelationEvaluations`. The 31 subrelation values must batch to the number bb's `accumulateRelationEvaluations` returns, which is written as `grandHonkRelationSum`. For `evm-no-zk` that number must equal the final round target. For `evm` it is masked first: `maskedRelationSum` is `grandHonkRelationSum * (1 - rowDisablingProduct) + libraEvaluation * libraChallenge`, where `rowDisablingProduct` is the product of `1 - u_i` over the sumcheck challenges from index 2 and `libraEvaluation` is read from the proof. The masked sum is what must equal the final round target. The third part is larger. `verifyShplemini` returns only the pairing result, so its body is copied into the harness, and so is `checkEvalsConsistency` for ZK. The copies differ from bb's functions only at the end, where they record their values and no longer return a boolean. The harness requires that the pairing points it computes satisfy bb's `pairing`, for a proof bb's own `verify` has just accepted. A scalar or commitment that differed from bb's would give different points and fail that check.
+
+If a later bb release changes any of this code, the copies have to be refreshed from the newly generated verifier. Until they are, the run fails instead of writing values that no longer match.
 
 The build happens in `.build/<flavour>/`, which is ignored by git.
 
@@ -73,6 +80,6 @@ Reference values describe one proof. A ZK proof contains random masking, so prov
 
 That decides where each input lives. The key, the public inputs and the non-ZK proof are the circuit fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and compares on every run. The ZK proof cannot be rebuilt to the same bytes, so it is committed next to its values. `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/` holds `evm-no-zk/reference.json`, `evm/reference.json` and `evm/proof`.
 
-The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
+The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. It also checks that the file holds every value of its flavour, with arrays of the lengths bb gives them. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
 
 To refresh the non-ZK values, run the tool on the circuit fixtures. To refresh the ZK values, make a new ZK proof, copy it to `evm/proof`, and run the tool on that copy. Replacing the ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
