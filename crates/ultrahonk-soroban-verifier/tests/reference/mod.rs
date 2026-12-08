@@ -1,11 +1,15 @@
 //! Reads the reference values in `tests/fixtures/reference/`.
 //!
-//! Each fixture directory holds one proof with its verification key and public
-//! inputs, and a `reference.json` with the values bb 6.1's Solidity verifier
-//! computes while verifying exactly that proof. The file is produced by
-//! `tools/bb-reference`. Its `meta` object records the SHA-256 of the three
-//! inputs, and loading fails when they do not match, so the values can never be
-//! compared against a different proof by accident.
+//! A `reference.json` holds the values bb 6.1's Solidity verifier computes
+//! while verifying one proof. The file is produced by `tools/bb-reference`.
+//! Its `meta` object records the SHA-256 of the proof, the verification key
+//! and the public inputs, and loading fails when they do not match, so the
+//! values can never be compared against a different proof by accident.
+//!
+//! The key, the public inputs and the non-ZK proof are the circuit's
+//! committed fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and
+//! compares. A ZK proof is masked with fresh randomness every time it is
+//! made, so the one the values belong to is committed here, next to them.
 //!
 //! The proofs are bb 6.1 proofs for the `evm` and `evm-no-zk` targets. They
 //! differ from bb 0.87 proofs in length and in how the transcript starts, so
@@ -21,6 +25,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
+use ultrahonk_test_utils::Fixture;
 
 /// The bb verifier target a fixture was produced for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,7 +55,8 @@ pub struct Reference {
 }
 
 impl Reference {
-    /// Loads `tests/fixtures/reference/<circuit>/<flavour>/`.
+    /// Loads the values in `tests/fixtures/reference/<circuit>/<flavour>/`
+    /// and the inputs they were computed from.
     pub fn load(circuit: &str, flavour: Flavour) -> Self {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/reference")
@@ -59,10 +65,15 @@ impl Reference {
         let read = |name: &str| {
             fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{}/{name}: {e}", dir.display()))
         };
+        let fixture = Fixture::load(circuit);
+        let proof = match flavour {
+            Flavour::NonZk => fixture.proof,
+            Flavour::Zk => read("proof"),
+        };
         let reference = Self::from_parts(
-            read("proof"),
-            read("vk"),
-            read("public_inputs"),
+            proof,
+            fixture.vk,
+            fixture.public_inputs,
             &read("reference.json"),
         );
         assert_eq!(reference.string("meta.flavour"), flavour.target());
@@ -70,8 +81,8 @@ impl Reference {
         reference
     }
 
-    /// Builds a reference from its four files, checking that the values were
-    /// produced from these inputs.
+    /// Builds a reference from the three inputs and the JSON file, checking
+    /// that the values were produced from these inputs.
     pub fn from_parts(proof: Vec<u8>, vk: Vec<u8>, public_inputs: Vec<u8>, json: &[u8]) -> Self {
         let values = serde_json::from_slice(json).expect("reference.json is not valid JSON");
         let reference = Self {
@@ -102,7 +113,7 @@ impl Reference {
 
     /// A single value, such as `challenges.eta`.
     pub fn word(&self, path: &str) -> [u8; 32] {
-        parse_word(path, self.get(path))
+        parse_word(self.get(path)).unwrap_or_else(|| panic!("{path} is not a 32-byte hex value"))
     }
 
     /// An array of values, such as `sumcheck.subrelations`.
@@ -111,7 +122,10 @@ impl Reference {
             .as_array()
             .unwrap_or_else(|| panic!("{path} is not an array"))
             .iter()
-            .map(|v| parse_word(path, v))
+            .map(|v| {
+                parse_word(v)
+                    .unwrap_or_else(|| panic!("{path} holds a value that is not 32-byte hex"))
+            })
             .collect()
     }
 
@@ -138,16 +152,9 @@ impl Reference {
 }
 
 /// Parses `0x` followed by 64 hex digits.
-fn parse_word(path: &str, value: &Value) -> [u8; 32] {
-    let digits = value
-        .as_str()
-        .and_then(|s| s.strip_prefix("0x"))
-        .filter(|s| s.len() == 64 && s.is_ascii())
-        .unwrap_or_else(|| panic!("{path} is not a 32-byte hex value"));
+fn parse_word(value: &Value) -> Option<[u8; 32]> {
+    let digits = value.as_str()?.strip_prefix("0x")?;
     let mut out = [0u8; 32];
-    for (i, byte) in out.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&digits[2 * i..2 * i + 2], 16)
-            .unwrap_or_else(|_| panic!("{path} is not a 32-byte hex value"));
-    }
-    out
+    hex::decode_to_slice(digits, &mut out).ok()?;
+    Some(out)
 }
