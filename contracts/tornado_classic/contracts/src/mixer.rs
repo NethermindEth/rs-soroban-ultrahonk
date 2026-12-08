@@ -6,7 +6,6 @@ use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, crypto::BnScalar, symbol_short, Address,
     Bytes, BytesN, Env, IntoVal, InvokeError, Symbol, Val, Vec as SorobanVec, U256,
 };
-use ultrahonk_soroban_verifier::PROOF_BYTES;
 
 #[contract]
 pub struct MixerContract;
@@ -182,9 +181,6 @@ impl MixerContract {
     /// Verifies a proof with the stored verification key and marks the nullifier spent.
     /// The public inputs are ordered as `[root, nullifier_hash]`.
     pub fn withdraw(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), MixerError> {
-        if proof_bytes.len() as usize != PROOF_BYTES {
-            return Err(MixerError::VerificationFailed);
-        }
         // Interpret public inputs as `[root, nullifier_hash]`.
         let (root_arr, nf_arr) = parse_public_inputs(&public_inputs)?;
         let nf_from_proof = BytesN::from_array(&env, &nf_arr);

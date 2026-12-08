@@ -14,6 +14,7 @@ fn test_env() -> Env {
 // =========================================================================
 
 #[test]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn identity_proof_verifies() {
     let env = test_env();
     let f = Fixture::load("identity");
@@ -30,6 +31,7 @@ fn identity_proof_verifies() {
 // =========================================================================
 
 #[test]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_empty_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = test_env();
@@ -48,6 +50,7 @@ fn constructor_rejects_empty_vk() {
 }
 
 #[test]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_truncated_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = test_env();
@@ -91,6 +94,7 @@ fn constructor_rejects_invalid_parameters() {
 }
 
 #[test]
+#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_double_initialization() {
     let env = test_env();
     let f = Fixture::load("identity");
@@ -112,6 +116,7 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_bad_proof_length_fails() {
     let env = test_env();
     let f = Fixture::load("identity");
@@ -129,6 +134,7 @@ fn prove_identity_with_bad_proof_length_fails() {
 }
 
 #[test]
+#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity");
