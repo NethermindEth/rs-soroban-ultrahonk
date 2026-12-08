@@ -34,7 +34,7 @@ use std::{fmt::Debug, fs, ops::Deref, path::PathBuf};
 use ultrahonk_soroban_verifier::{
     types::{
         CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
-        PAIRING_POINTS_SIZE,
+        NUM_SMALL_IPA_OPENING_CLAIMS, PAIRING_POINTS_SIZE,
     },
     Flavour,
 };
@@ -82,12 +82,6 @@ fn hex_bytes<'de, D: Deserializer<'de>, const N: usize>(d: D) -> Result<[u8; N],
         .ok_or_else(|| D::Error::custom(format!("{s:?} is not 0x and {} hex digits", 2 * N)))?;
     Ok(out)
 }
-
-/// Openings of the Libra polynomials that the ZK opening check batches.
-///
-/// BB: `NUM_SMALL_IPA_OPENING_CLAIMS` in `honk_zk_contract.hpp`. The verifier
-/// crate has no constant for it yet.
-pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 
 /// bb's reference values for one proof.
 ///
