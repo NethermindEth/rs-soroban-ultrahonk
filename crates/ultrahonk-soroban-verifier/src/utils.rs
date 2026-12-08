@@ -237,6 +237,7 @@ pub(crate) fn has_default_pairing_points(proof_bytes: &Bytes) -> bool {
         .0
         .iter()
         .zip(DEFAULT_PAIRING_POINTS)
+        // Each word is one 68-bit limb as a big-endian Fr, so its top 16 bytes are zero.
         .all(|(word, limb)| word[..16] == [0u8; 16] && word[16..] == limb.to_be_bytes())
 }
 
