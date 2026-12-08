@@ -5,11 +5,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
-# nargo and bb are used from PATH; install_toolchain.sh (run below, before any
-# build) installs them if missing and fails unless both are exactly the versions
-# pinned in toolchain.
-export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
-
 # Writes the reference values of a circuit's proofs, with the pinned forge.
 # GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
@@ -35,8 +30,8 @@ run_tornado_public_inputs_generation() {
 # prove_and_verify <bb-target> <acir.json> <witness.gz> <out-dir> <vk>
 prove_and_verify() {
   local target="$1" json="$2" gz="$3" out="$4" vk="$5"
-  bb prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
-  if ! bb verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
+  "${bb}" prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
+  if ! "${bb}" verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
     echo "bb verify rejected ${PWD}/${out}/proof (-t ${target})" >&2; exit 1
   fi
 }
@@ -59,11 +54,11 @@ build_circuit() {
   fi
 
   if [[ ! -f Prover.toml ]]; then
-    nargo check --overwrite
+    "${nargo}" check --overwrite
   fi
 
-  nargo compile
-  nargo execute
+  "${nargo}" compile
+  "${nargo}" execute
 
   project_name=$(grep -E '^name\s*=\s*"' Nargo.toml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
   json="target/${project_name}.json"
@@ -81,8 +76,8 @@ build_circuit() {
   # each holding vk, vk_hash, proof and public_inputs. Every proof is checked with
   # bb verify straight away, so a build never leaves behind one bb rejects.
   rm -rf target/non_zk target/zk target/e2e
-  bb write_vk -t evm-no-zk -b "${json}" -o target/non_zk
-  bb write_vk -t evm -b "${json}" -o target/zk
+  "${bb}" write_vk -t evm-no-zk -b "${json}" -o target/non_zk
+  "${bb}" write_vk -t evm -b "${json}" -o target/zk
   if ! cmp -s target/zk/vk target/non_zk/vk; then
     echo "${name}: the zk and non_zk vk differ" >&2; exit 1
   fi
@@ -95,7 +90,7 @@ build_circuit() {
   mkdir -p fixtures
   cp target/non_zk/vk target/non_zk/public_inputs fixtures/
   cp target/non_zk/proof fixtures/non_zk.proof
-  if [[ ! -f fixtures/zk.proof ]] || ! bb verify -t evm -k fixtures/vk \
+  if [[ ! -f fixtures/zk.proof ]] || ! "${bb}" verify -t evm -k fixtures/vk \
       -p fixtures/zk.proof -i fixtures/public_inputs >/dev/null 2>&1; then
     cp target/zk/proof fixtures/zk.proof
   fi
@@ -116,7 +111,7 @@ build_circuit() {
         --manifest-path contracts/tornado_classic/contracts/Cargo.toml \
         --features std
     )
-    nargo execute
+    "${nargo}" execute
     # A second witness for the same circuit, so it proves against the same vk.
     prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
     prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
@@ -129,10 +124,10 @@ build_circuit() {
 }
 
 # Installs every tool before the first circuit, so a failed download stops the build early.
+nargo="$("${SCRIPT_DIR}/install_toolchain.sh" which nargo)"
+bb="$("${SCRIPT_DIR}/install_toolchain.sh" which bb)"
 if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-  "${SCRIPT_DIR}/install_toolchain.sh" nargo bb forge
-else
-  "${SCRIPT_DIR}/install_toolchain.sh" nargo bb
+  "${SCRIPT_DIR}/install_toolchain.sh" forge
 fi
 
 if [[ "$#" -gt 0 ]]; then

@@ -7,14 +7,12 @@
 #
 # A tool is nargo, bb or forge.
 #
-# nargo and bb come from PATH, after ~/.nargo/bin and ~/.bb/bin. A missing one is
-# installed there. forge never comes from PATH: it lives in
-# ~/.cache/ultrahonk-toolchain/foundry-<version>/bin, so a foundryup install is
-# neither used nor changed. A release archive is checked against its pinned
-# SHA-256 first, and nothing is extracted on a mismatch. An installed tool must
-# match its version exactly, so a nightly or prerelease is rejected too. A
-# nargo or bb install dir is appended to $GITHUB_PATH in GitHub Actions. Exits
-# non-zero on any mismatch.
+# Each tool lives in ~/.cache/ultrahonk-toolchain/<name>-<version>/bin, where
+# <name> is nargo, bb or foundry. PATH, ~/.nargo and ~/.bb are neither read nor
+# changed. A missing tool is installed there: its release archive is checked
+# against the pinned SHA-256 first, and nothing is extracted on a mismatch. The
+# installed binary must then report exactly the pinned version. Exits non-zero
+# on any failure. To put a tool on your own PATH, use `which`.
 #
 # Progress goes to stderr, so `which` leaves only the path on stdout.
 set -euo pipefail
@@ -53,19 +51,15 @@ else
   tools=("$@")
 fi
 
-export PATH="${HOME}/.nargo/bin:${HOME}/.bb/bin:${PATH}"
+CACHE="${HOME}/.cache/ultrahonk-toolchain"
 
-# ensure_tool <tool> <version> <sed-expr printing its version> <url> <sha256> <dest-dir> [pinned]
-# Sets TOOL_BIN. With a seventh argument the binary is ${dest}/<tool> only; PATH is not searched.
+# ensure_tool <tool> <version> <sed-expr printing its version> <url> <sha256> <dir>
+# Sets TOOL_BIN to <dir>/bin/<tool>, installing it there first if missing.
 ensure_tool() {
-  local tool="$1" version="$2" parse="$3" url="$4" sha="$5" dest="$6" pinned="${7:-}"
-  local tmp stage f found
-  if [[ -n "${pinned}" ]]; then
-    TOOL_BIN="${dest}/${tool}"
-  else
-    TOOL_BIN="$(command -v "${tool}" || true)"
-  fi
-  if [[ -z "${TOOL_BIN}" || ! -x "${TOOL_BIN}" ]]; then
+  local tool="$1" version="$2" parse="$3" url="$4" sha="$5" dir="$6"
+  local dest="${dir}/bin" tmp stage f found
+  TOOL_BIN="${dest}/${tool}"
+  if [[ ! -x "${TOOL_BIN}" ]]; then
     echo "• installing ${tool} ${version} from ${url}" >&2
     tmp="$(mktemp)"
     if ! curl -fsSL "${url}" -o "${tmp}"; then
@@ -75,7 +69,7 @@ ensure_tool() {
       rm -f "${tmp}"; echo "sha256 mismatch for ${url} (expected ${sha})" >&2; exit 1
     fi
     # Staged on the same filesystem, so each mv is an atomic rename and an
-    # interrupted install never leaves a partial binary at ${dest}/<tool>.
+    # interrupted install never leaves a partial binary at ${TOOL_BIN}.
     mkdir -p "${dest}"
     stage="$(mktemp -d "${dest}/.install.XXXXXX")"
     if ! tar -xzf "${tmp}" -C "${stage}"; then
@@ -88,17 +82,13 @@ ensure_tool() {
     for f in "${stage}"/*; do
       [[ "${f}" == "${stage}/${tool}" ]] || mv -f "${f}" "${dest}/"
     done
-    mv -f "${stage}/${tool}" "${dest}/${tool}"
+    mv -f "${stage}/${tool}" "${TOOL_BIN}"
     rm -rf "${stage}"
-    if [[ -z "${pinned}" && -n "${GITHUB_PATH:-}" ]]; then echo "${dest}" >> "${GITHUB_PATH}"; fi
-    if [[ -z "${pinned}" ]]; then TOOL_BIN="$(command -v "${tool}" || true)"; fi
-    if [[ ! -x "${TOOL_BIN}" ]]; then
-      echo "${url} did not provide ${tool} at '${TOOL_BIN}'" >&2; exit 1
-    fi
   fi
   found="$("${TOOL_BIN}" --version 2>/dev/null | sed -n "${parse}" || true)"
   if [[ "${found}" != "${version}" ]]; then
-    echo "${tool} version mismatch at '${TOOL_BIN}': found '${found}', require '${version}'" >&2
+    echo "${tool} at '${TOOL_BIN}' reports '${found}', not '${version}'." >&2
+    echo "Delete ${dir} and run this script again." >&2
     exit 1
   fi
   echo "• ${tool} ${found} (${TOOL_BIN})" >&2
@@ -109,7 +99,7 @@ ensure_nargo() {
   local url="https://github.com/noir-lang/noir/releases/download/v${v}"
   : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool nargo "${v}" '1s/^nargo version = //p' \
-    "${url}/noir-${NOIR_ASSET}.tar.gz" "${!sha}" "${HOME}/.nargo/bin"
+    "${url}/noir-${NOIR_ASSET}.tar.gz" "${!sha}" "${CACHE}/nargo-${v}"
 }
 
 ensure_bb() {
@@ -117,7 +107,7 @@ ensure_bb() {
   local url="https://github.com/AztecProtocol/aztec-packages/releases/download/v${v}"
   : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool bb "${v}" '1p' \
-    "${url}/barretenberg-${BB_ASSET}.tar.gz" "${!sha}" "${HOME}/.bb/bin"
+    "${url}/barretenberg-${BB_ASSET}.tar.gz" "${!sha}" "${CACHE}/bb-${v}"
 }
 
 ensure_forge() {
@@ -125,8 +115,7 @@ ensure_forge() {
   local url="https://github.com/foundry-rs/foundry/releases/download/v${v}"
   : "${!sha:?missing ${sha} in toolchain}"
   ensure_tool forge "${v}" '1s/^forge Version: //p' \
-    "${url}/foundry_v${v}_${FOUNDRY_ASSET}.tar.gz" "${!sha}" \
-    "${HOME}/.cache/ultrahonk-toolchain/foundry-${v}/bin" pinned
+    "${url}/foundry_v${v}_${FOUNDRY_ASSET}.tar.gz" "${!sha}" "${CACHE}/foundry-${v}"
 }
 
 for tool in "${tools[@]}"; do

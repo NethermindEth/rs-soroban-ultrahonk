@@ -26,13 +26,15 @@ Build every circuit, one circuit, or a selected list:
 ```
 
 The scripts use the Noir and Barretenberg versions pinned in `toolchain` at the
-repository root, installing them (sha256-checked) when missing from `PATH`.
+repository root, installing them (sha256-checked) into
+`~/.cache/ultrahonk-toolchain/`; a `nargo` or `bb` on `PATH` is not used. To call one
+yourself, use the path `circuits/scripts/install_toolchain.sh which <tool>` prints.
 
 The reference values in `fixtures/` come from the Solidity verifier bb generates, run
 with Foundry's `forge`. forge is pinned in `toolchain` too, and the build installs
-it into `~/.cache/ultrahonk-toolchain/`; a `forge` on `PATH` is not used. With
-`GENERATE_REFERENCE=0` the build skips that step and leaves the committed reference
-files as they are, which is enough for anything that needs only a key and a proof.
+it into the same cache. With `GENERATE_REFERENCE=0` the build skips that step and
+leaves the committed reference files as they are, which is enough for anything that
+needs only a key and a proof.
 
 ## Target Files
 
