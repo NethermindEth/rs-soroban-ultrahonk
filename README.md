@@ -32,9 +32,9 @@ The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the
 ```
 
 ### 4. Foundry
-`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). Without `forge` on `PATH` the build stops before the first circuit.
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: forge is pinned in `noir-toolchain` like nargo and bb, and `install_toolchain.sh --path forge` installs it on first use into `~/.cache/ultrahonk-toolchain/`, apart from any foundryup install. A `forge` on `PATH` is not used.
 
-CI compares the reference files byte for byte and uses forge 1.10.1, the version the committed files were made with. Deploying and the end-to-end runs do not read the reference values, so they do not need `forge`. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
+Deploying and the end-to-end runs do not read the reference values, so they skip forge. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
 
 ### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
@@ -163,7 +163,7 @@ This contract does not enforce access control:
 > ```bash
 > just build-circuits
 > ```
-> This needs `forge`; see the Foundry requirement above.
+> This also installs the pinned `forge`; see Foundry above.
 
 Run all unit and integration tests across the Cargo workspace (including `rs-soroban-ultrahonk` and `tornado_classic`):
 

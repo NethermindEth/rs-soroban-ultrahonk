@@ -1,56 +1,44 @@
 #!/usr/bin/env bash
-# Produce bb's step-by-step reference values for one proof.
+# Writes bb's reference values for a circuit's two proofs.
 #
-#   run.sh <flavour> <circuit-name> <vk> <proof> <public_inputs> <out.json>
+#   run.sh <circuit-name> <fixtures-dir>
 #
-# <flavour> is a bb verifier target: `evm` (ZK) or `evm-no-zk`.
-# BB and FORGE select the binaries; they default to `bb` and `forge` on PATH.
+# Reads vk, public_inputs, non_zk.proof and zk.proof from <fixtures-dir> and
+# writes non_zk.reference.json and zk.reference.json next to them.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# BB_VERSION comes from noir-toolchain, the one place the bb version is pinned.
-source "${here}/../../noir-toolchain"
+repo="$(cd "${here}/../.." && pwd)"
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=noir-toolchain
+source "${repo}/noir-toolchain"
 
-if [[ "$#" -ne 6 ]]; then
-  echo "usage: $0 <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>" >&2
+if [[ "$#" -ne 2 ]]; then
+  echo "usage: $0 <circuit-name> <fixtures-dir>" >&2
   exit 1
 fi
-flavour="$1"; circuit="$2"; vk="$3"; proof="$4"; public_inputs="$5"; out="$6"
+circuit="$1"; dir="$2"
 
-case "${flavour}" in
-  evm)       harness="ReferenceZK.t.sol" ;;
-  evm-no-zk) harness="Reference.t.sol" ;;
-  *) echo "unknown flavour '${flavour}' (expected evm or evm-no-zk)" >&2; exit 1 ;;
-esac
+bb="$("${repo}/circuits/scripts/install_toolchain.sh" --path bb)"
+forge="$("${repo}/circuits/scripts/install_toolchain.sh" --path forge)"
 
-BB_BIN="${BB:-bb}"
-FORGE_BIN="${FORGE:-forge}"
-# Compare the whole version string, so that a pre-release such as 6.1.0-rc.1
-# is not taken for 6.1.0. The harness is written against the verifier that
-# version generates, so any other bb is refused.
-found="$("${BB_BIN}" --version 2>/dev/null | head -n1 | tr -d '[:space:]' || true)"
-if [[ "${found}" != "${BB_VERSION}" ]]; then
-  echo "bb version mismatch at '${BB_BIN}': found '${found}', require '${BB_VERSION}'" >&2
-  exit 1
-fi
+# dump <flavour> <bb-target> <harness>
+dump() {
+  local flavour="$1" target="$2" harness="$3" build="${here}/.build/$1"
+  rm -rf "${build}/src" "${build}/test" "${build}/in" "${build}/out"
+  mkdir -p "${build}/src" "${build}/test" "${build}/in" "${build}/out"
+  # The verifier has the vk compiled in, so it is generated again on every run.
+  "${bb}" write_solidity_verifier -t "${target}" -k "${dir}/vk" \
+    -o "${build}/src/HonkVerifier.sol" >/dev/null
+  cp "${here}/foundry.toml" "${build}/"
+  cp "${here}/harness/Common.sol" "${here}/harness/${harness}" "${build}/test/"
+  cp "${dir}/vk" "${dir}/public_inputs" "${build}/in/"
+  cp "${dir}/${flavour}.proof" "${build}/in/proof"
+  REF_CIRCUIT="${circuit}" REF_BB_VERSION="${BB_VERSION}" \
+    "${forge}" test --root "${build}" --match-test testDumpReference
+  cp "${build}/out/reference.json" "${dir}/${flavour}.reference.json"
+  echo "wrote ${dir}/${flavour}.reference.json"
+}
 
-build="${here}/.build/${flavour}"
-rm -rf "${build}/src" "${build}/test" "${build}/in" "${build}/out"
-mkdir -p "${build}/src" "${build}/test" "${build}/in" "${build}/out"
-
-# A generated verifier has its verification key compiled in, so it is
-# generated again for every key. The harness around it does not change.
-"${BB_BIN}" write_solidity_verifier -t "${flavour}" -k "${vk}" -o "${build}/src/HonkVerifier.sol" >/dev/null
-
-cp "${here}/foundry.toml" "${build}/foundry.toml"
-cp "${here}/harness/Common.sol" "${here}/harness/${harness}" "${build}/test/"
-cp "${vk}" "${build}/in/vk"
-cp "${proof}" "${build}/in/proof"
-cp "${public_inputs}" "${build}/in/public_inputs"
-
-REF_CIRCUIT="${circuit}" REF_BB_VERSION="${BB_VERSION}" \
-  "${FORGE_BIN}" test --root "${build}" --match-test testDumpReference
-
-mkdir -p "$(dirname "${out}")"
-cp "${build}/out/reference.json" "${out}"
-echo "wrote ${out}"
+dump non_zk evm-no-zk Reference.t.sol
+dump zk evm ReferenceZK.t.sol

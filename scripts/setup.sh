@@ -37,15 +37,6 @@ if [ "$MISSING" -eq 1 ]; then
     exit 1
 fi
 
-# forge is needed only to regenerate the reference values in circuits/*/fixtures,
-# which `just build-circuits` does by default. Deploying and the e2e runs skip it.
-if command -v forge &> /dev/null; then
-    echo -e "${GREEN}✓ forge is installed${NC}"
-else
-    echo -e "${BLUE}Note: forge is not installed. \`just build-circuits\` needs it (https://getfoundry.sh);${NC}"
-    echo -e "${BLUE}set GENERATE_REFERENCE=0 to build the circuits without it.${NC}"
-fi
-
 # 2. Install just if missing
 echo -e "\n${BLUE}2. Checking just (task runner)...${NC}"
 if ! command -v just &> /dev/null; then

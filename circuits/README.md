@@ -28,12 +28,11 @@ Build every circuit, one circuit, or a selected list:
 The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
 repository root, installing them (sha256-checked) when missing from `PATH`.
 
-The build also needs Foundry's `forge` on `PATH`. The reference values in `fixtures/`
-come from the Solidity verifier bb generates, and `forge` is what runs it. With
+The reference values in `fixtures/` come from the Solidity verifier bb generates, run
+with Foundry's `forge`. forge is pinned in `noir-toolchain` too, and the build installs
+it into `~/.cache/ultrahonk-toolchain/`; a `forge` on `PATH` is not used. With
 `GENERATE_REFERENCE=0` the build skips that step and leaves the committed reference
-files as they are, which is enough for anything that needs only a key and a proof. CI
-compares the files byte for byte and uses forge 1.10.1, the version the committed ones
-were made with.
+files as they are, which is enough for anything that needs only a key and a proof.
 
 ## Target Files
 
@@ -61,7 +60,8 @@ circuits/<name>/fixtures/
 Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
 changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
 committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
-changed on-chain verification key.
+changed on-chain verification key. On a mismatch, CI uploads the regenerated
+fixtures as the `circuit-fixtures` artifact.
 
 Each proof has a reference file beside it. The file holds the values bb's own verifier
 computes on the way to accepting that proof: the challenges, the sumcheck targets, the

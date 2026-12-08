@@ -43,7 +43,8 @@ the MSRV job passes for the release commit, including after dependency updates.
 Use Rust 1.92.0 or newer, Stellar CLI 28.0.0, Nargo 1.0.0-beta.9, and Barretenberg
 0.87.0 for the checks below.
 The Noir tools and Foundry's `forge` are required to rebuild the fixtures, not
-for package consumers.
+for package consumers; `circuits/scripts/install_toolchain.sh` installs the pinned
+versions.
 The regular CI job builds the fixtures and Wasm; the package CI job checks both
 feature configurations and documentation without publishing.
 
