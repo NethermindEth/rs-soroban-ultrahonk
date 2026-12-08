@@ -359,31 +359,18 @@ mod tests {
 
     const CIRCUIT: &str = "simple_circuit";
 
-    /// The files of a fixture before they are checked, so that a test can
-    /// damage one of them first.
-    struct Parts {
-        flavour: Flavour,
-        json: Value,
+    /// The committed reference JSON of simple_circuit for `flavour`.
+    fn committed_json(flavour: Flavour) -> Value {
+        let path = fixtures_dir(CIRCUIT).join(format!("{}.reference.json", file_stem(flavour)));
+        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
     }
 
-    impl Parts {
-        fn of_simple_circuit(flavour: Flavour) -> Self {
-            let dir = fixtures_dir(CIRCUIT);
-            let read = |file: &str| fs::read(dir.join(file)).unwrap();
-            let stem = file_stem(flavour);
-            Self {
-                flavour,
-                json: serde_json::from_slice(&read(&format!("{stem}.reference.json"))).unwrap(),
-            }
-        }
+    fn try_parse(flavour: Flavour, json: &Value) -> Result<Reference, String> {
+        Reference::try_parse(CIRCUIT, flavour, &serde_json::to_vec(json).unwrap())
+    }
 
-        fn try_parse_as(&self, flavour: Flavour) -> Result<Reference, String> {
-            Reference::try_parse(CIRCUIT, flavour, &serde_json::to_vec(&self.json).unwrap())
-        }
-
-        fn error(&self) -> String {
-            self.try_parse_as(self.flavour).unwrap_err()
-        }
+    fn parse_error(flavour: Flavour, json: &Value) -> String {
+        try_parse(flavour, json).unwrap_err()
     }
 
     /// An edit to the JSON of a committed file, and the error it must cause.
@@ -391,9 +378,9 @@ mod tests {
 
     fn run(cases: &[Case]) {
         for (i, &(flavour, edit, expected)) in cases.iter().enumerate() {
-            let mut parts = Parts::of_simple_circuit(flavour);
-            edit(&mut parts.json);
-            let error = parts.error();
+            let mut json = committed_json(flavour);
+            edit(&mut json);
+            let error = parse_error(flavour, &json);
             assert!(
                 error.contains(expected),
                 "case {i}: expected an error with {expected:?}, got {error:?}"
@@ -510,9 +497,9 @@ mod tests {
             (NonZk, |j| *at(j, "/meta/logN") = json!("5"), "invalid type"),
         ];
         run(&cases);
-        let mut parts = Parts::of_simple_circuit(Zk);
-        remove(&mut parts.json, "/challenges/eta");
-        assert!(parts.error().contains(" at line 1 column "));
+        let mut json = committed_json(Zk);
+        remove(&mut json, "/challenges/eta");
+        assert!(parse_error(Zk, &json).contains(" at line 1 column "));
     }
 
     #[test]
@@ -565,19 +552,19 @@ mod tests {
 
     #[test]
     fn accepts_null_for_an_absent_value() {
-        let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
+        let mut json = committed_json(Flavour::NonZk);
         for pointer in ZK_ONLY.iter().chain(&["/shplemini/fold"]) {
-            insert(&mut parts.json, pointer, Value::Null);
+            insert(&mut json, pointer, Value::Null);
         }
-        parts.try_parse_as(Flavour::NonZk).unwrap();
+        try_parse(Flavour::NonZk, &json).unwrap();
     }
 
     #[test]
     fn rejects_a_zk_value_missing_from_a_zk_file() {
         for pointer in ZK_ONLY {
-            let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-            remove(&mut parts.json, pointer);
-            let error = parts.error();
+            let mut json = committed_json(Flavour::Zk);
+            remove(&mut json, pointer);
+            let error = parse_error(Flavour::Zk, &json);
             assert!(
                 error.contains("is missing from a ZK file"),
                 "{pointer}: {error}"
@@ -587,15 +574,11 @@ mod tests {
 
     #[test]
     fn rejects_a_zk_value_in_a_non_zk_file() {
-        let zk = Parts::of_simple_circuit(Flavour::Zk).json;
+        let zk = committed_json(Flavour::Zk);
         for pointer in ZK_ONLY {
-            let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
-            insert(
-                &mut parts.json,
-                pointer,
-                zk.pointer(pointer).unwrap().clone(),
-            );
-            let error = parts.error();
+            let mut json = committed_json(Flavour::NonZk);
+            insert(&mut json, pointer, zk.pointer(pointer).unwrap().clone());
+            let error = parse_error(Flavour::NonZk, &json);
             assert!(
                 error.contains("is present in a non-ZK file"),
                 "{pointer}: {error}"
@@ -647,9 +630,7 @@ mod tests {
 
     #[test]
     fn rejects_another_flavour() {
-        let error = Parts::of_simple_circuit(Flavour::Zk)
-            .try_parse_as(Flavour::NonZk)
-            .unwrap_err();
+        let error = parse_error(Flavour::NonZk, &committed_json(Flavour::Zk));
         assert!(error.starts_with("meta.flavour"), "{error}");
     }
 }
