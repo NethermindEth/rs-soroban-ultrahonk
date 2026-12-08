@@ -1726,7 +1726,6 @@ dependencies = [
  "soroban-env-host",
  "soroban-poseidon",
  "soroban-sdk",
- "ultrahonk_soroban_verifier",
 ]
 
 [[package]]
@@ -1747,7 +1746,6 @@ name = "ultrahonk_soroban_verifier"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
- "ultrahonk-test-utils",
 ]
 
 [[package]]
