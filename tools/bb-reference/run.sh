@@ -8,8 +8,8 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# BB_VERSION comes from noir-toolchain, the one place the bb version is pinned.
-source "${here}/../../noir-toolchain"
+# BB_VERSION comes from toolchain, the one place the bb version is pinned.
+source "${here}/../../toolchain"
 
 if [[ "$#" -ne 6 ]]; then
   echo "usage: $0 <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>" >&2

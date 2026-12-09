@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
 # nargo and bb are used from PATH; install_toolchain.sh (run below, before any
 # build) installs them if missing and fails unless both are exactly the versions
-# pinned in noir-toolchain.
+# pinned in toolchain.
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
 
 # Writes the reference values of one proof. It needs Foundry's `forge`;

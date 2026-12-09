@@ -25,7 +25,7 @@ Build every circuit, one circuit, or a selected list:
 ./circuits/scripts/build_all.sh simple_circuit fib_chain
 ```
 
-The scripts use the Noir and Barretenberg versions pinned in `noir-toolchain` at the
+The scripts use the Noir and Barretenberg versions pinned in `toolchain` at the
 repository root, installing them (sha256-checked) when missing from `PATH`.
 
 The build also needs Foundry's `forge` on `PATH`. The reference values in `fixtures/`

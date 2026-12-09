@@ -26,7 +26,7 @@ The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes bef
 
 ## Running it
 
-The tool needs Foundry's `forge` and the `bb` version pinned in `noir-toolchain`, which is 6.1.0. It takes the binaries from `PATH`, or from the `BB` and `FORGE` variables, and stops if `bb` reports any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
+The tool needs Foundry's `forge` and the `bb` version pinned in `toolchain`, which is 6.1.0. It takes the binaries from `PATH`, or from the `BB` and `FORGE` variables, and stops if `bb` reports any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
 
 ```bash
 tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>
@@ -76,4 +76,4 @@ CI runs the build and fails if any file in `fixtures/` changes. A reference file
 
 Rust tests read the files through `Fixture::load(name, flavour)` in `crates/test-utils`. It loads the proof of that flavour together with its reference file and keeps the values in the fixture's `reference` field. Reference values cannot be loaded on their own, so a test cannot pair them with another circuit or flavour.
 
-The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `noir-toolchain`. The file must also hold every value of its flavour, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.
+The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `toolchain`. The file must also hold every value of its flavour, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.

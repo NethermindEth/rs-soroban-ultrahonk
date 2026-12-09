@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Make sure the nargo and bb on PATH are exactly the versions pinned in
-# noir-toolchain (repo root). Run it before using either tool.
+# toolchain (repo root). Run it before using either tool.
 #
 # A missing tool is installed into ~/.nargo/bin or ~/.bb/bin (also appended to
 # $GITHUB_PATH in GitHub Actions); its release archive is checked against the
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-source "${REPO_ROOT}/noir-toolchain"
+source "${REPO_ROOT}/toolchain"
 
 case "$(uname -s)_$(uname -m)" in
   Linux_x86_64)  PLATFORM=LINUX_X64;    NOIR_ASSET=x86_64-unknown-linux-gnu; BB_ASSET=amd64-linux ;;
@@ -50,7 +50,7 @@ ensure_tool() {
 
 noir_sha="NOIR_SHA256_${PLATFORM}"
 bb_sha="BB_SHA256_${PLATFORM}"
-: "${!noir_sha:?missing ${noir_sha} in noir-toolchain}" "${!bb_sha:?missing ${bb_sha} in noir-toolchain}"
+: "${!noir_sha:?missing ${noir_sha} in toolchain}" "${!bb_sha:?missing ${bb_sha} in toolchain}"
 ensure_tool nargo "${NOIR_VERSION}" '1s/^nargo version = //p' \
   "https://github.com/noir-lang/noir/releases/download/v${NOIR_VERSION}/noir-${NOIR_ASSET}.tar.gz" \
   "${!noir_sha}" "${HOME}/.nargo/bin"
