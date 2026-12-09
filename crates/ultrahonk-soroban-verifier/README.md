@@ -92,7 +92,7 @@ default and all features on Rust 1.92.0 and builds the Soroban contract that
 embeds it for `wasm32v1-none`. These checks use the committed dependency lockfile;
 dependency updates must continue to pass them. The other CI jobs use stable Rust.
 
-Install the `wasm32v1-none` target and Stellar CLI 28.0.0, then build the example
+Install the `wasm32v1-none` target and Stellar CLI 30.0.1, then build the example
 contract that embeds the verifier. From the repository root:
 
 ```bash

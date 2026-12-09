@@ -40,7 +40,7 @@ The crate's declared minimum supported Rust version is **1.92.0**. CI builds
 the extracted package with default and all features and its Soroban contract
 integration on that version, using the committed dependency lockfile. Confirm
 the MSRV job passes for the release commit, including after dependency updates.
-Use Rust 1.92.0 or newer, Stellar CLI 28.0.0, Nargo 1.0.0-beta.9, and Barretenberg
+Use Rust 1.92.0 or newer, Stellar CLI 30.0.1, Nargo 1.0.0-beta.9, and Barretenberg
 0.87.0 for the checks below.
 The Noir tools are required for repository tests, not for package consumers.
 The regular CI job builds the fixtures and Wasm; the package CI job checks both
@@ -129,9 +129,9 @@ published version cannot be overwritten; corrections require a new version.
 1. Confirm `0.1.0` appears on the crate page and that
    [docs.rs](https://docs.rs/ultrahonk_soroban_verifier/0.1.0) builds successfully.
 2. In a fresh consumer project, add
-   `ultrahonk_soroban_verifier = "0.1.0"` and compatible `soroban-sdk = "28.0.0"`
+   `ultrahonk_soroban_verifier = "0.1.0"` and compatible `soroban-sdk = "30.0.0"`
    dependencies, then run `cargo check`. For a Soroban contract, build it with
-   Stellar CLI 28.0.0 and the `wasm32v1-none` target.
+   Stellar CLI 30.0.1 and the `wasm32v1-none` target.
 3. Inspect the owners:
 
    ```bash
