@@ -57,13 +57,14 @@ pub mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
+pub mod relations;
 pub mod types;
 pub mod verifier;
 
-// Five more files in `src/` are still the bb 0.87 code and do not compile
+// Four more files in `src/` are still the bb 0.87 code and do not compile
 // against the 6.1 types: `utils` (key and proof loading), `transcript`,
-// `sumcheck`, `relations` and `shplemini`. The change that ports one of them
-// declares it here again.
+// `sumcheck` and `shplemini`. The change that ports one of them declares it
+// here again.
 
 pub use flavour::Flavour;
 pub use verifier::{UltraHonkVerifier, VerifyError, VkLoadError};

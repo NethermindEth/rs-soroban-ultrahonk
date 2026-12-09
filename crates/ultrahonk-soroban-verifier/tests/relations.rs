@@ -1,0 +1,109 @@
+//! The relations against the subrelation values bb computes for every committed proof.
+
+use soroban_sdk::Env;
+use ultrahonk_soroban_verifier::{
+    field::Fr,
+    relations::accumulate_relation_evaluations,
+    types::{
+        RelationParameters, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES,
+        NUMBER_OF_SUBRELATIONS, NUMBER_OF_WITNESS_ENTITIES, NUM_MASKING_POLYNOMIALS,
+        PAIRING_POINTS_SIZE,
+    },
+};
+use ultrahonk_test_utils::{Fixture, Flavour};
+
+const CIRCUITS: [&str; 9] = [
+    "coverage",
+    "fib_chain",
+    "identity",
+    "lookup_heavy",
+    "many_pubs",
+    "range_heavy",
+    "simple_circuit",
+    "small_circuit",
+    "tornado",
+];
+
+const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
+
+/// Every slot except 2 and 5, which have no relation yet, and 14-22 (memory, ROM LogUp, NNF).
+const CHECKED_SLOTS: [usize; 20] = [
+    0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
+];
+
+/// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
+/// relation parameters and pow from the reference values.
+fn inputs(
+    env: &Env,
+    fixture: &Fixture,
+    flavour: Flavour,
+) -> ([Fr; NUMBER_OF_ENTITIES], RelationParameters, Fr) {
+    let log_n = fixture.reference.log_n();
+    // ZK adds the Gemini masking and Libra[0] commitments, libraSum, and the masking evaluation.
+    let words_before = match flavour {
+        Flavour::NonZk => PAIRING_POINTS_SIZE + 2 * NUMBER_OF_WITNESS_ENTITIES,
+        Flavour::Zk => {
+            PAIRING_POINTS_SIZE + 2 * (NUMBER_OF_WITNESS_ENTITIES + 2) + 1 + NUM_MASKING_POLYNOMIALS
+        }
+    } + flavour.batched_relation_partial_length() * log_n;
+    let p = core::array::from_fn(|i| {
+        let start = (words_before + i) * FIELD_ELEMENT_SIZE;
+        let word = fixture.proof[start..start + FIELD_ELEMENT_SIZE]
+            .try_into()
+            .unwrap();
+        Fr::from_array(env, &word)
+    });
+
+    let fr = |path: &str| Fr::from_array(env, &fixture.reference.word(path));
+    let rp = RelationParameters {
+        eta: fr("challenges.eta"),
+        rom_logup_gamma: fr("challenges.romLogupGamma"),
+        beta: fr("challenges.beta"),
+        gamma: fr("challenges.gamma"),
+        public_inputs_delta: fr("publicInputsDelta"),
+    };
+    (p, rp, fr("sumcheck.powPartialEvaluation"))
+}
+
+/// Recovers every slot through the batched sum: slot 0 with all alphas zero, slot k with
+/// `alphas[k - 1] = 1` and the others zero, minus slot 0.
+fn slots(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    rp: &RelationParameters,
+    pow: &Fr,
+) -> [Fr; NUMBER_OF_SUBRELATIONS] {
+    let zeros = Fr::zero_array::<NUMBER_OF_ALPHAS>(env);
+    let batch = |alphas: &[Fr; NUMBER_OF_ALPHAS]| {
+        accumulate_relation_evaluations(env, p, rp, alphas, pow.clone())
+    };
+    let slot_0 = batch(&zeros);
+    core::array::from_fn(|k| {
+        if k == 0 {
+            return slot_0.clone();
+        }
+        let mut alphas = zeros.clone();
+        alphas[k - 1] = Fr::one(env);
+        batch(&alphas) - &slot_0
+    })
+}
+
+#[test]
+fn subrelations_match_bb() {
+    for circuit in CIRCUITS {
+        for flavour in FLAVOURS {
+            let env = Env::default();
+            let fixture = Fixture::load(circuit, flavour);
+            let (p, rp, pow) = inputs(&env, &fixture, flavour);
+            let actual = slots(&env, &p, &rp, &pow);
+            let expected = fixture.reference.words("sumcheck.subrelations");
+            for k in CHECKED_SLOTS {
+                assert_eq!(
+                    actual[k].to_bytes(),
+                    expected[k],
+                    "{circuit} {flavour:?} slot {k}"
+                );
+            }
+        }
+    }
+}
