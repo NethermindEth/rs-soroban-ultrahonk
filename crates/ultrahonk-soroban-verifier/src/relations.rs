@@ -102,6 +102,11 @@ fn accumulate_permutation_relation(
     {
         evals[1] = lagrange_last * z_perm_shift * domain_sep;
     }
+
+    // Contribution 4
+    {
+        evals[2] = lagrange_first * z_perm * domain_sep;
+    }
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateLogDerivativeLookupRelation

@@ -5,7 +5,7 @@ use ultrahonk_soroban_verifier::{
     field::Fr,
     relations::accumulate_relation_evaluations,
     types::{
-        RelationParameters, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES,
+        RelationParameters, Wire, FIELD_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES,
         NUMBER_OF_SUBRELATIONS, NUMBER_OF_WITNESS_ENTITIES, NUM_MASKING_POLYNOMIALS,
         PAIRING_POINTS_SIZE,
     },
@@ -26,9 +26,9 @@ const CIRCUITS: [&str; 9] = [
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// Every slot except 2 and 5, which have no relation yet, and 14-22 (memory, ROM LogUp, NNF).
-const CHECKED_SLOTS: [usize; 20] = [
-    0, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
+/// Every slot except 5, which has no relation yet, and 14-22 (memory, ROM LogUp, NNF).
+const CHECKED_SLOTS: [usize; 21] = [
+    0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
 ];
 
 /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
@@ -105,5 +105,34 @@ fn subrelations_match_bb() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn nonzero_initial_z_perm_is_rejected_by_slot_2() {
+    let env = Env::default();
+    let zero = Fr::zero(&env);
+    let rp = RelationParameters {
+        eta: zero.clone(),
+        rom_logup_gamma: zero.clone(),
+        beta: zero.clone(),
+        gamma: zero.clone(),
+        public_inputs_delta: zero,
+    };
+    let pow = Fr::from_u64(&env, 5);
+    let alphas = core::array::from_fn(|i| Fr::from_u64(&env, 2 + i as u64));
+    // gamma = 0 makes both grand products zero, so slot 0 stays zero.
+    for (z_perm, slot_2, sum) in [(7, 105, 315), (0, 0, 0)] {
+        let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
+        p[Wire::LagrangeFirst.index()] = Fr::from_u64(&env, 3);
+        p[Wire::ZPerm.index()] = Fr::from_u64(&env, z_perm);
+        let mut expected = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(&env);
+        expected[2] = Fr::from_u64(&env, slot_2);
+        assert_eq!(slots(&env, &p, &rp, &pow), expected, "z_perm {z_perm}");
+        assert_eq!(
+            accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
+            Fr::from_u64(&env, sum),
+            "z_perm {z_perm}"
+        );
     }
 }
