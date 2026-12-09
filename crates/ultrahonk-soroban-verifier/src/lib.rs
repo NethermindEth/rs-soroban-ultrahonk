@@ -63,7 +63,8 @@ pub mod verifier;
 // Five more files in `src/` are still the bb 0.87 code and do not compile
 // against the 6.1 types: `utils` (key and proof loading), `transcript`,
 // `sumcheck`, `relations` and `shplemini`. The change that ports one of them
-// declares it here again.
+// declares it here again. `utils` must not keep the 0.87 VK infinity check:
+// bb 6.1 VKs commit to (0,0) for unused selectors.
 
 pub use flavour::Flavour;
 pub use verifier::{UltraHonkVerifier, VerifyError, VkLoadError};

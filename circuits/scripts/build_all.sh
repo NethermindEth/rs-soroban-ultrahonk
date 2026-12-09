@@ -171,6 +171,10 @@ build_circuit() {
 
 "${SCRIPT_DIR}/install_toolchain.sh"
 
+if ! command -v jq >/dev/null 2>&1; then
+  echo "jq not found: write_recursive_inputs reads bb's JSON output with it." >&2
+  exit 1
+fi
 if [[ "${GENERATE_REFERENCE:-1}" != "0" ]] && ! command -v "${FORGE:-forge}" >/dev/null 2>&1; then
   echo "forge not found: the reference values are made with Foundry (https://getfoundry.sh)." >&2
   echo "Set GENERATE_REFERENCE=0 to build the circuits without them." >&2
