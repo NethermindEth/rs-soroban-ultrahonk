@@ -70,6 +70,20 @@ fn alphas(env: &Env, reference: &Reference) -> [Fr; NUMBER_OF_ALPHAS] {
     core::array::from_fn(|i| Fr::from_array(env, &words[i]))
 }
 
+/// All-zero relation parameters, pow = 5 and `alphas[i] = 2 + i`.
+fn hand_inputs(env: &Env) -> (RelationParameters, Fr, [Fr; NUMBER_OF_ALPHAS]) {
+    let zero = Fr::zero(env);
+    let rp = RelationParameters {
+        eta: zero.clone(),
+        rom_logup_gamma: zero.clone(),
+        beta: zero.clone(),
+        gamma: zero.clone(),
+        public_inputs_delta: zero,
+    };
+    let alphas = core::array::from_fn(|i| Fr::from_u64(env, 2 + i as u64));
+    (rp, Fr::from_u64(env, 5), alphas)
+}
+
 /// Recovers every slot through the batched sum: slot 0 with all alphas zero, slot k with
 /// `alphas[k - 1] = 1` and the others zero, minus slot 0.
 fn slots(
@@ -158,16 +172,7 @@ fn z_perm_shift_plus_one_changes_slots_0_and_1() {
 #[test]
 fn nonzero_initial_z_perm_is_rejected_by_slot_2() {
     let env = Env::default();
-    let zero = Fr::zero(&env);
-    let rp = RelationParameters {
-        eta: zero.clone(),
-        rom_logup_gamma: zero.clone(),
-        beta: zero.clone(),
-        gamma: zero.clone(),
-        public_inputs_delta: zero,
-    };
-    let pow = Fr::from_u64(&env, 5);
-    let alphas = core::array::from_fn(|i| Fr::from_u64(&env, 2 + i as u64));
+    let (rp, pow, alphas) = hand_inputs(&env);
     // gamma = 0 makes both grand products zero, so slot 0 stays zero.
     for (z_perm, slot_2, sum) in [(7, 105, 315), (0, 0, 0)] {
         let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
@@ -187,16 +192,11 @@ fn nonzero_initial_z_perm_is_rejected_by_slot_2() {
 #[test]
 fn non_boolean_read_tag_is_rejected_by_slot_5() {
     let env = Env::default();
-    let zero = Fr::zero(&env);
+    let (rp, pow, alphas) = hand_inputs(&env);
     let rp = RelationParameters {
-        eta: zero.clone(),
-        rom_logup_gamma: zero.clone(),
-        beta: zero.clone(),
         gamma: Fr::one(&env),
-        public_inputs_delta: zero,
+        ..rp
     };
-    let pow = Fr::from_u64(&env, 5);
-    let alphas = core::array::from_fn(|i| Fr::from_u64(&env, 2 + i as u64));
     // With q_lookup = 0, lookup_term = table_term = 1 and inverse = tag keep slots 3 and 4 at zero.
     for (tag, slot_5, sum) in [(3, 30, 180), (1, 0, 0), (0, 0, 0)] {
         let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
