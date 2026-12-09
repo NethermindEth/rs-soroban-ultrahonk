@@ -5,39 +5,301 @@
 //! verifier bb generates, and `circuits/scripts/build_all.sh` runs the tool
 //! for every circuit, so CI notices a file that no longer matches its proof.
 //!
-//! A [`Reference`] exists only inside a [`crate::Fixture`], which loads it
-//! together with the proof it was computed from. Loading checks three things
-//! before any test reads a value:
+//! [`crate::Fixture::load`] loads a [`Reference`] together with the proof it
+//! was computed from. `Reference::parse` checks the file alone, and the
+//! fixture then checks that the file belongs to the other files it loaded.
 //!
-//! - the file was produced from this proof, key and public inputs, by their
-//!   SHA-256 in `meta`;
+//! The types below fix the file's shape: an unknown field or a missing
+//! required field is an error, every value is `0x` hex of its exact width,
+//! and the arrays whose length does not depend on the circuit have the length
+//! of the verifier's own constant. An `Option` field may be absent or `null`.
+//! Parsing then checks what a type cannot:
+//!
+//! - the file is for this circuit and flavour;
 //! - it was produced by the bb version pinned in `toolchain`;
-//! - it has the shape of its flavour: every value a stage test reads is
-//!   present, and the arrays have the lengths the verifier's own constants
-//!   give them.
+//! - `meta.logN` is between 1 and `CONST_PROOF_SIZE_LOG_N`, and the arrays
+//!   that grow with the circuit have the lengths it and [`Flavour`] give them;
+//! - the ZK-only values are present exactly in a ZK file, and `fold` exactly
+//!   when the pairing points are not the default;
+//! - the last sumcheck round target is the relation sum.
 //!
-//! The last check works in both directions. It rejects a damaged file, and it
-//! fails when a constant in `ultrahonk_soroban_verifier` disagrees with what
-//! bb produced.
+//! The fixture then checks, against the files it loaded, the SHA-256 of the
+//! proof, key and public inputs in `meta`, the proof length, and
+//! `meta.numPublicInputs`.
 //!
-//! Values are looked up by the names bb's Solidity verifier uses, for example
-//! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
-//! returned as big-endian 32-byte words, and curve points as 64 bytes: x, then
-//! y.
+//! The length checks work in both directions. They reject a damaged file, and
+//! they fail when a constant in `ultrahonk_soroban_verifier` disagrees with
+//! what bb produced.
+//!
+//! Field names are the ones bb's Solidity verifier uses, in snake case.
 
-use serde_json::Value;
-use sha2::{Digest, Sha256};
-use std::{fs, path::PathBuf};
+use serde::{de::Error as _, Deserialize, Deserializer};
+use std::{fmt::Debug, fs, path::PathBuf};
 use ultrahonk_soroban_verifier::{
-    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS},
+    types::{
+        CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
+        NUM_SMALL_IPA_OPENING_CLAIMS,
+    },
     Flavour,
 };
 
-/// Openings of the Libra polynomials that the ZK opening check batches.
+/// `N` bytes, big-endian. Written as `0x` and `2 * N` hex digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hex<const N: usize>(pub [u8; N]);
+
+/// A field element.
+pub type Word = Hex<32>;
+
+/// A G1 point: x, then y.
+pub type Point = Hex<64>;
+
+impl<'de, const N: usize> Deserialize<'de> for Hex<N> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(d)?;
+        let mut out = [0; N];
+        s.strip_prefix("0x")
+            .and_then(|digits| hex::decode_to_slice(digits, &mut out).ok())
+            .ok_or_else(|| D::Error::custom(format!("{s:?} is not 0x and {} hex digits", 2 * N)))?;
+        Ok(Self(out))
+    }
+}
+
+/// bb's reference values for one proof.
 ///
-/// BB: `NUM_SMALL_IPA_OPENING_CLAIMS` in `honk_zk_contract.hpp`. The verifier
-/// crate has no constant for it yet.
-const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+/// Get one from [`crate::Fixture::load`]. Deserialising one directly skips
+/// every check in the module docs except the types.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Reference {
+    pub meta: Meta,
+    pub challenges: Challenges,
+    pub public_inputs_delta: Word,
+    pub sumcheck: Sumcheck,
+    pub shplemini: Shplemini,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Meta {
+    pub circuit: String,
+    pub bb_version: String,
+    /// bb's verifier target: `evm-no-zk` or `evm`.
+    pub flavour: String,
+    pub log_n: usize,
+    /// As bb counts them, with the pairing-point limbs.
+    pub num_public_inputs: usize,
+    pub vk_hash: Word,
+    pub proof_sha256: Word,
+    pub vk_sha256: Word,
+    pub public_inputs_sha256: Word,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Challenges {
+    pub eta: Word,
+    pub rom_logup_gamma: Word,
+    pub beta: Word,
+    pub gamma: Word,
+    pub alphas: [Word; NUMBER_OF_ALPHAS],
+    /// `logN` entries.
+    pub gate_challenges: Vec<Word>,
+    /// `logN` entries.
+    pub sum_check_u_challenges: Vec<Word>,
+    pub rho: Word,
+    pub gemini_r: Word,
+    pub shplonk_nu: Word,
+    pub shplonk_z: Word,
+    /// ZK only.
+    pub libra_challenge: Option<Word>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Sumcheck {
+    /// `logN + 1` entries: one per round, then the relation sum.
+    pub round_targets: Vec<Word>,
+    pub pow_partial_evaluation: Word,
+    pub subrelations: [Word; NUMBER_OF_SUBRELATIONS],
+    pub grand_honk_relation_sum: Word,
+    /// ZK only.
+    pub row_disabling_product: Option<Word>,
+    /// ZK only.
+    pub masked_relation_sum: Option<Word>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Shplemini {
+    /// `logN` entries.
+    pub powers_of_evaluation_challenge: Vec<Word>,
+    pub unshifted_scalar: Word,
+    pub shifted_scalar: Word,
+    pub batched_evaluation: Word,
+    /// `logN` entries.
+    pub fold_pos_evaluations: Vec<Word>,
+    pub constant_term_accumulator: Word,
+    /// `Flavour::msm_size(logN)` entries.
+    pub scalars: Vec<Word>,
+    /// `commitments[i]` is the point `scalars[i]` multiplies.
+    pub commitments: Vec<Point>,
+    pub pairing_points_default: bool,
+    /// Present exactly when `pairing_points_default` is false.
+    pub fold: Option<Fold>,
+    #[serde(rename = "P0")]
+    pub p0: Point,
+    #[serde(rename = "P1")]
+    pub p1: Point,
+    /// ZK only.
+    pub denominators: Option<[Word; NUM_SMALL_IPA_OPENING_CLAIMS]>,
+    /// ZK only.
+    pub batching_scalars: Option<[Word; NUM_SMALL_IPA_OPENING_CLAIMS]>,
+    /// ZK only.
+    pub consistency: Option<Consistency>,
+}
+
+/// The proof's own pairing points, and how they fold into `P0` and `P1`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fold {
+    #[serde(rename = "P0BeforeFold")]
+    pub p0_before_fold: Point,
+    #[serde(rename = "P1BeforeFold")]
+    pub p1_before_fold: Point,
+    #[serde(rename = "P0Other")]
+    pub p0_other: Point,
+    #[serde(rename = "P1Other")]
+    pub p1_other: Point,
+    #[serde(rename = "recursionSeparator")]
+    pub recursion_separator: Word,
+}
+
+/// What bb's `checkEvalsConsistency` computes before it compares.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Consistency {
+    pub vanishing_poly_eval: Word,
+    pub challenge_poly_eval: Word,
+    pub lagrange_first: Word,
+    pub lagrange_last: Word,
+}
+
+impl Reference {
+    /// Parses a reference file and checks it against `circuit` and `flavour`.
+    /// Returns the reason when a check fails.
+    pub(crate) fn parse(circuit: &str, flavour: Flavour, json: &[u8]) -> Result<Self, String> {
+        let reference: Self = serde_json::from_slice(json).map_err(|e| e.to_string())?;
+        reference.check_origin(circuit, flavour)?;
+        reference.check_lengths(flavour)?;
+        reference.check_consistency(flavour)?;
+        Ok(reference)
+    }
+
+    /// Checks that the file is for this circuit and flavour and came from the pinned bb.
+    fn check_origin(&self, circuit: &str, flavour: Flavour) -> Result<(), String> {
+        let meta = &self.meta;
+        ensure_eq(meta.circuit.as_str(), circuit, "meta.circuit")?;
+        ensure_eq(meta.flavour.as_str(), bb_target(flavour), "meta.flavour")?;
+        let pinned = pinned_bb_version()?;
+        if meta.bb_version != pinned {
+            return Err(format!(
+                "meta.bbVersion is {:?}, but toolchain pins {pinned:?}: \
+                 reference values were produced by another bb version",
+                meta.bb_version
+            ));
+        }
+        Ok(())
+    }
+
+    /// Checks every count that depends on the circuit.
+    fn check_lengths(&self, flavour: Flavour) -> Result<(), String> {
+        let log_n = self.meta.log_n;
+        if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
+            return Err(format!(
+                "meta.logN is {log_n}, outside 1..={CONST_PROOF_SIZE_LOG_N}"
+            ));
+        }
+        let msm_size = flavour.msm_size(log_n);
+        let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
+        for (name, len, expected) in [
+            ("challenges.gateChallenges", c.gate_challenges.len(), log_n),
+            (
+                "challenges.sumCheckUChallenges",
+                c.sum_check_u_challenges.len(),
+                log_n,
+            ),
+            ("sumcheck.roundTargets", s.round_targets.len(), log_n + 1),
+            (
+                "shplemini.powersOfEvaluationChallenge",
+                o.powers_of_evaluation_challenge.len(),
+                log_n,
+            ),
+            (
+                "shplemini.foldPosEvaluations",
+                o.fold_pos_evaluations.len(),
+                log_n,
+            ),
+            ("shplemini.scalars", o.scalars.len(), msm_size),
+            ("shplemini.commitments", o.commitments.len(), msm_size),
+        ] {
+            ensure_eq(len, expected, &format!("length of {name}"))?;
+        }
+        Ok(())
+    }
+
+    /// Checks which optional values are present, and the final round target.
+    fn check_consistency(&self, flavour: Flavour) -> Result<(), String> {
+        let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
+        let zk = flavour.is_zk();
+        for (name, present) in [
+            ("challenges.libraChallenge", c.libra_challenge.is_some()),
+            (
+                "sumcheck.rowDisablingProduct",
+                s.row_disabling_product.is_some(),
+            ),
+            (
+                "sumcheck.maskedRelationSum",
+                s.masked_relation_sum.is_some(),
+            ),
+            ("shplemini.denominators", o.denominators.is_some()),
+            ("shplemini.batchingScalars", o.batching_scalars.is_some()),
+            ("shplemini.consistency", o.consistency.is_some()),
+        ] {
+            if present != zk {
+                let file = if zk { "ZK" } else { "non-ZK" };
+                let verb = if present {
+                    "is present in"
+                } else {
+                    "is missing from"
+                };
+                return Err(format!("{name} {verb} a {file} file"));
+            }
+        }
+        if o.fold.is_some() == o.pairing_points_default {
+            return Err(
+                "shplemini.fold must be present exactly when pairingPointsDefault is false".into(),
+            );
+        }
+        // The presence check above makes `masked_relation_sum` Some exactly for ZK.
+        let relation_sum = s.masked_relation_sum.unwrap_or(s.grand_honk_relation_sum);
+        if s.round_targets.last() != Some(&relation_sum) {
+            return Err("the last of sumcheck.roundTargets is not the relation sum".into());
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn ensure_eq<T: PartialEq + Debug>(
+    actual: T,
+    expected: T,
+    what: &str,
+) -> Result<(), String> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!("{what}: expected {expected:?}, found {actual:?}"))
+    }
+}
 
 /// The name bb uses for the verifier target of a flavour, which is what
 /// `meta.flavour` records.
@@ -49,211 +311,298 @@ fn bb_target(flavour: Flavour) -> &'static str {
 }
 
 /// `BB_VERSION` from `toolchain`, the one place the bb version is pinned.
-fn pinned_bb_version() -> String {
+fn pinned_bb_version() -> Result<String, String> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../toolchain");
-    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     text.lines()
         .find_map(|line| line.strip_prefix("BB_VERSION="))
-        .expect("toolchain has no BB_VERSION line")
-        .trim()
-        .to_owned()
+        .map(|version| version.trim().to_owned())
+        .ok_or_else(|| format!("{} has no BB_VERSION line", path.display()))
 }
 
-/// bb's reference values for one proof.
-pub struct Reference {
-    values: Value,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
 
-impl Reference {
-    /// Parses a reference file and checks it against the inputs it is loaded
-    /// with. Panics with the reason when a check fails.
-    pub(crate) fn parse(
-        circuit: &str,
-        flavour: Flavour,
-        proof: &[u8],
-        vk: &[u8],
-        public_inputs: &[u8],
-        json: &[u8],
-    ) -> Self {
-        let values = serde_json::from_slice(json).expect("reference file is not valid JSON");
-        let reference = Self { values };
+    const CIRCUIT: &str = "simple_circuit";
 
-        assert_eq!(reference.string("meta.circuit"), circuit, "meta.circuit");
-        assert_eq!(
-            reference.string("meta.flavour"),
-            bb_target(flavour),
-            "meta.flavour"
-        );
-        assert_eq!(
-            reference.string("meta.bbVersion"),
-            pinned_bb_version(),
-            "reference values were produced by another bb version than `toolchain` pins"
-        );
-        for (name, bytes) in [
-            ("proof", proof),
-            ("vk", vk),
-            ("publicInputs", public_inputs),
-        ] {
-            let expected = reference.word(&format!("meta.{name}Sha256"));
-            let actual: [u8; 32] = Sha256::digest(bytes).into();
-            assert_eq!(
-                actual, expected,
-                "reference values were not produced from this {name}"
+    /// The committed reference JSON of simple_circuit for `flavour`.
+    fn committed_json(flavour: Flavour) -> Value {
+        serde_json::from_slice(&crate::FixtureFiles::read(CIRCUIT, flavour).reference).unwrap()
+    }
+
+    fn try_parse(flavour: Flavour, json: &Value) -> Result<Reference, String> {
+        Reference::parse(CIRCUIT, flavour, &serde_json::to_vec(json).unwrap())
+    }
+
+    fn parse_error(flavour: Flavour, json: &Value) -> String {
+        try_parse(flavour, json).unwrap_err()
+    }
+
+    /// An edit to the JSON of a committed file, and the error it must cause.
+    type Case = (Flavour, fn(&mut Value), &'static str);
+
+    fn run(cases: &[Case]) {
+        for (i, &(flavour, edit, expected)) in cases.iter().enumerate() {
+            let mut json = committed_json(flavour);
+            edit(&mut json);
+            let error = parse_error(flavour, &json);
+            assert!(
+                error.contains(expected),
+                "case {i}: expected an error with {expected:?}, got {error:?}"
             );
         }
-        reference.check_shape(flavour, proof.len());
-        reference
     }
 
-    fn check_shape(&self, flavour: Flavour, proof_len: usize) {
-        let zk = flavour.is_zk();
-        let log_n = self.log_n();
-        let len = |path: &str, expected: usize| {
-            assert_eq!(self.array(path).len(), expected, "length of {path}");
+    fn at<'a>(json: &'a mut Value, pointer: &str) -> &'a mut Value {
+        json.pointer_mut(pointer)
+            .unwrap_or_else(|| panic!("no {pointer}"))
+    }
+
+    fn remove(json: &mut Value, pointer: &str) {
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        at(json, parent)
+            .as_object_mut()
+            .unwrap()
+            .remove(key)
+            .unwrap();
+    }
+
+    fn insert(json: &mut Value, pointer: &str, value: Value) {
+        let (parent, key) = pointer.rsplit_once('/').unwrap();
+        at(json, parent)
+            .as_object_mut()
+            .unwrap()
+            .insert(key.to_owned(), value);
+    }
+
+    fn pop(json: &mut Value, pointer: &str) {
+        at(json, pointer).as_array_mut().unwrap().pop().unwrap();
+    }
+
+    fn word(byte: &str) -> Value {
+        json!(format!("0x{}", byte.repeat(32)))
+    }
+
+    fn point() -> Value {
+        json!(format!("0x{}", "00".repeat(64)))
+    }
+
+    /// Values that exist in a ZK file only.
+    const ZK_ONLY: [&str; 6] = [
+        "/challenges/libraChallenge",
+        "/sumcheck/rowDisablingProduct",
+        "/sumcheck/maskedRelationSum",
+        "/shplemini/denominators",
+        "/shplemini/batchingScalars",
+        "/shplemini/consistency",
+    ];
+
+    /// Errors that deserialisation reports, with the line and column.
+    #[test]
+    fn rejects_a_file_of_another_shape() {
+        use Flavour::{NonZk, Zk};
+        let cases: [Case; 13] = [
+            (
+                NonZk,
+                |j| {
+                    at(j, "/challenges/alphas")
+                        .as_array_mut()
+                        .unwrap()
+                        .push(word("00"))
+                },
+                "trailing characters",
+            ),
+            (
+                Zk,
+                |j| insert(j, "/challenges/extra", word("00")),
+                "unknown field `extra`",
+            ),
+            (
+                NonZk,
+                |j| insert(j, "/extra", json!(1)),
+                "unknown field `extra`",
+            ),
+            (Zk, |j| remove(j, "/challenges/eta"), "missing field `eta`"),
+            (NonZk, |j| remove(j, "/meta/logN"), "missing field `logN`"),
+            (
+                Zk,
+                |j| pop(j, "/challenges/alphas"),
+                "invalid length 29, expected an array of length 30",
+            ),
+            (
+                Zk,
+                |j| pop(j, "/sumcheck/subrelations"),
+                "invalid length 30, expected an array of length 31",
+            ),
+            (
+                Zk,
+                |j| pop(j, "/shplemini/denominators"),
+                "invalid length 4, expected an array of length 5",
+            ),
+            (
+                Zk,
+                |j| *at(j, "/challenges/eta") = word("zz"),
+                "is not 0x and 64 hex digits",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/challenges/eta") = json!("00".repeat(32)),
+                "is not 0x and 64 hex digits",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/challenges/eta") = word("0"),
+                "is not 0x and 64 hex digits",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/shplemini/P0") = word("00"),
+                "is not 0x and 128 hex digits",
+            ),
+            (NonZk, |j| *at(j, "/meta/logN") = json!("5"), "invalid type"),
+        ];
+        run(&cases);
+        let mut json = committed_json(Zk);
+        remove(&mut json, "/challenges/eta");
+        assert!(parse_error(Zk, &json).contains(" at line 1 column "));
+    }
+
+    #[test]
+    fn rejects_lengths_that_do_not_match_log_n() {
+        use Flavour::{NonZk, Zk};
+        let cases: [Case; 9] = [
+            (
+                Zk,
+                |j| *at(j, "/meta/logN") = json!(6),
+                "length of challenges.gateChallenges",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/meta/logN") = json!(26),
+                "meta.logN is 26, outside 1..=",
+            ),
+            (
+                Zk,
+                |j| *at(j, "/meta/logN") = json!(0),
+                "meta.logN is 0, outside",
+            ),
+            (
+                NonZk,
+                |j| pop(j, "/challenges/gateChallenges"),
+                "length of challenges.gateChallenges",
+            ),
+            (
+                Zk,
+                |j| pop(j, "/sumcheck/roundTargets"),
+                "length of sumcheck.roundTargets",
+            ),
+            (
+                Zk,
+                |j| pop(j, "/shplemini/foldPosEvaluations"),
+                "length of shplemini.foldPosEvaluations: expected 5, found 4",
+            ),
+            (
+                Zk,
+                |j| pop(j, "/shplemini/scalars"),
+                "length of shplemini.scalars",
+            ),
+            (
+                NonZk,
+                |j| pop(j, "/shplemini/scalars"),
+                "length of shplemini.scalars",
+            ),
+            (
+                NonZk,
+                |j| pop(j, "/shplemini/commitments"),
+                "length of shplemini.commitments",
+            ),
+        ];
+        run(&cases);
+    }
+
+    #[test]
+    fn accepts_null_for_an_absent_value() {
+        let mut json = committed_json(Flavour::NonZk);
+        for pointer in ZK_ONLY.iter().chain(&["/shplemini/fold"]) {
+            insert(&mut json, pointer, Value::Null);
+        }
+        try_parse(Flavour::NonZk, &json).unwrap();
+    }
+
+    #[test]
+    fn rejects_a_zk_value_missing_from_a_zk_file() {
+        for pointer in ZK_ONLY {
+            let mut json = committed_json(Flavour::Zk);
+            remove(&mut json, pointer);
+            let error = parse_error(Flavour::Zk, &json);
+            assert!(
+                error.contains("is missing from a ZK file"),
+                "{pointer}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_a_zk_value_in_a_non_zk_file() {
+        let zk = committed_json(Flavour::Zk);
+        for pointer in ZK_ONLY {
+            let mut json = committed_json(Flavour::NonZk);
+            insert(&mut json, pointer, zk.pointer(pointer).unwrap().clone());
+            let error = parse_error(Flavour::NonZk, &json);
+            assert!(
+                error.contains("is present in a non-ZK file"),
+                "{pointer}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_inconsistent_values() {
+        use Flavour::{NonZk, Zk};
+        let fold = |j: &mut Value| {
+            let p = point();
+            let fold = json!({
+                "P0BeforeFold": p, "P1BeforeFold": p, "P0Other": p, "P1Other": p,
+                "recursionSeparator": word("00"),
+            });
+            insert(j, "/shplemini/fold", fold);
         };
-
-        assert_eq!(proof_len, flavour.proof_bytes(log_n), "length of the proof");
-
-        for name in [
-            "eta",
-            "romLogupGamma",
-            "beta",
-            "gamma",
-            "rho",
-            "geminiR",
-            "shplonkNu",
-            "shplonkZ",
-        ] {
-            self.word(&format!("challenges.{name}"));
-        }
-        assert_eq!(self.words("challenges.alphas").len(), NUMBER_OF_ALPHAS);
-        assert_eq!(self.words("challenges.gateChallenges").len(), log_n);
-        assert_eq!(self.words("challenges.sumCheckUChallenges").len(), log_n);
-        assert_eq!(self.has("challenges.libraChallenge"), zk);
-        self.word("publicInputsDelta");
-
-        self.word("sumcheck.powPartialEvaluation");
-        assert_eq!(
-            self.words("sumcheck.subrelations").len(),
-            NUMBER_OF_SUBRELATIONS
-        );
-        // One target per round, and the one the relation sum is compared with.
-        let round_targets = self.words("sumcheck.roundTargets");
-        assert_eq!(round_targets.len(), log_n + 1);
-        let relation_sum = if zk {
-            self.word("sumcheck.rowDisablingProduct");
-            self.word("sumcheck.maskedRelationSum")
-        } else {
-            self.word("sumcheck.grandHonkRelationSum")
-        };
-        assert_eq!(round_targets.last(), Some(&relation_sum));
-
-        len("shplemini.powersOfEvaluationChallenge", log_n);
-        len("shplemini.foldPosEvaluations", log_n);
-        for name in [
-            "unshiftedScalar",
-            "shiftedScalar",
-            "batchedEvaluation",
-            "constantTermAccumulator",
-        ] {
-            self.word(&format!("shplemini.{name}"));
-        }
-        let msm_size = flavour.msm_size(log_n);
-        assert_eq!(self.words("shplemini.scalars").len(), msm_size);
-        // Every scalar of the MSM has the commitment it multiplies.
-        assert_eq!(self.points("shplemini.commitments").len(), msm_size);
-        self.point("shplemini.P0");
-        self.point("shplemini.P1");
-        self.flag("shplemini.pairingPointsDefault");
-        if zk {
-            len("shplemini.denominators", NUM_SMALL_IPA_OPENING_CLAIMS);
-            len("shplemini.batchingScalars", NUM_SMALL_IPA_OPENING_CLAIMS);
-            for name in [
-                "vanishingPolyEval",
-                "challengePolyEval",
-                "lagrangeFirst",
-                "lagrangeLast",
-            ] {
-                self.word(&format!("shplemini.consistency.{name}"));
-            }
-        }
+        let cases: [Case; 6] = [
+            (
+                Zk,
+                |j| *at(j, "/sumcheck/roundTargets/5") = word("00"),
+                "the last of sumcheck.roundTargets is not the relation sum",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/sumcheck/grandHonkRelationSum") = word("00"),
+                "the last of sumcheck.roundTargets is not the relation sum",
+            ),
+            (NonZk, fold, "shplemini.fold must be present exactly"),
+            (
+                NonZk,
+                |j| *at(j, "/shplemini/pairingPointsDefault") = json!(false),
+                "shplemini.fold must be present exactly",
+            ),
+            (
+                Zk,
+                |j| *at(j, "/meta/circuit") = json!("fib_chain"),
+                "meta.circuit",
+            ),
+            (
+                NonZk,
+                |j| *at(j, "/meta/bbVersion") = json!("0.87.0"),
+                "produced by another bb version",
+            ),
+        ];
+        run(&cases);
     }
 
-    /// `log2` of the circuit size.
-    pub fn log_n(&self) -> usize {
-        self.get("meta.logN").as_u64().expect("meta.logN") as usize
+    #[test]
+    fn rejects_another_flavour() {
+        let error = parse_error(Flavour::NonZk, &committed_json(Flavour::Zk));
+        assert!(error.starts_with("meta.flavour"), "{error}");
     }
-
-    /// A single value, such as `challenges.eta`.
-    pub fn word(&self, path: &str) -> [u8; 32] {
-        expect_hex(path, self.get(path))
-    }
-
-    /// An array of values, such as `sumcheck.subrelations`.
-    pub fn words(&self, path: &str) -> Vec<[u8; 32]> {
-        self.array(path)
-            .iter()
-            .map(|v| expect_hex(path, v))
-            .collect()
-    }
-
-    /// A curve point, such as `shplemini.P0`.
-    pub fn point(&self, path: &str) -> [u8; 64] {
-        expect_hex(path, self.get(path))
-    }
-
-    /// An array of curve points, such as `shplemini.commitments`.
-    pub fn points(&self, path: &str) -> Vec<[u8; 64]> {
-        self.array(path)
-            .iter()
-            .map(|v| expect_hex(path, v))
-            .collect()
-    }
-
-    /// A boolean, such as `shplemini.pairingPointsDefault`.
-    pub fn flag(&self, path: &str) -> bool {
-        self.get(path)
-            .as_bool()
-            .unwrap_or_else(|| panic!("{path} is not a boolean"))
-    }
-
-    /// Whether the file has a value at `path`. Some values exist for one
-    /// flavour only.
-    pub fn has(&self, path: &str) -> bool {
-        self.lookup(path).is_some()
-    }
-
-    fn array(&self, path: &str) -> &[Value] {
-        self.get(path)
-            .as_array()
-            .unwrap_or_else(|| panic!("{path} is not an array"))
-    }
-
-    fn string(&self, path: &str) -> &str {
-        self.get(path)
-            .as_str()
-            .unwrap_or_else(|| panic!("{path} is not a string"))
-    }
-
-    fn get(&self, path: &str) -> &Value {
-        self.lookup(path)
-            .unwrap_or_else(|| panic!("no reference value at {path}"))
-    }
-
-    fn lookup(&self, path: &str) -> Option<&Value> {
-        path.split('.').try_fold(&self.values, |v, key| v.get(key))
-    }
-}
-
-/// Parses a hex value of `N` bytes, naming `path` when it is malformed.
-fn expect_hex<const N: usize>(path: &str, value: &Value) -> [u8; N] {
-    parse_hex(value).unwrap_or_else(|| panic!("{path} is not a {N}-byte hex value"))
-}
-
-/// Parses `0x` followed by exactly `2 * N` hex digits.
-fn parse_hex<const N: usize>(value: &Value) -> Option<[u8; N]> {
-    let digits = value.as_str()?.strip_prefix("0x")?;
-    let mut out = [0u8; N];
-    hex::decode_to_slice(digits, &mut out).ok()?;
-    Some(out)
 }
