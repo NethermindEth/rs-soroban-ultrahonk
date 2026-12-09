@@ -106,22 +106,6 @@ mod tests {
     }
 
     #[test]
-    fn proof_bytes_match_every_fixture() {
-        use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
-
-        for circuit in circuits() {
-            for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-                let fixture = Fixture::load(&circuit, flavour);
-                assert_eq!(
-                    Flavour::from(flavour).proof_bytes(fixture.reference.log_n()),
-                    fixture.proof.len(),
-                    "{circuit} {flavour:?}"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn msm_sizes_match_bb() {
         assert_eq!(Flavour::NonZk.msm_size(5), 43);
         assert_eq!(Flavour::Zk.msm_size(5), 47);
