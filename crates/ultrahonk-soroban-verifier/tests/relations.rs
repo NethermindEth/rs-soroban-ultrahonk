@@ -26,10 +26,10 @@ const CIRCUITS: [&str; 9] = [
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// Every slot except 20-22 (ROM LogUp, NNF).
-const CHECKED_SLOTS: [usize; 28] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28,
-    29, 30,
+/// Every slot except 22 (NNF).
+const CHECKED_SLOTS: [usize; 30] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26,
+    27, 28, 29, 30,
 ];
 
 /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
@@ -231,6 +231,34 @@ fn non_boolean_ram_access_is_rejected_by_slot_14() {
             accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
             Fr::from_u64(&env, sum),
             "w4 {w4}"
+        );
+    }
+}
+
+#[test]
+fn pow_scales_rom_logup_slot_20_but_not_slot_21() {
+    let env = Env::default();
+    let (rp, pow, alphas) = hand_inputs(&env);
+    let rp = RelationParameters {
+        rom_logup_gamma: Fr::one(&env),
+        ..rp
+    };
+    // q_logup_read = q4, denom = 1: slot 20 = q4·(w4 − 1)·(7·5), slot 21 = q4·w4·7.
+    for (q4, w4, slot_20, slot_21, sum) in
+        [(1, 1, 0, 7, 154), (1, 2, 35, 14, 1043), (0, 2, 0, 0, 0)]
+    {
+        let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
+        p[Wire::Q4] = Fr::from_u64(&env, q4);
+        p[Wire::QMemory] = Fr::from_u64(&env, 7);
+        p[Wire::W4] = Fr::from_u64(&env, w4);
+        let mut expected = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(&env);
+        expected[20] = Fr::from_u64(&env, slot_20);
+        expected[21] = Fr::from_u64(&env, slot_21);
+        assert_eq!(slots(&env, &p, &rp, &pow), expected, "q4 {q4} w4 {w4}");
+        assert_eq!(
+            accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
+            Fr::from_u64(&env, sum),
+            "q4 {q4} w4 {w4}"
         );
     }
 }
