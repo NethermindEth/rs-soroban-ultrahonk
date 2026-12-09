@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
 INSTALLER="${REPO_ROOT}/scripts/install_toolchain.sh"
 
-# Writes the reference values of one proof, with the pinned forge.
+# Writes the reference values of a circuit's proofs, with the pinned forge.
 # GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
 
@@ -101,10 +101,7 @@ build_circuit() {
   # stage tests compare against. They are made from the fixtures, not from
   # target/, so the ZK values belong to the zk.proof that was kept.
   if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-    "${REFERENCE_TOOL}" evm-no-zk "${name}" fixtures/vk fixtures/non_zk.proof \
-      fixtures/public_inputs fixtures/non_zk.reference.json
-    "${REFERENCE_TOOL}" evm "${name}" fixtures/vk fixtures/zk.proof \
-      fixtures/public_inputs fixtures/zk.reference.json
+    "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
   fi
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
