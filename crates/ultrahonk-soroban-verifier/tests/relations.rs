@@ -26,9 +26,9 @@ const CIRCUITS: [&str; 9] = [
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// Every slot except 5, which has no relation yet, and 14-22 (memory, ROM LogUp, NNF).
-const CHECKED_SLOTS: [usize; 21] = [
-    0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
+/// Every slot except 14-22 (memory, ROM LogUp, NNF).
+const CHECKED_SLOTS: [usize; 22] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
 ];
 
 /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
@@ -133,6 +133,35 @@ fn nonzero_initial_z_perm_is_rejected_by_slot_2() {
             accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
             Fr::from_u64(&env, sum),
             "z_perm {z_perm}"
+        );
+    }
+}
+
+#[test]
+fn non_boolean_read_tag_is_rejected_by_slot_5() {
+    let env = Env::default();
+    let zero = Fr::zero(&env);
+    let rp = RelationParameters {
+        eta: zero.clone(),
+        rom_logup_gamma: zero.clone(),
+        beta: zero.clone(),
+        gamma: Fr::one(&env),
+        public_inputs_delta: zero,
+    };
+    let pow = Fr::from_u64(&env, 5);
+    let alphas = core::array::from_fn(|i| Fr::from_u64(&env, 2 + i as u64));
+    // With q_lookup = 0, lookup_term = table_term = 1 and inverse = tag keep slots 3 and 4 at zero.
+    for (tag, slot_5, sum) in [(3, 30, 180), (1, 0, 0), (0, 0, 0)] {
+        let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
+        p[Wire::LookupReadTags] = Fr::from_u64(&env, tag);
+        p[Wire::LookupInverses] = Fr::from_u64(&env, tag);
+        let mut expected = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(&env);
+        expected[5] = Fr::from_u64(&env, slot_5);
+        assert_eq!(slots(&env, &p, &rp, &pow), expected, "tag {tag}");
+        assert_eq!(
+            accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
+            Fr::from_u64(&env, sum),
+            "tag {tag}"
         );
     }
 }
