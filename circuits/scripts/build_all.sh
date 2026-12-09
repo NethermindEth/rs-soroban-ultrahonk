@@ -10,6 +10,10 @@ REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 # pinned in noir-toolchain.
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
 
+# Writes the reference values of one proof. It needs Foundry's `forge`;
+# GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
+REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
+
 run_tornado_public_inputs_generation() {
   local manifest_path="${REPO_ROOT}/contracts/tornado_classic/contracts/Cargo.toml"
   if [[ ! -f "${manifest_path}" ]]; then
@@ -96,6 +100,16 @@ build_circuit() {
     cp target/zk/proof fixtures/zk.proof
   fi
 
+  # The values bb's own verifier computes for each committed proof, which the
+  # stage tests compare against. They are made from the fixtures, not from
+  # target/, so the ZK values belong to the zk.proof that was kept.
+  if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
+    "${REFERENCE_TOOL}" evm-no-zk "${name}" fixtures/vk fixtures/non_zk.proof \
+      fixtures/public_inputs fixtures/non_zk.reference.json
+    "${REFERENCE_TOOL}" evm "${name}" fixtures/vk fixtures/zk.proof \
+      fixtures/public_inputs fixtures/zk.reference.json
+  fi
+
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
     (
@@ -118,6 +132,12 @@ build_circuit() {
 }
 
 "${SCRIPT_DIR}/install_toolchain.sh"
+
+if [[ "${GENERATE_REFERENCE:-1}" != "0" ]] && ! command -v "${FORGE:-forge}" >/dev/null 2>&1; then
+  echo "forge not found: the reference values are made with Foundry (https://getfoundry.sh)." >&2
+  echo "Set GENERATE_REFERENCE=0 to build the circuits without them." >&2
+  exit 1
+fi
 
 if [[ "$#" -gt 0 ]]; then
   TARGETS=("$@")

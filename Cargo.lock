@@ -1738,18 +1738,18 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 name = "ultrahonk-test-utils"
 version = "0.0.0"
 dependencies = [
+ "hex",
+ "serde_json",
+ "sha2",
  "soroban-sdk",
+ "ultrahonk_soroban_verifier",
 ]
 
 [[package]]
 name = "ultrahonk_soroban_verifier"
 version = "0.1.0"
 dependencies = [
- "hex",
- "serde_json",
- "sha2",
  "soroban-sdk",
- "ultrahonk-test-utils",
 ]
 
 [[package]]

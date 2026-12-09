@@ -34,33 +34,25 @@ tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_in
 
 The proof, VK and public inputs are the binary files `bb write_vk` and `bb prove` write for the same target. The circuit name is only recorded in `meta`.
 
-### Producing the inputs
+### The committed values
 
-`circuits/scripts/build_all.sh` writes the non-ZK inputs. For every circuit it leaves `vk`, `public_inputs` and `non_zk.proof` in `circuits/<name>/fixtures/`, made for the `evm-no-zk` target, and CI fails when a fresh build changes them. The key and the public inputs are the same for both targets, so only the ZK proof has to be made by hand.
-
-From the circuit's directory, solve the witness and prove for the `evm` target with the committed key:
+`circuits/scripts/build_all.sh` runs the tool for every circuit, once per flavour. It builds the circuit, leaves `vk`, `public_inputs`, `non_zk.proof` and `zk.proof` in `circuits/<name>/fixtures/`, and then writes `non_zk.reference.json` and `zk.reference.json` next to them. To refresh the values of one circuit:
 
 ```bash
-cd circuits/simple_circuit
-nargo execute
-bb prove -t evm -b target/simple_circuit.json -w target/simple_circuit.gz -k fixtures/vk -o target/zk
+./circuits/scripts/build_all.sh simple_circuit
 ```
 
-`target/zk/proof` is the ZK proof.
-
-### Running the tool on them
-
-The committed non-ZK values for `simple_circuit` were produced with:
+To run the tool by hand on the same files:
 
 ```bash
-tools/bb-reference/run.sh evm-no-zk simple_circuit \
+tools/bb-reference/run.sh evm simple_circuit \
   circuits/simple_circuit/fixtures/vk \
-  circuits/simple_circuit/fixtures/non_zk.proof \
+  circuits/simple_circuit/fixtures/zk.proof \
   circuits/simple_circuit/fixtures/public_inputs \
-  crates/ultrahonk-soroban-verifier/tests/fixtures/reference/simple_circuit/evm-no-zk/reference.json
+  circuits/simple_circuit/fixtures/zk.reference.json
 ```
 
-For the ZK values, pass `evm`, the ZK proof, and `evm/reference.json` as the output.
+For the non-ZK values, pass `evm-no-zk`, `non_zk.proof` and `non_zk.reference.json`.
 
 ## How it works
 
@@ -78,8 +70,10 @@ The build happens in `.build/<flavour>/`, which is ignored by git.
 
 Reference values describe one proof. A ZK proof contains random masking, so proving the same circuit twice gives two different proofs with different challenges; a non-ZK proof is reproducible.
 
-That decides where each input lives. The key, the public inputs and the non-ZK proof are the circuit fixtures in `circuits/<circuit>/fixtures/`, which CI rebuilds and compares on every run. The ZK proof cannot be rebuilt to the same bytes, so it is committed next to its values. `crates/ultrahonk-soroban-verifier/tests/fixtures/reference/<circuit>/` holds `evm-no-zk/reference.json`, `evm/reference.json` and `evm/proof`.
+Both proofs are committed in `circuits/<circuit>/fixtures/`, and each has its reference file beside it. `build_all.sh` rebuilds the non-ZK proof to the same bytes on every run. It cannot do that for the ZK proof, so it keeps the committed `zk.proof` for as long as bb accepts it against the fresh key. The reference values are always computed from the proofs in `fixtures/` and never from a proof in `target/`, so a ZK proof that is kept also keeps its values.
 
-The Rust reader in `tests/reference/mod.rs` compares the SHA-256 values in `meta` with the inputs it loads and refuses to load on a mismatch. It also checks that the file holds every value of its flavour, with arrays of the lengths bb gives them. When a circuit fixture changes, the reader fails for both flavours until the values are refreshed.
+CI runs the build and fails if any file in `fixtures/` changes. A reference file goes stale when its proof, the harness or the bb version changes and the build is not run again. In each case the fresh file differs from the committed one, and CI reports it.
 
-To refresh the non-ZK values, run the tool on the circuit fixtures. To refresh the ZK values, make a new ZK proof, copy it to `evm/proof`, and run the tool on that copy. Replacing the ZK proof without rerunning the tool leaves the two out of step, and the reader will say so.
+Rust tests read the files through `Fixture::load(name, flavour)` in `crates/test-utils`. It loads the proof of that flavour together with its reference file and keeps the values in the fixture's `reference` field. Reference values cannot be loaded on their own, so a test cannot pair them with another circuit or flavour.
+
+The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `noir-toolchain`. The file must also hold every value of its flavour, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.

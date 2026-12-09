@@ -1,6 +1,6 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate, Fixture};
+use ultrahonk_test_utils::{mutate_byte, truncate, Fixture, Flavour};
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -17,7 +17,7 @@ fn test_env() -> Env {
 #[ignore = "needs the bb 6.1 verifier (#69)"]
 fn identity_proof_verifies() {
     let env = test_env();
-    let f = Fixture::load("identity");
+    let f = Fixture::load("identity", Flavour::NonZk);
     let (proof, vk, pi) = f.into_bytes(&env);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
@@ -54,7 +54,7 @@ fn constructor_rejects_empty_vk() {
 fn constructor_rejects_truncated_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = test_env();
-        let f = Fixture::load("identity");
+        let f = Fixture::load("identity", Flavour::NonZk);
         let truncated = truncate(&f.vk, f.vk.len() - 1);
         let bad_vk = Bytes::from_slice(&env, &truncated);
         let _ = env.register(IdentityContract, (bad_vk,));
@@ -74,7 +74,7 @@ fn constructor_rejects_truncated_vk() {
 fn constructor_rejects_invalid_parameters() {
     let result = std::panic::catch_unwind(|| {
         let env = test_env();
-        let f = Fixture::load("identity");
+        let f = Fixture::load("identity", Flavour::NonZk);
         let mut bad_vk = f.vk.clone();
         // log_circuit_size is the second u64 at bytes 8..16.
         // Setting it to 29 (> CONST_PROOF_SIZE_LOG_N = 28) makes it invalid.
@@ -97,7 +97,7 @@ fn constructor_rejects_invalid_parameters() {
 #[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_double_initialization() {
     let env = test_env();
-    let f = Fixture::load("identity");
+    let f = Fixture::load("identity", Flavour::NonZk);
     let vk = Bytes::from_slice(&env, &f.vk);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
@@ -119,7 +119,7 @@ fn constructor_rejects_double_initialization() {
 #[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_bad_proof_length_fails() {
     let env = test_env();
-    let f = Fixture::load("identity");
+    let f = Fixture::load("identity", Flavour::NonZk);
     let (_, vk, pi) = f.into_bytes(&env);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
@@ -137,7 +137,7 @@ fn prove_identity_with_bad_proof_length_fails() {
 #[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
-    let f = Fixture::load("identity");
+    let f = Fixture::load("identity", Flavour::NonZk);
     let (proof, vk, pi) = f.into_bytes(&env);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));

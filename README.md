@@ -31,15 +31,20 @@ The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the
 ./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
 ```
 
-### 4. Node.js
+### 4. Foundry
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). Without `forge` on `PATH` the build stops before the first circuit.
+
+CI compares the reference files byte for byte and uses forge 1.10.1, the version the committed files were made with. Deploying and the end-to-end runs do not read the reference values, so they do not need `forge`. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
+
+### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
 - [Install Node.js](https://nodejs.org/)
 
-### 5. Docker
+### 6. Docker
 Docker is required to run the local Standalone Network container (`stellar container start`).
 - [Install Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine depending on your system.
 
-### 6. `just` (task runner)
+### 7. `just` (task runner)
 We use [`just`](https://github.com/casey/just) as a convenient task runner for discoverability. Install it via cargo:
 ```bash
 cargo install just
@@ -158,6 +163,7 @@ This contract does not enforce access control:
 > ```bash
 > just build-circuits
 > ```
+> This needs `forge`; see the Foundry requirement above.
 
 Run all unit and integration tests across the Cargo workspace (including `rs-soroban-ultrahonk` and `tornado_classic`):
 
