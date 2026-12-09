@@ -134,23 +134,6 @@ fn accumulate_log_derivative_lookup_relation(
     let lookup_inverse = &p[Wire::LookupInverses] * &table_term;
     let table_inverse = &p[Wire::LookupInverses] * &lookup_term;
 
-    // `lookup_read_tags` is intended to be boolean but is NOT independently
-    // constrained here, matching Barretenberg v0.87.0, which omitted the check.
-    // It is also not the same as `q_lookup`: a legitimate row may have
-    // `q_lookup = 0` and `lookup_read_tags = 1`.
-    //
-    // Not a soundness break for this relation: where `q_lookup = 1` the tag
-    // cancels (`t + 1 - t = 1`), so an actual lookup is unaffected; where
-    // `q_lookup = 0` a non-boolean tag only rescales that row's inverse, which is
-    // absorbed by rescaling `lookup_read_counts`, leaving `read_term` and
-    // `write_term` untouched. Since `write_term` is built from fixed
-    // verification-key table polynomials, this cannot create a denominator for a
-    // value outside the table.
-    //
-    // Barretenberg added the booleanity subrelation in PR #15007 (merged
-    // 2025-06-18). Adopting it changes the batched relation set and therefore
-    // requires matching prover support: move only when prover and verifier are
-    // upgraded together.
     let inverse_exists_xor =
         &p[Wire::LookupReadTags] + &p[Wire::QLookup] - &p[Wire::LookupReadTags] * &p[Wire::QLookup];
 
@@ -159,8 +142,12 @@ fn accumulate_log_derivative_lookup_relation(
     let accumulator_one =
         &p[Wire::QLookup] * lookup_inverse - &p[Wire::LookupReadCounts] * table_inverse;
 
+    let read_tag = &p[Wire::LookupReadTags];
+    let read_tag_boolean_relation = read_tag * read_tag - read_tag;
+
     evals[3] = accumulator_none;
     evals[4] = accumulator_one;
+    evals[5] = read_tag_boolean_relation * domain_sep;
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateDeltaRangeRelation
