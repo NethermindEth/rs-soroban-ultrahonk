@@ -1,7 +1,9 @@
 //! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, RelationsLib
 
 use crate::field::Fr;
-use crate::types::{RelationParameters, Wire, NUMBER_OF_SUBRELATIONS};
+use crate::types::{
+    RelationParameters, Wire, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, NUMBER_OF_SUBRELATIONS,
+};
 use core::ops::Index;
 use soroban_sdk::Env;
 
@@ -16,7 +18,12 @@ impl Index<Wire> for [Fr] {
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateArithmeticRelation
-fn accumulate_arithmetic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
+fn accumulate_arithmetic_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
     let one = Fr::one(env);
     let two = Fr::from_u64(env, 2);
     let three = Fr::from_u64(env, 3);
@@ -52,9 +59,9 @@ fn accumulate_arithmetic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePermutationRelation
 fn accumulate_permutation_relation(
-    p: &[Fr],
+    p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
-    evals: &mut [Fr],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
     domain_sep: &Fr,
 ) {
     let wl = &p[Wire::Wl];
@@ -99,9 +106,9 @@ fn accumulate_permutation_relation(
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateLogDerivativeLookupRelation
 fn accumulate_log_derivative_lookup_relation(
-    p: &[Fr],
+    p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
-    evals: &mut [Fr],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
     domain_sep: &Fr,
 ) {
     let beta_sqr = &rp.beta * &rp.beta;
@@ -152,7 +159,12 @@ fn accumulate_log_derivative_lookup_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateDeltaRangeRelation
-fn accumulate_delta_range_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
+fn accumulate_delta_range_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
     let minus_one = Fr::minus_one(env);
     let minus_two = Fr::minus_two(env);
     let minus_three = Fr::minus_three(env);
@@ -181,7 +193,12 @@ fn accumulate_delta_range_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateEllipticRelation
-fn accumulate_elliptic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
+fn accumulate_elliptic_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
     let one = Fr::one(env);
     let nine = Fr::from_u64(env, 9);
 
@@ -234,7 +251,11 @@ fn accumulate_elliptic_relation(env: &Env, p: &[Fr], evals: &mut [Fr], domain_se
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
-fn accumulate_poseidon_external_relation(p: &[Fr], evals: &mut [Fr], domain_sep: &Fr) {
+fn accumulate_poseidon_external_relation(
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
     let wl = &p[Wire::Wl];
     let ql = &p[Wire::Ql];
     let wr = &p[Wire::Wr];
@@ -278,8 +299,8 @@ fn accumulate_poseidon_external_relation(p: &[Fr], evals: &mut [Fr], domain_sep:
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonInternalRelation
 fn accumulate_poseidon_internal_relation(
-    p: &[Fr],
-    evals: &mut [Fr],
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
     domain_sep: &Fr,
     diag: &[Fr; 4],
 ) {
@@ -309,12 +330,15 @@ fn accumulate_poseidon_internal_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, scaleAndBatchSubrelations
-fn scale_and_batch_subrelations(evaluations: &[Fr], subrelation_challenges: &[Fr]) -> Fr {
-    let mut accumulator = evaluations[0].clone();
-    for i in 1..NUMBER_OF_SUBRELATIONS {
-        accumulator = accumulator + &evaluations[i] * &subrelation_challenges[i - 1];
-    }
-    accumulator
+fn scale_and_batch_subrelations(
+    evaluations: &[Fr; NUMBER_OF_SUBRELATIONS],
+    subrelation_challenges: &[Fr; NUMBER_OF_ALPHAS],
+) -> Fr {
+    evaluations
+        .iter()
+        .skip(1)
+        .zip(subrelation_challenges)
+        .fold(evaluations[0].clone(), |acc, (e, a)| acc + e * a)
 }
 
 /// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
@@ -322,9 +346,9 @@ fn scale_and_batch_subrelations(evaluations: &[Fr], subrelation_challenges: &[Fr
 /// Slots 14-22 (memory, ROM LogUp, NNF) are not computed yet.
 pub fn accumulate_relation_evaluations(
     env: &Env,
-    purported_evaluations: &[Fr],
+    purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
-    alphas: &[Fr],
+    alphas: &[Fr; NUMBER_OF_ALPHAS],
     pow_partial_eval: Fr,
 ) -> Fr {
     let mut evaluations = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(env);
