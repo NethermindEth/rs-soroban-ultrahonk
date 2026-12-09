@@ -1,6 +1,6 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate};
+use ultrahonk_test_utils::{circuits, mutate_byte, truncate, Fixture, Flavour};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -80,20 +80,19 @@ fn print_budget_for_deploy_and_verify() {
 // Constructor negative tests
 // =========================================================================
 
-#[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
-fn constructor_rejects_empty_vk() {
-    let result = std::panic::catch_unwind(|| {
+fn constructor_panic(vk: &[u8]) -> String {
+    let panic = std::panic::catch_unwind(|| {
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
-        let empty_vk = Bytes::new(&env);
-        let _ = env.register(UltraHonkVerifierContract, (empty_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+        let _ = env.register(UltraHonkVerifierContract, (Bytes::from_slice(&env, vk),));
+    })
+    .expect_err("expected constructor to panic");
+    panic.downcast_ref::<String>().cloned().unwrap_or_default()
+}
+
+#[test]
+fn constructor_rejects_empty_vk() {
+    let msg = constructor_panic(&[]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -101,22 +100,9 @@ fn constructor_rejects_empty_vk() {
 }
 
 #[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_truncated_vk() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-
-    let result = std::panic::catch_unwind(|| {
-        let env = Env::default();
-        env.cost_estimate().budget().reset_unlimited();
-        let truncated = truncate(vk_bytes_raw, vk_bytes_raw.len() - 1);
-        let bad_vk = Bytes::from_slice(&env, &truncated);
-        let _ = env.register(UltraHonkVerifierContract, (bad_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+    let msg = constructor_panic(&truncate(vk_bytes_raw, vk_bytes_raw.len() - 1));
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -126,21 +112,9 @@ fn constructor_rejects_truncated_vk() {
 #[test]
 fn constructor_rejects_invalid_parameters() {
     let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-
-    let result = std::panic::catch_unwind(|| {
-        let env = Env::default();
-        env.cost_estimate().budget().reset_unlimited();
-        let mut bad_vk = vk_bytes_raw.to_vec();
-        // log_circuit_size is the second u64 at bytes 8..16.
-        bad_vk[15] = 29;
-        let bad_vk = Bytes::from_slice(&env, &bad_vk);
-        let _ = env.register(UltraHonkVerifierContract, (bad_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+    let mut bad_vk = vk_bytes_raw.to_vec();
+    bad_vk[31] = 26;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #2)"),
         "constructor should fail with VkInvalidParameters (#2), got: {msg}"
@@ -148,7 +122,27 @@ fn constructor_rejects_invalid_parameters() {
 }
 
 #[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
+fn constructor_rejects_invalid_point() {
+    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
+    let msg = constructor_panic(&mutate_byte(vk_bytes_raw, 1887, 0x01));
+    assert!(
+        msg.contains("Error(Contract, #7)"),
+        "constructor should fail with VkInvalidPoint (#7), got: {msg}"
+    );
+}
+
+#[test]
+fn constructor_stores_every_fixture_vk() {
+    for name in circuits() {
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        let vk = Bytes::from_slice(&env, &Fixture::load(&name, Flavour::NonZk).vk);
+        let client = register_client(&env, &vk);
+        assert_eq!(client.vk_bytes(), vk, "{name}");
+    }
+}
+
+#[test]
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();

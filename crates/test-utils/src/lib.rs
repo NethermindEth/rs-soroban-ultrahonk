@@ -78,6 +78,18 @@ impl Fixture {
     }
 }
 
+/// Returns every directory in `circuits/` that holds a circuit, sorted.
+pub fn circuits() -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(circuits_dir())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("Nargo.toml").is_file())
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
 fn circuits_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../circuits")
 }
@@ -164,18 +176,6 @@ mod tests {
         fn parse(&self) -> Reference {
             self.parse_as(self.flavour)
         }
-    }
-
-    /// Every directory in `circuits/` that holds a circuit.
-    fn circuits() -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(circuits_dir())
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| path.join("Nargo.toml").is_file())
-            .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
-            .collect();
-        names.sort();
-        names
     }
 
     #[test]
