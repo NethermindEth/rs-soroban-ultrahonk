@@ -1,7 +1,6 @@
 //! Shared test utilities for the UltraHonk workspace.
 //!
-//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`
-//! and helpers for creating negative-test inputs.
+//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`.
 //!
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
 //! verifier's constants, and the verifier does not depend on this crate.
@@ -21,7 +20,7 @@ pub use ultrahonk_soroban_verifier::Flavour;
 use reference::ensure_eq;
 use sha2::{Digest, Sha256};
 use soroban_sdk::{Bytes, Env};
-use std::{fs, path::PathBuf};
+use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::types::{FIELD_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
 
 /// One committed proof of a circuit, the inputs it verifies against, and the
@@ -43,9 +42,12 @@ pub(crate) struct FixtureFiles {
 }
 
 impl FixtureFiles {
+    /// The top-level `circuits/` directory, one subdirectory per circuit.
+    pub(crate) const CIRCUITS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../circuits");
+
     /// Reads the files of `name` for `flavour`; panics with the path on a read error.
     pub(crate) fn read(name: &str, flavour: Flavour) -> Self {
-        let dir = circuits_dir().join(name).join("fixtures");
+        let dir = Path::new(Self::CIRCUITS_DIR).join(name).join("fixtures");
         // The name `build_all.sh` gives the files of a flavour, as in `zk.proof`.
         let stem = match flavour {
             Flavour::NonZk => "non_zk",
@@ -130,35 +132,6 @@ impl Fixture {
     }
 }
 
-fn circuits_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../circuits")
-}
-
-/// Returns a copy of `bytes` with the byte at `offset` XOR'd by `mask`.
-///
-/// Useful for deterministic, single-byte proof/VK/public-input mutations in
-/// negative tests.
-///
-/// # Panics
-///
-/// Panics if `offset >= bytes.len()`.
-pub fn mutate_byte(bytes: &[u8], offset: usize, mask: u8) -> Vec<u8> {
-    let mut out = bytes.to_vec();
-    out[offset] ^= mask;
-    out
-}
-
-/// Returns a copy of `bytes` truncated to `len` bytes.
-///
-/// Useful for testing how the verifier handles short/malformed inputs.
-///
-/// # Panics
-///
-/// Panics if `len > bytes.len()`.
-pub fn truncate(bytes: &[u8], len: usize) -> Vec<u8> {
-    bytes[..len].to_vec()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -168,7 +141,7 @@ mod tests {
 
     /// Every directory in `circuits/` that holds a circuit.
     fn circuits() -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(circuits_dir())
+        let mut names: Vec<String> = fs::read_dir(FixtureFiles::CIRCUITS_DIR)
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.join("Nargo.toml").is_file())

@@ -1,6 +1,6 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate, Fixture, Flavour};
+use ultrahonk_test_utils::{Fixture, Flavour};
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -55,8 +55,7 @@ fn constructor_rejects_truncated_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = test_env();
         let f = Fixture::load("identity", Flavour::NonZk);
-        let truncated = truncate(&f.vk, f.vk.len() - 1);
-        let bad_vk = Bytes::from_slice(&env, &truncated);
+        let bad_vk = Bytes::from_slice(&env, &f.vk[..f.vk.len() - 1]);
         let _ = env.register(IdentityContract, (bad_vk,));
     });
     let panic = result.expect_err("expected constructor to panic");
@@ -142,7 +141,8 @@ fn prove_identity_with_mutated_proof_fails() {
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    let mut bad_proof = proof.clone();
+    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
     let err = env
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
