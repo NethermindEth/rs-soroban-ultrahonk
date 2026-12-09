@@ -7,7 +7,8 @@
 //!
 //! [`crate::Fixture::load`] loads a [`Reference`] together with the proof it
 //! was computed from. `Reference::parse` checks the file alone, and the
-//! fixture then checks that the file belongs to the other files it loaded.
+//! fixture then checks that the file belongs to the circuit, the flavour and
+//! the other files it loaded.
 //!
 //! The types below fix the file's shape: an unknown field or a missing
 //! required field is an error, every value is `0x` hex of its exact width,
@@ -15,7 +16,6 @@
 //! of the verifier's own constant. An `Option` field may be absent or `null`.
 //! Parsing then checks what a type cannot:
 //!
-//! - the file is for this circuit and flavour;
 //! - it was produced by the bb version pinned in `toolchain`;
 //! - `meta.logN` is between 1 and `CONST_PROOF_SIZE_LOG_N`, and the arrays
 //!   that grow with the circuit have the lengths it and [`Flavour`] give them;
@@ -23,9 +23,9 @@
 //!   when the pairing points are not the default;
 //! - the last sumcheck round target is the relation sum.
 //!
-//! The fixture then checks, against the files it loaded, the SHA-256 of the
-//! proof, key and public inputs in `meta`, the proof length, and
-//! `meta.numPublicInputs`.
+//! The fixture then checks `meta.circuit` and `meta.flavour`, and, against the
+//! files it loaded, the SHA-256 of the proof, key and public inputs in `meta`,
+//! the proof length, and `meta.numPublicInputs`.
 //!
 //! The length checks work in both directions. They reject a damaged file, and
 //! they fail when a constant in `ultrahonk_soroban_verifier` disagrees with
@@ -83,8 +83,9 @@ pub struct Reference {
 pub struct Meta {
     pub circuit: String,
     pub bb_version: String,
-    /// bb's verifier target: `evm-no-zk` or `evm`.
-    pub flavour: String,
+    /// Written as bb's verifier target: `evm-no-zk` or `evm`.
+    #[serde(deserialize_with = "bb_target")]
+    pub flavour: Flavour,
     pub log_n: usize,
     /// As bb counts them, with the pairing-point limbs.
     pub num_public_inputs: usize,
@@ -185,42 +186,29 @@ pub struct Consistency {
 }
 
 impl Reference {
-    /// Parses a reference file and checks it against `circuit` and `flavour`.
+    /// Parses a reference file and checks it on its own.
     /// Returns the reason when a check fails.
-    pub(crate) fn parse(circuit: &str, flavour: Flavour, json: &[u8]) -> Result<Self, String> {
+    pub(crate) fn parse(json: &[u8]) -> Result<Self, String> {
         let reference: Self = serde_json::from_slice(json).map_err(|e| e.to_string())?;
-        reference.check_origin(circuit, flavour)?;
-        reference.check_lengths(flavour)?;
-        reference.check_consistency(flavour)?;
+        ensure_eq(
+            reference.meta.bb_version.as_str(),
+            pinned_bb_version(),
+            "meta.bbVersion",
+        )?;
+        reference.check_lengths()?;
+        reference.check_values()?;
         Ok(reference)
     }
 
-    /// Checks that the file is for this circuit and flavour and came from the pinned bb.
-    fn check_origin(&self, circuit: &str, flavour: Flavour) -> Result<(), String> {
-        let meta = &self.meta;
-        ensure_eq(meta.circuit.as_str(), circuit, "meta.circuit")?;
-        // bb's name for the verifier target of each flavour.
-        let target = match flavour {
-            Flavour::NonZk => "evm-no-zk",
-            Flavour::Zk => "evm",
-        };
-        ensure_eq(meta.flavour.as_str(), target, "meta.flavour")?;
-        ensure_eq(
-            meta.bb_version.as_str(),
-            pinned_bb_version(),
-            "meta.bbVersion",
-        )
-    }
-
     /// Checks every count that depends on the circuit.
-    fn check_lengths(&self, flavour: Flavour) -> Result<(), String> {
+    fn check_lengths(&self) -> Result<(), String> {
         let log_n = self.meta.log_n;
         if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
             return Err(format!(
                 "meta.logN is {log_n}, outside 1..={CONST_PROOF_SIZE_LOG_N}"
             ));
         }
-        let msm_size = flavour.msm_size(log_n);
+        let msm_size = self.meta.flavour.msm_size(log_n);
         let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
         for (name, len, expected) in [
             ("challenges.gateChallenges", c.gate_challenges.len(), log_n),
@@ -249,9 +237,9 @@ impl Reference {
     }
 
     /// Checks which optional values are present, and the final round target.
-    fn check_consistency(&self, flavour: Flavour) -> Result<(), String> {
+    fn check_values(&self) -> Result<(), String> {
         let (c, s, o) = (&self.challenges, &self.sumcheck, &self.shplemini);
-        let zk = flavour.is_zk();
+        let zk = self.meta.flavour.is_zk();
         for (name, present) in [
             ("challenges.libraChallenge", c.libra_challenge.is_some()),
             (
@@ -290,6 +278,17 @@ impl Reference {
     }
 }
 
+/// Reads bb's verifier target as a [`Flavour`].
+fn bb_target<'de, D: Deserializer<'de>>(d: D) -> Result<Flavour, D::Error> {
+    match String::deserialize(d)?.as_str() {
+        "evm-no-zk" => Ok(Flavour::NonZk),
+        "evm" => Ok(Flavour::Zk),
+        other => Err(D::Error::custom(format!(
+            "unknown verifier target {other:?}"
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,16 +298,15 @@ mod tests {
 
     /// The committed reference JSON of simple_circuit for `flavour`.
     fn committed_json(flavour: Flavour) -> Value {
-        serde_json::from_slice(&crate::fixture::FixtureFiles::read(CIRCUIT, flavour).reference)
-            .unwrap()
+        serde_json::from_slice(&crate::Fixture::read(CIRCUIT, flavour).reference).unwrap()
     }
 
-    fn try_parse(flavour: Flavour, json: &Value) -> Result<Reference, String> {
-        Reference::parse(CIRCUIT, flavour, &serde_json::to_vec(json).unwrap())
+    fn try_parse(json: &Value) -> Result<Reference, String> {
+        Reference::parse(&serde_json::to_vec(json).unwrap())
     }
 
-    fn parse_error(flavour: Flavour, json: &Value) -> String {
-        try_parse(flavour, json).unwrap_err()
+    fn parse_error(json: &Value) -> String {
+        try_parse(json).unwrap_err()
     }
 
     /// An edit to the JSON of a committed file, and the error it must cause.
@@ -318,7 +316,7 @@ mod tests {
         for (i, &(flavour, edit, expected)) in cases.iter().enumerate() {
             let mut json = committed_json(flavour);
             edit(&mut json);
-            let error = parse_error(flavour, &json);
+            let error = parse_error(&json);
             assert!(
                 error.contains(expected),
                 "case {i}: expected an error with {expected:?}, got {error:?}"
@@ -374,7 +372,7 @@ mod tests {
     #[test]
     fn rejects_a_file_of_another_shape() {
         use Flavour::{NonZk, Zk};
-        let cases: [Case; 13] = [
+        let cases: [Case; 14] = [
             (
                 NonZk,
                 |j| {
@@ -433,11 +431,16 @@ mod tests {
                 "is not 0x and 128 hex digits",
             ),
             (NonZk, |j| *at(j, "/meta/logN") = json!("5"), "invalid type"),
+            (
+                Zk,
+                |j| *at(j, "/meta/flavour") = json!("evm-zk"),
+                "unknown verifier target \"evm-zk\"",
+            ),
         ];
         run(&cases);
         let mut json = committed_json(Zk);
         remove(&mut json, "/challenges/eta");
-        assert!(parse_error(Zk, &json).contains(" at line 1 column "));
+        assert!(parse_error(&json).contains(" at line 1 column "));
     }
 
     #[test]
@@ -499,7 +502,7 @@ mod tests {
         for pointer in ZK_ONLY.iter().chain(&["/shplemini/fold"]) {
             insert(&mut json, pointer, Value::Null);
         }
-        try_parse(Flavour::NonZk, &json).unwrap();
+        try_parse(&json).unwrap();
     }
 
     #[test]
@@ -507,7 +510,7 @@ mod tests {
         for pointer in ZK_ONLY {
             let mut json = committed_json(Flavour::Zk);
             remove(&mut json, pointer);
-            let error = parse_error(Flavour::Zk, &json);
+            let error = parse_error(&json);
             assert!(
                 error.contains("is missing from a ZK file"),
                 "{pointer}: {error}"
@@ -521,7 +524,7 @@ mod tests {
         for pointer in ZK_ONLY {
             let mut json = committed_json(Flavour::NonZk);
             insert(&mut json, pointer, zk.pointer(pointer).unwrap().clone());
-            let error = parse_error(Flavour::NonZk, &json);
+            let error = parse_error(&json);
             assert!(
                 error.contains("is present in a non-ZK file"),
                 "{pointer}: {error}"
@@ -540,7 +543,7 @@ mod tests {
             });
             insert(j, "/shplemini/fold", fold);
         };
-        let cases: [Case; 6] = [
+        let cases: [Case; 5] = [
             (
                 Zk,
                 |j| *at(j, "/sumcheck/roundTargets/5") = word("00"),
@@ -558,22 +561,11 @@ mod tests {
                 "shplemini.fold must be present exactly",
             ),
             (
-                Zk,
-                |j| *at(j, "/meta/circuit") = json!("fib_chain"),
-                "meta.circuit",
-            ),
-            (
                 NonZk,
                 |j| *at(j, "/meta/bbVersion") = json!("0.87.0"),
                 "meta.bbVersion: expected",
             ),
         ];
         run(&cases);
-    }
-
-    #[test]
-    fn rejects_another_flavour() {
-        let error = parse_error(Flavour::NonZk, &committed_json(Flavour::Zk));
-        assert!(error.starts_with("meta.flavour"), "{error}");
     }
 }

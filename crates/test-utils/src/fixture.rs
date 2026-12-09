@@ -16,33 +16,12 @@ pub struct Fixture {
     pub reference: Reference,
 }
 
-/// A fixture's four files, unchecked.
+/// A fixture's four files as read, unchecked.
 pub(crate) struct FixtureFiles {
     pub(crate) proof: Vec<u8>,
     pub(crate) vk: Vec<u8>,
     pub(crate) public_inputs: Vec<u8>,
     pub(crate) reference: Vec<u8>,
-}
-
-impl FixtureFiles {
-    /// Reads the files of `name` for `flavour`; panics with the path on a read error.
-    pub(crate) fn read(name: &str, flavour: Flavour) -> Self {
-        let dir = Path::new(CIRCUITS_DIR).join(name).join("fixtures");
-        // The name `build_all.sh` gives the files of a flavour, as in `zk.proof`.
-        let stem = match flavour {
-            Flavour::NonZk => "non_zk",
-            Flavour::Zk => "zk",
-        };
-        let read = |file: &str| {
-            fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{}/{file}: {e}", dir.display()))
-        };
-        Self {
-            proof: read(&format!("{stem}.proof")),
-            vk: read("vk"),
-            public_inputs: read("public_inputs"),
-            reference: read(&format!("{stem}.reference.json")),
-        }
-    }
 }
 
 impl Fixture {
@@ -58,42 +37,34 @@ impl Fixture {
     /// Panics if a file is missing, or if the reference values do not belong
     /// to the proof; see the [`reference`](mod@crate::reference) module for what is checked.
     pub fn load(name: &str, flavour: Flavour) -> Self {
-        Self::from_files(FixtureFiles::read(name, flavour), name, flavour)
+        Self::from_files(Self::read(name, flavour), name, flavour)
             .unwrap_or_else(|e| panic!("{name} {flavour:?} reference values: {e}"))
     }
 
-    /// Parses the reference values of `files` and checks that they belong to
-    /// the other three files: their SHA-256, the proof length and the public
-    /// input count.
-    fn from_files(files: FixtureFiles, name: &str, flavour: Flavour) -> Result<Self, String> {
-        let reference = Reference::parse(name, flavour, &files.reference)?;
-        let meta = &reference.meta;
-        for (file, bytes, expected) in [
-            ("proof", &files.proof, meta.proof_sha256),
-            ("vk", &files.vk, meta.vk_sha256),
-            (
-                "publicInputs",
-                &files.public_inputs,
-                meta.public_inputs_sha256,
-            ),
-        ] {
-            let actual: [u8; 32] = Sha256::digest(bytes).into();
-            if actual != expected.0 {
-                return Err(format!(
-                    "meta.{file}Sha256: reference values were not produced from this {file}"
-                ));
-            }
+    /// Reads the files of `name` for `flavour`; panics with the path on a read error.
+    pub(crate) fn read(name: &str, flavour: Flavour) -> FixtureFiles {
+        let dir = Path::new(CIRCUITS_DIR).join(name).join("fixtures");
+        // The name `build_all.sh` gives the files of a flavour, as in `zk.proof`.
+        let stem = match flavour {
+            Flavour::NonZk => "non_zk",
+            Flavour::Zk => "zk",
+        };
+        let read = |file: &str| {
+            fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{}/{file}: {e}", dir.display()))
+        };
+        FixtureFiles {
+            proof: read(&format!("{stem}.proof")),
+            vk: read("vk"),
+            public_inputs: read("public_inputs"),
+            reference: read(&format!("{stem}.reference.json")),
         }
-        ensure_eq(
-            files.proof.len(),
-            flavour.proof_bytes(meta.log_n),
-            "length of the proof",
-        )?;
-        ensure_eq(
-            meta.num_public_inputs,
-            files.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE,
-            "meta.numPublicInputs",
-        )?;
+    }
+
+    /// Parses the reference values of `files` and checks that they belong to
+    /// circuit `name`, `flavour` and the other three files.
+    fn from_files(files: FixtureFiles, name: &str, flavour: Flavour) -> Result<Self, String> {
+        let reference = Reference::parse(&files.reference)?;
+        check_consistency(&reference, &files, name, flavour)?;
         Ok(Self {
             proof: files.proof,
             vk: files.vk,
@@ -110,6 +81,46 @@ impl Fixture {
             Bytes::from_slice(env, &self.public_inputs),
         )
     }
+}
+
+/// Checks that `reference` is for circuit `name` and `flavour`, and was
+/// produced from `files`: their SHA-256, the proof length and the public
+/// input count.
+fn check_consistency(
+    reference: &Reference,
+    files: &FixtureFiles,
+    name: &str,
+    flavour: Flavour,
+) -> Result<(), String> {
+    let meta = &reference.meta;
+    ensure_eq(meta.circuit.as_str(), name, "meta.circuit")?;
+    ensure_eq(meta.flavour, flavour, "meta.flavour")?;
+    for (file, bytes, expected) in [
+        ("proof", &files.proof, meta.proof_sha256),
+        ("vk", &files.vk, meta.vk_sha256),
+        (
+            "publicInputs",
+            &files.public_inputs,
+            meta.public_inputs_sha256,
+        ),
+    ] {
+        let actual: [u8; 32] = Sha256::digest(bytes).into();
+        if actual != expected.0 {
+            return Err(format!(
+                "meta.{file}Sha256: reference values were not produced from this {file}"
+            ));
+        }
+    }
+    ensure_eq(
+        files.proof.len(),
+        flavour.proof_bytes(meta.log_n),
+        "length of the proof",
+    )?;
+    ensure_eq(
+        meta.num_public_inputs,
+        files.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE,
+        "meta.numPublicInputs",
+    )
 }
 
 #[cfg(test)]
@@ -134,21 +145,22 @@ mod tests {
     /// An edit to the files of a fixture and to its reference JSON.
     type Edit = fn(&mut FixtureFiles, &mut Value);
 
-    /// Loads simple_circuit's ZK fixture after `edit` and returns the error.
-    fn load_error(edit: Edit) -> String {
-        let mut files = FixtureFiles::read("simple_circuit", Flavour::Zk);
+    /// Loads simple_circuit's ZK fixture after applying `edit` to its files.
+    fn load_with_edit(edit: Edit) -> Result<Fixture, String> {
+        let mut files = Fixture::read("simple_circuit", Flavour::Zk);
         let mut json: Value = serde_json::from_slice(&files.reference).unwrap();
         edit(&mut files, &mut json);
         files.reference = serde_json::to_vec(&json).unwrap();
-        match Fixture::from_files(files, "simple_circuit", Flavour::Zk) {
-            Ok(_) => panic!("the damaged fixture was accepted"),
-            Err(error) => error,
-        }
+        Fixture::from_files(files, "simple_circuit", Flavour::Zk)
     }
 
     #[test]
     fn rejects_files_that_do_not_match_the_reference() {
-        let cases: [(Edit, &str); 5] = [
+        let cases: [(Edit, &str); 6] = [
+            (
+                |_, j| j["meta"]["circuit"] = "fib_chain".into(),
+                "meta.circuit: expected \"simple_circuit\", found \"fib_chain\"",
+            ),
             (|f, _| f.proof[0] ^= 1, "not produced from this proof"),
             (|f, _| f.vk[0] ^= 1, "not produced from this vk"),
             (
@@ -169,12 +181,23 @@ mod tests {
             ),
         ];
         for (edit, expected) in cases {
-            let error = load_error(edit);
+            let Err(error) = load_with_edit(edit) else {
+                panic!("the damaged fixture was accepted: {expected:?}");
+            };
             assert!(
                 error.contains(expected),
                 "expected {expected:?}, got {error:?}"
             );
         }
+    }
+
+    #[test]
+    fn rejects_a_reference_of_another_flavour() {
+        let files = Fixture::read("simple_circuit", Flavour::NonZk);
+        let error = Fixture::from_files(files, "simple_circuit", Flavour::Zk)
+            .err()
+            .unwrap();
+        assert!(error.starts_with("meta.flavour"), "{error}");
     }
 
     #[test]
