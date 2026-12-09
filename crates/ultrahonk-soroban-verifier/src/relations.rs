@@ -4,7 +4,7 @@ use crate::field::Fr;
 use crate::types::{
     RelationParameters, Wire, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, NUMBER_OF_SUBRELATIONS,
 };
-use core::ops::Index;
+use core::ops::{Index, IndexMut};
 use soroban_sdk::Env;
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, wire
@@ -14,6 +14,12 @@ impl Index<Wire> for [Fr; NUMBER_OF_ENTITIES] {
     #[inline(always)]
     fn index(&self, wire: Wire) -> &Self::Output {
         &self[wire.index()]
+    }
+}
+
+impl IndexMut<Wire> for [Fr; NUMBER_OF_ENTITIES] {
+    fn index_mut(&mut self, wire: Wire) -> &mut Self::Output {
+        &mut self[wire.index()]
     }
 }
 
@@ -97,6 +103,10 @@ fn accumulate_permutation_relation(
 
     {
         evals[1] = lagrange_last * z_perm_shift * domain_sep;
+    }
+
+    {
+        evals[2] = lagrange_first * z_perm * domain_sep;
     }
 }
 
