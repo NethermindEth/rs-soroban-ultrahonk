@@ -26,9 +26,10 @@ const CIRCUITS: [&str; 9] = [
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// Every slot except 14-22 (memory, ROM LogUp, NNF).
-const CHECKED_SLOTS: [usize; 22] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 29, 30,
+/// Every slot except 20-22 (ROM LogUp, NNF).
+const CHECKED_SLOTS: [usize; 28] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 28,
+    29, 30,
 ];
 
 /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
@@ -209,6 +210,27 @@ fn non_boolean_read_tag_is_rejected_by_slot_5() {
             accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
             Fr::from_u64(&env, sum),
             "tag {tag}"
+        );
+    }
+}
+
+#[test]
+fn non_boolean_ram_access_is_rejected_by_slot_14() {
+    let env = Env::default();
+    let (rp, pow, alphas) = hand_inputs(&env);
+    // eta = 0 and the other wires zero give access_type = w4: slot 14 = w4·(w4 − 1)·3·(7·5).
+    for (w4, slot_14, sum) in [(2, 210, 3150), (1, 0, 0), (0, 0, 0)] {
+        let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
+        p[Wire::Qo] = Fr::from_u64(&env, 3);
+        p[Wire::QMemory] = Fr::from_u64(&env, 7);
+        p[Wire::W4] = Fr::from_u64(&env, w4);
+        let mut expected = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(&env);
+        expected[14] = Fr::from_u64(&env, slot_14);
+        assert_eq!(slots(&env, &p, &rp, &pow), expected, "w4 {w4}");
+        assert_eq!(
+            accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
+            Fr::from_u64(&env, sum),
+            "w4 {w4}"
         );
     }
 }

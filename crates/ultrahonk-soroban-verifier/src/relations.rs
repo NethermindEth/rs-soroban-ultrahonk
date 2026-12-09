@@ -241,6 +241,82 @@ fn accumulate_elliptic_relation(
     evals[13] = y_add_id * add_factor + y_double_id * double_factor;
 }
 
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateMemoryRelation
+fn accumulate_memory_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    rp: &RelationParameters,
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
+    let one = Fr::one(env);
+    let minus_one = Fr::minus_one(env);
+
+    let wl = &p[Wire::Wl];
+    let wr = &p[Wire::Wr];
+    let wo = &p[Wire::Wo];
+    let w4 = &p[Wire::W4];
+    let wl_shift = &p[Wire::WlShift];
+    let wr_shift = &p[Wire::WrShift];
+    let wo_shift = &p[Wire::WoShift];
+    let w4_shift = &p[Wire::W4Shift];
+    let ql = &p[Wire::Ql];
+    let qr = &p[Wire::Qr];
+    let qo = &p[Wire::Qo];
+    let q4 = &p[Wire::Q4];
+    let qm = &p[Wire::Qm];
+    let qc = &p[Wire::Qc];
+    let q_memory = &p[Wire::QMemory];
+
+    let eta_two = &rp.eta * &rp.eta;
+    let eta_three = &eta_two * &rp.eta;
+
+    let partial_record_check = wo * &eta_three + wr * &eta_two + wl * &rp.eta + qc;
+    let memory_record_check = &partial_record_check - w4;
+
+    let index_delta = wl_shift - wl;
+    let record_delta = w4_shift - w4;
+    let index_is_monotonically_increasing = &index_delta * (&index_delta - &one);
+    let one_minus_index_delta = &index_delta * &minus_one + &one;
+    let adjacent_values_match_if_adjacent_indices_match = &one_minus_index_delta * record_delta;
+
+    let ql_qr = ql * qr;
+    let q_memory_dom = q_memory * domain_sep;
+    evals[15] = adjacent_values_match_if_adjacent_indices_match * &ql_qr * &q_memory_dom;
+    evals[16] = &index_is_monotonically_increasing * &ql_qr * &q_memory_dom;
+
+    let rom_consistency_check_identity = &memory_record_check * &ql_qr;
+
+    let access_type = w4 - &partial_record_check;
+    let access_check = &access_type * (&access_type - &one);
+
+    let next_gate_access_type =
+        w4_shift - (wo_shift * &eta_three + wr_shift * &eta_two + wl_shift * &rp.eta);
+    let value_delta = wo_shift - wo;
+    let adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation =
+        &one_minus_index_delta * value_delta * (&next_gate_access_type * &minus_one + &one);
+
+    let next_gate_access_type_is_boolean =
+        &next_gate_access_type * &next_gate_access_type - &next_gate_access_type;
+
+    evals[17] = adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
+        * qo
+        * &q_memory_dom;
+    evals[18] = index_is_monotonically_increasing * qo * &q_memory_dom;
+    evals[19] = next_gate_access_type_is_boolean * qo * &q_memory_dom;
+
+    let ram_consistency_check_identity = access_check * qo;
+    let timestamp_delta = wr_shift - wr;
+    let ram_timestamp_check_identity = one_minus_index_delta * timestamp_delta - wo;
+
+    let memory_identity = (rom_consistency_check_identity
+        + ram_timestamp_check_identity * (q4 * ql)
+        + memory_record_check * (qm * ql)
+        + ram_consistency_check_identity)
+        * q_memory_dom;
+    evals[14] = memory_identity;
+}
+
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
 fn accumulate_poseidon_external_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
@@ -336,7 +412,7 @@ fn scale_and_batch_subrelations(
 
 /// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
 ///
-/// Slots 14-22 (memory, ROM LogUp, NNF) are not computed yet.
+/// Slots 20-22 (ROM LogUp, NNF) are not computed yet.
 pub fn accumulate_relation_evaluations(
     env: &Env,
     purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
@@ -358,6 +434,7 @@ pub fn accumulate_relation_evaluations(
     );
     accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations, domain_sep);
     accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
     accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
     accumulate_poseidon_internal_relation(
         purported_evaluations,
