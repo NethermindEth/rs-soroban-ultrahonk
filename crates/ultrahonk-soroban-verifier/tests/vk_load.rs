@@ -71,7 +71,7 @@ fn reserialise(vk: &VerificationKey) -> Vec<u8> {
 }
 
 fn simple_circuit_vk() -> Vec<u8> {
-    Fixture::load("simple_circuit", Flavour::NonZk).vk
+    Fixture::load_default(Flavour::NonZk).vk
 }
 
 fn with(vk: &[u8], at: usize, bytes: &[u8]) -> Vec<u8> {
