@@ -1,4 +1,4 @@
-//! Proof and verification-key deserialization.
+//! Proof deserialization.
 //!
 //! Handles the fixed-size byte layouts emitted by the Barretenberg native prover.
 //! G1 coordinates use the BN254 base-field limb split (low 136 bits + high ≤118 bits).
@@ -7,20 +7,16 @@
 //!   - `honk/proof_system/types/proof.hpp`
 //!   - `ultra_flavor.hpp:110` — `PROOF_LENGTH_WITHOUT_PUB_INPUTS`
 //!   - `ultra_flavor.hpp:683-760` — `Transcript_::{de,}serialize_full_transcript`
-//!   - `ultra_keccak_flavor.hpp:132` — `VerificationKey::MSGPACK_FIELDS`
 //!
 //! Note: there is no `Proof` type in `ultra_flavor.hpp`; the layout is implied by
-//! the length constant and the transcript (de)serialisation order above. And the
-//! key is `UltraKeccakFlavor`'s, *not* `UltraFlavor::VerificationKey`
-//! (`ultra_flavor.hpp:359`) — the latter's `MSGPACK_FIELDS` carries a fifth header
-//! field, `pairing_inputs_public_input_key`, and so has a different byte layout.
+//! the length constant and the transcript (de)serialisation order above.
 
 use crate::field::Fr;
 use crate::types::{
-    fr_is_canonical, G1Point, PointError, Proof, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH,
-    CONST_PROOF_SIZE_LOG_N, DEFAULT_PAIRING_POINTS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+    fr_is_canonical, G1Point, PointError, Proof, BATCHED_RELATION_PARTIAL_LENGTH,
+    CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
-use crate::{VkLoadError, PROOF_BYTES};
+use crate::PROOF_BYTES;
 use core::array;
 use soroban_sdk::{Bytes, Env};
 
@@ -113,10 +109,6 @@ pub(crate) fn try_g1_from_proof_chunk128(env: &Env, b: &[u8; 128]) -> Result<G1P
     }
     let x = combine_limbs(x_lo, x_hi);
     let y = combine_limbs(y_lo, y_hi);
-    // Rejects infinity: no honest bb 0.87 proof contains it.
-    if G1Point::encodes_infinity(&x, &y) {
-        return Err(PointError::NotOnCurve);
-    }
     G1Point::try_from_xy(env, &x, &y)
 }
 
@@ -231,20 +223,6 @@ pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Result<Proof, &'static str>
     })
 }
 
-/// True when the proof's pairing-point object equals [`DEFAULT_PAIRING_POINTS`].
-pub(crate) fn has_default_pairing_points(proof_bytes: &Bytes) -> bool {
-    if (proof_bytes.len() as usize) < PAIRING_OBJ_BYTES {
-        return false;
-    }
-    let ppo = read_bytes::<PAIRING_OBJ_BYTES>(proof_bytes, &mut 0);
-    ppo.as_chunks::<32>()
-        .0
-        .iter()
-        .zip(DEFAULT_PAIRING_POINTS)
-        // Each word is one 68-bit limb as a big-endian Fr, so its top 16 bytes are zero.
-        .all(|(word, limb)| word[..16] == [0u8; 16] && word[16..] == limb.to_be_bytes())
-}
-
 /// Reject non-canonical public-input encodings.
 ///
 /// Unlike the proof scalars (L-02), public inputs are **not** a malleability
@@ -310,105 +288,6 @@ pub fn validate_gemini_padding(proof: &Proof, log_n: usize) -> Result<(), &'stat
     Ok(())
 }
 
-/// Deserialize a `VerificationKey` from its canonical byte representation.
-///
-/// Layout: 4 big-endian `u64` header fields + 27 G1 commitments (64 bytes each).
-/// The point order matches `PrecomputedEntities` in BB.
-///
-/// BB: `ultra_keccak_flavor.hpp:132`
-/// (`UltraKeccakFlavor::VerificationKey::MSGPACK_FIELDS`), whose field order this
-/// mirrors exactly. Do not read `UltraFlavor::VerificationKey` (`ultra_flavor.hpp:359`)
-/// instead: it serialises a fifth header field, `pairing_inputs_public_input_key`,
-/// which `UltraKeccakFlavor` omits, so its encoding is four bytes longer than the
-/// 1760 this parses. The base template is `flavor/flavor.hpp:166`.
-pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, VkLoadError> {
-    const HEADER_WORDS: usize = 4;
-    const NUM_POINTS: usize = 27;
-    const POINT_BLOB_LEN: usize = NUM_POINTS * 64;
-    const EXPECTED_LEN: usize = HEADER_WORDS * 8 + POINT_BLOB_LEN;
-    if bytes.len() as usize != EXPECTED_LEN {
-        return Err(VkLoadError::InvalidLength);
-    }
-
-    fn read_u64(bytes: &Bytes, idx: &mut u32) -> u64 {
-        u64::from_be_bytes(read_bytes::<8>(bytes, idx))
-    }
-
-    let mut idx = 0u32;
-    let circuit_size = read_u64(bytes, &mut idx);
-    let log_circuit_size = read_u64(bytes, &mut idx);
-    let public_inputs_size = read_u64(bytes, &mut idx);
-    let pub_inputs_offset = read_u64(bytes, &mut idx);
-
-    // Validate structural parameters immediately after parsing.
-    if log_circuit_size == 0
-        || log_circuit_size
-            > u64::try_from(CONST_PROOF_SIZE_LOG_N).map_err(|_| VkLoadError::InvalidParameters)?
-    {
-        return Err(VkLoadError::InvalidParameters);
-    }
-    if public_inputs_size < PAIRING_POINTS_SIZE as u64 {
-        return Err(VkLoadError::InvalidParameters);
-    }
-    if circuit_size != (1u64 << log_circuit_size) {
-        return Err(VkLoadError::InvalidParameters);
-    }
-    if pub_inputs_offset > circuit_size {
-        return Err(VkLoadError::InvalidParameters);
-    }
-
-    // One contiguous read for all G1 points (27 × 64 bytes), then parse in layout order.
-    let points_bytes = read_bytes::<POINT_BLOB_LEN>(bytes, &mut idx);
-    let mut pts: [G1Point; NUM_POINTS] = array::from_fn(|_| G1Point::infinity(env));
-    for (i, slot) in pts.iter_mut().enumerate() {
-        let off = i * 64;
-        let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
-            .try_into()
-            .expect("vk point chunk");
-        let (x, y) = chunk.split_at(32);
-        // Rejects infinity: no honest bb 0.87 VK contains it.
-        if G1Point::encodes_infinity(x.try_into().expect("x"), y.try_into().expect("y")) {
-            return Err(VkLoadError::InvalidPoint);
-        }
-        *slot = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
-    }
-    debug_assert_eq!(idx as usize, EXPECTED_LEN);
-
-    Ok(VerificationKey {
-        circuit_size,
-        log_circuit_size,
-        public_inputs_size,
-        pub_inputs_offset,
-        qm: pts[0].clone(),
-        qc: pts[1].clone(),
-        ql: pts[2].clone(),
-        qr: pts[3].clone(),
-        qo: pts[4].clone(),
-        q4: pts[5].clone(),
-        q_lookup: pts[6].clone(),
-        q_arith: pts[7].clone(),
-        q_delta_range: pts[8].clone(),
-        q_elliptic: pts[9].clone(),
-        q_aux: pts[10].clone(),
-        q_poseidon2_external: pts[11].clone(),
-        q_poseidon2_internal: pts[12].clone(),
-        s1: pts[13].clone(),
-        s2: pts[14].clone(),
-        s3: pts[15].clone(),
-        s4: pts[16].clone(),
-        id1: pts[17].clone(),
-        id2: pts[18].clone(),
-        id3: pts[19].clone(),
-        id4: pts[20].clone(),
-        t1: pts[21].clone(),
-        t2: pts[22].clone(),
-        t3: pts[23].clone(),
-        t4: pts[24].clone(),
-        lagrange_first: pts[25].clone(),
-        lagrange_last: pts[26].clone(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -444,17 +323,6 @@ mod tests {
     }
 
     #[test]
-    fn encodes_infinity_matches_both_bb_encodings() {
-        for fill in [0x00, 0xFF] {
-            assert!(
-                G1Point::encodes_infinity(&[fill; 32], &[fill; 32]),
-                "fill {fill:#04x}"
-            );
-        }
-        assert!(!G1Point::encodes_infinity(&[0x00; 32], &[0xFF; 32]));
-    }
-
-    #[test]
     fn test_load_proof_malformed_input() {
         let env = Env::default();
 
@@ -471,138 +339,5 @@ mod tests {
             load_proof(&env, &bytes_long).err().unwrap(),
             "proof bytes length mismatch"
         );
-    }
-
-    #[test]
-    fn test_load_vk_malformed_input() {
-        let env = Env::default();
-
-        // Too short
-        let bytes_short = Bytes::from_slice(&env, &[0u8; 10]);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_short).unwrap_err(),
-            VkLoadError::InvalidLength
-        );
-
-        // Too long
-        const HEADER_WORDS: usize = 4;
-        const NUM_POINTS: usize = 27;
-        const EXPECTED_LEN: usize = HEADER_WORDS * 8 + NUM_POINTS * 64;
-
-        let long_bytes = [0u8; EXPECTED_LEN + 1];
-        let bytes_long = Bytes::from_slice(&env, &long_bytes);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_long).unwrap_err(),
-            VkLoadError::InvalidLength
-        );
-
-        // Correct length but log_circuit_size = 0
-        let mut zero_log = [0u8; EXPECTED_LEN];
-        // circuit_size = 1 (big-endian at offset 0..8)
-        zero_log[7] = 1;
-        // log_circuit_size = 0 (already zero at offset 8..16)
-        let bytes_zero_log = Bytes::from_slice(&env, &zero_log);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_zero_log).unwrap_err(),
-            VkLoadError::InvalidParameters
-        );
-
-        // Correct length but log_circuit_size > CONST_PROOF_SIZE_LOG_N
-        let mut large_log = [0u8; EXPECTED_LEN];
-        // circuit_size = 1
-        large_log[7] = 1;
-        // log_circuit_size = 29 (big-endian at offset 8..16)
-        large_log[15] = 29;
-        let bytes_large_log = Bytes::from_slice(&env, &large_log);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_large_log).unwrap_err(),
-            VkLoadError::InvalidParameters
-        );
-
-        // circuit_size does not equal 1 << log_circuit_size
-        let mut mismatch_cs = [0u8; EXPECTED_LEN];
-        // circuit_size = 2 (big-endian at offset 0..8)
-        mismatch_cs[7] = 2;
-        // log_circuit_size = 10 (big-endian at offset 8..16)
-        mismatch_cs[15] = 10;
-        // public_inputs_size = 16 to pass the minimum check
-        mismatch_cs[23] = 16;
-        let bytes_mismatch_cs = Bytes::from_slice(&env, &mismatch_cs);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_mismatch_cs).unwrap_err(),
-            VkLoadError::InvalidParameters
-        );
-
-        // pub_inputs_offset > circuit_size
-        let mut bad_offset = [0u8; EXPECTED_LEN];
-        // circuit_size = 1 << 10 = 1024
-        bad_offset[5] = 0x04;
-        // log_circuit_size = 10
-        bad_offset[15] = 10;
-        // public_inputs_size = 16
-        bad_offset[23] = 16;
-        // pub_inputs_offset = u64::MAX
-        for b in &mut bad_offset[24..32] {
-            *b = 0xff;
-        }
-        let bytes_bad_offset = Bytes::from_slice(&env, &bad_offset);
-        assert_eq!(
-            load_vk_from_bytes(&env, &bytes_bad_offset).unwrap_err(),
-            VkLoadError::InvalidParameters
-        );
-    }
-
-    #[test]
-    fn default_pairing_points_are_bb_construct_default() {
-        // bb v0.87.0 stdlib/pairing_points.hpp, construct_default: x0, y0, x1, y1.
-        let coords = [
-            "031e97a575e9d05a107acb64952ecab75c020998797da7842ab5d6d1986846cf",
-            "178cbf4206471d722669117f9758a4c410db10a01750aebb5666547acf8bd5a4",
-            "0f94656a2ca489889939f81e9c74027fd51009034b3357f0e91b8a11e7842c38",
-            "1b52c2020d7464a0c80c0da527a08193fe27776f50224bd6fb128b46c1ddb67f",
-        ];
-        for (c, hex) in coords.iter().enumerate() {
-            let coord = crate::debug::hex_to_bytes(hex);
-            for i in 0..4 {
-                // Limb i of the big-endian coordinate: bits [68 * i, 68 * i + 68).
-                let limb = (0..68).fold(0u128, |acc, b| {
-                    let bit = 68 * i + b;
-                    let set = bit < 256 && (coord[31 - bit / 8] >> (bit % 8)) & 1 == 1;
-                    acc | (u128::from(set) << b)
-                });
-                assert_eq!(
-                    DEFAULT_PAIRING_POINTS[4 * c + i],
-                    limb,
-                    "coord {c} limb {i}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn has_default_pairing_points_checks_every_word() {
-        let env = Env::default();
-        let mut default = [0u8; PAIRING_OBJ_BYTES];
-        for (word, limb) in default
-            .as_chunks_mut::<32>()
-            .0
-            .iter_mut()
-            .zip(DEFAULT_PAIRING_POINTS)
-        {
-            word[16..].copy_from_slice(&limb.to_be_bytes());
-        }
-        assert!(has_default_pairing_points(&Bytes::from_slice(
-            &env, &default
-        )));
-        for word in 0..PAIRING_POINTS_SIZE {
-            let mut bad = default;
-            bad[word * 32 + 31] ^= 0x01;
-            assert!(
-                !has_default_pairing_points(&Bytes::from_slice(&env, &bad)),
-                "word {word}"
-            );
-        }
-        let short = &default[..PAIRING_OBJ_BYTES - 1];
-        assert!(!has_default_pairing_points(&Bytes::from_slice(&env, short)));
     }
 }
