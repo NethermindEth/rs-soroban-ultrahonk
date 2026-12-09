@@ -25,15 +25,16 @@ Build every circuit, one circuit, or a selected list:
 ./circuits/scripts/build_all.sh simple_circuit fib_chain
 ```
 
-The scripts use the Noir and Barretenberg versions pinned in `toolchain` at the
-repository root, installing them (sha256-checked) when missing from `PATH`.
+The scripts use the Noir, Barretenberg and Foundry versions pinned in `toolchain` at
+the repository root. `scripts/install_toolchain.sh` installs them (sha256-checked) into
+`~/.cache/ultrahonk-toolchain/`; a `nargo`, `bb` or `forge` on `PATH` is not used. To
+call one yourself, run `eval "$(bash scripts/install_toolchain.sh env nargo bb forge)"`: it sets
+`NARGO`, `BB` and `FORGE` to their paths.
 
-The build also needs Foundry's `forge` on `PATH`. The reference values in `fixtures/`
-come from the Solidity verifier bb generates, and `forge` is what runs it. With
-`GENERATE_REFERENCE=0` the build skips that step and leaves the committed reference
-files as they are, which is enough for anything that needs only a key and a proof. CI
-compares the files byte for byte and uses forge 1.10.1, the version the committed ones
-were made with.
+The reference values in `fixtures/` come from the Solidity verifier bb generates, run
+with `forge`. With `GENERATE_REFERENCE=0` the build skips that step and leaves the
+committed reference files as they are, which is enough for anything that needs only a
+key and a proof.
 
 ## Target Files
 
