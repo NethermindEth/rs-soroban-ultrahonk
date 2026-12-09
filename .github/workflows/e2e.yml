@@ -11,7 +11,7 @@ on:
       - 'crates/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'noir-toolchain'
+      - 'toolchain'
       - 'circuits/**'
       - '.github/workflows/e2e.yml'
 
@@ -48,9 +48,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '18'
-
-      - name: Install pinned Noir and bb
-        run: ./circuits/scripts/install_toolchain.sh
 
       - name: Cache cargo directories
         uses: actions/cache@v3
