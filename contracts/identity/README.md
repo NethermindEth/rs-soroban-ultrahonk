@@ -33,7 +33,7 @@ Stores the UltraHonk verification key in contract instance storage. This VK is t
 - `VkInvalidLength` — VK byte slice does not match the expected exact length
 - `VkInvalidParameters` — VK header contains out-of-range structural parameters
 - `VkInvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
-  base field modulus, a point not on the BN254 curve, or the point at infinity
+  base field modulus, or a point that is not on the BN254 curve
 
 ### Methods
 

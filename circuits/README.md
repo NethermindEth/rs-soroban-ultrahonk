@@ -91,7 +91,8 @@ For `tornado`, the build script regenerates `Prover.toml` through `contracts/tor
 Set `GENERATE_PROVER=0` to keep existing prover inputs.
 
 `recursive` verifies a `simple_circuit` proof inside the circuit, so its proof carries a
-non-default pairing-point object. Noir's in-circuit verifier uses the Poseidon2 transcript,
-so the build script first proves `simple_circuit` with `--oracle_hash poseidon2` and writes
-that proof to `recursive/Prover.toml`. bb 0.87 cannot prove the outer circuit over a Keccak
-inner proof.
+non-default pairing-point object. bb's in-circuit verifier takes only Poseidon2-transcript
+proofs, so the build script first proves `simple_circuit` with `bb -t noir-recursive-no-zk`
+and writes that proof to `recursive/Prover.toml` with `jq`.
+bb randomizes the outer proof even without ZK, so `build_all.sh` keeps the committed
+`recursive/fixtures/non_zk.proof` while it verifies, as it does for every `zk.proof`.

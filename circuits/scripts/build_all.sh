@@ -10,6 +10,10 @@ REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 # pinned in noir-toolchain.
 export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
 
+# Writes the reference values of one proof. It needs Foundry's `forge`;
+# GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
+REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
+
 run_tornado_public_inputs_generation() {
   local manifest_path="${REPO_ROOT}/contracts/tornado_classic/contracts/Cargo.toml"
   if [[ ! -f "${manifest_path}" ]]; then
@@ -28,37 +32,45 @@ run_tornado_public_inputs_generation() {
   )
 }
 
-# bb_prove <project> <hash> <format> <out-dir>, run from the circuit directory.
-bb_prove() {
-  bb prove --scheme ultra_honk --oracle_hash "$2" --output_format "$3" \
-    --bytecode_path "target/$1.json" --witness_path "target/$1.gz" --output_path "$4"
-}
-
-# bb_write_vk <project> <hash> <format> <out-dir>, run from the circuit directory.
-bb_write_vk() {
-  bb write_vk --scheme ultra_honk --oracle_hash "$2" --output_format "$3" \
-    --bytecode_path "target/$1.json" --output_path "$4"
-}
-
-# Writes recursive/Prover.toml from a simple_circuit proof with the Poseidon2 transcript.
-# Noir's in-circuit verifier hashes with Poseidon2; bb 0.87 cannot prove the outer
-# circuit over a Keccak inner proof.
+# Writes recursive/Prover.toml from a simple_circuit proof with the Poseidon2 transcript
+# (bb -t noir-recursive-no-zk): bb's in-circuit verifier cannot take a Keccak proof.
 write_recursive_inputs() {
-  local out="target/poseidon2"
+  local out="target/noir-recursive-no-zk"
   echo "[recursive] proving simple_circuit with the Poseidon2 transcript"
   (
     cd "${ROOT}/simple_circuit"
     nargo compile
     nargo execute
-    bb_prove simple_circuit poseidon2 fields "${out}"
-    bb_write_vk simple_circuit poseidon2 fields "${out}"
+    rm -rf "${out}"
+    bb prove -t noir-recursive-no-zk -b target/simple_circuit.json -w target/simple_circuit.gz \
+      --write_vk --output_format json -o "${out}"
     # A JSON array of strings is also a valid TOML array.
     {
-      echo "verification_key = $(cat "${out}/vk_fields.json")"
-      echo "proof = $(cat "${out}/proof_fields.json")"
-      echo "public_inputs = $(cat "${out}/public_inputs_fields.json")"
+      echo "verification_key = $(jq -c .vk "${out}/vk.json")"
+      echo "proof = $(jq -c .proof "${out}/proof.json")"
+      echo "public_inputs = $(jq -c .public_inputs "${out}/public_inputs.json")"
+      echo "key_hash = $(jq .hash "${out}/vk.json")"
     } > "${ROOT}/recursive/Prover.toml"
   )
+}
+
+# prove_and_verify <bb-target> <acir.json> <witness.gz> <out-dir> <vk>
+prove_and_verify() {
+  local target="$1" json="$2" gz="$3" out="$4" vk="$5"
+  bb prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
+  if ! bb verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
+    echo "bb verify rejected ${PWD}/${out}/proof (-t ${target})" >&2; exit 1
+  fi
+}
+
+# keep_verified_proof <bb-target> <fresh> <kept>: copies <fresh> to <kept> unless <kept>
+# passes bb verify against fixtures/vk and fixtures/public_inputs.
+keep_verified_proof() {
+  local target="$1" fresh="$2" kept="$3"
+  if [[ ! -f "${kept}" ]] || ! bb verify -t "${target}" -k fixtures/vk \
+      -p "${kept}" -i fixtures/public_inputs >/dev/null 2>&1; then
+    cp "${fresh}" "${kept}"
+  fi
 }
 
 build_circuit() {
@@ -99,8 +111,42 @@ build_circuit() {
     exit 1
   fi
 
-  bb_prove "${project_name}" keccak bytes_and_fields target
-  bb_write_vk "${project_name}" keccak bytes_and_fields target
+  # Both proof flavours, each with the Keccak transcript:
+  #   target/non_zk/  bb -t evm-no-zk
+  #   target/zk/      bb -t evm
+  # each holding vk, vk_hash, proof and public_inputs. Every proof is checked with
+  # bb verify straight away, so a build never leaves behind one bb rejects.
+  rm -rf target/non_zk target/zk target/e2e
+  bb write_vk -t evm-no-zk -b "${json}" -o target/non_zk
+  bb write_vk -t evm -b "${json}" -o target/zk
+  if ! cmp -s target/zk/vk target/non_zk/vk; then
+    echo "${name}: the zk and non_zk vk differ" >&2; exit 1
+  fi
+  prove_and_verify evm-no-zk "${json}" "${gz}" target/non_zk target/non_zk/vk
+  prove_and_verify evm "${json}" "${gz}" target/zk target/zk/vk
+
+  # The committed copy that tests read; CI fails if a fresh build changes it.
+  # ZK proofs are randomized, so zk.proof is only replaced when it is missing or
+  # no longer verifies against the fresh vk. bb randomizes a proof of an in-circuit
+  # verifier even without ZK, so recursive's non_zk.proof is kept the same way.
+  mkdir -p fixtures
+  cp target/non_zk/vk target/non_zk/public_inputs fixtures/
+  if [[ "${name}" == "recursive" ]]; then
+    keep_verified_proof evm-no-zk target/non_zk/proof fixtures/non_zk.proof
+  else
+    cp target/non_zk/proof fixtures/non_zk.proof
+  fi
+  keep_verified_proof evm target/zk/proof fixtures/zk.proof
+
+  # The values bb's own verifier computes for each committed proof, which the
+  # stage tests compare against. They are made from the fixtures, not from
+  # target/, so the ZK values belong to the zk.proof that was kept.
+  if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
+    "${REFERENCE_TOOL}" evm-no-zk "${name}" fixtures/vk fixtures/non_zk.proof \
+      fixtures/public_inputs fixtures/non_zk.reference.json
+    "${REFERENCE_TOOL}" evm "${name}" fixtures/vk fixtures/zk.proof \
+      fixtures/public_inputs fixtures/zk.reference.json
+  fi
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -112,36 +158,24 @@ build_circuit() {
         --features std
     )
     nargo execute
-    bb_prove "${project_name}" keccak bytes_and_fields target/e2e
-  fi
-
-  if [[ -d target/vk_fields.json && -f target/vk_fields.json/vk_fields.json ]]; then
-    mv target/vk_fields.json/vk_fields.json target/vk_fields.json.tmp
-    rmdir target/vk_fields.json
-    mv target/vk_fields.json.tmp target/vk_fields.json
-  fi
-
-  if [[ -d target/vk && -f target/vk/vk ]]; then
-    mv target/vk/vk target/vk.tmp
-    rmdir target/vk
-    mv target/vk.tmp target/vk
-  fi
-
-  # The committed copy that tests read; CI fails if a fresh build changes it.
-  rm -rf fixtures
-  mkdir fixtures
-  cp target/vk target/public_inputs fixtures/
-  cp target/proof fixtures/non_zk.proof
-  if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
-    mkdir fixtures/e2e
-    cp target/e2e/public_inputs target/e2e/commitment fixtures/e2e/
-    cp target/e2e/proof fixtures/e2e/non_zk.proof
+    # A second witness for the same circuit, so it proves against the same vk.
+    prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
+    prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
+    mkdir -p fixtures/e2e
+    cp target/e2e/commitment target/e2e/non_zk/public_inputs fixtures/e2e/
+    cp target/e2e/non_zk/proof fixtures/e2e/non_zk.proof
   fi
 
   popd >/dev/null
 }
 
 "${SCRIPT_DIR}/install_toolchain.sh"
+
+if [[ "${GENERATE_REFERENCE:-1}" != "0" ]] && ! command -v "${FORGE:-forge}" >/dev/null 2>&1; then
+  echo "forge not found: the reference values are made with Foundry (https://getfoundry.sh)." >&2
+  echo "Set GENERATE_REFERENCE=0 to build the circuits without them." >&2
+  exit 1
+fi
 
 if [[ "$#" -gt 0 ]]; then
   TARGETS=("$@")

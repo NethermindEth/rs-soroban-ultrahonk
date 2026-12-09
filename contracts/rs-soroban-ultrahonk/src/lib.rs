@@ -34,7 +34,7 @@ pub enum Error {
     /// Constructor has already been called; VK is immutable.
     AlreadyInitialized = 6,
     /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, a point not on the BN254 curve, or the point at infinity.
+    /// modulus, or a point that is not on the BN254 curve.
     VkInvalidPoint = 7,
 }
 
