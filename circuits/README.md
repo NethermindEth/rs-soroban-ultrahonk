@@ -32,9 +32,8 @@ call one yourself, run `eval "$(bash scripts/install_toolchain.sh env nargo bb f
 `NARGO`, `BB` and `FORGE` to their paths.
 
 The reference values in `fixtures/` come from the Solidity verifier bb generates, run
-with `forge`. With `GENERATE_REFERENCE=0` the build skips that step and leaves the
-committed reference files as they are, which is enough for anything that needs only a
-key and a proof.
+with `forge`. Deploying and the end-to-end scripts read the committed fixtures and do
+not rebuild them.
 
 ## Target Files
 

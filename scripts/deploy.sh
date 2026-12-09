@@ -1,20 +1,25 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
+# shellcheck source=scripts/config.sh
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+
+# Deploys with the committed fixtures; the circuit is not rebuilt.
+for file in vk public_inputs non_zk.proof; do
+  if [[ ! -f "$DATASET_DIR/$file" ]]; then
+    echo -e "${RED}Missing $DATASET_DIR/$file.${NC}" >&2
+    echo "Run bash circuits/scripts/build_all.sh $(basename "$(dirname "$DATASET_DIR")")" >&2
+    exit 1
+  fi
+done
 
 echo -e "${BLUE}1. Ensuring $STELLAR_SOURCE_ACCOUNT account is set up...${NC}"
 ./scripts/fund_account.sh
 
-echo -e "${BLUE}2. Rebuilding circuits...${NC}"
-# Run the build circuit script to generate the VK, proof, public_inputs.
-# A deployment does not use the reference values, so it does not need forge.
-GENERATE_REFERENCE=0 bash "$BUILD_CIRCUITS_SCRIPT"
-
-echo -e "${BLUE}3. Building the Soroban contract...${NC}"
+echo -e "${BLUE}2. Building the Soroban contract...${NC}"
 stellar contract build
 
-echo -e "${BLUE}4. Deploying the contract to $STELLAR_NETWORK_NAME...${NC}"
+echo -e "${BLUE}3. Deploying the contract to $STELLAR_NETWORK_NAME...${NC}"
 DEPLOY_OK=0
 for attempt in $(seq 1 "$STELLAR_DEPLOY_RETRIES"); do
   echo "Deployment attempt $attempt/$STELLAR_DEPLOY_RETRIES..."
