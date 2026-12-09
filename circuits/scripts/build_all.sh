@@ -8,7 +8,6 @@ REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 INSTALLER="${REPO_ROOT}/scripts/install_toolchain.sh"
 
 # Writes the reference values of a circuit's proofs, with the pinned forge.
-# GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
 
 run_tornado_public_inputs_generation() {
@@ -100,9 +99,7 @@ build_circuit() {
   # The values bb's own verifier computes for each committed proof, which the
   # stage tests compare against. They are made from the fixtures, not from
   # target/, so the ZK values belong to the zk.proof that was kept.
-  if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-    "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
-  fi
+  "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
     echo "=== Generating E2E artifacts for tornado ==="
@@ -126,10 +123,8 @@ build_circuit() {
 }
 
 # Installs every tool before the first circuit, so a failed download stops early.
-TOOLS=(nargo bb forge)
-if [[ "${GENERATE_REFERENCE:-1}" == "0" ]]; then TOOLS=(nargo bb); fi
 # Assigned first: `eval "$(cmd)"` would hide a failure of cmd from `set -e`.
-TOOL_ENV="$(bash "${INSTALLER}" env "${TOOLS[@]}")"
+TOOL_ENV="$(bash "${INSTALLER}" env nargo bb forge)"
 eval "${TOOL_ENV}"
 export BB FORGE
 
