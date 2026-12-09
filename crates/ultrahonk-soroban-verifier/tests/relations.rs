@@ -10,7 +10,7 @@ use ultrahonk_soroban_verifier::{
         PAIRING_POINTS_SIZE,
     },
 };
-use ultrahonk_test_utils::{Fixture, Flavour};
+use ultrahonk_test_utils::{Fixture, Flavour, Reference};
 
 const CIRCUITS: [&str; 9] = [
     "coverage",
@@ -65,6 +65,11 @@ fn inputs(
     (p, rp, fr("sumcheck.powPartialEvaluation"))
 }
 
+fn alphas(env: &Env, reference: &Reference) -> [Fr; NUMBER_OF_ALPHAS] {
+    let words = reference.words("challenges.alphas");
+    core::array::from_fn(|i| Fr::from_array(env, &words[i]))
+}
+
 /// Recovers every slot through the batched sum: slot 0 with all alphas zero, slot k with
 /// `alphas[k - 1] = 1` and the others zero, minus slot 0.
 fn slots(
@@ -105,6 +110,48 @@ fn subrelations_match_bb() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn batched_sum_matches_bb() {
+    // bb's slots 14-22 (memory, ROM LogUp, NNF) are non-zero only on coverage.
+    for circuit in CIRCUITS.into_iter().filter(|&c| c != "coverage") {
+        for flavour in FLAVOURS {
+            let env = Env::default();
+            let fixture = Fixture::load(circuit, flavour);
+            let (p, rp, pow) = inputs(&env, &fixture, flavour);
+            let alphas = alphas(&env, &fixture.reference);
+            assert_eq!(
+                accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow).to_bytes(),
+                fixture.reference.word("sumcheck.grandHonkRelationSum"),
+                "{circuit} {flavour:?}"
+            );
+        }
+    }
+}
+
+/// The relation-level counterpart of bb's `testRevertSumcheckFailedFinalCheck`, which adds 1 to
+/// the last sumcheck evaluation, `Z_PERM_SHIFT`.
+#[test]
+fn z_perm_shift_plus_one_changes_slots_0_and_1() {
+    for flavour in FLAVOURS {
+        let env = Env::default();
+        let fixture = Fixture::load("simple_circuit", flavour);
+        let (mut p, rp, pow) = inputs(&env, &fixture, flavour);
+        p[Wire::ZPermShift.index()] = &p[Wire::ZPermShift] + &Fr::one(&env);
+        let actual = slots(&env, &p, &rp, &pow);
+        let expected = fixture.reference.words("sumcheck.subrelations");
+        for k in CHECKED_SLOTS {
+            let changed = actual[k].to_bytes() != expected[k];
+            assert_eq!(changed, k < 2, "{flavour:?} slot {k}");
+        }
+        let alphas = alphas(&env, &fixture.reference);
+        assert_ne!(
+            accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow).to_bytes(),
+            fixture.reference.word("sumcheck.grandHonkRelationSum"),
+            "{flavour:?}"
+        );
     }
 }
 
