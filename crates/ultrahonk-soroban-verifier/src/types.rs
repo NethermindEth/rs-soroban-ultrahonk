@@ -43,6 +43,9 @@ pub const PAIRING_POINTS_SIZE: usize = 8;
 pub const LIBRA_COMMITMENTS: usize = 3;
 /// Evaluations of the Libra polynomials in a ZK proof.
 pub const LIBRA_EVALUATIONS: usize = 4;
+/// Opening claims of the Libra polynomials that bb's ZK Shplemini check
+/// batches. BB: `NUM_SMALL_IPA_OPENING_CLAIMS` in `honk_zk_contract.hpp`.
+pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 /// Added to the public-input offset in the numerator of the public-input
 /// delta.
 pub const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
