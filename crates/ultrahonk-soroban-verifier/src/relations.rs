@@ -43,7 +43,7 @@ fn accumulate_arithmetic_relation(
     let wl_shift = &p[Wire::WlShift];
     let wo = &p[Wire::Wo];
     {
-        let mut accum = (q_arith - &three) * qm * wr * wl * &neg_half;
+        let mut accum = (q_arith - &three) * (qm * wr * wl) * &neg_half;
         accum = accum + ql * wl + qr * wr + qo * wo + q4 * w4 + qc;
         accum = (accum + (q_arith - &one) * w4_shift) * q_arith * domain_sep;
         evals[6] = accum;
@@ -226,7 +226,8 @@ fn accumulate_elliptic_relation(
 
     let x_double_id = {
         let x_pow_4 = (&y1_sq + &b_neg) * x1;
-        let y1_sqr_mul_4 = &y1_sq + &y1_sq + &y1_sq + &y1_sq;
+        let mut y1_sqr_mul_4 = &y1_sq + &y1_sq;
+        y1_sqr_mul_4 = &y1_sqr_mul_4 + &y1_sqr_mul_4;
         let x_pow_4_mul_9 = x_pow_4 * &nine;
         (x3 + x1 + x1) * y1_sqr_mul_4 - x_pow_4_mul_9
     };
@@ -278,8 +279,10 @@ fn accumulate_poseidon_external_relation(
     let t2 = &u2_ext + &u2_ext + &t1;
     let t3 = &u4_ext + &u4_ext + &t0;
 
-    let v4 = &t1 + &t1 + &t1 + &t1 + &t3;
-    let v2 = &t0 + &t0 + &t0 + &t0 + &t2;
+    let v4 = &t1 + &t1;
+    let v4 = &v4 + &v4 + &t3;
+    let v2 = &t0 + &t0;
+    let v2 = &v2 + &v2 + &t2;
     let v1 = &t3 + &v2;
     let v3 = &t2 + &v4;
 
