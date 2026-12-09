@@ -1160,7 +1160,6 @@ name = "rs-soroban-ultrahonk"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
- "ultrahonk-test-utils",
  "ultrahonk_soroban_verifier",
 ]
 

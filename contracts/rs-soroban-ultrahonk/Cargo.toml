@@ -15,4 +15,3 @@ ultrahonk_soroban_verifier = { path = "../../crates/ultrahonk-soroban-verifier",
 [dev-dependencies]
 # Enable test helpers for local unit tests
 soroban-sdk = { workspace = true, features = ["testutils", "alloc"] }
-ultrahonk-test-utils = { path = "../../crates/test-utils" }
