@@ -18,7 +18,7 @@
 use crate::field::Fr;
 use crate::types::{
     fr_is_canonical, G1Point, PointError, Proof, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH,
-    CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+    CONST_PROOF_SIZE_LOG_N, DEFAULT_PAIRING_POINTS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::{VkLoadError, PROOF_BYTES};
 use core::array;
@@ -113,6 +113,10 @@ pub(crate) fn try_g1_from_proof_chunk128(env: &Env, b: &[u8; 128]) -> Result<G1P
     }
     let x = combine_limbs(x_lo, x_hi);
     let y = combine_limbs(y_lo, y_hi);
+    // Rejects infinity: no honest bb 0.87 proof contains it.
+    if G1Point::encodes_infinity(&x, &y) {
+        return Err(PointError::NotOnCurve);
+    }
     G1Point::try_from_xy(env, &x, &y)
 }
 
@@ -225,6 +229,20 @@ pub fn load_proof(env: &Env, proof_bytes: &Bytes) -> Result<Proof, &'static str>
         shplonk_q,
         kzg_quotient,
     })
+}
+
+/// True when the proof's pairing-point object equals [`DEFAULT_PAIRING_POINTS`].
+pub(crate) fn has_default_pairing_points(proof_bytes: &Bytes) -> bool {
+    if (proof_bytes.len() as usize) < PAIRING_OBJ_BYTES {
+        return false;
+    }
+    let ppo = read_bytes::<PAIRING_OBJ_BYTES>(proof_bytes, &mut 0);
+    ppo.as_chunks::<32>()
+        .0
+        .iter()
+        .zip(DEFAULT_PAIRING_POINTS)
+        // Each word is one 68-bit limb as a big-endian Fr, so its top 16 bytes are zero.
+        .all(|(word, limb)| word[..16] == [0u8; 16] && word[16..] == limb.to_be_bytes())
 }
 
 /// Reject non-canonical public-input encodings.
@@ -347,6 +365,11 @@ pub fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, V
         let chunk: &[u8; 64] = (&points_bytes[off..off + 64])
             .try_into()
             .expect("vk point chunk");
+        let (x, y) = chunk.split_at(32);
+        // Rejects infinity: no honest bb 0.87 VK contains it.
+        if G1Point::encodes_infinity(x.try_into().expect("x"), y.try_into().expect("y")) {
+            return Err(VkLoadError::InvalidPoint);
+        }
         *slot = G1Point::try_from_bytes(env, chunk).map_err(|_| VkLoadError::InvalidPoint)?;
     }
     debug_assert_eq!(idx as usize, EXPECTED_LEN);
@@ -418,6 +441,17 @@ mod tests {
         let recombined = combine_limbs(&lo, &hi);
 
         assert_eq!(original, recombined);
+    }
+
+    #[test]
+    fn encodes_infinity_matches_both_bb_encodings() {
+        for fill in [0x00, 0xFF] {
+            assert!(
+                G1Point::encodes_infinity(&[fill; 32], &[fill; 32]),
+                "fill {fill:#04x}"
+            );
+        }
+        assert!(!G1Point::encodes_infinity(&[0x00; 32], &[0xFF; 32]));
     }
 
     #[test]
@@ -516,5 +550,59 @@ mod tests {
             load_vk_from_bytes(&env, &bytes_bad_offset).unwrap_err(),
             VkLoadError::InvalidParameters
         );
+    }
+
+    #[test]
+    fn default_pairing_points_are_bb_construct_default() {
+        // bb v0.87.0 stdlib/pairing_points.hpp, construct_default: x0, y0, x1, y1.
+        let coords = [
+            "031e97a575e9d05a107acb64952ecab75c020998797da7842ab5d6d1986846cf",
+            "178cbf4206471d722669117f9758a4c410db10a01750aebb5666547acf8bd5a4",
+            "0f94656a2ca489889939f81e9c74027fd51009034b3357f0e91b8a11e7842c38",
+            "1b52c2020d7464a0c80c0da527a08193fe27776f50224bd6fb128b46c1ddb67f",
+        ];
+        for (c, hex) in coords.iter().enumerate() {
+            let coord = crate::debug::hex_to_bytes(hex);
+            for i in 0..4 {
+                // Limb i of the big-endian coordinate: bits [68 * i, 68 * i + 68).
+                let limb = (0..68).fold(0u128, |acc, b| {
+                    let bit = 68 * i + b;
+                    let set = bit < 256 && (coord[31 - bit / 8] >> (bit % 8)) & 1 == 1;
+                    acc | (u128::from(set) << b)
+                });
+                assert_eq!(
+                    DEFAULT_PAIRING_POINTS[4 * c + i],
+                    limb,
+                    "coord {c} limb {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn has_default_pairing_points_checks_every_word() {
+        let env = Env::default();
+        let mut default = [0u8; PAIRING_OBJ_BYTES];
+        for (word, limb) in default
+            .as_chunks_mut::<32>()
+            .0
+            .iter_mut()
+            .zip(DEFAULT_PAIRING_POINTS)
+        {
+            word[16..].copy_from_slice(&limb.to_be_bytes());
+        }
+        assert!(has_default_pairing_points(&Bytes::from_slice(
+            &env, &default
+        )));
+        for word in 0..PAIRING_POINTS_SIZE {
+            let mut bad = default;
+            bad[word * 32 + 31] ^= 0x01;
+            assert!(
+                !has_default_pairing_points(&Bytes::from_slice(&env, &bad)),
+                "word {word}"
+            );
+        }
+        let short = &default[..PAIRING_OBJ_BYTES - 1];
+        assert!(!has_default_pairing_points(&Bytes::from_slice(&env, short)));
     }
 }
