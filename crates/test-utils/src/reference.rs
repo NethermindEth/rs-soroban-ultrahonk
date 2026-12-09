@@ -33,8 +33,8 @@
 //!
 //! Field names are the ones bb's Solidity verifier uses, in snake case.
 
+use crate::{ensure_eq, pinned_bb_version};
 use serde::{de::Error as _, Deserialize, Deserializer};
-use std::{fmt::Debug, fs, path::PathBuf};
 use ultrahonk_soroban_verifier::{
     types::{
         CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS,
@@ -199,16 +199,17 @@ impl Reference {
     fn check_origin(&self, circuit: &str, flavour: Flavour) -> Result<(), String> {
         let meta = &self.meta;
         ensure_eq(meta.circuit.as_str(), circuit, "meta.circuit")?;
-        ensure_eq(meta.flavour.as_str(), bb_target(flavour), "meta.flavour")?;
-        let pinned = pinned_bb_version()?;
-        if meta.bb_version != pinned {
-            return Err(format!(
-                "meta.bbVersion is {:?}, but toolchain pins {pinned:?}: \
-                 reference values were produced by another bb version",
-                meta.bb_version
-            ));
-        }
-        Ok(())
+        // bb's name for the verifier target of each flavour.
+        let target = match flavour {
+            Flavour::NonZk => "evm-no-zk",
+            Flavour::Zk => "evm",
+        };
+        ensure_eq(meta.flavour.as_str(), target, "meta.flavour")?;
+        ensure_eq(
+            meta.bb_version.as_str(),
+            pinned_bb_version(),
+            "meta.bbVersion",
+        )
     }
 
     /// Checks every count that depends on the circuit.
@@ -289,37 +290,6 @@ impl Reference {
     }
 }
 
-pub(crate) fn ensure_eq<T: PartialEq + Debug>(
-    actual: T,
-    expected: T,
-    what: &str,
-) -> Result<(), String> {
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(format!("{what}: expected {expected:?}, found {actual:?}"))
-    }
-}
-
-/// The name bb uses for the verifier target of a flavour, which is what
-/// `meta.flavour` records.
-fn bb_target(flavour: Flavour) -> &'static str {
-    match flavour {
-        Flavour::NonZk => "evm-no-zk",
-        Flavour::Zk => "evm",
-    }
-}
-
-/// `BB_VERSION` from `toolchain`, the one place the bb version is pinned.
-fn pinned_bb_version() -> Result<String, String> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../toolchain");
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    text.lines()
-        .find_map(|line| line.strip_prefix("BB_VERSION="))
-        .map(|version| version.trim().to_owned())
-        .ok_or_else(|| format!("{} has no BB_VERSION line", path.display()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,7 +299,8 @@ mod tests {
 
     /// The committed reference JSON of simple_circuit for `flavour`.
     fn committed_json(flavour: Flavour) -> Value {
-        serde_json::from_slice(&crate::FixtureFiles::read(CIRCUIT, flavour).reference).unwrap()
+        serde_json::from_slice(&crate::fixture::FixtureFiles::read(CIRCUIT, flavour).reference)
+            .unwrap()
     }
 
     fn try_parse(flavour: Flavour, json: &Value) -> Result<Reference, String> {
@@ -594,7 +565,7 @@ mod tests {
             (
                 NonZk,
                 |j| *at(j, "/meta/bbVersion") = json!("0.87.0"),
-                "produced by another bb version",
+                "meta.bbVersion: expected",
             ),
         ];
         run(&cases);
