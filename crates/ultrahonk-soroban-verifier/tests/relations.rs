@@ -26,12 +26,6 @@ const CIRCUITS: [&str; 9] = [
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// Every slot except 22 (NNF).
-const CHECKED_SLOTS: [usize; 30] = [
-    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26,
-    27, 28, 29, 30,
-];
-
 /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
 /// relation parameters and pow from the reference values.
 fn inputs(
@@ -110,28 +104,32 @@ fn slots(
 
 #[test]
 fn subrelations_match_bb() {
-    for circuit in CIRCUITS {
-        for flavour in FLAVOURS {
+    for flavour in FLAVOURS {
+        let mut non_zero = [false; NUMBER_OF_SUBRELATIONS];
+        for circuit in CIRCUITS {
             let env = Env::default();
             let fixture = Fixture::load(circuit, flavour);
             let (p, rp, pow) = inputs(&env, &fixture, flavour);
             let actual = slots(&env, &p, &rp, &pow);
             let expected = fixture.reference.words("sumcheck.subrelations");
-            for k in CHECKED_SLOTS {
+            for k in 0..NUMBER_OF_SUBRELATIONS {
                 assert_eq!(
                     actual[k].to_bytes(),
                     expected[k],
                     "{circuit} {flavour:?} slot {k}"
                 );
+                non_zero[k] |= !actual[k].is_zero();
             }
+        }
+        for (k, seen) in non_zero.into_iter().enumerate() {
+            assert!(seen, "{flavour:?} slot {k} is zero on every circuit");
         }
     }
 }
 
 #[test]
 fn batched_sum_matches_bb() {
-    // bb's slots 14-22 (memory, ROM LogUp, NNF) are non-zero only on coverage.
-    for circuit in CIRCUITS.into_iter().filter(|&c| c != "coverage") {
+    for circuit in CIRCUITS {
         for flavour in FLAVOURS {
             let env = Env::default();
             let fixture = Fixture::load(circuit, flavour);
@@ -157,7 +155,7 @@ fn z_perm_shift_plus_one_changes_slots_0_and_1() {
         p[Wire::ZPermShift] = &p[Wire::ZPermShift] + &Fr::one(&env);
         let actual = slots(&env, &p, &rp, &pow);
         let expected = fixture.reference.words("sumcheck.subrelations");
-        for k in CHECKED_SLOTS {
+        for k in 0..NUMBER_OF_SUBRELATIONS {
             let changed = actual[k].to_bytes() != expected[k];
             assert_eq!(changed, k < 2, "{flavour:?} slot {k}");
         }

@@ -1,11 +1,11 @@
-//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, RelationsLib
+//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, RelationsLib (31 subrelations)
 
 use crate::field::Fr;
 use crate::types::{
     RelationParameters, Wire, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, NUMBER_OF_SUBRELATIONS,
 };
 use core::ops::{Index, IndexMut};
-use soroban_sdk::Env;
+use soroban_sdk::{crypto::bn254::Bn254Fr, Env, U256};
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, wire
 impl Index<Wire> for [Fr; NUMBER_OF_ENTITIES] {
@@ -349,6 +349,64 @@ fn accumulate_rom_logup_relation(
     evals[21] = (q_logup_read - q_logup_table * wo) * w4 * q_memory;
 }
 
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateNnfRelation
+fn accumulate_nnf_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
+    let limb_size = Fr(Bn254Fr::from_u256(U256::from_u128(env, 1 << 68)));
+    let sublimb_shift = Fr::from_u64(env, 1 << 14);
+
+    let wl = &p[Wire::Wl];
+    let wr = &p[Wire::Wr];
+    let wo = &p[Wire::Wo];
+    let w4 = &p[Wire::W4];
+    let wl_shift = &p[Wire::WlShift];
+    let wr_shift = &p[Wire::WrShift];
+    let wo_shift = &p[Wire::WoShift];
+    let w4_shift = &p[Wire::W4Shift];
+    let qr = &p[Wire::Qr];
+    let qo = &p[Wire::Qo];
+    let q4 = &p[Wire::Q4];
+    let qm = &p[Wire::Qm];
+    let q_nnf = &p[Wire::QNnf];
+
+    let mut limb_subproduct = wl * wr_shift + wl_shift * wr;
+
+    let mut non_native_field_gate_2 = wl * w4 + wr * wo - wo_shift;
+    non_native_field_gate_2 = non_native_field_gate_2 * &limb_size - w4_shift + &limb_subproduct;
+    non_native_field_gate_2 = non_native_field_gate_2 * q4;
+
+    limb_subproduct = limb_subproduct * &limb_size + wl_shift * wr_shift;
+
+    let non_native_field_gate_1 = (&limb_subproduct - (wo + w4)) * qo;
+
+    let non_native_field_gate_3 = (&limb_subproduct + w4 - (wo_shift + w4_shift)) * qm;
+
+    let non_native_field_identity =
+        (non_native_field_gate_1 + non_native_field_gate_2 + non_native_field_gate_3) * qr;
+
+    let mut limb_accumulator_1 = wr_shift * &sublimb_shift + wl_shift;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wo;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wr;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wl;
+    limb_accumulator_1 = (limb_accumulator_1 - w4) * q4;
+
+    let mut limb_accumulator_2 = wo_shift * &sublimb_shift + wr_shift;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + wl_shift;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + w4;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + wo;
+    limb_accumulator_2 = (limb_accumulator_2 - w4_shift) * qm;
+
+    let limb_accumulator_identity = (limb_accumulator_1 + limb_accumulator_2) * qo;
+
+    let nnf_identity =
+        (non_native_field_identity + limb_accumulator_identity) * (q_nnf * domain_sep);
+    evals[22] = nnf_identity;
+}
+
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
 fn accumulate_poseidon_external_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
@@ -443,8 +501,6 @@ fn scale_and_batch_subrelations(
 }
 
 /// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
-///
-/// Slot 22 (NNF) is not computed yet.
 pub fn accumulate_relation_evaluations(
     env: &Env,
     purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
@@ -468,6 +524,7 @@ pub fn accumulate_relation_evaluations(
     accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
     accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
     accumulate_rom_logup_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
+    accumulate_nnf_relation(env, purported_evaluations, &mut evaluations, domain_sep);
     accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
     accumulate_poseidon_internal_relation(
         purported_evaluations,
