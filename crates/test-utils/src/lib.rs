@@ -1,7 +1,6 @@
 //! Shared test utilities for the UltraHonk workspace.
 //!
-//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`
-//! and helpers for creating negative-test inputs.
+//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`.
 //!
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
 //! verifier's constants, and the verifier does not depend on this crate.
@@ -92,31 +91,6 @@ fn file_stem(flavour: Flavour) -> &'static str {
         Flavour::NonZk => "non_zk",
         Flavour::Zk => "zk",
     }
-}
-
-/// Returns a copy of `bytes` with the byte at `offset` XOR'd by `mask`.
-///
-/// Useful for deterministic, single-byte proof/VK/public-input mutations in
-/// negative tests.
-///
-/// # Panics
-///
-/// Panics if `offset >= bytes.len()`.
-pub fn mutate_byte(bytes: &[u8], offset: usize, mask: u8) -> Vec<u8> {
-    let mut out = bytes.to_vec();
-    out[offset] ^= mask;
-    out
-}
-
-/// Returns a copy of `bytes` truncated to `len` bytes.
-///
-/// Useful for testing how the verifier handles short/malformed inputs.
-///
-/// # Panics
-///
-/// Panics if `len > bytes.len()`.
-pub fn truncate(bytes: &[u8], len: usize) -> Vec<u8> {
-    bytes[..len].to_vec()
 }
 
 #[cfg(test)]

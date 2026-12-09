@@ -1,6 +1,5 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -108,8 +107,7 @@ fn constructor_rejects_truncated_vk() {
     let result = std::panic::catch_unwind(|| {
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
-        let truncated = truncate(vk_bytes_raw, vk_bytes_raw.len() - 1);
-        let bad_vk = Bytes::from_slice(&env, &truncated);
+        let bad_vk = Bytes::from_slice(&env, &vk_bytes_raw[..vk_bytes_raw.len() - 1]);
         let _ = env.register(UltraHonkVerifierContract, (bad_vk,));
     });
     let panic = result.expect_err("expected constructor to panic");
@@ -210,7 +208,8 @@ fn verify_proof_with_mutated_proof_fails() {
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    let mut bad_proof = proof.clone();
+    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
     let err = env
         .as_contract(&contract_id, || {
             UltraHonkVerifierContract::verify_proof(
