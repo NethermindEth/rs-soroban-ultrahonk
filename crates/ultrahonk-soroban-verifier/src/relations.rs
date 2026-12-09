@@ -319,6 +319,38 @@ fn accumulate_memory_relation(
     evals[14] = memory_identity;
 }
 
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRomLogupRelation
+fn accumulate_rom_logup_relation(
+    env: &Env,
+    p: &[Fr; NUMBER_OF_ENTITIES],
+    rp: &RelationParameters,
+    evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
+    domain_sep: &Fr,
+) {
+    let one = Fr::one(env);
+
+    let wl = &p[Wire::Wl];
+    let wr = &p[Wire::Wr];
+    let wo = &p[Wire::Wo];
+    let w4 = &p[Wire::W4];
+    let ql = &p[Wire::Ql];
+    let qr = &p[Wire::Qr];
+    let q4 = &p[Wire::Q4];
+    let qc = &p[Wire::Qc];
+    let q_memory = &p[Wire::QMemory];
+
+    let eta_two = &rp.eta * &rp.eta;
+
+    let one_minus_ql = &one - ql;
+    let q_logup_table = qr * &one_minus_ql;
+    let q_logup_read = q4 * &one_minus_ql;
+    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * &eta_two;
+
+    evals[20] = (&q_logup_table + &q_logup_read) * (w4 * &denom - &one) * (q_memory * domain_sep);
+    // Linearly dependent: summed over the trace, so not scaled by pow.
+    evals[21] = (q_logup_read - q_logup_table * wo) * w4 * q_memory;
+}
+
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
 fn accumulate_poseidon_external_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
@@ -414,7 +446,7 @@ fn scale_and_batch_subrelations(
 
 /// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
 ///
-/// Slots 20-22 (ROM LogUp, NNF) are not computed yet.
+/// Slot 22 (NNF) is not computed yet.
 pub fn accumulate_relation_evaluations(
     env: &Env,
     purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
@@ -437,6 +469,7 @@ pub fn accumulate_relation_evaluations(
     accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations, domain_sep);
     accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
     accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
+    accumulate_rom_logup_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
     accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
     accumulate_poseidon_internal_relation(
         purported_evaluations,
