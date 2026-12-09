@@ -1,15 +1,17 @@
 //! The verifier's entry point and its error types.
 //!
 //! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
-//! time. Until a stage is ported, [`UltraHonkVerifier::new`] and
-//! [`UltraHonkVerifier::verify`] fail with `NotImplemented` instead of running
-//! 0.87 code on a 6.1 proof, so the verifier accepts nothing in the meantime.
+//! time. Until a stage is ported, [`UltraHonkVerifier::verify`] fails with
+//! `NotImplemented` instead of running 0.87 code on a 6.1 proof, so the
+//! verifier accepts nothing in the meantime.
 //!
 //! BB reference (v6.1.0): `verify` in `dsl/acir_proofs/honk_contract.hpp` and
 //! `honk_zk_contract.hpp`.
 
+use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::types::VerificationKey;
+use crate::vk;
 use soroban_sdk::{Bytes, Env};
 
 /// Why a verification key could not be loaded from bytes.
@@ -25,9 +27,6 @@ pub enum VkLoadError {
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
     /// is not on the BN254 curve.
     InvalidPoint,
-    /// Loading bb 6.1 keys is not ported yet. This variant goes away when it
-    /// is.
-    NotImplemented,
 }
 
 /// Why a proof was rejected.
@@ -85,6 +84,7 @@ pub struct UltraHonkVerifier {
     env: Env,
     flavour: Flavour,
     vk: VerificationKey,
+    vk_hash: Fr,
 }
 
 impl UltraHonkVerifier {
@@ -98,9 +98,18 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// Always [`VkLoadError::NotImplemented`] until key loading is ported.
-    pub fn new(_env: &Env, _flavour: Flavour, _vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
-        Err(VkLoadError::NotImplemented)
+    /// Returns [`VkLoadError::InvalidLength`] unless the key is 1,888 bytes,
+    /// [`VkLoadError::InvalidParameters`] if a header word exceeds 64 bits,
+    /// `log_circuit_size` is outside 1..=25, the public-input count is below 8,
+    /// or the offset is not 5, and [`VkLoadError::InvalidPoint`] if a
+    /// commitment has a coordinate at or above p or is off the curve.
+    pub fn new(env: &Env, flavour: Flavour, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
+        Ok(Self {
+            env: env.clone(),
+            flavour,
+            vk: vk::load_vk_from_bytes(env, vk_bytes)?,
+            vk_hash: vk::compute_vk_hash(vk_bytes),
+        })
     }
 
     /// The flavour of the proofs this verifier accepts.
@@ -111,6 +120,13 @@ impl UltraHonkVerifier {
     /// The parsed verification key.
     pub fn vk(&self) -> &VerificationKey {
         &self.vk
+    }
+
+    /// Returns the key's hash: keccak-256 of its bytes, reduced mod r.
+    ///
+    /// bb v6.1.0: honk_contract.hpp, `$VK_HASH`.
+    pub fn vk_hash(&self) -> &Fr {
+        &self.vk_hash
     }
 
     /// Verify a proof against the loaded key.
