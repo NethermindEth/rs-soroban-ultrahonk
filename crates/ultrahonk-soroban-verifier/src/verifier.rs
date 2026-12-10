@@ -1,15 +1,17 @@
 //! The verifier's entry point and its error types.
 //!
 //! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
-//! time. Until a stage is ported, [`UltraHonkVerifier::verify`] fails with
-//! `NotImplemented` instead of running 0.87 code on a 6.1 proof, so the
-//! verifier accepts nothing in the meantime.
+//! time. [`UltraHonkVerifier::verify`] runs the stages that are ported, which
+//! so far means reading the proof, and then fails with `NotImplemented`
+//! instead of running 0.87 code on a 6.1 proof. The verifier accepts nothing
+//! in the meantime.
 //!
 //! BB reference (v6.1.0): `verify` in `dsl/acir_proofs/honk_contract.hpp` and
 //! `honk_zk_contract.hpp`.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
+use crate::proof::load_proof;
 use crate::types::VerificationKey;
 use crate::vk;
 use soroban_sdk::{Bytes, Env};
@@ -80,7 +82,6 @@ pub enum VerifyError {
 /// structural consistency; the application must establish that it is the
 /// intended circuit's key.
 pub struct UltraHonkVerifier {
-    #[allow(dead_code)] // read again once the first stage is ported
     env: Env,
     flavour: Flavour,
     vk: VerificationKey,
@@ -138,12 +139,18 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// Always [`VerifyError::NotImplemented`] until the stages are ported.
+    /// A proof that cannot be read is rejected with the error
+    /// [`load_proof`] gives. A proof that can be read is rejected with
+    /// [`VerifyError::NotImplemented`] until the stages that check it are
+    /// ported.
     pub fn verify(
         &self,
-        _proof_bytes: &Bytes,
+        proof_bytes: &Bytes,
         _public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
+        // `new` accepts a `log_circuit_size` of at most 25.
+        let log_n = self.vk.log_circuit_size as usize;
+        let _proof = load_proof(&self.env, self.flavour, log_n, proof_bytes)?;
         Err(VerifyError::NotImplemented)
     }
 }
