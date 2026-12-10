@@ -5,7 +5,7 @@
 //!
 //! The move from Barretenberg 0.87.0 is not finished. The crate reads bb 6.1
 //! keys and proofs, checks the public inputs and derives the challenges of a
-//! non-ZK proof. The stages after that are still the 0.87 code and are
+//! proof. The stages after that are still the 0.87 code and are
 //! switched off until each is ported. Until then
 //! [`UltraHonkVerifier::verify`] accepts nothing. It rejects a proof or
 //! public inputs it cannot read with the error that says why, and

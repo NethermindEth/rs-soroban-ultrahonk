@@ -3,9 +3,9 @@
 //! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
 //! time. [`UltraHonkVerifier::verify`] runs the stages that are ported and
 //! then fails with `NotImplemented` instead of running 0.87 code on a 6.1
-//! proof. So far it reads the proof, checks the public inputs and, for a
-//! non-ZK proof, derives the challenges and the public-input delta. The
-//! verifier accepts nothing in the meantime.
+//! proof. So far it reads the proof, checks the public inputs and derives the
+//! challenges and the public-input delta. The verifier accepts nothing in
+//! the meantime.
 //!
 //! BB reference (v6.1.0): `verify` in `dsl/acir_proofs/honk_contract.hpp` and
 //! `honk_zk_contract.hpp`.
@@ -161,10 +161,6 @@ impl UltraHonkVerifier {
         let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
         check_public_inputs(public_inputs_bytes, &self.vk)?;
 
-        // The challenges of a ZK proof are not ported yet.
-        if self.flavour.is_zk() {
-            return Err(VerifyError::NotImplemented);
-        }
         let mut transcript =
             generate_transcript(env, &proof, public_inputs_bytes, &self.vk_hash, log_n);
         transcript.rel_params.public_inputs_delta = compute_public_input_delta(

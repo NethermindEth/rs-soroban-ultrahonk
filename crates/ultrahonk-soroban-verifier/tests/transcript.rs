@@ -5,16 +5,18 @@
 //! pairing check. The first test here compares the values one by one, in the
 //! order they are derived, and names the first that differs.
 
+use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::field::Fr;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::public_inputs::{check_public_inputs, compute_public_input_delta};
 use ultrahonk_soroban_verifier::transcript::generate_transcript;
-use ultrahonk_soroban_verifier::types::{Proof, Transcript};
+use ultrahonk_soroban_verifier::types::{Proof, Transcript, ZkProof};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, Fixture, Reference};
 
 const WORD: usize = 32;
+const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
 /// BN254 scalar-field modulus `r`.
 const R: [u8; 32] = [
@@ -29,7 +31,7 @@ fn test_env() -> Env {
     env
 }
 
-/// A circuit's non-ZK proof with a verifier built from its key.
+/// A circuit's proof of one flavour with a verifier built from its key.
 struct Case {
     env: Env,
     proof_bytes: Vec<u8>,
@@ -41,16 +43,15 @@ struct Case {
 }
 
 impl Case {
-    fn of(name: &str) -> Self {
+    fn of(name: &str, flavour: Flavour) -> Self {
         let env = test_env();
-        let fixture = Fixture::load(name, Flavour::NonZk);
+        let fixture = Fixture::load(name, flavour);
         let verifier =
-            UltraHonkVerifier::new(&env, Flavour::NonZk, &Bytes::from_slice(&env, &fixture.vk))
-                .unwrap();
+            UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &fixture.vk)).unwrap();
         let log_n = verifier.vk().log_circuit_size as usize;
         let proof = load_proof(
             &env,
-            Flavour::NonZk,
+            flavour,
             log_n,
             &Bytes::from_slice(&env, &fixture.proof),
         )
@@ -67,7 +68,7 @@ impl Case {
     }
 
     fn simple_circuit() -> Self {
-        Self::of("simple_circuit")
+        Self::of("simple_circuit", Flavour::NonZk)
     }
 
     fn bytes(&self, bytes: &[u8]) -> Bytes {
@@ -124,6 +125,9 @@ fn challenges(t: &Transcript, log_n: usize) -> Challenges {
     for (i, challenge) in t.gate_challenges[..log_n].iter().enumerate() {
         one(&format!("challenges.gateChallenges[{i}]"), challenge);
     }
+    if let Some(libra_challenge) = &t.libra_challenge {
+        one("challenges.libraChallenge", libra_challenge);
+    }
     for (i, challenge) in t.sumcheck_u_challenges[..log_n].iter().enumerate() {
         one(&format!("challenges.sumCheckUChallenges[{i}]"), challenge);
     }
@@ -176,13 +180,17 @@ fn with_word(bytes: &[u8], index: usize, word: [u8; 32]) -> Vec<u8> {
 fn every_challenge_and_the_delta_equal_bbs() {
     let names = circuits();
     assert!(names.len() >= 9);
-    for name in &names {
-        let case = Case::of(name);
+    for (circuit, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
+        let name = &format!("{circuit} {flavour:?}");
+        let case = Case::of(circuit, flavour);
+        let zk = flavour == Flavour::Zk;
         let log_n = case.log_n;
         let t = case.transcript();
 
         let ours = challenges(&t, log_n);
-        assert_eq!(ours.len(), 4 + 30 + 2 * log_n + 4);
+        assert_eq!(ours.len(), 4 + 30 + 2 * log_n + 4 + usize::from(zk));
+        assert_eq!(t.libra_challenge.is_some(), zk);
+        assert_eq!(case.reference.has("challenges.libraChallenge"), zk);
         for array in ["gateChallenges", "sumCheckUChallenges"] {
             let length = case.reference.words(&format!("challenges.{array}")).len();
             assert_eq!(length, log_n, "{name}: {array}");
@@ -211,7 +219,6 @@ fn every_challenge_and_the_delta_equal_bbs() {
         let zero = Fr::zero(&case.env);
         assert!(t.gate_challenges[log_n..].iter().all(|c| *c == zero));
         assert!(t.sumcheck_u_challenges[log_n..].iter().all(|c| *c == zero));
-        assert!(t.libra_challenge.is_none());
         assert_eq!(t.rel_params.public_inputs_delta, zero);
     }
 }
@@ -221,15 +228,16 @@ fn every_challenge_and_the_delta_equal_bbs() {
 /// wrong challenge.
 #[test]
 fn the_delta_equals_bbs_given_bbs_beta_and_gamma() {
-    for name in circuits() {
-        let case = Case::of(&name);
+    let names = circuits();
+    for (name, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
+        let case = Case::of(name, flavour);
         let beta = Fr::from_array(&case.env, &case.reference.word("challenges.beta"));
         let gamma = Fr::from_array(&case.env, &case.reference.word("challenges.gamma"));
         let delta = case.delta(&case.public_inputs, &beta, &gamma).unwrap();
         assert_eq!(
             hex(&delta.to_bytes()),
             hex(&case.reference.word("publicInputsDelta")),
-            "{name}"
+            "{name} {flavour:?}"
         );
     }
 }
@@ -354,7 +362,7 @@ fn a_changed_element_moves_the_challenges_from_its_round_on() {
 #[test]
 fn verify_rejects_public_inputs_of_another_count() {
     for name in ["simple_circuit", "many_pubs"] {
-        let case = Case::of(name);
+        let case = Case::of(name, Flavour::NonZk);
         let inputs = &case.public_inputs;
         assert_eq!(
             inputs.len() / WORD + 8,
@@ -388,7 +396,7 @@ fn verify_rejects_public_inputs_of_another_count() {
 /// is rejected before either reads it.
 #[test]
 fn verify_rejects_a_public_input_at_or_above_r() {
-    let case = Case::of("many_pubs");
+    let case = Case::of("many_pubs", Flavour::NonZk);
     let inputs = &case.public_inputs;
     for i in 0..inputs.len() / WORD {
         for word in [add(word_at(inputs, i), R), R, [0xff; 32]] {
@@ -408,7 +416,7 @@ fn verify_rejects_a_public_input_at_or_above_r() {
 #[test]
 fn check_public_inputs_accepts_what_the_key_expects() {
     for name in circuits() {
-        let case = Case::of(&name);
+        let case = Case::of(&name, Flavour::NonZk);
         assert_eq!(
             check_public_inputs(&case.bytes(&case.public_inputs), case.verifier.vk()),
             Ok(()),
@@ -420,7 +428,7 @@ fn check_public_inputs_accepts_what_the_key_expects() {
 /// `r - 1` is the largest canonical value and is accepted in every slot.
 #[test]
 fn the_largest_canonical_public_input_is_accepted() {
-    let case = Case::of("many_pubs");
+    let case = Case::of("many_pubs", Flavour::NonZk);
     let mut r_minus_one = R;
     r_minus_one[31] -= 1;
     for i in 0..case.public_inputs.len() / WORD {
@@ -485,20 +493,127 @@ fn a_zero_denominator_is_rejected() {
         .is_ok());
 }
 
-/// The challenges of a ZK proof are not ported. Its proof and public inputs
-/// are still checked, and then it is rejected.
+/// The elements only a ZK proof has are hashed in the rounds bb hashes them
+/// in. The rounds it shares with a non-ZK proof are covered by the test for
+/// that flavour.
 #[test]
-fn a_zk_proof_is_not_implemented() {
-    let env = test_env();
-    let fixture = Fixture::load("simple_circuit", Flavour::Zk);
-    let bytes = |b: &[u8]| Bytes::from_slice(&env, b);
-    let verifier = UltraHonkVerifier::new(&env, Flavour::Zk, &bytes(&fixture.vk)).unwrap();
+fn a_changed_zk_element_moves_the_challenges_from_its_round_on() {
+    let case = Case::of("simple_circuit", Flavour::Zk);
+    let log_n = case.log_n;
+    let last = log_n - 1;
+    let one = Fr::one(&case.env);
+    let original = challenges(&case.transcript(), log_n);
+    let position = |name: &str| original.iter().position(|(n, _)| n == name).unwrap();
     assert_eq!(
-        verifier.verify(&bytes(&fixture.proof), &bytes(&fixture.public_inputs)),
-        Err(VerifyError::NotImplemented)
+        position("challenges.libraChallenge") + 1,
+        position("challenges.sumCheckUChallenges[0]")
     );
-    assert_eq!(
-        verifier.verify(&bytes(&fixture.proof), &bytes(&[])),
-        Err(VerifyError::PublicInputsLength)
-    );
+
+    let with = |edit: &dyn Fn(&mut Proof, &mut ZkProof)| {
+        let mut proof = case.proof.clone();
+        let mut zk = proof.zk.take().unwrap();
+        edit(&mut proof, &mut zk);
+        proof.zk = Some(zk);
+        let t = case.transcript_of(&proof, &case.public_inputs, case.verifier.vk_hash());
+        challenges(&t, log_n)
+    };
+    let last_u = format!("challenges.sumCheckUChallenges[{last}]");
+    let changes: [(&str, &str, Challenges); 10] = [
+        (
+            "the Gemini masking commitment",
+            "challenges.eta",
+            with(&|p, zk| zk.gemini_masking_poly = p.w1.clone()),
+        ),
+        (
+            "the first Libra commitment",
+            "challenges.libraChallenge",
+            with(&|p, zk| zk.libra_commitments[0] = p.w1.clone()),
+        ),
+        (
+            "the Libra sum",
+            "challenges.libraChallenge",
+            with(&|_, zk| zk.libra_sum = &zk.libra_sum + &one),
+        ),
+        (
+            "the ninth coefficient of the first round",
+            "challenges.sumCheckUChallenges[0]",
+            with(&|p, _| p.sumcheck_univariates[0][8] = &p.sumcheck_univariates[0][8] + &one),
+        ),
+        (
+            "the ninth coefficient of the last round",
+            &last_u,
+            with(&|p, _| p.sumcheck_univariates[last][8] = &p.sumcheck_univariates[last][8] + &one),
+        ),
+        (
+            "the Gemini masking evaluation",
+            "challenges.rho",
+            with(&|_, zk| zk.gemini_masking_eval = &zk.gemini_masking_eval + &one),
+        ),
+        (
+            "the Libra evaluation",
+            "challenges.rho",
+            with(&|_, zk| zk.libra_evaluation = &zk.libra_evaluation + &one),
+        ),
+        (
+            "the second Libra commitment",
+            "challenges.rho",
+            with(&|p, zk| zk.libra_commitments[1] = p.w1.clone()),
+        ),
+        (
+            "the third Libra commitment",
+            "challenges.rho",
+            with(&|p, zk| zk.libra_commitments[2] = p.w1.clone()),
+        ),
+        (
+            "the last Libra polynomial evaluation",
+            "challenges.shplonkNu",
+            with(&|_, zk| zk.libra_poly_evals[3] = &zk.libra_poly_evals[3] + &one),
+        ),
+    ];
+    for (what, first, changed) in &changes {
+        let first = position(first);
+        for (i, ((name, before), (_, after))) in original.iter().zip(changed).enumerate() {
+            assert_eq!(before != after, i >= first, "{what}: {name}");
+        }
+    }
+}
+
+/// `verify` derives the challenges of both flavours. Its result does not
+/// show that yet, because the stages after the transcript are not ported and
+/// it ends in `NotImplemented` either way. The number of Keccak hashes it
+/// makes does: `10 + log_n` for a non-ZK proof, and one more, for the Libra
+/// challenge, for a ZK proof.
+#[test]
+fn verify_makes_the_hashes_of_the_transcript() {
+    for name in circuits() {
+        for flavour in FLAVOURS {
+            let case = Case::of(&name, flavour);
+            let hashes = || {
+                case.env
+                    .cost_estimate()
+                    .budget()
+                    .tracker(ContractCostType::ComputeKeccak256Hash)
+                    .iterations
+            };
+            let expected = 10 + case.log_n as u64 + u64::from(flavour == Flavour::Zk);
+
+            let before = hashes();
+            assert_eq!(
+                case.verify(&case.public_inputs),
+                VerifyError::NotImplemented,
+                "{name} {flavour:?}"
+            );
+            assert_eq!(hashes() - before, expected, "{name} {flavour:?}");
+
+            // Public inputs that do not fit the key are rejected before the
+            // first hash.
+            let before = hashes();
+            assert_eq!(
+                case.verify(&[]),
+                VerifyError::PublicInputsLength,
+                "{name} {flavour:?}"
+            );
+            assert_eq!(hashes() - before, 0, "{name} {flavour:?}");
+        }
+    }
 }
