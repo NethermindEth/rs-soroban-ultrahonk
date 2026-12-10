@@ -1,0 +1,504 @@
+//! The Fiat–Shamir challenges and the public-input delta, compared with the
+//! values bb's own verifier computed for the same proofs.
+//!
+//! A wrong challenge shows only at the very end of verification, as a failed
+//! pairing check. The first test here compares the values one by one, in the
+//! order they are derived, and names the first that differs.
+
+use soroban_sdk::{testutils::Ledger, Bytes, Env};
+use ultrahonk_soroban_verifier::field::Fr;
+use ultrahonk_soroban_verifier::proof::load_proof;
+use ultrahonk_soroban_verifier::public_inputs::{check_public_inputs, compute_public_input_delta};
+use ultrahonk_soroban_verifier::transcript::generate_transcript;
+use ultrahonk_soroban_verifier::types::{Proof, Transcript};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
+use ultrahonk_test_utils::{circuits, Fixture, Reference};
+
+const WORD: usize = 32;
+
+/// BN254 scalar-field modulus `r`.
+const R: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
+];
+
+fn test_env() -> Env {
+    let env = Env::default();
+    env.ledger().set_protocol_version(28);
+    env.cost_estimate().budget().reset_unlimited();
+    env
+}
+
+/// A circuit's non-ZK proof with a verifier built from its key.
+struct Case {
+    env: Env,
+    proof_bytes: Vec<u8>,
+    public_inputs: Vec<u8>,
+    reference: Reference,
+    verifier: UltraHonkVerifier,
+    log_n: usize,
+    proof: Proof,
+}
+
+impl Case {
+    fn of(name: &str) -> Self {
+        let env = test_env();
+        let fixture = Fixture::load(name, Flavour::NonZk);
+        let verifier =
+            UltraHonkVerifier::new(&env, Flavour::NonZk, &Bytes::from_slice(&env, &fixture.vk))
+                .unwrap();
+        let log_n = verifier.vk().log_circuit_size as usize;
+        let proof = load_proof(
+            &env,
+            Flavour::NonZk,
+            log_n,
+            &Bytes::from_slice(&env, &fixture.proof),
+        )
+        .unwrap();
+        Self {
+            env,
+            proof_bytes: fixture.proof,
+            public_inputs: fixture.public_inputs,
+            reference: fixture.reference,
+            verifier,
+            log_n,
+            proof,
+        }
+    }
+
+    fn simple_circuit() -> Self {
+        Self::of("simple_circuit")
+    }
+
+    fn bytes(&self, bytes: &[u8]) -> Bytes {
+        Bytes::from_slice(&self.env, bytes)
+    }
+
+    fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
+        generate_transcript(
+            &self.env,
+            proof,
+            &self.bytes(public_inputs),
+            vk_hash,
+            self.log_n,
+        )
+    }
+
+    fn transcript(&self) -> Transcript {
+        self.transcript_of(&self.proof, &self.public_inputs, self.verifier.vk_hash())
+    }
+
+    fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError> {
+        compute_public_input_delta(
+            &self.env,
+            &self.bytes(public_inputs),
+            &self.proof.pairing_point_object,
+            beta,
+            gamma,
+            self.verifier.vk().pub_inputs_offset,
+        )
+    }
+
+    /// The error `verify` gives for the circuit's proof with `public_inputs`.
+    fn verify(&self, public_inputs: &[u8]) -> VerifyError {
+        self.verifier
+            .verify(&self.bytes(&self.proof_bytes), &self.bytes(public_inputs))
+            .unwrap_err()
+    }
+}
+
+/// Challenges with the names they have in bb's reference file.
+type Challenges = Vec<(String, [u8; 32])>;
+
+/// Every challenge in the order it is derived.
+fn challenges(t: &Transcript, log_n: usize) -> Challenges {
+    let mut out = Vec::new();
+    let mut one = |name: &str, value: &Fr| out.push((name.to_owned(), value.to_bytes()));
+    one("challenges.eta", &t.rel_params.eta);
+    one("challenges.romLogupGamma", &t.rel_params.rom_logup_gamma);
+    one("challenges.beta", &t.rel_params.beta);
+    one("challenges.gamma", &t.rel_params.gamma);
+    for (i, alpha) in t.alphas.iter().enumerate() {
+        one(&format!("challenges.alphas[{i}]"), alpha);
+    }
+    for (i, challenge) in t.gate_challenges[..log_n].iter().enumerate() {
+        one(&format!("challenges.gateChallenges[{i}]"), challenge);
+    }
+    for (i, challenge) in t.sumcheck_u_challenges[..log_n].iter().enumerate() {
+        one(&format!("challenges.sumCheckUChallenges[{i}]"), challenge);
+    }
+    one("challenges.rho", &t.rho);
+    one("challenges.geminiR", &t.gemini_r);
+    one("challenges.shplonkNu", &t.shplonk_nu);
+    one("challenges.shplonkZ", &t.shplonk_z);
+    out
+}
+
+/// bb's value for a name [`challenges`] gives.
+fn expected(reference: &Reference, name: &str) -> [u8; 32] {
+    match name.split_once('[') {
+        Some((array, index)) => {
+            let index: usize = index.trim_end_matches(']').parse().unwrap();
+            reference.words(array)[index]
+        }
+        None => reference.word(name),
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
+fn add(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    let mut carry = 0u16;
+    for i in (0..32).rev() {
+        let sum = a[i] as u16 + b[i] as u16 + carry;
+        out[i] = sum as u8;
+        carry = sum >> 8;
+    }
+    assert_eq!(carry, 0);
+    out
+}
+
+fn word_at(bytes: &[u8], index: usize) -> [u8; 32] {
+    bytes[index * WORD..(index + 1) * WORD].try_into().unwrap()
+}
+
+fn with_word(bytes: &[u8], index: usize, word: [u8; 32]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word);
+    out
+}
+
+#[test]
+fn every_challenge_and_the_delta_equal_bbs() {
+    let names = circuits();
+    assert!(names.len() >= 9);
+    for name in &names {
+        let case = Case::of(name);
+        let log_n = case.log_n;
+        let t = case.transcript();
+
+        let ours = challenges(&t, log_n);
+        assert_eq!(ours.len(), 4 + 30 + 2 * log_n + 4);
+        for array in ["gateChallenges", "sumCheckUChallenges"] {
+            let length = case.reference.words(&format!("challenges.{array}")).len();
+            assert_eq!(length, log_n, "{name}: {array}");
+        }
+        if let Some((challenge, value)) = ours
+            .iter()
+            .find(|(challenge, value)| *value != expected(&case.reference, challenge))
+        {
+            panic!(
+                "{name}: {challenge} is the first value that differs\n  ours: 0x{}\n  bb's: 0x{}",
+                hex(value),
+                hex(&expected(&case.reference, challenge))
+            );
+        }
+
+        let delta = case
+            .delta(&case.public_inputs, &t.rel_params.beta, &t.rel_params.gamma)
+            .unwrap();
+        assert_eq!(
+            hex(&delta.to_bytes()),
+            hex(&case.reference.word("publicInputsDelta")),
+            "{name}: publicInputsDelta"
+        );
+
+        // The rounds a proof does not have leave their challenges at zero.
+        let zero = Fr::zero(&case.env);
+        assert!(t.gate_challenges[log_n..].iter().all(|c| *c == zero));
+        assert!(t.sumcheck_u_challenges[log_n..].iter().all(|c| *c == zero));
+        assert!(t.libra_challenge.is_none());
+        assert_eq!(t.rel_params.public_inputs_delta, zero);
+    }
+}
+
+/// The delta needs only β and γ from the transcript. With bb's values for
+/// both it is checked on its own, so a wrong delta is told apart from a
+/// wrong challenge.
+#[test]
+fn the_delta_equals_bbs_given_bbs_beta_and_gamma() {
+    for name in circuits() {
+        let case = Case::of(&name);
+        let beta = Fr::from_array(&case.env, &case.reference.word("challenges.beta"));
+        let gamma = Fr::from_array(&case.env, &case.reference.word("challenges.gamma"));
+        let delta = case.delta(&case.public_inputs, &beta, &gamma).unwrap();
+        assert_eq!(
+            hex(&delta.to_bytes()),
+            hex(&case.reference.word("publicInputsDelta")),
+            "{name}"
+        );
+    }
+}
+
+/// Each element is hashed in the round bb hashes it in: a change to it moves
+/// that round's challenge and every later one, and leaves the earlier ones.
+#[test]
+fn a_changed_element_moves_the_challenges_from_its_round_on() {
+    let case = Case::simple_circuit();
+    let log_n = case.log_n;
+    let env = &case.env;
+    let original = challenges(&case.transcript(), log_n);
+    let position = |name: &str| original.iter().position(|(n, _)| n == name).unwrap();
+    let one = Fr::one(env);
+
+    let mut changes: Vec<(&str, String, Challenges)> = Vec::new();
+    let mut change = |what: &'static str, first: &str, t: Transcript| {
+        changes.push((what, first.to_owned(), challenges(&t, log_n)));
+    };
+
+    let other_hash = case.verifier.vk_hash() + &one;
+    change(
+        "the key's hash",
+        "challenges.eta",
+        case.transcript_of(&case.proof, &case.public_inputs, &other_hash),
+    );
+    let mut inputs = case.public_inputs.clone();
+    *inputs.last_mut().unwrap() ^= 1;
+    change(
+        "a public input",
+        "challenges.eta",
+        case.transcript_of(&case.proof, &inputs, case.verifier.vk_hash()),
+    );
+
+    let with = |edit: &dyn Fn(&mut Proof)| {
+        let mut proof = case.proof.clone();
+        edit(&mut proof);
+        case.transcript_of(&proof, &case.public_inputs, case.verifier.vk_hash())
+    };
+    let last = log_n - 1;
+    change(
+        "a pairing-point limb",
+        "challenges.eta",
+        with(&|p| p.pairing_point_object[7] = &p.pairing_point_object[7] + &one),
+    );
+    change("w3", "challenges.eta", with(&|p| p.w3 = p.z_perm.clone()));
+    change("w4", "challenges.beta", with(&|p| p.w4 = p.z_perm.clone()));
+    change(
+        "the lookup read tags",
+        "challenges.beta",
+        with(&|p| p.lookup_read_tags = p.z_perm.clone()),
+    );
+    change(
+        "z_perm",
+        "challenges.alphas[0]",
+        with(&|p| p.z_perm = p.w1.clone()),
+    );
+    change(
+        "the first coefficient of the first round",
+        "challenges.sumCheckUChallenges[0]",
+        with(&|p| p.sumcheck_univariates[0][0] = &p.sumcheck_univariates[0][0] + &one),
+    );
+    change(
+        "the last coefficient of the last round",
+        &format!("challenges.sumCheckUChallenges[{last}]"),
+        with(&|p| p.sumcheck_univariates[last][7] = &p.sumcheck_univariates[last][7] + &one),
+    );
+    change(
+        "the last sumcheck evaluation",
+        "challenges.rho",
+        with(&|p| p.sumcheck_evaluations[40] = &p.sumcheck_evaluations[40] + &one),
+    );
+    change(
+        "the last fold commitment",
+        "challenges.geminiR",
+        with(&|p| p.gemini_fold_comms[last - 1] = p.w1.clone()),
+    );
+    change(
+        "the last Gemini evaluation",
+        "challenges.shplonkNu",
+        with(&|p| p.gemini_a_evaluations[last] = &p.gemini_a_evaluations[last] + &one),
+    );
+    change(
+        "the Shplonk quotient",
+        "challenges.shplonkZ",
+        with(&|p| p.shplonk_q = p.w1.clone()),
+    );
+
+    for (what, first, changed) in &changes {
+        let first = position(first);
+        for (i, ((name, before), (_, after))) in original.iter().zip(changed).enumerate() {
+            assert_eq!(before != after, i >= first, "{what}: {name}");
+        }
+    }
+
+    // What a proof does not use is not hashed: the ninth coefficient of a
+    // round, the rounds and folds past `log_n`, and the KZG quotient, which
+    // comes after the last challenge.
+    for (what, t) in [
+        (
+            "a ninth coefficient",
+            with(&|p| p.sumcheck_univariates[0][8] = one.clone()),
+        ),
+        (
+            "a round past log_n",
+            with(&|p| p.sumcheck_univariates[log_n][0] = one.clone()),
+        ),
+        (
+            "a fold past log_n",
+            with(&|p| p.gemini_fold_comms[log_n - 1] = p.w1.clone()),
+        ),
+        (
+            "a Gemini evaluation past log_n",
+            with(&|p| p.gemini_a_evaluations[log_n] = one.clone()),
+        ),
+        ("the KZG quotient", with(&|p| p.kzg_quotient = p.w1.clone())),
+    ] {
+        assert!(challenges(&t, log_n) == original, "{what}");
+    }
+}
+
+#[test]
+fn verify_rejects_public_inputs_of_another_count() {
+    for name in ["simple_circuit", "many_pubs"] {
+        let case = Case::of(name);
+        let inputs = &case.public_inputs;
+        assert_eq!(
+            inputs.len() / WORD + 8,
+            case.verifier.vk().num_public_inputs as usize
+        );
+        let mut one_more = inputs.clone();
+        one_more.extend([0u8; WORD]);
+        let mut one_byte_more = inputs.clone();
+        one_byte_more.push(0);
+
+        for wrong in [
+            &inputs[..0],
+            &inputs[..inputs.len() - WORD],
+            &inputs[..inputs.len() - 1],
+            &one_byte_more,
+            &one_more,
+        ] {
+            assert_eq!(
+                case.verify(wrong),
+                VerifyError::PublicInputsLength,
+                "{name}, {} bytes",
+                wrong.len()
+            );
+        }
+        assert_eq!(case.verify(inputs), VerifyError::NotImplemented, "{name}");
+    }
+}
+
+/// Audit L-02 and its follow-up: `v + r` is the same scalar as `v`. The
+/// transcript would hash it as written and the delta would reduce it, so it
+/// is rejected before either reads it.
+#[test]
+fn verify_rejects_a_public_input_at_or_above_r() {
+    let case = Case::of("many_pubs");
+    let inputs = &case.public_inputs;
+    for i in 0..inputs.len() / WORD {
+        for word in [add(word_at(inputs, i), R), R, [0xff; 32]] {
+            assert_eq!(
+                case.verify(&with_word(inputs, i, word)),
+                VerifyError::NonCanonicalField,
+                "input {i}"
+            );
+        }
+    }
+    // The length is checked first, as in bb.
+    let mut bad_and_short = with_word(inputs, 0, R);
+    bad_and_short.truncate(inputs.len() - WORD);
+    assert_eq!(case.verify(&bad_and_short), VerifyError::PublicInputsLength);
+}
+
+#[test]
+fn check_public_inputs_accepts_what_the_key_expects() {
+    for name in circuits() {
+        let case = Case::of(&name);
+        assert_eq!(
+            check_public_inputs(&case.bytes(&case.public_inputs), case.verifier.vk()),
+            Ok(()),
+            "{name}"
+        );
+    }
+}
+
+/// `r - 1` is the largest canonical value and is accepted in every slot.
+#[test]
+fn the_largest_canonical_public_input_is_accepted() {
+    let case = Case::of("many_pubs");
+    let mut r_minus_one = R;
+    r_minus_one[31] -= 1;
+    for i in 0..case.public_inputs.len() / WORD {
+        let largest = with_word(&case.public_inputs, i, r_minus_one);
+        assert_eq!(
+            check_public_inputs(&case.bytes(&largest), case.verifier.vk()),
+            Ok(()),
+            "input {i}"
+        );
+    }
+}
+
+/// A circuit can have no public inputs of its own. Its key then counts only
+/// the eight limbs of the pairing-point object, and the caller passes
+/// nothing. No fixture is such a circuit, so the key here is made from one
+/// that is not.
+#[test]
+fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
+    let case = Case::simple_circuit();
+    let mut vk = case.verifier.vk().clone();
+    vk.num_public_inputs = 8;
+
+    assert_eq!(check_public_inputs(&case.bytes(&[]), &vk), Ok(()));
+    assert_eq!(
+        check_public_inputs(&case.bytes(&[0u8; WORD]), &vk),
+        Err(VerifyError::PublicInputsLength)
+    );
+    // The delta is then a quotient over the eight limbs alone.
+    let t = case.transcript();
+    assert!(case
+        .delta(&[], &t.rel_params.beta, &t.rel_params.gamma)
+        .is_ok());
+}
+
+/// Audit 969a141: a zero denominator is an error. With β = 1 and γ = 6 the
+/// first denominator factor is `γ - β·(offset + 1) + input`, which is zero
+/// for an input of zero at offset 5.
+#[test]
+fn a_zero_denominator_is_rejected() {
+    let case = Case::simple_circuit();
+    let env = &case.env;
+    assert_eq!(case.verifier.vk().pub_inputs_offset, 5);
+    let beta = Fr::one(env);
+    let gamma = Fr::from_u64(env, 6);
+    let zero_input = [0u8; WORD];
+
+    assert_eq!(
+        case.delta(&zero_input, &beta, &gamma),
+        Err(VerifyError::InvertOfZero)
+    );
+    // The factors after the first are `γ - 6 - k` for the eight limbs, which
+    // are zero in this proof, so γ from 6 to 14 gives a zero and 5 does not.
+    assert!(case
+        .delta(&zero_input, &beta, &Fr::from_u64(env, 5))
+        .is_ok());
+    assert_eq!(
+        case.delta(&zero_input, &beta, &Fr::from_u64(env, 14)),
+        Err(VerifyError::InvertOfZero)
+    );
+    assert!(case
+        .delta(&zero_input, &beta, &Fr::from_u64(env, 15))
+        .is_ok());
+}
+
+/// The challenges of a ZK proof are not ported. Its proof and public inputs
+/// are still checked, and then it is rejected.
+#[test]
+fn a_zk_proof_is_not_implemented() {
+    let env = test_env();
+    let fixture = Fixture::load("simple_circuit", Flavour::Zk);
+    let bytes = |b: &[u8]| Bytes::from_slice(&env, b);
+    let verifier = UltraHonkVerifier::new(&env, Flavour::Zk, &bytes(&fixture.vk)).unwrap();
+    assert_eq!(
+        verifier.verify(&bytes(&fixture.proof), &bytes(&fixture.public_inputs)),
+        Err(VerifyError::NotImplemented)
+    );
+    assert_eq!(
+        verifier.verify(&bytes(&fixture.proof), &bytes(&[])),
+        Err(VerifyError::PublicInputsLength)
+    );
+}
