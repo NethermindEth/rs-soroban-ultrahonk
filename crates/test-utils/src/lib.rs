@@ -203,6 +203,16 @@ mod tests {
         }
     }
 
+    /// recursive verifies a simple_circuit proof, so its pairing points need folding.
+    #[test]
+    fn recursive_carries_pairing_points() {
+        for flavour in FLAVOURS {
+            let f = Fixture::load("recursive", flavour);
+            assert!(!f.reference.flag("shplemini.pairingPointsDefault"));
+            assert!(f.reference.has("shplemini.fold"));
+        }
+    }
+
     #[test]
     #[should_panic(expected = "reference values were not produced from this proof")]
     fn reference_rejects_another_proof() {
