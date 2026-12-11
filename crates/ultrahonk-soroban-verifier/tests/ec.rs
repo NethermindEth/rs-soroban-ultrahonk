@@ -1,4 +1,5 @@
-use ultrahonk_soroban_verifier::ec;
+use soroban_sdk::Env;
+use ultrahonk_soroban_verifier::{ec, field::Fr, types::G1Point};
 
 /// bb v6.1.0: honk_contract.hpp, pairing, "Fixed G2 point" words.
 const BB_RHS_G2_WORDS: [[u8; 32]; 4] = [
@@ -115,4 +116,53 @@ fn g2_constants_are_distinct_points_not_negations() {
         !is_negated_generator,
         "LHS_G2_BYTES must be the SRS element [x]_2, not the negated generator -[1]_2"
     );
+}
+
+#[test]
+fn g1_msm_with_only_zero_scalars_is_identity() {
+    let env = Env::default();
+    let g = G1Point::generator(&env);
+    let zero = Fr::zero(&env);
+    let sum = ec::g1_msm(&env, &[g.clone(), g], &[zero.clone(), zero]).expect("equal lengths");
+    assert_eq!(G1Point(sum).to_bytes(), [0u8; 64]);
+}
+
+#[test]
+fn g1_msm_skips_zero_scalar_terms() {
+    let env = Env::default();
+    let g = G1Point::generator(&env);
+    let three = Fr::from_u64(&env, 3);
+    let expected = G1Point(env.crypto().bn254().g1_mul(g.as_bn254(), &three.0)).to_bytes();
+    let with_zero = ec::g1_msm(
+        &env,
+        &[g.clone(), g.clone()],
+        &[three.clone(), Fr::zero(&env)],
+    )
+    .expect("equal lengths");
+    let without = ec::g1_msm(&env, &[g], &[three]).expect("equal lengths");
+    assert_eq!(G1Point(with_zero).to_bytes(), expected);
+    assert_eq!(G1Point(without).to_bytes(), expected);
+}
+
+#[test]
+fn g1_msm_rejects_length_mismatch() {
+    let env = Env::default();
+    let g = G1Point::generator(&env);
+    let one = Fr::one(&env);
+    let result = ec::g1_msm(&env, &[g.clone(), g], &[one.clone(), one.clone(), one]);
+    assert!(matches!(result, Err("msm len mismatch")));
+}
+
+#[test]
+fn pairing_check_on_identity_is_true() {
+    let env = Env::default();
+    let o = G1Point::infinity(&env);
+    assert!(ec::pairing_check(&env, o.as_bn254(), o.as_bn254()));
+}
+
+#[test]
+fn pairing_check_on_generator_pair_is_false() {
+    let env = Env::default();
+    let g = G1Point::generator(&env);
+    assert!(!ec::pairing_check(&env, g.as_bn254(), g.as_bn254()));
 }
