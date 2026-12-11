@@ -97,6 +97,10 @@ impl UltraHonkVerifier {
     /// with; a proof of the other flavour has a different length and is
     /// rejected.
     ///
+    /// The integrator must fix the key, hardcoded or stored at deploy, and never
+    /// take it from a caller: a proof only shows that the circuit behind this key
+    /// accepts the public inputs.
+    ///
     /// # Errors
     ///
     /// Returns [`VkLoadError::InvalidLength`] unless the key is 1,888 bytes,

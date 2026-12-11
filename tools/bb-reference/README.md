@@ -20,7 +20,7 @@ One JSON file per proof. A field element is `0x` followed by 64 hex digits, big-
 
 bb stores the gate and sumcheck challenges in arrays of 25. The file keeps the first `logN` entries, which are the only ones the verifier fills. `roundTargets` has `logN + 1` entries: entry `i` is the target that round `i` is checked against, and the last one is the value the relation sum must equal.
 
-`P0` and `P1` are the points bb passes to the pairing check. A proof from a circuit that verifies another proof carries pairing points of its own, and bb folds them into `P0` and `P1` first. For such a proof `pairingPointsDefault` is `false` and `shplemini` gains a `fold` object with `P0BeforeFold`, `P1BeforeFold`, the proof's points `P0Other` and `P1Other`, and the `recursionSeparator`. None of the committed fixtures is such a proof yet, so this part of the harness has not run on real data.
+`P0` and `P1` are the points bb passes to the pairing check. A proof from a circuit that verifies another proof carries pairing points of its own, and bb folds them into `P0` and `P1` first. For such a proof `pairingPointsDefault` is `false` and `shplemini` gains a `fold` object with `P0BeforeFold`, `P1BeforeFold`, the proof's points `P0Other` and `P1Other`, and the `recursionSeparator`. The `recursive` circuit's fixtures are such proofs.
 
 The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes before it compares: `vanishingPolyEval`, `challengePolyEval`, `lagrangeFirst` and `lagrangeLast`.
 

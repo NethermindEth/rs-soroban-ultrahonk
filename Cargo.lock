@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "ultrahonk_soroban_verifier"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
  "ultrahonk-test-utils",
