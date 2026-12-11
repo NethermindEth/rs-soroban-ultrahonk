@@ -17,12 +17,12 @@
 //! in bb.
 
 use crate::field::Fr;
+use crate::flavour::Flavour;
 use crate::hash::hash_to_fr;
 use crate::trace;
 use crate::types::{
-    G1Point, Proof, RelationParameters, Transcript, BATCHED_RELATION_PARTIAL_LENGTH,
-    CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS,
-    NUMBER_OF_ENTITIES_ZK, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
+    G1Point, Proof, RelationParameters, Transcript, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
+    GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES_ZK,
 };
 use soroban_sdk::{Bytes, Env};
 
@@ -54,18 +54,24 @@ impl Round {
         round
     }
 
+    // `fr`, `point` and `challenge` are inlined by force. Left to the compiler
+    // they become calls once the ZK branches are added, which costs a non-ZK
+    // proof about 0.7M wasm instructions.
+    #[inline(always)]
     fn fr(&mut self, value: &Fr) {
         let end = self.len + FIELD_ELEMENT_SIZE;
         self.bytes[self.len..end].copy_from_slice(&value.to_bytes());
         self.len = end;
     }
 
+    #[inline(always)]
     fn point(&mut self, point: &G1Point) {
         let end = self.len + GROUP_ELEMENT_SIZE;
         self.bytes[self.len..end].copy_from_slice(&point.to_bytes());
         self.len = end;
     }
 
+    #[inline(always)]
     fn challenge(&self, env: &Env) -> Fr {
         hash_to_fr(&Bytes::from_slice(env, &self.bytes[..self.len]))
     }
@@ -85,9 +91,11 @@ fn generate_eta_challenge(
     for limb in &proof.pairing_point_object {
         tail.fr(limb);
     }
-    let masking = proof.zk.as_ref().map(|zk| &zk.gemini_masking_poly);
-    for point in masking.into_iter().chain([&proof.w1, &proof.w2, &proof.w3]) {
-        tail.point(point);
+    if let Some(zk) = &proof.zk {
+        tail.point(&zk.gemini_masking_poly);
+    }
+    for wire in [&proof.w1, &proof.w2, &proof.w3] {
+        tail.point(wire);
     }
 
     let mut round0 = Bytes::from_array(env, &vk_hash.to_bytes());
@@ -184,10 +192,10 @@ fn generate_sumcheck_challenges(
     mut previous_challenge: Fr,
     log_n: usize,
 ) -> ([Fr; CONST_PROOF_SIZE_LOG_N], Fr) {
-    let coefficients = if proof.zk.is_some() {
-        ZK_BATCHED_RELATION_PARTIAL_LENGTH
+    let flavour = if proof.zk.is_some() {
+        Flavour::Zk
     } else {
-        BATCHED_RELATION_PARTIAL_LENGTH
+        Flavour::NonZk
     };
     let mut challenges = Fr::zero_array::<CONST_PROOF_SIZE_LOG_N>(env);
     for (challenge, univariate) in challenges
@@ -196,7 +204,10 @@ fn generate_sumcheck_challenges(
         .take(log_n)
     {
         let mut round = Round::after(&previous_challenge);
-        for value in &univariate[..coefficients] {
+        for value in univariate
+            .iter()
+            .take(flavour.batched_relation_partial_length())
+        {
             round.fr(value);
         }
         previous_challenge = round.challenge(env);
@@ -272,8 +283,7 @@ fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &F
 /// [`crate::public_inputs::check_public_inputs`] does both.
 ///
 /// The public-input delta in the relation parameters is left at zero for the
-/// caller to fill in. The Libra challenge is `Some` for a ZK proof and `None`
-/// otherwise.
+/// caller to fill in.
 // bb v6.1.0: honk_contract.hpp, generateTranscript; honk_zk_contract.hpp, generateTranscript
 pub fn generate_transcript(
     env: &Env,
