@@ -30,9 +30,9 @@ use soroban_sdk::{Bytes, Env};
 const MAX_PROOF_BYTES: usize = Flavour::Zk.proof_bytes(CONST_PROOF_SIZE_LOG_N);
 
 /// Bytes a low limb of the pairing-point object may use: 136 bits.
-const LOW_LIMB_BYTES: usize = 17;
+pub(crate) const LOW_LIMB_BYTES: usize = 17;
 /// Bytes a high limb of the pairing-point object may use: 120 bits.
-const HIGH_LIMB_BYTES: usize = 15;
+pub(crate) const HIGH_LIMB_BYTES: usize = 15;
 
 /// Parse a proof of the given flavour for a circuit with `log_n` sumcheck
 /// rounds.

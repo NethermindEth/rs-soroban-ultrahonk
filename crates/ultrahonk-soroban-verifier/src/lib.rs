@@ -58,6 +58,7 @@ pub mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
+pub mod pairing;
 pub mod proof;
 pub mod types;
 pub mod verifier;
