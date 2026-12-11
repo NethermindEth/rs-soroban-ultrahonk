@@ -6,9 +6,6 @@
 //! proof. So far it reads the proof, checks the public inputs and, for a
 //! non-ZK proof, derives the challenges and the public-input delta. The
 //! verifier accepts nothing in the meantime.
-//!
-//! BB reference (v6.1.0): `verify` in `dsl/acir_proofs/honk_contract.hpp` and
-//! `honk_zk_contract.hpp`.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
@@ -42,38 +39,43 @@ pub enum VkLoadError {
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VerifyError {
     /// The proof's byte length is not the one its flavour and the key's
-    /// `log_circuit_size` give. BB: `ProofLengthWrongWithLogN`.
+    /// `log_circuit_size` give.
+    // bb v6.1.0: honk_contract.hpp, Errors.ProofLengthWrongWithLogN
     ProofLength,
     /// The public inputs are not a whole number of 32-byte words, or their
-    /// count differs from the key's. BB: `PublicInputsLengthWrong`.
+    /// count differs from the key's.
+    // bb v6.1.0: honk_contract.hpp, Errors.PublicInputsLengthWrong
     PublicInputsLength,
     /// A field element in the proof or the public inputs is at or above the
-    /// scalar-field modulus. BB: `ValueGeFieldOrder`.
+    /// scalar-field modulus.
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeFieldOrder
     NonCanonicalField,
     /// A limb of the pairing-point object is wider than 136 bits (low limb)
-    /// or 120 bits (high limb). BB: `ValueGeLimbMax`.
+    /// or 120 bits (high limb).
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeLimbMax
     LimbOutOfRange,
     /// A G1 point in the proof has a coordinate at or above the base-field
-    /// modulus, or is not on the curve. BB: `ValueGeGroupOrder`; the curve
-    /// check is ours.
+    /// modulus, or is not on the curve.
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeGroupOrder
     InvalidPoint,
-    /// The point at infinity appears where bb rejects it. BB:
-    /// `PointAtInfinity`.
+    /// The point at infinity appears where bb rejects it.
+    // bb v6.1.0: honk_contract.hpp, Errors.PointAtInfinity
     PointAtInfinity,
     /// A value that has to be inverted is zero. This is the denominator of
-    /// the public-input delta. BB: `InvertOfZero`.
+    /// the public-input delta.
+    // bb v6.1.0: honk_contract.hpp, Errors.InvertOfZero
     InvertOfZero,
-    /// A sumcheck round or the final relation check failed. BB:
-    /// `SumcheckFailed`.
+    /// A sumcheck round or the final relation check failed.
+    // bb v6.1.0: honk_contract.hpp, Errors.SumcheckFailed
     SumcheckFailed,
-    /// ZK only: the Gemini challenge lies in the Libra subgroup. BB:
-    /// `GeminiChallengeInSubgroup`.
+    /// ZK only: the Gemini challenge lies in the Libra subgroup.
+    // bb v6.1.0: honk_zk_contract.hpp, Errors.GeminiChallengeInSubgroup
     GeminiChallengeInSubgroup,
-    /// ZK only: the Libra evaluations are inconsistent. BB:
-    /// `ConsistencyCheckFailed`.
+    /// ZK only: the Libra evaluations are inconsistent.
+    // bb v6.1.0: honk_zk_contract.hpp, Errors.ConsistencyCheckFailed
     ConsistencyCheckFailed,
-    /// The batch opening or the final pairing check failed. BB:
-    /// `ShpleminiFailed`.
+    /// The batch opening or the final pairing check failed.
+    // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed,
     /// A stage the proof has to pass is not ported to bb 6.1 yet. This
     /// variant goes away when every stage is.
@@ -103,6 +105,10 @@ impl UltraHonkVerifier {
     /// with; a proof of the other flavour has a different length and is
     /// rejected.
     ///
+    /// The integrator must fix the key, hardcoded or stored at deploy, and never
+    /// take it from a caller: a proof only shows that the circuit behind this key
+    /// accepts the public inputs.
+    ///
     /// # Errors
     ///
     /// Returns [`VkLoadError::InvalidLength`] unless the key is 1,888 bytes,
@@ -130,8 +136,7 @@ impl UltraHonkVerifier {
     }
 
     /// Returns the key's hash: keccak-256 of its bytes, reduced mod r.
-    ///
-    /// bb v6.1.0: honk_contract.hpp, `$VK_HASH`.
+    // bb v6.1.0: honk_contract.hpp, $VK_HASH
     pub fn vk_hash(&self) -> &Fr {
         &self.vk_hash
     }
@@ -150,14 +155,15 @@ impl UltraHonkVerifier {
     /// the error [`check_public_inputs`] gives. Everything else is rejected
     /// with [`VerifyError::NotImplemented`] until the stages that check the
     /// proof are ported.
+    // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
         proof_bytes: &Bytes,
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
         let env = &self.env;
-        // `new` accepts a `log_circuit_size` of at most 25.
-        let log_n = self.vk.log_circuit_size as usize;
+        let log_n =
+            usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
         let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
         check_public_inputs(public_inputs_bytes, &self.vk)?;
 

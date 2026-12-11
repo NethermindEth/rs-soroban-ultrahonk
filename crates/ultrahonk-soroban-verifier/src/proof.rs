@@ -15,11 +15,6 @@
 //! here both checks are made at once, for every point, and the proof is
 //! rejected with an error. A parsed [`Proof`] holds nothing the host can
 //! trap on.
-//!
-//! BB reference (v6.1.0): `loadProof`, `bytesToFr`, `bytesToG1Point` and
-//! `convertPairingPointsToG1` in `dsl/acir_proofs/honk_contract.hpp` and
-//! `honk_zk_contract.hpp`; the length check is at the top of `verify` in the
-//! same files.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
@@ -61,8 +56,10 @@ const HIGH_LIMB_BYTES: usize = 15;
 /// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
 ///   base-field modulus or the point is not on the curve. This holds for
 ///   the two points of the pairing-point object as well, once their limbs
-///   are put together. The point at infinity, written as zeros, is accepted
-///   here, as it is by bb's `loadProof`.
+///   are put together.
+/// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
+///   infinity. Eight zero limbs encode the default pair and are accepted.
+// bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
 pub fn load_proof(
     env: &Env,
     flavour: Flavour,
@@ -104,14 +101,19 @@ pub fn load_proof(
         };
         *limb = r.limb(width)?;
     }
-    let (p0, p1) = limbs.split_at(PAIRING_POINTS_SIZE / 2);
-    for point in [p0, p1] {
-        let x = combine_limbs(point[0], point[1]);
-        let y = combine_limbs(point[2], point[3]);
+    let mut infinity_count = 0;
+    for [x_lo, x_hi, y_lo, y_hi] in limbs.as_chunks::<4>().0 {
+        let x = combine_limbs(x_lo, x_hi);
+        let y = combine_limbs(y_lo, y_hi);
         G1Point::try_from_xy(env, &x, &y).map_err(|_| VerifyError::InvalidPoint)?;
+        if x == [0; FIELD_ELEMENT_SIZE] && y == [0; FIELD_ELEMENT_SIZE] {
+            infinity_count += 1;
+        }
     }
-    let pairing_point_object: [Fr; PAIRING_POINTS_SIZE] =
-        array::from_fn(|i| Fr::from_array(env, limbs[i]));
+    if infinity_count == 1 {
+        return Err(VerifyError::PointAtInfinity);
+    }
+    let pairing_point_object = limbs.map(|limb| Fr::from_array(env, limb));
 
     if let Some(zk) = &mut zk {
         zk.gemini_masking_poly = r.g1()?;
@@ -199,8 +201,7 @@ pub fn load_proof(
 /// Puts a coordinate of a pairing point together from its two limbs:
 /// `lo + hi * 2^136`. Both limbs must have passed the width check, which
 /// leaves the low limb its last 17 bytes and the high limb its last 15.
-///
-/// BB: `convertPairingPointsToG1`.
+// bb v6.1.0: honk_contract.hpp, convertPairingPointsToG1; honk_zk_contract.hpp, convertPairingPointsToG1
 pub(crate) fn combine_limbs(
     lo: &[u8; FIELD_ELEMENT_SIZE],
     hi: &[u8; FIELD_ELEMENT_SIZE],
@@ -228,8 +229,7 @@ impl<'a> Reader<'a> {
     /// A scalar below the scalar-field modulus. `Fr::from_array` reduces a
     /// larger value instead of rejecting it, so `v` and `v + r` would give
     /// the same proof; the check here makes the encoding unique.
-    ///
-    /// BB: `bytesToFr`, which reverts with `ValueGeFieldOrder`.
+    // bb v6.1.0: honk_contract.hpp, bytesToFr; honk_zk_contract.hpp, bytesToFr
     fn fr(&mut self) -> Result<Fr, VerifyError> {
         let word = self.word()?;
         if !fr_is_canonical(word) {
@@ -241,8 +241,7 @@ impl<'a> Reader<'a> {
     /// A limb of the pairing-point object that fits in its last `width`
     /// bytes. Such a value is below the scalar-field modulus, so it is a
     /// canonical scalar as well.
-    ///
-    /// BB: the `ValueGeLimbMax` check at the start of `loadProof`.
+    // bb v6.1.0: honk_contract.hpp, loadProof; honk_zk_contract.hpp, loadProof
     fn limb(&mut self, width: usize) -> Result<&'a [u8; FIELD_ELEMENT_SIZE], VerifyError> {
         let word = self.word()?;
         if word[..FIELD_ELEMENT_SIZE - width].iter().any(|&b| b != 0) {
@@ -253,9 +252,7 @@ impl<'a> Reader<'a> {
 
     /// A G1 point with both coordinates below the base-field modulus, on the
     /// curve or at infinity.
-    ///
-    /// BB: `bytesToG1Point`, which reverts with `ValueGeGroupOrder` and makes
-    /// no curve check.
+    // bb v6.1.0: honk_contract.hpp, bytesToG1Point; honk_zk_contract.hpp, bytesToG1Point
     fn g1(&mut self) -> Result<G1Point, VerifyError> {
         let x = self.word()?;
         let y = self.word()?;
