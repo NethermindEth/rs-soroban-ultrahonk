@@ -136,7 +136,6 @@ pub(crate) fn fp_in_range(v: &[u8; 32]) -> bool {
 }
 
 /// BN254 scalar-field modulus `r`, big-endian.
-#[allow(dead_code)] // used by proof loading, which is not ported yet (#59)
 pub(crate) const BN254_FR_MODULUS_BE: [u8; 32] = [
     0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
     0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
@@ -144,7 +143,6 @@ pub(crate) const BN254_FR_MODULUS_BE: [u8; 32] = [
 
 /// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
 #[inline]
-#[allow(dead_code)] // used by proof loading, which is not ported yet (#59)
 pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
     *v < BN254_FR_MODULUS_BE
 }
@@ -156,8 +154,6 @@ pub enum PointError {
     CoordinateOutOfRange,
     /// Coordinates were in range but the point is not on the curve.
     NotOnCurve,
-    /// A G1 limb carried non-zero padding outside its declared width.
-    NonCanonicalLimb,
 }
 
 /// A BN254 G1 point in affine coordinates.
