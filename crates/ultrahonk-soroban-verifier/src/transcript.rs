@@ -15,19 +15,16 @@
 //! A scalar enters a hash as its 32 big-endian bytes and a point as `x`
 //! followed by `y`, 64 bytes. The point at infinity is 64 zero bytes, here as
 //! in bb.
-//!
-//! Each function below is one of bb's and keeps its inputs in bb's order, so
-//! the two can be read side by side.
 
 use crate::field::Fr;
-use crate::hash::hash32;
+use crate::hash::hash_to_fr;
 use crate::trace;
 use crate::types::{
     G1Point, Proof, RelationParameters, Transcript, BATCHED_RELATION_PARTIAL_LENGTH,
     CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS,
-    NUMBER_OF_ENTITIES_ZK, PAIRING_POINTS_SIZE, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
+    NUMBER_OF_ENTITIES_ZK, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
 };
-use soroban_sdk::{crypto::bn254::Bn254Fr, Bytes, Env};
+use soroban_sdk::{Bytes, Env};
 
 /// Words in the longest hash input after round 0: the previous challenge and
 /// the Gemini fold commitments of the largest circuit.
@@ -35,17 +32,6 @@ const MAX_ROUND_WORDS: usize = 1 + 2 * (CONST_PROOF_SIZE_LOG_N - 1);
 // The round of ρ in a ZK proof: the previous challenge, the evaluations, the
 // Libra evaluation and two Libra commitments.
 const _: () = assert!(MAX_ROUND_WORDS >= 1 + NUMBER_OF_ENTITIES_ZK + 1 + 2 * 2);
-
-/// Keccak-256 of `bytes`, reduced modulo the scalar-field modulus.
-///
-/// About four digests in five are at or above the modulus, so the reduction
-/// is the usual case. `Bn254Fr::from_bytes` performs it.
-/// bb writes this step inline in every challenge function, as
-/// `FrLib.from(uint256(keccak256(...)) % P)`.
-// bb v6.1.0: honk_contract.hpp, TranscriptLib; honk_zk_contract.hpp, ZKTranscriptLib
-fn hash_to_fr(bytes: &Bytes) -> Fr {
-    Fr(Bn254Fr::from_bytes(hash32(bytes)))
-}
 
 /// The input of one hash, collected in guest memory so that the host is
 /// called once to hash it and not once per element.
@@ -55,12 +41,15 @@ struct Round {
 }
 
 impl Round {
-    /// Starts the input with the challenge of the round before.
-    fn after(previous_challenge: &Fr) -> Self {
-        let mut round = Self {
+    fn new() -> Self {
+        Self {
             bytes: [0u8; MAX_ROUND_WORDS * FIELD_ELEMENT_SIZE],
             len: 0,
-        };
+        }
+    }
+
+    fn after(previous_challenge: &Fr) -> Self {
+        let mut round = Self::new();
         round.fr(previous_challenge);
         round
     }
@@ -82,11 +71,6 @@ impl Round {
     }
 }
 
-/// Round 0: η from the key's hash, the public inputs, the pairing-point
-/// object and the first three wire commitments, then the ROM gamma from η
-/// alone. The ROM gamma is the challenge the next round starts from. In a ZK
-/// proof the Gemini masking commitment is hashed in front of the wires.
-///
 /// `public_inputs` goes into the hash as it is. The caller has checked its
 /// length against the key and that every input is below the scalar-field
 /// modulus; bb makes the second check inside this function.
@@ -97,30 +81,24 @@ fn generate_eta_challenge(
     public_inputs: &Bytes,
     vk_hash: &Fr,
 ) -> (Fr, Fr) {
-    // The limbs, the masking commitment of a ZK proof, and three wires.
-    let mut tail = [0u8; PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE + 4 * GROUP_ELEMENT_SIZE];
-    let mut len = 0;
+    let mut tail = Round::new();
     for limb in &proof.pairing_point_object {
-        tail[len..len + FIELD_ELEMENT_SIZE].copy_from_slice(&limb.to_bytes());
-        len += FIELD_ELEMENT_SIZE;
+        tail.fr(limb);
     }
     let masking = proof.zk.as_ref().map(|zk| &zk.gemini_masking_poly);
     for point in masking.into_iter().chain([&proof.w1, &proof.w2, &proof.w3]) {
-        tail[len..len + GROUP_ELEMENT_SIZE].copy_from_slice(&point.to_bytes());
-        len += GROUP_ELEMENT_SIZE;
+        tail.point(point);
     }
 
     let mut round0 = Bytes::from_array(env, &vk_hash.to_bytes());
     round0.append(public_inputs);
-    round0.extend_from_slice(&tail[..len]);
+    round0.extend_from_slice(&tail.bytes[..tail.len]);
 
     let eta = hash_to_fr(&round0);
     let rom_logup_gamma = hash_to_fr(&Bytes::from_array(env, &eta.to_bytes()));
     (eta, rom_logup_gamma)
 }
 
-/// Round 1: β from the lookup read counts, the read tags and the fourth wire,
-/// then γ from β alone. γ is the challenge the next round starts from.
 // bb v6.1.0: honk_contract.hpp, generateBetaGammaChallenges; honk_zk_contract.hpp, generateBetaGammaChallenges
 fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Proof) -> (Fr, Fr) {
     let mut round = Round::after(previous_challenge);
@@ -152,8 +130,6 @@ fn generate_relation_parameters_challenges(
     }
 }
 
-/// α from the lookup inverses and the permutation grand product, and its
-/// powers `α, α², …, α³⁰`, which batch the subrelations.
 // bb v6.1.0: honk_contract.hpp, generateAlphaChallenges; honk_zk_contract.hpp, generateAlphaChallenges
 fn generate_alpha_challenges(
     env: &Env,
@@ -173,9 +149,7 @@ fn generate_alpha_challenges(
     alphas
 }
 
-/// The gate challenges: one hash of the previous challenge, then each entry
-/// the square of the one before, for `log_n` entries. The rest stays zero.
-/// The next round starts from the first entry, not from the last square.
+/// The first gate challenge seeds the next sumcheck round.
 // bb v6.1.0: honk_contract.hpp, generateGateChallenges; honk_zk_contract.hpp, generateGateChallenges
 fn generate_gate_challenges(
     env: &Env,
@@ -190,8 +164,6 @@ fn generate_gate_challenges(
     gate_challenges
 }
 
-/// The Libra challenge of a ZK proof, from the first Libra commitment and the
-/// Libra sum.
 // bb v6.1.0: honk_zk_contract.hpp, generateLibraChallenge
 fn generate_libra_challenge(
     env: &Env,
@@ -205,14 +177,11 @@ fn generate_libra_challenge(
     round.challenge(env)
 }
 
-/// One challenge per sumcheck round, from the challenge before it and the
-/// round's univariate, which has eight coefficients and nine in a ZK proof. The rest of the array stays zero. Returns the
-/// challenges and the last of them, which the next round starts from.
 // bb v6.1.0: honk_contract.hpp, generateSumcheckChallenges; honk_zk_contract.hpp, generateSumcheckChallenges
 fn generate_sumcheck_challenges(
     env: &Env,
     proof: &Proof,
-    previous_challenge: Fr,
+    mut previous_challenge: Fr,
     log_n: usize,
 ) -> ([Fr; CONST_PROOF_SIZE_LOG_N], Fr) {
     let coefficients = if proof.zk.is_some() {
@@ -220,7 +189,6 @@ fn generate_sumcheck_challenges(
     } else {
         BATCHED_RELATION_PARTIAL_LENGTH
     };
-    let mut previous_challenge = previous_challenge;
     let mut challenges = Fr::zero_array::<CONST_PROOF_SIZE_LOG_N>(env);
     for (challenge, univariate) in challenges
         .iter_mut()
@@ -237,10 +205,6 @@ fn generate_sumcheck_challenges(
     (challenges, previous_challenge)
 }
 
-/// ρ, which batches the sumcheck evaluations, from all 41 of them. A ZK
-/// proof has the evaluation of the Gemini masking polynomial in front of
-/// them, and the claimed Libra evaluation and the other two Libra
-/// commitments after them.
 // bb v6.1.0: honk_contract.hpp, generateRhoChallenge; honk_zk_contract.hpp, generateRhoChallenge
 fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
@@ -258,7 +222,6 @@ fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> 
     round.challenge(env)
 }
 
-/// The Gemini challenge r, from the `log_n - 1` fold commitments.
 // bb v6.1.0: honk_contract.hpp, generateGeminiRChallenge; honk_zk_contract.hpp, generateGeminiRChallenge
 fn generate_gemini_r_challenge(
     env: &Env,
@@ -273,8 +236,6 @@ fn generate_gemini_r_challenge(
     round.challenge(env)
 }
 
-/// The Shplonk challenge ν, from the `log_n` Gemini evaluations and, in a ZK
-/// proof, the four evaluations of the Libra polynomials.
 // bb v6.1.0: honk_contract.hpp, generateShplonkNuChallenge; honk_zk_contract.hpp, generateShplonkNuChallenge
 fn generate_shplonk_nu_challenge(
     env: &Env,
@@ -294,7 +255,6 @@ fn generate_shplonk_nu_challenge(
     round.challenge(env)
 }
 
-/// The Shplonk evaluation point z, from the Shplonk quotient commitment.
 // bb v6.1.0: honk_contract.hpp, generateShplonkZChallenge; honk_zk_contract.hpp, generateShplonkZChallenge
 fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
@@ -382,55 +342,5 @@ pub fn generate_transcript(
         gemini_r,
         shplonk_nu,
         shplonk_z,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// BN254 scalar-field modulus `r`.
-    const R: [u8; 32] = [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00,
-        0x00, 0x01,
-    ];
-
-    fn add(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        let mut carry = 0u16;
-        for i in (0..32).rev() {
-            let sum = a[i] as u16 + b[i] as u16 + carry;
-            out[i] = sum as u8;
-            carry = sum >> 8;
-        }
-        assert_eq!(carry, 0);
-        out
-    }
-
-    /// Keccak-256 of the empty string starts with `c5`, so it is above the
-    /// modulus, which starts with `30`. The challenge must be that digest
-    /// with the modulus taken off as often as it fits.
-    #[test]
-    fn a_digest_above_the_modulus_is_reduced() {
-        let env = Env::default();
-        let empty = Bytes::new(&env);
-        let digest = hash32(&empty).to_array();
-        assert!(digest >= R);
-
-        let challenge = hash_to_fr(&empty).to_bytes();
-        assert!(challenge < R);
-        let mut restored = challenge;
-        while restored < digest {
-            restored = add(restored, R);
-        }
-        assert_eq!(restored, digest);
-    }
-
-    /// bb hashes the point at infinity as `(0, 0)`.
-    #[test]
-    fn the_point_at_infinity_is_hashed_as_zeros() {
-        let env = Env::default();
-        assert_eq!(G1Point::infinity(&env).to_bytes(), [0u8; 64]);
     }
 }

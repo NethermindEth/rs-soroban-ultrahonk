@@ -11,18 +11,15 @@ use ultrahonk_soroban_verifier::field::Fr;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::public_inputs::{check_public_inputs, compute_public_input_delta};
 use ultrahonk_soroban_verifier::transcript::generate_transcript;
-use ultrahonk_soroban_verifier::types::{Proof, Transcript, ZkProof};
+use ultrahonk_soroban_verifier::types::{
+    Proof, Transcript, ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, CONST_PROOF_SIZE_LOG_N,
+    NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture, Reference};
+use ultrahonk_test_utils::{add_be_words, circuits, Fixture, Reference, BN254_FR_MODULUS_BE as R};
 
 const WORD: usize = 32;
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
-/// BN254 scalar-field modulus `r`.
-const R: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
-];
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -153,19 +150,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
-fn add(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    let mut carry = 0u16;
-    for i in (0..32).rev() {
-        let sum = a[i] as u16 + b[i] as u16 + carry;
-        out[i] = sum as u8;
-        carry = sum >> 8;
-    }
-    assert_eq!(carry, 0);
-    out
-}
-
 fn word_at(bytes: &[u8], index: usize) -> [u8; 32] {
     bytes[index * WORD..(index + 1) * WORD].try_into().unwrap()
 }
@@ -188,7 +172,10 @@ fn every_challenge_and_the_delta_equal_bbs() {
         let t = case.transcript();
 
         let ours = challenges(&t, log_n);
-        assert_eq!(ours.len(), 4 + 30 + 2 * log_n + 4 + usize::from(zk));
+        assert_eq!(
+            ours.len(),
+            4 + NUMBER_OF_ALPHAS + 2 * log_n + 4 + usize::from(zk)
+        );
         assert_eq!(t.libra_challenge.is_some(), zk);
         assert_eq!(case.reference.has("challenges.libraChallenge"), zk);
         for array in ["gateChallenges", "sumCheckUChallenges"] {
@@ -281,7 +268,10 @@ fn a_changed_element_moves_the_challenges_from_its_round_on() {
     change(
         "a pairing-point limb",
         "challenges.eta",
-        with(&|p| p.pairing_point_object[7] = &p.pairing_point_object[7] + &one),
+        with(&|p| {
+            p.pairing_point_object[PAIRING_POINTS_SIZE - 1] =
+                &p.pairing_point_object[PAIRING_POINTS_SIZE - 1] + &one
+        }),
     );
     change("w3", "challenges.eta", with(&|p| p.w3 = p.z_perm.clone()));
     change("w4", "challenges.beta", with(&|p| p.w4 = p.z_perm.clone()));
@@ -303,12 +293,18 @@ fn a_changed_element_moves_the_challenges_from_its_round_on() {
     change(
         "the last coefficient of the last round",
         &format!("challenges.sumCheckUChallenges[{last}]"),
-        with(&|p| p.sumcheck_univariates[last][7] = &p.sumcheck_univariates[last][7] + &one),
+        with(&|p| {
+            p.sumcheck_univariates[last][BATCHED_RELATION_PARTIAL_LENGTH - 1] =
+                &p.sumcheck_univariates[last][BATCHED_RELATION_PARTIAL_LENGTH - 1] + &one
+        }),
     );
     change(
         "the last sumcheck evaluation",
         "challenges.rho",
-        with(&|p| p.sumcheck_evaluations[40] = &p.sumcheck_evaluations[40] + &one),
+        with(&|p| {
+            p.sumcheck_evaluations[NUMBER_OF_ENTITIES - 1] =
+                &p.sumcheck_evaluations[NUMBER_OF_ENTITIES - 1] + &one
+        }),
     );
     change(
         "the last fold commitment",
@@ -339,7 +335,7 @@ fn a_changed_element_moves_the_challenges_from_its_round_on() {
     for (what, t) in [
         (
             "a ninth coefficient",
-            with(&|p| p.sumcheck_univariates[0][8] = one.clone()),
+            with(&|p| p.sumcheck_univariates[0][BATCHED_RELATION_PARTIAL_LENGTH] = one.clone()),
         ),
         (
             "a round past log_n",
@@ -399,7 +395,7 @@ fn verify_rejects_a_public_input_at_or_above_r() {
     let case = Case::of("many_pubs", Flavour::NonZk);
     let inputs = &case.public_inputs;
     for i in 0..inputs.len() / WORD {
-        for word in [add(word_at(inputs, i), R), R, [0xff; 32]] {
+        for word in [add_be_words(word_at(inputs, i), R), R, [0xff; 32]] {
             assert_eq!(
                 case.verify(&with_word(inputs, i, word)),
                 VerifyError::NonCanonicalField,
@@ -615,5 +611,45 @@ fn verify_makes_the_hashes_of_the_transcript() {
             );
             assert_eq!(hashes() - before, 0, "{name} {flavour:?}");
         }
+    }
+}
+
+#[test]
+fn a_transcript_is_derived_for_every_supported_size() {
+    for flavour in FLAVOURS {
+        for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
+            let env = test_env();
+            let zeros = vec![0; flavour.proof_bytes(log_n)];
+            let proof = load_proof(&env, flavour, log_n, &Bytes::from_slice(&env, &zeros)).unwrap();
+            let zero = Fr::zero(&env);
+            let transcript = generate_transcript(&env, &proof, &Bytes::new(&env), &zero, log_n);
+            assert!(transcript.gate_challenges[log_n..]
+                .iter()
+                .all(|c| c == &zero));
+        }
+    }
+}
+
+#[test]
+fn the_proof_is_read_before_the_public_inputs() {
+    let case = Case::simple_circuit();
+    assert!(!case.public_inputs.is_empty());
+    let short = &case.proof_bytes[..case.proof_bytes.len() - WORD];
+    assert_eq!(
+        case.verifier.verify(&case.bytes(short), &case.bytes(&[])),
+        Err(VerifyError::ProofLength)
+    );
+}
+
+#[test]
+fn public_input_counts_below_eight_are_rejected() {
+    let case = Case::simple_circuit();
+    let mut vk = case.verifier.vk().clone();
+    for count in [0, 7] {
+        vk.num_public_inputs = count;
+        assert_eq!(
+            check_public_inputs(&case.bytes(&[]), &vk),
+            Err(VerifyError::PublicInputsLength)
+        );
     }
 }
