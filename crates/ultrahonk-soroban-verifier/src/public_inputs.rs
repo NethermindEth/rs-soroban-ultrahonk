@@ -152,6 +152,7 @@ mod tests {
                 word[0] = 0xa5;
                 bytes.extend_from_slice(&word);
             }
+            bytes.extend_from_slice(&[0xee; 5]);
             let mut seen = 0usize;
             for_each_word(&bytes, |word| {
                 assert_eq!((word[0], word[31]), (0xa5, seen as u8));

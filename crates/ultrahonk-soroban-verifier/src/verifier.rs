@@ -121,7 +121,8 @@ impl UltraHonkVerifier {
             env: env.clone(),
             flavour,
             vk: vk::load_vk_from_bytes(env, vk_bytes)?,
-            vk_hash: vk::compute_vk_hash(vk_bytes),
+            // bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
+            vk_hash: crate::hash::hash_to_fr(vk_bytes),
         })
     }
 

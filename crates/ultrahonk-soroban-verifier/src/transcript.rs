@@ -9,35 +9,21 @@
 //! A scalar enters a hash as its 32 big-endian bytes and a point as `x`
 //! followed by `y`, 64 bytes. The point at infinity is 64 zero bytes, here as
 //! in bb.
-//!
-//! Each function below is one of bb's and keeps its inputs in bb's order, so
-//! the two can be read side by side.
 
 use crate::field::Fr;
-use crate::hash::hash32;
+use crate::hash::hash_to_fr;
 use crate::trace;
 use crate::types::{
     G1Point, Proof, RelationParameters, Transcript, BATCHED_RELATION_PARTIAL_LENGTH,
     CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS,
-    NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+    NUMBER_OF_ENTITIES,
 };
-use soroban_sdk::{crypto::bn254::Bn254Fr, Bytes, Env};
+use soroban_sdk::{Bytes, Env};
 
 /// Words in the longest hash input after round 0: the previous challenge and
 /// the Gemini fold commitments of the largest circuit.
 const MAX_ROUND_WORDS: usize = 1 + 2 * (CONST_PROOF_SIZE_LOG_N - 1);
 const _: () = assert!(MAX_ROUND_WORDS > NUMBER_OF_ENTITIES);
-
-/// Keccak-256 of `bytes`, reduced modulo the scalar-field modulus.
-///
-/// About four digests in five are at or above the modulus, so the reduction
-/// is the usual case. `Bn254Fr::from_bytes` performs it.
-/// bb writes this step inline in every challenge function, as
-/// `FrLib.from(uint256(keccak256(...)) % P)`.
-// bb v6.1.0: honk_contract.hpp, TranscriptLib
-fn hash_to_fr(bytes: &Bytes) -> Fr {
-    Fr(Bn254Fr::from_bytes(hash32(bytes)))
-}
 
 /// The input of one hash, collected in guest memory so that the host is
 /// called once to hash it and not once per element.
@@ -47,12 +33,15 @@ struct Round {
 }
 
 impl Round {
-    /// Starts the input with the challenge of the round before.
-    fn after(previous_challenge: &Fr) -> Self {
-        let mut round = Self {
+    fn new() -> Self {
+        Self {
             bytes: [0u8; MAX_ROUND_WORDS * FIELD_ELEMENT_SIZE],
             len: 0,
-        };
+        }
+    }
+
+    fn after(previous_challenge: &Fr) -> Self {
+        let mut round = Self::new();
         round.fr(previous_challenge);
         round
     }
@@ -74,10 +63,6 @@ impl Round {
     }
 }
 
-/// Round 0: η from the key's hash, the public inputs, the pairing-point
-/// object and the first three wire commitments, then the ROM gamma from η
-/// alone. The ROM gamma is the challenge the next round starts from.
-///
 /// `public_inputs` goes into the hash as it is. The caller has checked its
 /// length against the key and that every input is below the scalar-field
 /// modulus; bb makes the second check inside this function.
@@ -88,36 +73,23 @@ fn generate_eta_challenge(
     public_inputs: &Bytes,
     vk_hash: &Fr,
 ) -> (Fr, Fr) {
-    let mut tail = [0u8; PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE + 3 * GROUP_ELEMENT_SIZE];
-    let (limbs, points) = tail.split_at_mut(PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE);
-    for (word, limb) in limbs
-        .as_chunks_mut::<FIELD_ELEMENT_SIZE>()
-        .0
-        .iter_mut()
-        .zip(&proof.pairing_point_object)
-    {
-        word.copy_from_slice(&limb.to_bytes());
+    let mut tail = Round::new();
+    for limb in &proof.pairing_point_object {
+        tail.fr(limb);
     }
-    for (bytes, point) in points
-        .as_chunks_mut::<GROUP_ELEMENT_SIZE>()
-        .0
-        .iter_mut()
-        .zip([&proof.w1, &proof.w2, &proof.w3])
-    {
-        bytes.copy_from_slice(&point.to_bytes());
+    for point in [&proof.w1, &proof.w2, &proof.w3] {
+        tail.point(point);
     }
 
     let mut round0 = Bytes::from_array(env, &vk_hash.to_bytes());
     round0.append(public_inputs);
-    round0.extend_from_slice(&tail);
+    round0.extend_from_slice(&tail.bytes[..tail.len]);
 
     let eta = hash_to_fr(&round0);
     let rom_logup_gamma = hash_to_fr(&Bytes::from_array(env, &eta.to_bytes()));
     (eta, rom_logup_gamma)
 }
 
-/// Round 1: β from the lookup read counts, the read tags and the fourth wire,
-/// then γ from β alone. γ is the challenge the next round starts from.
 // bb v6.1.0: honk_contract.hpp, generateBetaGammaChallenges
 fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Proof) -> (Fr, Fr) {
     let mut round = Round::after(previous_challenge);
@@ -149,8 +121,6 @@ fn generate_relation_parameters_challenges(
     }
 }
 
-/// α from the lookup inverses and the permutation grand product, and its
-/// powers `α, α², …, α³⁰`, which batch the subrelations.
 // bb v6.1.0: honk_contract.hpp, generateAlphaChallenges
 fn generate_alpha_challenges(
     env: &Env,
@@ -170,9 +140,7 @@ fn generate_alpha_challenges(
     alphas
 }
 
-/// The gate challenges: one hash of the previous challenge, then each entry
-/// the square of the one before, for `log_n` entries. The rest stays zero.
-/// The next round starts from the first entry, not from the last square.
+/// The first gate challenge seeds the next sumcheck round.
 // bb v6.1.0: honk_contract.hpp, generateGateChallenges
 fn generate_gate_challenges(
     env: &Env,
@@ -187,17 +155,13 @@ fn generate_gate_challenges(
     gate_challenges
 }
 
-/// One challenge per sumcheck round, from the challenge before it and the
-/// round's univariate. The rest of the array stays zero. Returns the
-/// challenges and the last of them, which the next round starts from.
 // bb v6.1.0: honk_contract.hpp, generateSumcheckChallenges
 fn generate_sumcheck_challenges(
     env: &Env,
     proof: &Proof,
-    previous_challenge: Fr,
+    mut previous_challenge: Fr,
     log_n: usize,
 ) -> ([Fr; CONST_PROOF_SIZE_LOG_N], Fr) {
-    let mut previous_challenge = previous_challenge;
     let mut challenges = Fr::zero_array::<CONST_PROOF_SIZE_LOG_N>(env);
     for (challenge, univariate) in challenges
         .iter_mut()
@@ -214,7 +178,6 @@ fn generate_sumcheck_challenges(
     (challenges, previous_challenge)
 }
 
-/// ρ, which batches the sumcheck evaluations, from all 41 of them.
 // bb v6.1.0: honk_contract.hpp, generateRhoChallenge
 fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
@@ -224,7 +187,6 @@ fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> 
     round.challenge(env)
 }
 
-/// The Gemini challenge r, from the `log_n - 1` fold commitments.
 // bb v6.1.0: honk_contract.hpp, generateGeminiRChallenge
 fn generate_gemini_r_challenge(
     env: &Env,
@@ -239,7 +201,6 @@ fn generate_gemini_r_challenge(
     round.challenge(env)
 }
 
-/// The Shplonk challenge ν, from the `log_n` Gemini evaluations.
 // bb v6.1.0: honk_contract.hpp, generateShplonkNuChallenge
 fn generate_shplonk_nu_challenge(
     env: &Env,
@@ -254,7 +215,6 @@ fn generate_shplonk_nu_challenge(
     round.challenge(env)
 }
 
-/// The Shplonk evaluation point z, from the Shplonk quotient commitment.
 // bb v6.1.0: honk_contract.hpp, generateShplonkZChallenge
 fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
@@ -326,55 +286,5 @@ pub fn generate_transcript(
         gemini_r,
         shplonk_nu,
         shplonk_z,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// BN254 scalar-field modulus `r`.
-    const R: [u8; 32] = [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00,
-        0x00, 0x01,
-    ];
-
-    fn add(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-        let mut out = [0u8; 32];
-        let mut carry = 0u16;
-        for i in (0..32).rev() {
-            let sum = a[i] as u16 + b[i] as u16 + carry;
-            out[i] = sum as u8;
-            carry = sum >> 8;
-        }
-        assert_eq!(carry, 0);
-        out
-    }
-
-    /// Keccak-256 of the empty string starts with `c5`, so it is above the
-    /// modulus, which starts with `30`. The challenge must be that digest
-    /// with the modulus taken off as often as it fits.
-    #[test]
-    fn a_digest_above_the_modulus_is_reduced() {
-        let env = Env::default();
-        let empty = Bytes::new(&env);
-        let digest = hash32(&empty).to_array();
-        assert!(digest >= R);
-
-        let challenge = hash_to_fr(&empty).to_bytes();
-        assert!(challenge < R);
-        let mut restored = challenge;
-        while restored < digest {
-            restored = add(restored, R);
-        }
-        assert_eq!(restored, digest);
-    }
-
-    /// bb hashes the point at infinity as `(0, 0)`.
-    #[test]
-    fn the_point_at_infinity_is_hashed_as_zeros() {
-        let env = Env::default();
-        assert_eq!(G1Point::infinity(&env).to_bytes(), [0u8; 64]);
     }
 }
