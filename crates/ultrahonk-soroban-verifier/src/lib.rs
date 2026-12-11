@@ -64,6 +64,8 @@ pub mod proof;
 pub mod public_inputs;
 mod relations;
 #[allow(dead_code)] // called by verify, which is not ported yet
+mod shplemini;
+#[allow(dead_code)] // called by verify, which is not ported yet
 mod sumcheck;
 pub mod transcript;
 pub mod types;
@@ -72,10 +74,6 @@ mod vk;
 
 #[cfg(test)]
 mod test_support;
-
-// One more file in `src/`, `shplemini`, is still the bb 0.87 code and does
-// not compile against the 6.1 types. The change that ports it declares it here
-// again.
 
 pub use flavour::Flavour;
 pub use verifier::{UltraHonkVerifier, VerifyError, VkLoadError};

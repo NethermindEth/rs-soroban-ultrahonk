@@ -58,10 +58,12 @@ pub(crate) fn word(env: &Env, bytes: &[u8], offset: usize) -> Fr {
     )
 }
 
-/// Inputs where every value the stage reads at `log_n` is zero and every
-/// value it must not read (rounds from `log_n` on, the slots past the
-/// flavour's row width, the masking and Libra polynomial evaluations) is a
-/// distinct non-zero filler, so reading one changes the result.
+/// Inputs where every value the stage reads at `log_n` is zero or the point
+/// at infinity, and every value it must not read (rounds and Gemini
+/// evaluations from `log_n` on, the slots past the flavour's row width, the
+/// masking and Libra polynomial evaluations) is a distinct non-zero filler,
+/// and every fold commitment from `log_n - 1` on is the generator, so reading
+/// one changes the result.
 pub(crate) fn zero_inputs(
     env: &Env,
     flavour: Flavour,
@@ -109,8 +111,14 @@ pub(crate) fn zero_inputs(
         z_perm: G1Point::infinity(env),
         sumcheck_univariates,
         sumcheck_evaluations: Fr::zero_array(env),
-        gemini_fold_comms: array::from_fn(|_| G1Point::infinity(env)),
-        gemini_a_evaluations: Fr::zero_array(env),
+        gemini_fold_comms: array::from_fn(|i| {
+            if i + 1 < log_n {
+                G1Point::infinity(env)
+            } else {
+                G1Point::generator(env)
+            }
+        }),
+        gemini_a_evaluations: per_round(),
         shplonk_q: G1Point::infinity(env),
         kzg_quotient: G1Point::infinity(env),
         zk,
