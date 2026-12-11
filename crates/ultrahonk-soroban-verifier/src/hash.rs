@@ -9,7 +9,7 @@ pub fn hash32(data: &Bytes) -> BytesN<32> {
 }
 
 /// Reduces the Keccak-256 digest modulo the scalar-field modulus.
-// bb v6.1.0: honk_contract.hpp, TranscriptLib
+// bb v6.1.0: honk_contract.hpp, TranscriptLib; honk_zk_contract.hpp, ZKTranscriptLib
 pub(crate) fn hash_to_fr(bytes: &Bytes) -> Fr {
     Fr(Bn254Fr::from_bytes(hash32(bytes)))
 }

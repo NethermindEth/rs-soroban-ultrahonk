@@ -52,7 +52,7 @@ fn for_each_word<E>(
 ///   less the eight limbs of the pairing-point object.
 /// - [`VerifyError::NonCanonicalField`] when an input is at or above the
 ///   scalar-field modulus.
-// bb v6.1.0: honk_contract.hpp, verify, generateEtaChallenge
+// bb v6.1.0: honk_contract.hpp, verify, generateEtaChallenge; honk_zk_contract.hpp, verify, generateEtaChallenge
 pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Result<(), VerifyError> {
     let word = FIELD_ELEMENT_SIZE as u32;
     if !public_inputs.len().is_multiple_of(word) {
@@ -91,7 +91,7 @@ pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Resul
 /// # Errors
 ///
 /// [`VerifyError::InvertOfZero`] when the denominator is zero.
-// bb v6.1.0: honk_contract.hpp, computePublicInputDelta
+// bb v6.1.0: honk_contract.hpp, computePublicInputDelta; honk_zk_contract.hpp, computePublicInputDelta
 pub fn compute_public_input_delta(
     env: &Env,
     public_inputs: &Bytes,

@@ -1,4 +1,4 @@
-//! The Fiat–Shamir challenges of a non-ZK proof.
+//! The Fiat–Shamir challenges of a proof.
 //!
 //! The verifier derives every challenge by hashing what the prover has sent
 //! up to that point with Keccak-256 and reducing the digest modulo the
@@ -6,24 +6,32 @@
 //! challenge of the round before, which chains the rounds together. A proof
 //! of a circuit with `log_n` sumcheck rounds takes `10 + log_n` hashes.
 //!
+//! A ZK proof goes through the same rounds. It has one more, for the Libra
+//! challenge, and three of the others hash a few more elements: the Gemini
+//! masking commitment in round 0, a ninth coefficient in every sumcheck
+//! round, and the Libra elements in the rounds of ρ and ν. Whether a proof
+//! is a ZK one is read from [`Proof::zk`].
+//!
 //! A scalar enters a hash as its 32 big-endian bytes and a point as `x`
 //! followed by `y`, 64 bytes. The point at infinity is 64 zero bytes, here as
 //! in bb.
 
 use crate::field::Fr;
+use crate::flavour::Flavour;
 use crate::hash::hash_to_fr;
 use crate::trace;
 use crate::types::{
-    G1Point, Proof, RelationParameters, Transcript, BATCHED_RELATION_PARTIAL_LENGTH,
-    CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS,
-    NUMBER_OF_ENTITIES,
+    G1Point, Proof, RelationParameters, Transcript, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
+    GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES_ZK,
 };
 use soroban_sdk::{Bytes, Env};
 
 /// Words in the longest hash input after round 0: the previous challenge and
 /// the Gemini fold commitments of the largest circuit.
 const MAX_ROUND_WORDS: usize = 1 + 2 * (CONST_PROOF_SIZE_LOG_N - 1);
-const _: () = assert!(MAX_ROUND_WORDS > NUMBER_OF_ENTITIES);
+// The round of ρ in a ZK proof: the previous challenge, the evaluations, the
+// Libra evaluation and two Libra commitments.
+const _: () = assert!(MAX_ROUND_WORDS >= 1 + NUMBER_OF_ENTITIES_ZK + 1 + 2 * 2);
 
 /// The input of one hash, collected in guest memory so that the host is
 /// called once to hash it and not once per element.
@@ -46,18 +54,24 @@ impl Round {
         round
     }
 
+    // `fr`, `point` and `challenge` are inlined by force. Left to the compiler
+    // they become calls once the ZK branches are added, which costs a non-ZK
+    // proof about 0.7M wasm instructions.
+    #[inline(always)]
     fn fr(&mut self, value: &Fr) {
         let end = self.len + FIELD_ELEMENT_SIZE;
         self.bytes[self.len..end].copy_from_slice(&value.to_bytes());
         self.len = end;
     }
 
+    #[inline(always)]
     fn point(&mut self, point: &G1Point) {
         let end = self.len + GROUP_ELEMENT_SIZE;
         self.bytes[self.len..end].copy_from_slice(&point.to_bytes());
         self.len = end;
     }
 
+    #[inline(always)]
     fn challenge(&self, env: &Env) -> Fr {
         hash_to_fr(&Bytes::from_slice(env, &self.bytes[..self.len]))
     }
@@ -66,7 +80,7 @@ impl Round {
 /// `public_inputs` goes into the hash as it is. The caller has checked its
 /// length against the key and that every input is below the scalar-field
 /// modulus; bb makes the second check inside this function.
-// bb v6.1.0: honk_contract.hpp, generateEtaChallenge
+// bb v6.1.0: honk_contract.hpp, generateEtaChallenge; honk_zk_contract.hpp, generateEtaChallenge
 fn generate_eta_challenge(
     env: &Env,
     proof: &Proof,
@@ -77,8 +91,11 @@ fn generate_eta_challenge(
     for limb in &proof.pairing_point_object {
         tail.fr(limb);
     }
-    for point in [&proof.w1, &proof.w2, &proof.w3] {
-        tail.point(point);
+    if let Some(zk) = &proof.zk {
+        tail.point(&zk.gemini_masking_poly);
+    }
+    for wire in [&proof.w1, &proof.w2, &proof.w3] {
+        tail.point(wire);
     }
 
     let mut round0 = Bytes::from_array(env, &vk_hash.to_bytes());
@@ -90,7 +107,7 @@ fn generate_eta_challenge(
     (eta, rom_logup_gamma)
 }
 
-// bb v6.1.0: honk_contract.hpp, generateBetaGammaChallenges
+// bb v6.1.0: honk_contract.hpp, generateBetaGammaChallenges; honk_zk_contract.hpp, generateBetaGammaChallenges
 fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Proof) -> (Fr, Fr) {
     let mut round = Round::after(previous_challenge);
     round.point(&proof.lookup_read_counts);
@@ -103,7 +120,7 @@ fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Pr
 
 /// η, the ROM gamma, β and γ. The public-input delta is left at zero;
 /// `verify` computes it from β and γ and stores it afterwards, as bb does.
-// bb v6.1.0: honk_contract.hpp, generateRelationParametersChallenges
+// bb v6.1.0: honk_contract.hpp, generateRelationParametersChallenges; honk_zk_contract.hpp, generateRelationParametersChallenges
 fn generate_relation_parameters_challenges(
     env: &Env,
     proof: &Proof,
@@ -121,7 +138,7 @@ fn generate_relation_parameters_challenges(
     }
 }
 
-// bb v6.1.0: honk_contract.hpp, generateAlphaChallenges
+// bb v6.1.0: honk_contract.hpp, generateAlphaChallenges; honk_zk_contract.hpp, generateAlphaChallenges
 fn generate_alpha_challenges(
     env: &Env,
     previous_challenge: &Fr,
@@ -141,7 +158,7 @@ fn generate_alpha_challenges(
 }
 
 /// The first gate challenge seeds the next sumcheck round.
-// bb v6.1.0: honk_contract.hpp, generateGateChallenges
+// bb v6.1.0: honk_contract.hpp, generateGateChallenges; honk_zk_contract.hpp, generateGateChallenges
 fn generate_gate_challenges(
     env: &Env,
     previous_challenge: &Fr,
@@ -155,13 +172,31 @@ fn generate_gate_challenges(
     gate_challenges
 }
 
-// bb v6.1.0: honk_contract.hpp, generateSumcheckChallenges
+// bb v6.1.0: honk_zk_contract.hpp, generateLibraChallenge
+fn generate_libra_challenge(
+    env: &Env,
+    previous_challenge: &Fr,
+    libra_commitment: &G1Point,
+    libra_sum: &Fr,
+) -> Fr {
+    let mut round = Round::after(previous_challenge);
+    round.point(libra_commitment);
+    round.fr(libra_sum);
+    round.challenge(env)
+}
+
+// bb v6.1.0: honk_contract.hpp, generateSumcheckChallenges; honk_zk_contract.hpp, generateSumcheckChallenges
 fn generate_sumcheck_challenges(
     env: &Env,
     proof: &Proof,
     mut previous_challenge: Fr,
     log_n: usize,
 ) -> ([Fr; CONST_PROOF_SIZE_LOG_N], Fr) {
+    let flavour = if proof.zk.is_some() {
+        Flavour::Zk
+    } else {
+        Flavour::NonZk
+    };
     let mut challenges = Fr::zero_array::<CONST_PROOF_SIZE_LOG_N>(env);
     for (challenge, univariate) in challenges
         .iter_mut()
@@ -169,7 +204,10 @@ fn generate_sumcheck_challenges(
         .take(log_n)
     {
         let mut round = Round::after(&previous_challenge);
-        for value in &univariate[..BATCHED_RELATION_PARTIAL_LENGTH] {
+        for value in univariate
+            .iter()
+            .take(flavour.batched_relation_partial_length())
+        {
             round.fr(value);
         }
         previous_challenge = round.challenge(env);
@@ -178,16 +216,24 @@ fn generate_sumcheck_challenges(
     (challenges, previous_challenge)
 }
 
-// bb v6.1.0: honk_contract.hpp, generateRhoChallenge
+// bb v6.1.0: honk_contract.hpp, generateRhoChallenge; honk_zk_contract.hpp, generateRhoChallenge
 fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
+    if let Some(zk) = &proof.zk {
+        round.fr(&zk.gemini_masking_eval);
+    }
     for evaluation in &proof.sumcheck_evaluations {
         round.fr(evaluation);
+    }
+    if let Some(zk) = &proof.zk {
+        round.fr(&zk.libra_evaluation);
+        round.point(&zk.libra_commitments[1]);
+        round.point(&zk.libra_commitments[2]);
     }
     round.challenge(env)
 }
 
-// bb v6.1.0: honk_contract.hpp, generateGeminiRChallenge
+// bb v6.1.0: honk_contract.hpp, generateGeminiRChallenge; honk_zk_contract.hpp, generateGeminiRChallenge
 fn generate_gemini_r_challenge(
     env: &Env,
     proof: &Proof,
@@ -201,7 +247,7 @@ fn generate_gemini_r_challenge(
     round.challenge(env)
 }
 
-// bb v6.1.0: honk_contract.hpp, generateShplonkNuChallenge
+// bb v6.1.0: honk_contract.hpp, generateShplonkNuChallenge; honk_zk_contract.hpp, generateShplonkNuChallenge
 fn generate_shplonk_nu_challenge(
     env: &Env,
     proof: &Proof,
@@ -212,17 +258,22 @@ fn generate_shplonk_nu_challenge(
     for evaluation in proof.gemini_a_evaluations.iter().take(log_n) {
         round.fr(evaluation);
     }
+    if let Some(zk) = &proof.zk {
+        for evaluation in &zk.libra_poly_evals {
+            round.fr(evaluation);
+        }
+    }
     round.challenge(env)
 }
 
-// bb v6.1.0: honk_contract.hpp, generateShplonkZChallenge
+// bb v6.1.0: honk_contract.hpp, generateShplonkZChallenge; honk_zk_contract.hpp, generateShplonkZChallenge
 fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
     round.point(&proof.shplonk_q);
     round.challenge(env)
 }
 
-/// Derives every challenge of a non-ZK proof.
+/// Derives every challenge of a proof of either flavour.
 ///
 /// `vk_hash` is the hash of the key the proof is checked against and `log_n`
 /// the key's `log_circuit_size`. `public_inputs` holds the circuit's public
@@ -232,9 +283,8 @@ fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &F
 /// [`crate::public_inputs::check_public_inputs`] does both.
 ///
 /// The public-input delta in the relation parameters is left at zero for the
-/// caller to fill in. The proof must be a non-ZK one: the challenges of a ZK
-/// proof hash more elements and are not derived here.
-// bb v6.1.0: honk_contract.hpp, generateTranscript
+/// caller to fill in.
+// bb v6.1.0: honk_contract.hpp, generateTranscript; honk_zk_contract.hpp, generateTranscript
 pub fn generate_transcript(
     env: &Env,
     proof: &Proof,
@@ -245,8 +295,17 @@ pub fn generate_transcript(
     let rel_params = generate_relation_parameters_challenges(env, proof, public_inputs, vk_hash);
     let alphas = generate_alpha_challenges(env, &rel_params.gamma, proof);
     let gate_challenges = generate_gate_challenges(env, &alphas[0], log_n);
+    let libra_challenge = proof.zk.as_ref().map(|zk| {
+        generate_libra_challenge(
+            env,
+            &gate_challenges[0],
+            &zk.libra_commitments[0],
+            &zk.libra_sum,
+        )
+    });
+    let before_sumcheck = libra_challenge.as_ref().unwrap_or(&gate_challenges[0]);
     let (sumcheck_u_challenges, previous_challenge) =
-        generate_sumcheck_challenges(env, proof, gate_challenges[0].clone(), log_n);
+        generate_sumcheck_challenges(env, proof, before_sumcheck.clone(), log_n);
     let rho = generate_rho_challenge(env, proof, &previous_challenge);
     let gemini_r = generate_gemini_r_challenge(env, proof, &rho, log_n);
     let shplonk_nu = generate_shplonk_nu_challenge(env, proof, &gemini_r, log_n);
@@ -267,6 +326,13 @@ pub fn generate_transcript(
         "gamma = 0x{}",
         crate::debug::Hex(&rel_params.gamma.to_bytes())
     );
+    #[cfg(all(feature = "trace", feature = "std"))]
+    if let Some(libra_challenge) = &libra_challenge {
+        trace!(
+            "libra_challenge = 0x{}",
+            crate::debug::Hex(&libra_challenge.to_bytes())
+        );
+    }
     trace!("rho = 0x{}", crate::debug::Hex(&rho.to_bytes()));
     trace!("gemini_r = 0x{}", crate::debug::Hex(&gemini_r.to_bytes()));
     trace!(
@@ -280,7 +346,7 @@ pub fn generate_transcript(
         rel_params,
         alphas,
         gate_challenges,
-        libra_challenge: None,
+        libra_challenge,
         sumcheck_u_challenges,
         rho,
         gemini_r,
