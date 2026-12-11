@@ -15,16 +15,11 @@ use ultrahonk_soroban_verifier::field::Fr;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::types::{G1Point, Proof};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture};
+use ultrahonk_test_utils::{add_be_words, circuits, Fixture, BN254_FR_MODULUS_BE as R};
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 const WORD: usize = 32;
 
-/// BN254 scalar-field modulus `r`.
-const R: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
-];
 /// BN254 base-field modulus, `Q` in bb's Solidity verifier.
 const Q: [u8; 32] = [
     0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
@@ -224,19 +219,6 @@ fn with_pairing_point(proof: &[u8], point: usize, x: [u8; 32], y: [u8; 32]) -> V
     out
 }
 
-/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
-fn add(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    let mut carry = 0u16;
-    for i in (0..32).rev() {
-        let sum = a[i] as u16 + b[i] as u16 + carry;
-        out[i] = sum as u8;
-        carry = sum >> 8;
-    }
-    assert_eq!(carry, 0);
-    out
-}
-
 /// `2^bits` as a big-endian 256-bit integer.
 fn pow2(bits: usize) -> [u8; 32] {
     let mut out = [0u8; 32];
@@ -419,7 +401,7 @@ fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
         assert_eq!(scalars.len(), if flavour == Flavour::Zk { 98 } else { 86 });
 
         for i in scalars {
-            for word in [add(word_at(&case.proof, i), R), R] {
+            for word in [add_be_words(word_at(&case.proof, i), R), R] {
                 assert_eq!(
                     case.verify(&with_word(&case.proof, i, word)),
                     VerifyError::NonCanonicalField,
@@ -494,7 +476,7 @@ fn a_pairing_point_limb_is_held_to_its_width() {
                 // The first value that is too wide, a value at or above r, and
                 // the largest word. bb checks the width first, so all three
                 // are limb errors and none is a field error.
-                for word in [pow2(bits), add(pow2(bits), R), [0xff; 32]] {
+                for word in [pow2(bits), add_be_words(pow2(bits), R), [0xff; 32]] {
                     assert_eq!(
                         case.verify(&with_word(&case.proof, i, word)),
                         VerifyError::LimbOutOfRange,
@@ -546,7 +528,7 @@ fn a_pairing_point_is_checked_like_every_other_point() {
                 // At or above the modulus, in limbs that are narrow enough.
                 (Q, y),
                 (x, Q),
-                (add(Q, pow2(0)), y),
+                (add_be_words(Q, pow2(0)), y),
                 (pow2(255), y),
                 (x, pow2_minus_one(256)),
             ] {
