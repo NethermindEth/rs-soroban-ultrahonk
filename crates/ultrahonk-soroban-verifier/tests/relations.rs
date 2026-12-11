@@ -10,19 +10,7 @@ use ultrahonk_soroban_verifier::{
         PAIRING_POINTS_SIZE,
     },
 };
-use ultrahonk_test_utils::{Fixture, Flavour, Reference};
-
-const CIRCUITS: [&str; 9] = [
-    "coverage",
-    "fib_chain",
-    "identity",
-    "lookup_heavy",
-    "many_pubs",
-    "range_heavy",
-    "simple_circuit",
-    "small_circuit",
-    "tornado",
-];
+use ultrahonk_test_utils::{circuits, Fixture, Flavour, Reference};
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
@@ -106,9 +94,9 @@ fn slots(
 fn subrelations_match_bb() {
     for flavour in FLAVOURS {
         let mut non_zero = [false; NUMBER_OF_SUBRELATIONS];
-        for circuit in CIRCUITS {
+        for circuit in circuits() {
             let env = Env::default();
-            let fixture = Fixture::load(circuit, flavour);
+            let fixture = Fixture::load(&circuit, flavour);
             let (p, rp, pow) = inputs(&env, &fixture, flavour);
             let actual = slots(&env, &p, &rp, &pow);
             let expected = fixture.reference.words("sumcheck.subrelations");
@@ -129,10 +117,10 @@ fn subrelations_match_bb() {
 
 #[test]
 fn batched_sum_matches_bb() {
-    for circuit in CIRCUITS {
+    for circuit in circuits() {
         for flavour in FLAVOURS {
             let env = Env::default();
-            let fixture = Fixture::load(circuit, flavour);
+            let fixture = Fixture::load(&circuit, flavour);
             let (p, rp, pow) = inputs(&env, &fixture, flavour);
             let alphas = alphas(&env, &fixture.reference);
             assert_eq!(
