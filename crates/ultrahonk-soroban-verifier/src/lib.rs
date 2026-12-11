@@ -57,7 +57,8 @@ pub mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
-pub mod relations;
+#[allow(dead_code)] // called by sumcheck, which is not ported yet
+mod relations;
 pub mod types;
 pub mod verifier;
 mod vk;
