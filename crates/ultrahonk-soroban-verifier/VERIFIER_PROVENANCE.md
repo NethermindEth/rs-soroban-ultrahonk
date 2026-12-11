@@ -14,9 +14,10 @@ re-validate the implementation when BB is upgraded or when bugs are suspected.
 - **Scope:** Non-ZK, non-recursive, native BN254 UltraHonk path only
 
 > **Partial upgrade to bb v6.1.0.** `relations.rs` follows bb v6.1.0 for the ZK
-> and non-ZK flavors. The `relations.rs` entry in section 2, section 3.4 and
-> step 6 of section 7 describe it. The rest of this document still describes the
-> v0.87.0 port. Issue #73 rewrites it for bb v6.1.0.
+> and non-ZK flavors, and `shplemini.rs` follows it for the non-ZK flavor. The
+> `relations.rs` and `shplemini.rs` entries in section 2, sections 3.4 and 3.5,
+> and steps 6 and 7 of section 7 describe them. The rest of this document still
+> describes the v0.87.0 port. Issue #73 rewrites it for bb v6.1.0.
 
 > **Version note — lineage versus target.** These are two different facts and
 > earlier revisions of this document conflated them by recording only the first.
@@ -98,8 +99,8 @@ relations.rs     ─────────────────► Relation
                                     dsl/acir_proofs/honk_contract.hpp (non-ZK)
                                     dsl/acir_proofs/honk_zk_contract.hpp (ZK)
 
-shplemini.rs     ─────────────────► commitment_schemes/shplonk/shplemini.hpp
-                                    commitment_schemes/kzg/kzg.hpp
+shplemini.rs     ─────────────────► verifyShplemini, bb v6.1.0 (see section 3.5)
+                                    dsl/acir_proofs/honk_contract.hpp (non-ZK)
 
 types.rs         ─────────────────► stdlib_circuit_builders/ultra_flavor.hpp
                                     relations/relation_parameters.hpp
@@ -180,9 +181,22 @@ compares the 31 subrelation values with the values that bb v6.1.0 computes.
 
 ### 3.5 Shplemini (`shplemini.rs`)
 
-| Rust Function      | BB Equivalent                                                    |
-|--------------------|------------------------------------------------------------------|
-| `verify_shplemini` | `shplemini.hpp::ShpleminiVerifier_::compute_batch_opening_claim` |
+The source is `verifyShplemini` and the `CommitmentSchemeLib` helpers in bb
+v6.1.0's non-ZK Solidity verifier, `dsl/acir_proofs/honk_contract.hpp`. Line
+numbers are lines of the `.hpp` files at tag v6.1.0. Issue #70 ports the ZK
+opening from `dsl/acir_proofs/honk_zk_contract.hpp`.
+
+| Rust Function                  | BB Equivalent                                              | `honk_contract.hpp` | `honk_zk_contract.hpp` |
+|--------------------------------|------------------------------------------------------------|---------------------|------------------------|
+| `batch_opening_claim`          | `verifyShplemini`, up to the `batchMul` call               | 1925-2112           | #70                    |
+| `compute_squares`              | `computeSquares`                                           | 1486-1493           | #70                    |
+| `compute_fold_pos_evaluations` | `computeFoldPosEvaluations`                                | 1463-1484           | #70                    |
+| `verify_shplemini`             | `verifyShplemini`, the `batchMul` call and `negateInplace` | 2114-2115           | #70                    |
+
+For each circuit in `circuits/`, `shplemini::tests::non_zk_opening_claim_matches_bb`
+compares every MSM scalar and commitment with the values that bb v6.1.0 computes.
+`shplemini::tests::non_zk_pairing_points_match_bb` compares P0 and P1 in the same
+way and checks that the pairing holds.
 
 ### 3.6 Serialization (`utils.rs`)
 
@@ -363,7 +377,7 @@ When Barretenberg is upgraded, follow these steps to validate the Rust verifier:
 4. **Audit transcript** (`transcript.rs`) against `transcript.hpp` and `oink_verifier.cpp`. Challenge labels are **not** hashed in either codebase, but the *order* of absorptions must match exactly.
 5. **Audit sumcheck** (`sumcheck.rs`) against `sumcheck.hpp`. Verify barycentric weights if `BATCHED_RELATION_PARTIAL_LENGTH` changes.
 6. **Audit relations** (`relations.rs`) against `RelationsLib` in `honk_contract.hpp` and `honk_zk_contract.hpp`, function by function, as section 3.4 maps them. Even a single coefficient change breaks verification.
-7. **Audit Shplemini** (`shplemini.rs`) against `shplemini.hpp`. The MSM layout is especially fragile.
+7. **Audit Shplemini** (`shplemini.rs`) against `verifyShplemini` in bb v6.1.0's Solidity verifier, `honk_contract.hpp`, function by function, as section 3.5 maps them. The MSM layout is especially fragile.
 8. **Run the full test matrix** (`cargo test --workspace`) and all e2e scripts.
 9. **Update this file** with the new BB tag, any changed constants, and the new audit date.
 
