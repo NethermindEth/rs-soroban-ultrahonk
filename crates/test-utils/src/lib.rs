@@ -19,6 +19,9 @@ pub use ultrahonk_soroban_verifier::Flavour;
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
 
+/// Circuit that [`Fixture::load_default`] loads.
+const DEFAULT_CIRCUIT: &str = "simple_circuit";
+
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
 pub struct Fixture {
@@ -64,6 +67,11 @@ impl Fixture {
             public_inputs,
             reference,
         }
+    }
+
+    /// Loads a fixture for tests that need one valid circuit and do not depend on which.
+    pub fn load_default(flavour: Flavour) -> Self {
+        Self::load(DEFAULT_CIRCUIT, flavour)
     }
 
     /// Converts the raw byte vectors into Soroban `Bytes` values.

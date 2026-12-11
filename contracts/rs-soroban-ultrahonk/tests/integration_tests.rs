@@ -9,65 +9,48 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 
 #[test]
 #[ignore = "needs the bb 6.1 verifier (#69)"]
-fn verify_simple_circuit_proof_succeeds() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
-
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-
-    // Prepare inputs
-    let vk_bytes = Bytes::from_slice(&env, vk_bytes_raw);
-    let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
-    let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
-
-    let client = register_client(&env, &vk_bytes);
-    client.verify_proof(&public_inputs, &proof_bytes);
-}
-
-#[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
-fn verify_fib_chain_proof_succeeds() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/fib_chain/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/fib_chain/fixtures/public_inputs");
-
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-
-    // Prepare inputs
-    let vk_bytes = Bytes::from_slice(&env, vk_bytes_raw);
-    let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
-    let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
-
-    let client = register_client(&env, &vk_bytes);
-    client.verify_proof(&public_inputs, &proof_bytes);
+fn proof_verifies() {
+    for name in circuits() {
+        let Fixture {
+            proof,
+            vk,
+            public_inputs,
+            ..
+        } = Fixture::load(&name, Flavour::NonZk);
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        let client = register_client(&env, &Bytes::from_slice(&env, &vk));
+        let public_inputs = Bytes::from_slice(&env, &public_inputs);
+        let proof = Bytes::from_slice(&env, &proof);
+        if let Err(e) = client.try_verify_proof(&public_inputs, &proof) {
+            panic!("{name}: {e:?}");
+        }
+    }
 }
 
 #[test]
 #[ignore = "needs the bb 6.1 verifier (#69)"]
 fn print_budget_for_deploy_and_verify() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
+    let Fixture {
+        proof,
+        vk,
+        public_inputs,
+        ..
+    } = Fixture::load_default(Flavour::NonZk);
 
     let env = Env::default();
 
     // Measure deploy budget usage.
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes = Bytes::from_slice(&env, vk_bytes_raw);
+    let vk_bytes = Bytes::from_slice(&env, &vk);
     let client = register_client(&env, &vk_bytes);
 
     println!("=== Deploy budget usage ===");
     env.cost_estimate().budget().print();
 
     // Prepare proof inputs
-    let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
-    let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
+    let proof_bytes: Bytes = Bytes::from_slice(&env, &proof);
+    let public_inputs: Bytes = Bytes::from_slice(&env, &public_inputs);
 
     // Measure verify_proof invocation budget usage in isolation.
     env.cost_estimate().budget().reset_unlimited();
@@ -101,8 +84,8 @@ fn constructor_rejects_empty_vk() {
 
 #[test]
 fn constructor_rejects_truncated_vk() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let msg = constructor_panic(&truncate(vk_bytes_raw, vk_bytes_raw.len() - 1));
+    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
+    let msg = constructor_panic(&truncate(&vk_bytes_raw, vk_bytes_raw.len() - 1));
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -111,8 +94,8 @@ fn constructor_rejects_truncated_vk() {
 
 #[test]
 fn constructor_rejects_invalid_parameters() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let mut bad_vk = vk_bytes_raw.to_vec();
+    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
+    let mut bad_vk = vk_bytes_raw;
     bad_vk[31] = 26;
     let msg = constructor_panic(&bad_vk);
     assert!(
@@ -123,8 +106,8 @@ fn constructor_rejects_invalid_parameters() {
 
 #[test]
 fn constructor_rejects_invalid_point() {
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let msg = constructor_panic(&mutate_byte(vk_bytes_raw, 1887, 0x01));
+    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
+    let msg = constructor_panic(&mutate_byte(&vk_bytes_raw, 1887, 0x01));
     assert!(
         msg.contains("Error(Contract, #7)"),
         "constructor should fail with VkInvalidPoint (#7), got: {msg}"
@@ -146,8 +129,8 @@ fn constructor_stores_every_fixture_vk() {
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let vk = Bytes::from_slice(&env, vk_bytes_raw);
+    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
+    let vk = Bytes::from_slice(&env, &vk_bytes_raw);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
@@ -168,11 +151,11 @@ fn constructor_rejects_double_initialization() {
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
-    let vk = Bytes::from_slice(&env, vk_bytes_raw);
-    let public_inputs = Bytes::from_slice(&env, pub_inputs_bin);
+    let Fixture {
+        vk, public_inputs, ..
+    } = Fixture::load_default(Flavour::NonZk);
+    let vk = Bytes::from_slice(&env, &vk);
+    let public_inputs = Bytes::from_slice(&env, &public_inputs);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
@@ -194,13 +177,15 @@ fn verify_proof_with_bad_proof_length_fails() {
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../circuits/simple_circuit/fixtures/non_zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../circuits/simple_circuit/fixtures/public_inputs");
-    let vk = Bytes::from_slice(&env, vk_bytes_raw);
-    let proof = Bytes::from_slice(&env, proof_bin);
-    let public_inputs = Bytes::from_slice(&env, pub_inputs_bin);
+    let Fixture {
+        proof,
+        vk,
+        public_inputs,
+        ..
+    } = Fixture::load_default(Flavour::NonZk);
+    let vk = Bytes::from_slice(&env, &vk);
+    let proof = Bytes::from_slice(&env, &proof);
+    let public_inputs = Bytes::from_slice(&env, &public_inputs);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
