@@ -4,9 +4,6 @@
 //! circuit order. The eight limbs of the pairing-point object are public
 //! inputs as well, but they come with the proof and are not part of what the
 //! caller passes.
-//!
-//! BB reference (v6.1.0): `verify`, `generateEtaChallenge` and
-//! `computePublicInputDelta` in `dsl/acir_proofs/honk_contract.hpp`.
 
 use crate::field::Fr;
 use crate::types::{
@@ -55,6 +52,7 @@ fn for_each_word<E>(
 ///   less the eight limbs of the pairing-point object.
 /// - [`VerifyError::NonCanonicalField`] when an input is at or above the
 ///   scalar-field modulus.
+// bb v6.1.0: honk_contract.hpp, verify, generateEtaChallenge; honk_zk_contract.hpp, verify, generateEtaChallenge
 pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Result<(), VerifyError> {
     let word = FIELD_ELEMENT_SIZE as u32;
     if !public_inputs.len().is_multiple_of(word) {
@@ -93,8 +91,7 @@ pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Resul
 /// # Errors
 ///
 /// [`VerifyError::InvertOfZero`] when the denominator is zero.
-///
-/// BB: `computePublicInputDelta`.
+// bb v6.1.0: honk_contract.hpp, computePublicInputDelta; honk_zk_contract.hpp, computePublicInputDelta
 pub fn compute_public_input_delta(
     env: &Env,
     public_inputs: &Bytes,
