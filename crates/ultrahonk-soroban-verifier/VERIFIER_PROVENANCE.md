@@ -13,6 +13,11 @@ re-validate the implementation when BB is upgraded or when bugs are suspected.
   2026-08-10 → 2026-08-28
 - **Scope:** Non-ZK, non-recursive, native BN254 UltraHonk path only
 
+> **Partial upgrade to bb v6.1.0.** `relations.rs` follows bb v6.1.0 for the ZK
+> and non-ZK flavors. The `relations.rs` entry in section 2, section 3.4 and
+> step 6 of section 7 describe it. The rest of this document still describes the
+> v0.87.0 port. Issue #73 rewrites it for bb v6.1.0.
+
 > **Version note — lineage versus target.** These are two different facts and
 > earlier revisions of this document conflated them by recording only the first.
 >
@@ -89,15 +94,9 @@ sumcheck.rs      ─────────────────► sumcheck
                                     polynomials/barycentric.hpp
                                     polynomials/gate_separator.hpp
 
-relations.rs     ─────────────────► relations/ultra_arithmetic_relation.hpp
-                                    relations/permutation_relation.hpp
-                                    relations/logderiv_lookup_relation.hpp
-                                    relations/delta_range_constraint_relation.hpp
-                                    relations/elliptic_relation.hpp
-                                    relations/auxiliary_relation.hpp
-                                    relations/poseidon2_external_relation.hpp
-                                    relations/poseidon2_internal_relation.hpp
-                                    sumcheck_round.hpp::compute_full_relation_purported_value
+relations.rs     ─────────────────► RelationsLib, bb v6.1.0 (see section 3.4)
+                                    dsl/acir_proofs/honk_contract.hpp (non-ZK)
+                                    dsl/acir_proofs/honk_zk_contract.hpp (ZK)
 
 shplemini.rs     ─────────────────► commitment_schemes/shplonk/shplemini.hpp
                                     commitment_schemes/kzg/kzg.hpp
@@ -153,18 +152,31 @@ ec.rs            ─────────────────► Host bn2
 
 ### 3.4 Relations (`relations.rs`)
 
-| Rust Function                               | BB Equivalent                                                                   |
-|---------------------------------------------|---------------------------------------------------------------------------------|
-| `accumulate_arithmetic_relation`            | `ultra_arithmetic_relation.hpp::UltraArithmeticRelation::accumulate`            |
-| `accumulate_permutation_relation`           | `permutation_relation.hpp::UltraPermutationRelation::accumulate`                |
-| `accumulate_log_derivative_lookup_relation` | `logderiv_lookup_relation.hpp::LogDerivLookupRelation::accumulate`              |
-| `accumulate_delta_range_relation`           | `delta_range_constraint_relation.hpp::DeltaRangeConstraintRelation::accumulate` |
-| `accumulate_elliptic_relation`              | `elliptic_relation.hpp::EllipticRelation::accumulate`                           |
-| `accumulate_auxillary_relation`             | `auxiliary_relation.hpp::AuxiliaryRelation::accumulate`                         |
-| `accumulate_poseidon_external_relation`     | `poseidon2_external_relation.hpp::Poseidon2ExternalRelation::accumulate`        |
-| `accumulate_poseidon_internal_relation`     | `poseidon2_internal_relation.hpp::Poseidon2InternalRelation::accumulate`        |
-| `scale_and_batch_subrelations`              | `relations/utils.hpp::RelationUtils::scale_and_batch_elements`                  |
-| `accumulate_relation_evaluations`           | `sumcheck_round.hpp::compute_full_relation_purported_value`                     |
+The source is `RelationsLib` in bb v6.1.0's Solidity verifiers,
+`dsl/acir_proofs/honk_contract.hpp` (non-ZK) and
+`dsl/acir_proofs/honk_zk_contract.hpp` (ZK). Both files hold the same
+`RelationsLib` at different lines. Line numbers are lines of the `.hpp` files at
+tag v6.1.0.
+
+| Rust Function                                   | BB Equivalent                           | `honk_contract.hpp` | `honk_zk_contract.hpp` |
+|-------------------------------------------------|-----------------------------------------|---------------------|------------------------|
+| `accumulate_relation_evaluations`               | `accumulateRelationEvaluations`         | 760-782             | 819-841                |
+| `impl Index<Wire> for [Fr; NUMBER_OF_ENTITIES]` | `wire`                                  | 789-791             | 848-850                |
+| `accumulate_arithmetic_relation`                | `accumulateArithmeticRelation`          | 797-825             | 856-884                |
+| `accumulate_permutation_relation`               | `accumulatePermutationRelation`         | 827-875             | 886-934                |
+| `accumulate_log_derivative_lookup_relation`     | `accumulateLogDerivativeLookupRelation` | 877-927             | 936-986                |
+| `accumulate_delta_range_relation`               | `accumulateDeltaRangeRelation`          | 929-987             | 988-1046               |
+| `accumulate_elliptic_relation`                  | `accumulateEllipticRelation`            | 989-1055            | 1048-1114              |
+| `accumulate_memory_relation`                    | `accumulateMemoryRelation`              | 1057-1224           | 1116-1283              |
+| `accumulate_rom_logup_relation`                 | `accumulateRomLogupRelation`            | 1239-1258           | 1298-1317              |
+| `accumulate_nnf_relation`                       | `accumulateNnfRelation`                 | 1260-1334           | 1319-1393              |
+| `accumulate_poseidon_external_relation`         | `accumulatePoseidonExternalRelation`    | 1336-1376           | 1395-1435              |
+| `accumulate_poseidon_internal_relation`         | `accumulatePoseidonInternalRelation`    | 1378-1417           | 1437-1476              |
+| `scale_and_batch_subrelations`                  | `scaleAndBatchSubrelations`             | 1421-1430           | 1480-1489              |
+
+For each circuit in `circuits/` and each flavor, `relations::tests::subrelations_match_bb`
+compares the 31 subrelation values with the values that bb v6.1.0 computes.
+`relations::tests::batched_sum_matches_bb` compares the batched sum in the same way.
 
 ### 3.5 Shplemini (`shplemini.rs`)
 
@@ -350,7 +362,7 @@ When Barretenberg is upgraded, follow these steps to validate the Rust verifier:
    that `PROOF_FIELDS` adds `PAIRING_POINTS_SIZE` on top of it.
 4. **Audit transcript** (`transcript.rs`) against `transcript.hpp` and `oink_verifier.cpp`. Challenge labels are **not** hashed in either codebase, but the *order* of absorptions must match exactly.
 5. **Audit sumcheck** (`sumcheck.rs`) against `sumcheck.hpp`. Verify barycentric weights if `BATCHED_RELATION_PARTIAL_LENGTH` changes.
-6. **Audit relations** (`relations.rs`) against the 8 relation headers. Even a single coefficient change breaks verification.
+6. **Audit relations** (`relations.rs`) against `RelationsLib` in `honk_contract.hpp` and `honk_zk_contract.hpp`, function by function, as section 3.4 maps them. Even a single coefficient change breaks verification.
 7. **Audit Shplemini** (`shplemini.rs`) against `shplemini.hpp`. The MSM layout is especially fragile.
 8. **Run the full test matrix** (`cargo test --workspace`) and all e2e scripts.
 9. **Update this file** with the new BB tag, any changed constants, and the new audit date.
