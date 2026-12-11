@@ -12,9 +12,6 @@
 //!
 //! Each function below is one of bb's and keeps its inputs in bb's order, so
 //! the two can be read side by side.
-//!
-//! BB reference (v6.1.0): `TranscriptLib` in
-//! `dsl/acir_proofs/honk_contract.hpp`.
 
 use crate::field::Fr;
 use crate::hash::hash32;
@@ -35,8 +32,9 @@ const _: () = assert!(MAX_ROUND_WORDS > NUMBER_OF_ENTITIES);
 ///
 /// About four digests in five are at or above the modulus, so the reduction
 /// is the usual case. `Bn254Fr::from_bytes` performs it.
-///
-/// BB: `FrLib.from(uint256(keccak256(...)) % P)`.
+/// bb writes this step inline in every challenge function, as
+/// `FrLib.from(uint256(keccak256(...)) % P)`.
+// bb v6.1.0: honk_contract.hpp, TranscriptLib
 fn hash_to_fr(bytes: &Bytes) -> Fr {
     Fr(Bn254Fr::from_bytes(hash32(bytes)))
 }
@@ -83,8 +81,7 @@ impl Round {
 /// `public_inputs` goes into the hash as it is. The caller has checked its
 /// length against the key and that every input is below the scalar-field
 /// modulus; bb makes the second check inside this function.
-///
-/// BB: `generateEtaChallenge`.
+// bb v6.1.0: honk_contract.hpp, generateEtaChallenge
 fn generate_eta_challenge(
     env: &Env,
     proof: &Proof,
@@ -121,8 +118,7 @@ fn generate_eta_challenge(
 
 /// Round 1: β from the lookup read counts, the read tags and the fourth wire,
 /// then γ from β alone. γ is the challenge the next round starts from.
-///
-/// BB: `generateBetaGammaChallenges`.
+// bb v6.1.0: honk_contract.hpp, generateBetaGammaChallenges
 fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Proof) -> (Fr, Fr) {
     let mut round = Round::after(previous_challenge);
     round.point(&proof.lookup_read_counts);
@@ -135,8 +131,7 @@ fn generate_beta_gamma_challenges(env: &Env, previous_challenge: &Fr, proof: &Pr
 
 /// η, the ROM gamma, β and γ. The public-input delta is left at zero;
 /// `verify` computes it from β and γ and stores it afterwards, as bb does.
-///
-/// BB: `generateRelationParametersChallenges`.
+// bb v6.1.0: honk_contract.hpp, generateRelationParametersChallenges
 fn generate_relation_parameters_challenges(
     env: &Env,
     proof: &Proof,
@@ -156,8 +151,7 @@ fn generate_relation_parameters_challenges(
 
 /// α from the lookup inverses and the permutation grand product, and its
 /// powers `α, α², …, α³⁰`, which batch the subrelations.
-///
-/// BB: `generateAlphaChallenges`.
+// bb v6.1.0: honk_contract.hpp, generateAlphaChallenges
 fn generate_alpha_challenges(
     env: &Env,
     previous_challenge: &Fr,
@@ -179,8 +173,7 @@ fn generate_alpha_challenges(
 /// The gate challenges: one hash of the previous challenge, then each entry
 /// the square of the one before, for `log_n` entries. The rest stays zero.
 /// The next round starts from the first entry, not from the last square.
-///
-/// BB: `generateGateChallenges`.
+// bb v6.1.0: honk_contract.hpp, generateGateChallenges
 fn generate_gate_challenges(
     env: &Env,
     previous_challenge: &Fr,
@@ -197,8 +190,7 @@ fn generate_gate_challenges(
 /// One challenge per sumcheck round, from the challenge before it and the
 /// round's univariate. The rest of the array stays zero. Returns the
 /// challenges and the last of them, which the next round starts from.
-///
-/// BB: `generateSumcheckChallenges`.
+// bb v6.1.0: honk_contract.hpp, generateSumcheckChallenges
 fn generate_sumcheck_challenges(
     env: &Env,
     proof: &Proof,
@@ -223,8 +215,7 @@ fn generate_sumcheck_challenges(
 }
 
 /// ρ, which batches the sumcheck evaluations, from all 41 of them.
-///
-/// BB: `generateRhoChallenge`.
+// bb v6.1.0: honk_contract.hpp, generateRhoChallenge
 fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
     for evaluation in &proof.sumcheck_evaluations {
@@ -234,8 +225,7 @@ fn generate_rho_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> 
 }
 
 /// The Gemini challenge r, from the `log_n - 1` fold commitments.
-///
-/// BB: `generateGeminiRChallenge`.
+// bb v6.1.0: honk_contract.hpp, generateGeminiRChallenge
 fn generate_gemini_r_challenge(
     env: &Env,
     proof: &Proof,
@@ -250,8 +240,7 @@ fn generate_gemini_r_challenge(
 }
 
 /// The Shplonk challenge ν, from the `log_n` Gemini evaluations.
-///
-/// BB: `generateShplonkNuChallenge`.
+// bb v6.1.0: honk_contract.hpp, generateShplonkNuChallenge
 fn generate_shplonk_nu_challenge(
     env: &Env,
     proof: &Proof,
@@ -266,8 +255,7 @@ fn generate_shplonk_nu_challenge(
 }
 
 /// The Shplonk evaluation point z, from the Shplonk quotient commitment.
-///
-/// BB: `generateShplonkZChallenge`.
+// bb v6.1.0: honk_contract.hpp, generateShplonkZChallenge
 fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &Fr) -> Fr {
     let mut round = Round::after(previous_challenge);
     round.point(&proof.shplonk_q);
@@ -286,8 +274,7 @@ fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &F
 /// The public-input delta in the relation parameters is left at zero for the
 /// caller to fill in. The proof must be a non-ZK one: the challenges of a ZK
 /// proof hash more elements and are not derived here.
-///
-/// BB: `generateTranscript`.
+// bb v6.1.0: honk_contract.hpp, generateTranscript
 pub fn generate_transcript(
     env: &Env,
     proof: &Proof,
