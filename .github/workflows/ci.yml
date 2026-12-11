@@ -72,9 +72,9 @@ jobs:
         run: cargo test -p ultrahonk_soroban_verifier --locked --no-run --all-features
 
       - name: Install Stellar CLI
-        uses: stellar/stellar-cli@300aaf69ab100536678bdb641428b06f06b318ea # v28.0.0
+        uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
         with:
-          version: v28.0.0
+          version: v30.0.1
 
       - name: Build verifier contract Wasm on Rust 1.92.0
         run: stellar contract build --package rs-soroban-ultrahonk --locked
@@ -118,9 +118,9 @@ jobs:
           rustup default stable
 
       - name: Install Stellar CLI
-        uses: stellar/stellar-cli@300aaf69ab100536678bdb641428b06f06b318ea # v28.0.0
+        uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
         with:
-          version: v28.0.0
+          version: v30.0.1
 
       - name: Install Node.js
         uses: actions/setup-node@v4

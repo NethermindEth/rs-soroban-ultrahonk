@@ -18,12 +18,12 @@ rustup target add wasm32v1-none
 ```
 
 ### 2. Stellar CLI
-Install Stellar CLI 28.0.0 (also used in CI):
+Install Stellar CLI 30.0.1 (also used in CI):
 ```bash
-cargo install --locked stellar-cli@28.0.0
+cargo install --locked stellar-cli@30.0.1
 ```
 
-Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or newer.
+Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
 
 ### 3. Noir and Barretenberg
 The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run it on its own:
