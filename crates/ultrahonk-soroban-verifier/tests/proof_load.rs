@@ -376,6 +376,19 @@ fn a_proof_of_the_other_flavour_is_rejected() {
 }
 
 #[test]
+fn a_log_n_outside_1_to_25_is_rejected_at_its_own_length() {
+    for flavour in FLAVOURS {
+        for log_n in [0, 26] {
+            let proof = vec![0; flavour.proof_bytes(log_n)];
+            assert_eq!(
+                load(&test_env(), flavour, log_n, &proof).unwrap_err(),
+                VerifyError::ProofLength
+            );
+        }
+    }
+}
+
+#[test]
 fn a_proof_for_another_circuit_size_is_rejected() {
     for flavour in FLAVOURS {
         let case = Case::simple_circuit(flavour);
@@ -467,6 +480,11 @@ fn the_point_at_infinity_is_accepted_in_every_slot() {
 fn a_pairing_point_limb_is_held_to_its_width() {
     for flavour in FLAVOURS {
         let case = Case::simple_circuit(flavour);
+        // All eight limb widths are checked before either point is validated.
+        let bad_point = with_word(&case.proof, 0, pow2(0));
+        let bad_limb = with_word(&bad_point, 5, pow2(120));
+        assert_eq!(case.verify(&bad_limb), VerifyError::LimbOutOfRange);
+
         let limbs = [(Slot::LowLimb, 136), (Slot::HighLimb, 120)];
         for (slot, bits) in limbs {
             let words = case.words(slot);
@@ -508,11 +526,14 @@ fn a_pairing_point_is_checked_like_every_other_point() {
         let first = case.words(Slot::PointX)[0];
         let (x, y) = (word_at(&case.proof, first), word_at(&case.proof, first + 1));
 
+        let first_finite = with_pairing_point(&case.proof, 0, x, y);
+        let both_finite = with_pairing_point(&first_finite, 1, x, y);
+        let proof = case.load(&both_finite).unwrap();
+        assert!(reserialise(&proof, case.log_n) == both_finite);
+
         for point in 0..2 {
-            let good = with_pairing_point(&case.proof, point, x, y);
-            let proof = case.load(&good).unwrap();
-            assert!(reserialise(&proof, case.log_n) == good);
-            assert_eq!(case.verify(&good), VerifyError::NotImplemented);
+            let mixed = with_pairing_point(&case.proof, point, x, y);
+            assert_eq!(case.verify(&mixed), VerifyError::PointAtInfinity);
 
             let mut other_x = x;
             other_x[31] ^= 1;
