@@ -31,8 +31,8 @@ const RHS_G2_BYTES: [u8; 128] = [
 ///
 /// This is NOT the negated generator `-[1]_2`: negation preserves the x-coordinate,
 /// and this constant's x differs from `RHS_G2_BYTES` entirely, so it is a different
-/// point. The KZG check negates on the G1 side instead (`shplemini.rs` passes `-Q`
-/// as the second G1 argument), so the G2 element paired with it is un-negated.
+/// point. The KZG check negates on the G1 side instead (`verify_shplemini` returns
+/// −Q as P1), so the G2 element paired with it is un-negated.
 ///
 /// Provenance: extracted from Barretenberg v0.82.2
 /// `barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp`

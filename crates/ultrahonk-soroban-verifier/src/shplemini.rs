@@ -3,6 +3,7 @@
 use core::array;
 
 use crate::{
+    ec::g1_msm,
     field::{batch_inverse, Fr},
     types::{
         G1Point, Proof, Transcript, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N,
@@ -209,12 +210,33 @@ pub fn batch_opening_claim(
     })
 }
 
+// bb v6.1.0: honk_contract.hpp, verifyShplemini, the batchMul call and negateInplace
+pub fn verify_shplemini(
+    env: &Env,
+    proof: &Proof,
+    vk: &VerificationKey,
+    tp: &Transcript,
+) -> Result<(G1Point, G1Point), VerifyError> {
+    let claim = batch_opening_claim(env, proof, vk, tp)?;
+    let p0 = G1Point(
+        g1_msm(
+            env,
+            &claim.commitments[..claim.len],
+            &claim.scalars[..claim.len],
+        )
+        .map_err(|_| VerifyError::ShpleminiFailed)?,
+    );
+    let p1 = G1Point(-&proof.kzg_quotient.0);
+    Ok((p0, p1))
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
 
     use super::*;
     use crate::{
+        ec::pairing_check,
         test_support::{reference_inputs, sumcheck_evaluation, word, zero_inputs},
         types::{FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE},
         vk::load_vk_from_bytes,
@@ -454,5 +476,78 @@ mod tests {
         zk_tp.libra_challenge = Some(Fr::one(&env));
         let result = batch_opening_claim(&env, &proof, &vk, &zk_tp).map(|_| ());
         assert_eq!(result, Err(VerifyError::NotImplemented));
+    }
+
+    #[test]
+    fn non_zk_pairing_points_match_bb() {
+        let mut branches = [false; 2];
+        for circuit in circuits() {
+            let env = Env::default();
+            let f = Fixture::load(&circuit, FixtureFlavour::NonZk);
+            let r = &f.reference;
+            let default = r.flag("shplemini.pairingPointsDefault");
+            branches[usize::from(default)] = true;
+            let (p0_path, p1_path) = if default {
+                ("shplemini.P0", "shplemini.P1")
+            } else {
+                ("shplemini.fold.P0BeforeFold", "shplemini.fold.P1BeforeFold")
+            };
+            let (proof, tp, vk) = opening_inputs(&env, &f);
+
+            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp)
+                .unwrap_or_else(|e| panic!("{circuit}: {e:?}"));
+            assert_eq!(p0.to_bytes(), r.point(p0_path), "{circuit} P0");
+            assert_eq!(p1.to_bytes(), r.point(p1_path), "{circuit} P1");
+            assert!(
+                pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                "{circuit} pairing"
+            );
+        }
+        assert_eq!(branches, [true; 2], "[folded, default] circuits seen");
+    }
+
+    #[test]
+    fn shifted_kzg_quotient_fails_pairing() {
+        for circuit in ["simple_circuit", "coverage"] {
+            let env = Env::default();
+            let f = Fixture::load(circuit, FixtureFlavour::NonZk);
+            let (mut proof, tp, vk) = opening_inputs(&env, &f);
+            proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
+
+            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
+            assert!(
+                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                "{circuit}"
+            );
+        }
+    }
+
+    #[test]
+    fn negated_last_fold_commitment_fails_pairing() {
+        for circuit in ["simple_circuit", "coverage"] {
+            let env = Env::default();
+            let f = Fixture::load(circuit, FixtureFlavour::NonZk);
+            let (mut proof, tp, vk) = opening_inputs(&env, &f);
+            let last = &mut proof.gemini_fold_comms[f.reference.log_n() - 2];
+            *last = G1Point(-&last.0);
+
+            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
+            assert!(
+                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                "{circuit}: with r fixed the pairing fails; in a full verify r changes \
+                 too, and the result is still ShpleminiFailed"
+            );
+        }
+    }
+
+    #[test]
+    fn kzg_quotient_at_infinity_gives_p1_at_infinity() {
+        let env = Env::default();
+        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
+        let (mut proof, tp, vk) = opening_inputs(&env, &f);
+        proof.kzg_quotient = G1Point::infinity(&env);
+
+        let (_, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect("kzg = O");
+        assert_eq!(p1.to_bytes(), [0; 64]);
     }
 }
