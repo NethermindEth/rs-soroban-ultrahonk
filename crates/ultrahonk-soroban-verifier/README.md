@@ -11,6 +11,10 @@
 > A successful verification also does **not** bind the proof to the transaction
 > submitter and provides no replay protection; see the contract READMEs.
 >
+> **Fix the verification key in the integration.** Hardcode it or store it at
+> deploy; never take it from a caller. A proof only shows that the circuit behind
+> the given key accepts the public inputs.
+>
 > **Proof bytes are not a unique identifier.** Canonical encodings are now enforced
 > at parse time (see [verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md) §4.3), but an active prover can still
 > vary the fixed-slot padding, so distinct byte strings can verify for one statement.
@@ -23,11 +27,11 @@ with this SDK require Stellar protocol **28 or newer**.
 
 ## Installation
 
-For applications consuming the published 0.1.0 release:
+For applications consuming the published 0.1.1 release:
 
 ```toml
 [dependencies]
-ultrahonk_soroban_verifier = "0.1.0"
+ultrahonk_soroban_verifier = "0.1.1"
 soroban-sdk = { version = "28.0.0", default-features = false }
 ```
 

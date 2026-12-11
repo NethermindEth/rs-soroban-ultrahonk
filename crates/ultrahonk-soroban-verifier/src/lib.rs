@@ -61,6 +61,9 @@ pub mod types;
 pub mod verifier;
 mod vk;
 
+#[cfg(test)]
+mod test_support;
+
 // Five more files in `src/` are still the bb 0.87 code and do not compile
 // against the 6.1 types: `utils` (0.87 proof loading), `transcript`,
 // `sumcheck`, `relations` and `shplemini`. The change that ports one of them
