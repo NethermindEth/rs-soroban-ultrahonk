@@ -13,8 +13,8 @@
 
 use crate::field::Fr;
 use crate::hash::hash32;
-use crate::proof::{combine_limbs, HIGH_LIMB_BYTES, LOW_LIMB_BYTES};
-use crate::types::{G1Point, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
+use crate::proof::pairing_points;
+use crate::types::{G1Point, GROUP_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
 use crate::verifier::VerifyError;
 use soroban_sdk::{Bytes, Env};
 
@@ -44,27 +44,9 @@ pub fn pairing_points_to_g1(
     env: &Env,
     pairing_point_object: &[Fr; PAIRING_POINTS_SIZE],
 ) -> Result<(G1Point, G1Point), VerifyError> {
-    let mut limbs = [[0u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE];
-    for (i, (limb, value)) in limbs.iter_mut().zip(pairing_point_object).enumerate() {
-        let width = if i % 2 == 0 {
-            LOW_LIMB_BYTES
-        } else {
-            HIGH_LIMB_BYTES
-        };
-        *limb = value.to_bytes();
-        if limb[..FIELD_ELEMENT_SIZE - width].iter().any(|&b| b != 0) {
-            return Err(VerifyError::LimbOutOfRange);
-        }
-    }
-    let point = |[x_lo, x_hi, y_lo, y_hi]: &[[u8; FIELD_ELEMENT_SIZE]; 4]| {
-        let x = combine_limbs(x_lo, x_hi);
-        let y = combine_limbs(y_lo, y_hi);
-        G1Point::try_from_xy(env, &x, &y).map_err(|_| VerifyError::InvalidPoint)
-    };
-    let [p0, p1] = limbs.as_chunks::<4>().0 else {
-        unreachable!("eight limbs are two chunks of four")
-    };
-    Ok((point(p0)?, point(p1)?))
+    let bytes = pairing_point_object.each_ref().map(Fr::to_bytes);
+    let [p0, p1] = pairing_points(env, bytes.each_ref())?;
+    Ok((p0, p1))
 }
 
 /// The challenge that multiplies the verifier's own pair in the fold: the

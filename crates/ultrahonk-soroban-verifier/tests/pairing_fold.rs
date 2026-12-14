@@ -16,7 +16,7 @@ use ultrahonk_soroban_verifier::pairing::{
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::types::{G1Point, PAIRING_POINTS_SIZE};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture, Reference};
+use ultrahonk_test_utils::{circuits, Fixture, Reference, Q};
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 const RECURSIVE: &str = "recursive";
@@ -103,6 +103,14 @@ impl Case {
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn split_coordinate(coordinate: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
+    let mut lo = [0u8; 32];
+    let mut hi = [0u8; 32];
+    lo[15..].copy_from_slice(&coordinate[15..]);
+    hi[17..].copy_from_slice(&coordinate[..15]);
+    (lo, hi)
 }
 
 /// The proof's two points, the separator and the folded pair all equal
@@ -203,6 +211,41 @@ fn a_changed_limb_is_rejected() {
                 Err(VerifyError::InvalidPoint),
                 "{flavour:?}, limb {i}"
             );
+        }
+    }
+}
+
+/// A coordinate at or above `Q` is rejected, while its limbs still fit their
+/// widths.
+#[test]
+fn a_coordinate_at_or_above_q_is_rejected() {
+    for flavour in FLAVOURS {
+        let case = Case::of(RECURSIVE, flavour);
+        let (q_lo, q_hi) = split_coordinate(&Q);
+        let mut q_plus_one = Q;
+        q_plus_one[31] += 1;
+        let (q_plus_one_lo, q_plus_one_hi) = split_coordinate(&q_plus_one);
+        let mut hi_above_q = q_hi;
+        hi_above_q[31] += 1;
+
+        for point in 0..2 {
+            for coordinate in 0..2 {
+                for (lo, hi) in [
+                    (&q_lo, &q_hi),
+                    (&q_plus_one_lo, &q_plus_one_hi),
+                    (&q_lo, &hi_above_q),
+                ] {
+                    let mut object = case.object.clone();
+                    let base = 4 * point + 2 * coordinate;
+                    object[base] = Fr::from_array(&case.env, lo);
+                    object[base + 1] = Fr::from_array(&case.env, hi);
+                    assert_eq!(
+                        case.fold(&object),
+                        Err(VerifyError::InvalidPoint),
+                        "{flavour:?}, point {point}, coordinate {coordinate}"
+                    );
+                }
+            }
         }
     }
 }
