@@ -19,6 +19,14 @@ pub use ultrahonk_soroban_verifier::Flavour;
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
 
+const DEFAULT_CIRCUIT: &str = "simple_circuit";
+
+/// BN254 base-field modulus, big-endian: `Q` in bb's Solidity verifier.
+pub const Q: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
+];
+
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
 pub struct Fixture {
@@ -64,6 +72,11 @@ impl Fixture {
             public_inputs,
             reference,
         }
+    }
+
+    /// Loads a fixture for tests that need one valid circuit and do not depend on which.
+    pub fn load_default(flavour: Flavour) -> Self {
+        Self::load(DEFAULT_CIRCUIT, flavour)
     }
 
     /// Converts the raw byte vectors into Soroban `Bytes` values.

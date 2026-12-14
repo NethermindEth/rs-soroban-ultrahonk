@@ -26,17 +26,17 @@ The ZK `consistency` object holds what bb's `checkEvalsConsistency` computes bef
 
 ## Running it
 
-The tool needs Foundry's `forge` and the `bb` version pinned in `noir-toolchain`, which is 6.1.0. It takes the binaries from `PATH`, or from the `BB` and `FORGE` variables, and stops if `bb` reports any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
+The tool runs the `bb` and `forge` versions pinned in `toolchain`. It takes their paths from `BB` and `FORGE`, which `build_all.sh` sets, or else from `scripts/install_toolchain.sh env bb forge`, which installs a missing one and stops on any other version. On its first run `forge` downloads solc 0.8.30, the compiler bb's own Solidity project uses.
 
 ```bash
-tools/bb-reference/run.sh <evm|evm-no-zk> <circuit-name> <vk> <proof> <public_inputs> <out.json>
+tools/bb-reference/run.sh <circuit-name> <fixtures-dir>
 ```
 
-The proof, VK and public inputs are the binary files `bb write_vk` and `bb prove` write for the same target. The circuit name is only recorded in `meta`.
+It reads `vk`, `public_inputs`, `non_zk.proof` and `zk.proof` from `<fixtures-dir>`, the binary files `bb write_vk` and `bb prove` write, and writes `non_zk.reference.json` and `zk.reference.json` next to them. The circuit name is only recorded in `meta`.
 
 ### The committed values
 
-`circuits/scripts/build_all.sh` runs the tool for every circuit, once per flavour. It builds the circuit, leaves `vk`, `public_inputs`, `non_zk.proof` and `zk.proof` in `circuits/<name>/fixtures/`, and then writes `non_zk.reference.json` and `zk.reference.json` next to them. To refresh the values of one circuit:
+`circuits/scripts/build_all.sh` runs the tool once for every circuit. It builds the circuit, leaves `vk`, `public_inputs`, `non_zk.proof` and `zk.proof` in `circuits/<name>/fixtures/`, and then writes `non_zk.reference.json` and `zk.reference.json` next to them. To refresh the values of one circuit:
 
 ```bash
 ./circuits/scripts/build_all.sh simple_circuit
@@ -45,14 +45,8 @@ The proof, VK and public inputs are the binary files `bb write_vk` and `bb prove
 To run the tool by hand on the same files:
 
 ```bash
-tools/bb-reference/run.sh evm simple_circuit \
-  circuits/simple_circuit/fixtures/vk \
-  circuits/simple_circuit/fixtures/zk.proof \
-  circuits/simple_circuit/fixtures/public_inputs \
-  circuits/simple_circuit/fixtures/zk.reference.json
+tools/bb-reference/run.sh simple_circuit circuits/simple_circuit/fixtures
 ```
-
-For the non-ZK values, pass `evm-no-zk`, `non_zk.proof` and `non_zk.reference.json`.
 
 ## How it works
 
@@ -76,4 +70,4 @@ CI runs the build and fails if any file in `fixtures/` changes. A reference file
 
 Rust tests read the files through `Fixture::load(name, flavour)` in `crates/test-utils`. It loads the proof of that flavour together with its reference file and keeps the values in the fixture's `reference` field. Reference values cannot be loaded on their own, so a test cannot pair them with another circuit or flavour.
 
-The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `noir-toolchain`. The file must also hold every value of its flavour, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.
+The loader checks the file before it returns. The SHA-256 values in `meta` must match the proof, the key and the public inputs it loaded, and `meta.bbVersion` must equal `BB_VERSION` in `toolchain`. The file must also hold every value of its flavour, in arrays of the lengths the verifier's own constants give. After a bb bump, then, every fixture fails to load until the build has been run again.
