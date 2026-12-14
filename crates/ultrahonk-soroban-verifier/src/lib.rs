@@ -59,6 +59,9 @@ pub mod field;
 pub mod flavour;
 pub mod hash;
 pub mod proof;
+mod relations;
+#[allow(dead_code)] // called by verify, which is not ported yet
+mod sumcheck;
 pub mod types;
 pub mod verifier;
 mod vk;
@@ -66,10 +69,9 @@ mod vk;
 #[cfg(test)]
 mod test_support;
 
-// Five more files in `src/` are still the bb 0.87 code and do not compile
-// against the 6.1 types: `utils` (helpers), `transcript`,
-// `sumcheck`, `relations` and `shplemini`. The change that ports one of them
-// declares it here again.
+// Three more files in `src/` are still the bb 0.87 code and do not compile
+// against the 6.1 types: `utils` (helpers), `transcript` and `shplemini`. The
+// change that ports one of them declares it here again.
 
 pub use flavour::Flavour;
 pub use verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
