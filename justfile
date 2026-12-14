@@ -56,10 +56,10 @@ build-contract *args="":
     stellar contract build {{args}}
 
 # =============================================================================
-# Tornado / Default Verifier Contract
+# Verifier contract (simple_circuit)
 # =============================================================================
 
-# Deploy the default (Tornado) verifier contract (builds circuits, builds contract, deploys with retry logic)
+# Build the verifier contract and deploy it with simple_circuit's committed VK
 deploy:
     ./scripts/deploy.sh
 
@@ -91,8 +91,10 @@ deploy-identity:
     source ./scripts/config.sh
     CIRCUIT_DIR="$ROOT_DIR/circuits/identity"
     CONTRACT_WASM="$ROOT_DIR/target/wasm32v1-none/release/identity.wasm"
-    # A deployment does not use the reference values, so it does not need forge.
-    GENERATE_REFERENCE=0 just build-circuits identity
+    if [[ ! -f "$CIRCUIT_DIR/fixtures/vk" ]]; then
+      echo "Missing $CIRCUIT_DIR/fixtures/vk. Run bash circuits/scripts/build_all.sh identity" >&2
+      exit 1
+    fi
     stellar contract build
     ./scripts/fund_account.sh
     CONTRACT_ID=$(stellar contract deploy \
@@ -126,6 +128,6 @@ verify-identity contract_id="":
       --public_inputs-file-path "$CIRCUIT_DIR/fixtures/public_inputs" \
       --proof_bytes-file-path "$CIRCUIT_DIR/fixtures/non_zk.proof"
 
-# Run the full Identity E2E pipeline (build circuit → build contract → deploy → prove)
+# Run the Identity E2E pipeline on the committed fixtures (build contract → deploy → prove)
 identity-e2e network="local":
     ./scripts/run_identity_e2e.sh {{network}}

@@ -18,23 +18,24 @@ rustup target add wasm32v1-none
 ```
 
 ### 2. Stellar CLI
-Install Stellar CLI 28.0.0 (also used in CI):
+Install Stellar CLI 30.0.1 (also used in CI):
 ```bash
-cargo install --locked stellar-cli@28.0.0
+cargo install --locked stellar-cli@30.0.1
 ```
 
-Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or newer.
+Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
 
 ### 3. Noir and Barretenberg
-The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run it on its own:
+The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run the installer on its own:
 ```bash
-./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
+bash scripts/install_toolchain.sh             # nargo and bb
+bash scripts/install_toolchain.sh env nargo   # install, then print `export NARGO=<path>` (nargo, bb or forge)
 ```
 
 ### 4. Foundry
-`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). Without `forge` on `PATH` the build stops before the first circuit.
+`just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: `forge` is pinned in `toolchain` like `nargo` and `bb`, and the build installs it into the same cache.
 
-CI compares the reference files byte for byte and uses forge 1.10.1, the version the committed files were made with. Deploying and the end-to-end runs do not read the reference values, so they do not need `forge`. To build the circuits without it, run `GENERATE_REFERENCE=0 just build-circuits`.
+Deploying and the end-to-end runs use the committed fixtures and do not rebuild the circuits, so they need none of these tools. A missing fixture stops them with the `build_all.sh` command that makes it.
 
 ### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
@@ -98,7 +99,7 @@ just e2e
 | `just fund`                 | Generate and fund the `alice` test account                      |
 | `just build-circuits`       | Compile Noir circuits and generate proof, VK, and public inputs |
 | `just build-contract`       | Build the Soroban contract WASM                                 |
-| `just deploy`               | Build circuits, build contract, and deploy to the network       |
+| `just deploy`               | Build contract and deploy it with the committed VK              |
 | `just verify [CONTRACT_ID]` | Verify proof on-chain (reads `.contract_id` if no arg given)    |
 | `just e2e`                  | Run the full localnet pipeline in one shot                      |
 | `just testnet`              | Run the full testnet pipeline (fund → deploy → verify)          |
@@ -164,7 +165,7 @@ This contract does not enforce access control:
 > ```bash
 > just build-circuits
 > ```
-> This needs `forge`; see the Foundry requirement above.
+> This also installs the pinned `forge`; see Foundry above.
 
 Run all unit and integration tests across the Cargo workspace (including `rs-soroban-ultrahonk` and `tornado_classic`):
 

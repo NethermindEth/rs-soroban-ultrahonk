@@ -1,11 +1,12 @@
-# The Noir and Barretenberg (bb) toolchain this repository builds circuits with.
+# The Noir and Barretenberg (bb) releases this repository builds circuits with,
+# and the Foundry release that runs bb's Solidity verifier in tools/bb-reference.
 # This is the only place their versions and download hashes live: every script
-# and workflow reads it (docs that describe the verifier's compatibility still
-# name versions). Plain KEY=value lines, not TOML, so that bash can `source` it.
+# reads it (docs that describe the verifier's compatibility still name versions).
+# Plain KEY=value lines, not TOML, so that bash can `source` it.
 #
 # *_SHA256_* is the SHA-256 of the release archive for each platform. Installs
 # fail closed: an archive that does not match is never extracted. To re-derive,
-# download the asset named by circuits/scripts/install_toolchain.sh and run
+# download the asset named by scripts/install_toolchain.sh and run
 # `sha256sum` on it. Newer release assets also carry a `digest` in GitHub's
 # release API to cross-check against; where an asset has none, its pin is the
 # hash of the archive this project was built with.
@@ -19,3 +20,8 @@ BB_VERSION=6.1.0
 BB_SHA256_LINUX_X64=6146d8a9fbe15f6b200397bddd29dde4dc154ae9736be7a4040fb0783ada5ceb
 BB_SHA256_DARWIN_ARM64=ae98e57a3a8ad0623276325808a72771ad23afbf119c1725efbdeba9b1fa9a3d
 BB_SHA256_DARWIN_X64=6c2eff9dc7b3e6bdbda3879aa821269fbb6cb1ba3356b0667fccb2f1a9af2b5b
+
+FOUNDRY_VERSION=1.10.1
+FOUNDRY_SHA256_LINUX_X64=577ba5548f74748c7e75bd324a98084b8812b1a34001b5c9527c832975ad06bc
+FOUNDRY_SHA256_DARWIN_ARM64=c9b7a341c64bc707d61b020f22370060640a904c6e84324881b3f9fb434b9f88
+FOUNDRY_SHA256_DARWIN_X64=5d03bb4789491171a6ad67db8283cc613cbff5710dceb1a973c2fc62a82422b7
