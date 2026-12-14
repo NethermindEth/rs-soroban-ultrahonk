@@ -35,7 +35,7 @@ bash scripts/install_toolchain.sh env nargo   # install, then print `export NARG
 ### 4. Foundry
 `just build-circuits` does more than build the circuits. It also writes the reference values the tests compare the verifier against, and those come from the Solidity verifier bb generates, which is run with `forge` from [Foundry](https://getfoundry.sh). You do not install it: `forge` is pinned in `toolchain` like `nargo` and `bb`, and the build installs it into the same cache.
 
-Deploying and the end-to-end runs do not read the reference values. To build the circuits without them, run `GENERATE_REFERENCE=0 just build-circuits`.
+Deploying and the end-to-end runs use the committed fixtures and do not rebuild the circuits, so they need none of these tools. A missing fixture stops them with the `build_all.sh` command that makes it.
 
 ### 5. Node.js
 For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
@@ -99,7 +99,7 @@ just e2e
 | `just fund`                 | Generate and fund the `alice` test account                      |
 | `just build-circuits`       | Compile Noir circuits and generate proof, VK, and public inputs |
 | `just build-contract`       | Build the Soroban contract WASM                                 |
-| `just deploy`               | Build circuits, build contract, and deploy to the network       |
+| `just deploy`               | Build contract and deploy it with the committed VK              |
 | `just verify [CONTRACT_ID]` | Verify proof on-chain (reads `.contract_id` if no arg given)    |
 | `just e2e`                  | Run the full localnet pipeline in one shot                      |
 | `just testnet`              | Run the full testnet pipeline (fund → deploy → verify)          |
