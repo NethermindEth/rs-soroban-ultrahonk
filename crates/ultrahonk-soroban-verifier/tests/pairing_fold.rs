@@ -3,8 +3,9 @@
 //!
 //! `recursive` is the one circuit that verifies another proof, so its proofs
 //! are the ones with pairing points to fold. The opening check that produces
-//! the pair to fold them into is not ported yet, so the tests take that pair
-//! from bb's reference values.
+//! the pair to fold them into is private to the crate, so these tests take
+//! that pair from bb's reference values. The unit tests in `src/pairing.rs`
+//! fold into the pair the opening check computes.
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::xdr::ContractCostType;
