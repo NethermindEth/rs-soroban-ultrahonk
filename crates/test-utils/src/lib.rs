@@ -19,7 +19,6 @@ pub use ultrahonk_soroban_verifier::Flavour;
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
 
-/// Circuit that [`Fixture::load_default`] loads.
 const DEFAULT_CIRCUIT: &str = "simple_circuit";
 
 /// One committed proof of a circuit, the inputs it verifies against, and the

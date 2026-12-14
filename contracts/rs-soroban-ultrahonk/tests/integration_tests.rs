@@ -11,17 +11,10 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 #[ignore = "needs the bb 6.1 verifier (#69)"]
 fn proof_verifies() {
     for name in circuits() {
-        let Fixture {
-            proof,
-            vk,
-            public_inputs,
-            ..
-        } = Fixture::load(&name, Flavour::NonZk);
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
-        let client = register_client(&env, &Bytes::from_slice(&env, &vk));
-        let public_inputs = Bytes::from_slice(&env, &public_inputs);
-        let proof = Bytes::from_slice(&env, &proof);
+        let (proof, vk, public_inputs) = Fixture::load(&name, Flavour::NonZk).into_bytes(&env);
+        let client = register_client(&env, &vk);
         if let Err(e) = client.try_verify_proof(&public_inputs, &proof) {
             panic!("{name}: {e:?}");
         }
@@ -94,8 +87,7 @@ fn constructor_rejects_truncated_vk() {
 
 #[test]
 fn constructor_rejects_invalid_parameters() {
-    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let mut bad_vk = vk_bytes_raw;
+    let mut bad_vk = Fixture::load_default(Flavour::NonZk).vk;
     bad_vk[31] = 26;
     let msg = constructor_panic(&bad_vk);
     assert!(
@@ -151,11 +143,7 @@ fn constructor_rejects_double_initialization() {
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let Fixture {
-        vk, public_inputs, ..
-    } = Fixture::load_default(Flavour::NonZk);
-    let vk = Bytes::from_slice(&env, &vk);
-    let public_inputs = Bytes::from_slice(&env, &public_inputs);
+    let (_, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
@@ -177,15 +165,7 @@ fn verify_proof_with_bad_proof_length_fails() {
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let Fixture {
-        proof,
-        vk,
-        public_inputs,
-        ..
-    } = Fixture::load_default(Flavour::NonZk);
-    let vk = Bytes::from_slice(&env, &vk);
-    let proof = Bytes::from_slice(&env, &proof);
-    let public_inputs = Bytes::from_slice(&env, &public_inputs);
+    let (proof, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
