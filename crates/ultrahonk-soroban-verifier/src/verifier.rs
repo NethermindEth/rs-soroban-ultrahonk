@@ -1,14 +1,17 @@
 //! The verifier's entry point and its error types.
 //!
 //! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
-//! time. [`UltraHonkVerifier::verify`] runs the stages that are ported, which
-//! so far means reading the proof, and then fails with `NotImplemented`
-//! instead of running 0.87 code on a 6.1 proof. The verifier accepts nothing
-//! in the meantime.
+//! time. [`UltraHonkVerifier::verify`] runs the stages that are ported and
+//! then fails with `NotImplemented` instead of running 0.87 code on a 6.1
+//! proof. So far it reads the proof, checks the public inputs and, for a
+//! non-ZK proof, derives the challenges and the public-input delta. The
+//! verifier accepts nothing in the meantime.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::proof::load_proof;
+use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
+use crate::transcript::generate_transcript;
 use crate::types::VerificationKey;
 use crate::vk;
 use soroban_sdk::{Bytes, Env};
@@ -58,6 +61,10 @@ pub enum VerifyError {
     /// The point at infinity appears where bb rejects it.
     // bb v6.1.0: honk_contract.hpp, Errors.PointAtInfinity
     PointAtInfinity,
+    /// A value that has to be inverted is zero. This is the denominator of
+    /// the public-input delta.
+    // bb v6.1.0: honk_contract.hpp, Errors.InvertOfZero
+    InvertOfZero,
     /// A sumcheck round or the final relation check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.SumcheckFailed
     SumcheckFailed,
@@ -114,7 +121,8 @@ impl UltraHonkVerifier {
             env: env.clone(),
             flavour,
             vk: vk::load_vk_from_bytes(env, vk_bytes)?,
-            vk_hash: vk::compute_vk_hash(vk_bytes),
+            // bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
+            vk_hash: crate::hash::hash_to_fr(vk_bytes),
         })
     }
 
@@ -144,18 +152,40 @@ impl UltraHonkVerifier {
     /// # Errors
     ///
     /// A proof that cannot be read is rejected with the error
-    /// [`load_proof`] gives. A proof that can be read is rejected with
-    /// [`VerifyError::NotImplemented`] until the stages that check it are
-    /// ported.
+    /// [`load_proof`] gives, and public inputs that do not fit the key with
+    /// the error [`check_public_inputs`] gives. Everything else is rejected
+    /// with [`VerifyError::NotImplemented`] until the stages that check the
+    /// proof are ported.
     // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
         proof_bytes: &Bytes,
-        _public_inputs_bytes: &Bytes,
+        public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
+        let env = &self.env;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
-        let _proof = load_proof(&self.env, self.flavour, log_n, proof_bytes)?;
+        let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
+        check_public_inputs(public_inputs_bytes, &self.vk)?;
+
+        // The challenges of a ZK proof are not ported yet.
+        if self.flavour.is_zk() {
+            return Err(VerifyError::NotImplemented);
+        }
+        let mut transcript =
+            generate_transcript(env, &proof, public_inputs_bytes, &self.vk_hash, log_n);
+        transcript.rel_params.public_inputs_delta = compute_public_input_delta(
+            env,
+            public_inputs_bytes,
+            &proof.pairing_point_object,
+            &transcript.rel_params.beta,
+            &transcript.rel_params.gamma,
+            self.vk.pub_inputs_offset,
+        )?;
+
+        // Sumcheck is the next stage to be ported and takes the transcript
+        // from here.
+        let _transcript = transcript;
         Err(VerifyError::NotImplemented)
     }
 }

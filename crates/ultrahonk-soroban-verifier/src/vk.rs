@@ -1,11 +1,9 @@
-use crate::field::Fr;
-use crate::hash::hash32;
 use crate::types::{
     G1Point, VerificationKey, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE,
     NUMBER_OF_PRECOMPUTED_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::verifier::VkLoadError;
-use soroban_sdk::{crypto::bn254::Bn254Fr, Bytes, Env};
+use soroban_sdk::{Bytes, Env};
 
 const VK_HEADER_WORDS: usize = 3;
 const VK_BYTES: usize =
@@ -54,9 +52,4 @@ fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
         Some((high, low)) if high.iter().all(|&b| b == 0) => Ok(u64::from_be_bytes(*low)),
         _ => Err(VkLoadError::InvalidParameters),
     }
-}
-
-// bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
-pub(crate) fn compute_vk_hash(vk_bytes: &Bytes) -> Fr {
-    Fr(Bn254Fr::from_bytes(hash32(vk_bytes)))
 }
