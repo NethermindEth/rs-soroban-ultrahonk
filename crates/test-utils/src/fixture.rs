@@ -4,6 +4,8 @@ use crate::{Flavour, Reference};
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
 
+const DEFAULT_CIRCUIT: &str = "simple_circuit";
+
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
 pub struct Fixture {
@@ -51,6 +53,11 @@ impl Fixture {
         }
     }
 
+    /// Loads a fixture for tests that need one valid circuit and do not depend on which.
+    pub fn load_default(flavour: Flavour) -> Self {
+        Self::load(DEFAULT_CIRCUIT, flavour)
+    }
+
     /// Converts the raw byte vectors into Soroban `Bytes` values.
     pub fn into_bytes(self, env: &Env) -> (Bytes, Bytes, Bytes) {
         (
@@ -59,6 +66,18 @@ impl Fixture {
             Bytes::from_slice(env, &self.public_inputs),
         )
     }
+}
+
+/// Returns every directory in `circuits/` that holds a circuit, sorted.
+pub fn circuits() -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(circuits_dir())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("Nargo.toml").is_file())
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
 }
 
 fn circuits_dir() -> PathBuf {
@@ -82,18 +101,6 @@ mod tests {
     use super::*;
 
     const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
-    /// Every directory in `circuits/` that holds a circuit.
-    fn circuits() -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(circuits_dir())
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| path.join("Nargo.toml").is_file())
-            .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
-            .collect();
-        names.sort();
-        names
-    }
 
     #[test]
     fn every_circuit_loads_in_both_flavours() {
@@ -119,6 +126,16 @@ mod tests {
             assert_eq!(f.proof.len(), flavour.proof_bytes(5));
             assert!(f.reference.flag("shplemini.pairingPointsDefault"));
             assert!(!f.reference.has("shplemini.fold"));
+        }
+    }
+
+    /// recursive verifies a simple_circuit proof, so its pairing points need folding.
+    #[test]
+    fn recursive_carries_pairing_points() {
+        for flavour in FLAVOURS {
+            let f = Fixture::load("recursive", flavour);
+            assert!(!f.reference.flag("shplemini.pairingPointsDefault"));
+            assert!(f.reference.has("shplemini.fold"));
         }
     }
 }
