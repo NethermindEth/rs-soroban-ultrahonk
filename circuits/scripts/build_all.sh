@@ -5,12 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 
-# nargo and bb are used from PATH; install_toolchain.sh (run below, before any
-# build) installs them if missing and fails unless both are exactly the versions
-# pinned in noir-toolchain.
-export PATH="$HOME/.nargo/bin:$HOME/.bb/bin:$PATH"
+INSTALLER="${REPO_ROOT}/scripts/install_toolchain.sh"
 
-# Writes the reference values of one proof. It needs Foundry's `forge`;
+# Writes the reference values of a circuit's proofs, with the pinned forge.
 # GENERATE_REFERENCE=0 skips it and leaves the committed files as they are.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
 
@@ -39,10 +36,10 @@ write_recursive_inputs() {
   echo "[recursive] proving simple_circuit with the Poseidon2 transcript"
   (
     cd "${ROOT}/simple_circuit"
-    nargo compile
-    nargo execute
+    "${NARGO}" compile
+    "${NARGO}" execute
     rm -rf "${out}"
-    bb prove -t noir-recursive-no-zk -b target/simple_circuit.json -w target/simple_circuit.gz \
+    "${BB}" prove -t noir-recursive-no-zk -b target/simple_circuit.json -w target/simple_circuit.gz \
       --write_vk --output_format json -o "${out}"
     # A JSON array of strings is also a valid TOML array.
     {
@@ -57,8 +54,8 @@ write_recursive_inputs() {
 # prove_and_verify <bb-target> <acir.json> <witness.gz> <out-dir> <vk>
 prove_and_verify() {
   local target="$1" json="$2" gz="$3" out="$4" vk="$5"
-  bb prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
-  if ! bb verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
+  "${BB}" prove -t "${target}" -b "${json}" -w "${gz}" -k "${vk}" -o "${out}"
+  if ! "${BB}" verify -t "${target}" -k "${vk}" -p "${out}/proof" -i "${out}/public_inputs"; then
     echo "bb verify rejected ${PWD}/${out}/proof (-t ${target})" >&2; exit 1
   fi
 }
@@ -67,7 +64,7 @@ prove_and_verify() {
 # passes bb verify against fixtures/vk and fixtures/public_inputs.
 keep_verified_proof() {
   local target="$1" fresh="$2" kept="$3"
-  if [[ ! -f "${kept}" ]] || ! bb verify -t "${target}" -k fixtures/vk \
+  if [[ ! -f "${kept}" ]] || ! "${BB}" verify -t "${target}" -k fixtures/vk \
       -p "${kept}" -i fixtures/public_inputs >/dev/null 2>&1; then
     cp "${fresh}" "${kept}"
   fi
@@ -95,11 +92,11 @@ build_circuit() {
   fi
 
   if [[ ! -f Prover.toml ]]; then
-    nargo check --overwrite
+    "${NARGO}" check --overwrite
   fi
 
-  nargo compile
-  nargo execute
+  "${NARGO}" compile
+  "${NARGO}" execute
 
   project_name=$(grep -E '^name\s*=\s*"' Nargo.toml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
   json="target/${project_name}.json"
@@ -117,8 +114,8 @@ build_circuit() {
   # each holding vk, vk_hash, proof and public_inputs. Every proof is checked with
   # bb verify straight away, so a build never leaves behind one bb rejects.
   rm -rf target/non_zk target/zk target/e2e
-  bb write_vk -t evm-no-zk -b "${json}" -o target/non_zk
-  bb write_vk -t evm -b "${json}" -o target/zk
+  "${BB}" write_vk -t evm-no-zk -b "${json}" -o target/non_zk
+  "${BB}" write_vk -t evm -b "${json}" -o target/zk
   if ! cmp -s target/zk/vk target/non_zk/vk; then
     echo "${name}: the zk and non_zk vk differ" >&2; exit 1
   fi
@@ -142,10 +139,7 @@ build_circuit() {
   # stage tests compare against. They are made from the fixtures, not from
   # target/, so the ZK values belong to the zk.proof that was kept.
   if [[ "${GENERATE_REFERENCE:-1}" != "0" ]]; then
-    "${REFERENCE_TOOL}" evm-no-zk "${name}" fixtures/vk fixtures/non_zk.proof \
-      fixtures/public_inputs fixtures/non_zk.reference.json
-    "${REFERENCE_TOOL}" evm "${name}" fixtures/vk fixtures/zk.proof \
-      fixtures/public_inputs fixtures/zk.reference.json
+    "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
   fi
 
   if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
@@ -157,7 +151,7 @@ build_circuit() {
         --manifest-path contracts/tornado_classic/contracts/Cargo.toml \
         --features std
     )
-    nargo execute
+    "${NARGO}" execute
     # A second witness for the same circuit, so it proves against the same vk.
     prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
     prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
@@ -169,15 +163,16 @@ build_circuit() {
   popd >/dev/null
 }
 
-"${SCRIPT_DIR}/install_toolchain.sh"
+# Installs every tool before the first circuit, so a failed download stops early.
+TOOLS=(nargo bb forge)
+if [[ "${GENERATE_REFERENCE:-1}" == "0" ]]; then TOOLS=(nargo bb); fi
+# Assigned first: `eval "$(cmd)"` would hide a failure of cmd from `set -e`.
+TOOL_ENV="$(bash "${INSTALLER}" env "${TOOLS[@]}")"
+eval "${TOOL_ENV}"
+export BB FORGE
 
 if ! command -v jq >/dev/null 2>&1; then
   echo "jq not found: write_recursive_inputs reads bb's JSON output with it." >&2
-  exit 1
-fi
-if [[ "${GENERATE_REFERENCE:-1}" != "0" ]] && ! command -v "${FORGE:-forge}" >/dev/null 2>&1; then
-  echo "forge not found: the reference values are made with Foundry (https://getfoundry.sh)." >&2
-  echo "Set GENERATE_REFERENCE=0 to build the circuits without them." >&2
   exit 1
 fi
 
