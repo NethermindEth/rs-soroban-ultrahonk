@@ -18,12 +18,12 @@ rustup target add wasm32v1-none
 ```
 
 ### 2. Stellar CLI
-Install Stellar CLI 28.0.0 (also used in CI):
+Install Stellar CLI 30.0.1 (also used in CI):
 ```bash
-cargo install --locked stellar-cli@28.0.0
+cargo install --locked stellar-cli@30.0.1
 ```
 
-Contracts use Soroban SDK 28.0.0 and require a network running protocol 28 or newer.
+Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
 
 ### 3. Noir and Barretenberg
 The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run the installer on its own:
@@ -157,6 +157,7 @@ npx ts-node invoke_ultrahonk.ts invoke \
 This contract does not enforce access control:
 - `__constructor` stores the VK once at deploy time (immutable after first set).
 - `verify_proof` always uses the stored VK set at deploy.
+- Anyone can deploy an instance with any VK, so check `vk_bytes()` against the VK you expect before you trust an instance.
 
 ## Tests
 
