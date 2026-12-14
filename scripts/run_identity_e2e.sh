@@ -33,14 +33,6 @@ if [[ "${1:-}" == "testnet" ]]; then
   export STELLAR_NETWORK_PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
 fi
 
-# Start localnet automatically if needed
-if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
-  if ! curl -sf "${STELLAR_RPC_URL}" >/dev/null 2>&1; then
-    echo -e "${BLUE}Localnet not running, starting it...${NC}"
-    "${SCRIPT_DIR}/start_stellar.sh"
-  fi
-fi
-
 CIRCUIT_NAME="identity"
 CIRCUIT_DIR="${ROOT_DIR}/circuits/${CIRCUIT_NAME}"
 FIXTURES_DIR="${CIRCUIT_DIR}/fixtures"
@@ -68,6 +60,14 @@ fi
 echo "  Public inputs : ${PI_SIZE} bytes"
 echo "  Proof         : ${PROOF_SIZE} bytes"
 echo "  VK            : ${VK_SIZE} bytes"
+
+# Start localnet automatically if needed
+if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
+  if ! curl -sf "${STELLAR_RPC_URL}" >/dev/null 2>&1; then
+    echo -e "${BLUE}Localnet not running, starting it...${NC}"
+    "${SCRIPT_DIR}/start_stellar.sh"
+  fi
+fi
 
 # ---------------------------------------------------------------------------
 # 1. Build contract
