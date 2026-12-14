@@ -45,6 +45,8 @@ pub const LIBRA_COMMITMENTS: usize = 3;
 pub const LIBRA_EVALUATIONS: usize = 4;
 pub const SUBGROUP_SIZE: usize = 256;
 pub const LIBRA_UNIVARIATES_LENGTH: usize = 9;
+pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+pub const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
 /// Added to the public-input offset in the numerator of the public-input
 /// delta.
 pub const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;

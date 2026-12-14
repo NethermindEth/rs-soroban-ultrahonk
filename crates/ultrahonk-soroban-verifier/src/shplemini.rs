@@ -1,4 +1,4 @@
-//! bb v6.1.0: honk_contract.hpp, verifyShplemini
+//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini
 
 use core::array;
 
@@ -7,17 +7,22 @@ use crate::{
     field::{batch_inverse, Fr},
     types::{
         G1Point, Proof, Transcript, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N,
-        LIBRA_EVALUATIONS, LIBRA_UNIVARIATES_LENGTH, NUMBER_OF_PRECOMPUTED_ENTITIES,
-        NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED, SUBGROUP_SIZE,
+        LIBRA_COMMITMENTS, LIBRA_EVALUATIONS, LIBRA_UNIVARIATES_LENGTH,
+        NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED,
+        NUM_MASKING_POLYNOMIALS, NUM_SMALL_IPA_OPENING_CLAIMS, SMALL_IPA_BOUNDARY_OPENING_IDX,
+        SUBGROUP_SIZE,
     },
     verifier::VerifyError,
     Flavour,
 };
 use soroban_sdk::Env;
 
-const SHIFTED_COMMITMENTS_START: usize = 1 + Wire::Wl.index();
-const MAX_MSM_SIZE: usize = Flavour::NonZk.msm_size(CONST_PROOF_SIZE_LOG_N);
-const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 1;
+const MAX_MSM_SIZE: usize = Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N);
+const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
+const SUBGROUP_GENERATOR: [u8; 32] = [
+    0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
+    0x61, 0x79, 0x42, 0x54, 0x67, 0x50, 0xf2, 0x30, 0xc8, 0x93, 0x61, 0x91, 0x74, 0xa5, 0x7a, 0x76,
+];
 const SUBGROUP_GENERATOR_INVERSE: [u8; 32] = [
     0x20, 0x4b, 0xd3, 0x27, 0x74, 0x22, 0xfa, 0xd3, 0x64, 0x75, 0x1a, 0xd9, 0x38, 0xe2, 0xb5, 0xe6,
     0xa5, 0x4c, 0xf8, 0xc6, 0x87, 0x12, 0x84, 0x8a, 0x69, 0x2c, 0x55, 0x3d, 0x03, 0x29, 0xf5, 0xd6,
@@ -29,7 +34,7 @@ pub struct BatchOpeningClaim {
     len: usize,
 }
 
-// bb v6.1.0: honk_contract.hpp, computeSquares
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, computeSquares
 // squares[i] = r^(2^i), not r^i
 fn compute_squares(env: &Env, r: &Fr, log_n: usize) -> [Fr; CONST_PROOF_SIZE_LOG_N] {
     let mut squares = Fr::zero_array(env);
@@ -40,7 +45,7 @@ fn compute_squares(env: &Env, r: &Fr, log_n: usize) -> [Fr; CONST_PROOF_SIZE_LOG
     squares
 }
 
-// bb v6.1.0: honk_contract.hpp, computeFoldPosEvaluations
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, computeFoldPosEvaluations
 fn compute_fold_pos_evaluations(
     env: &Env,
     sumcheck_u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
@@ -134,7 +139,7 @@ fn check_evals_consistency(
     Ok(())
 }
 
-// bb v6.1.0: honk_contract.hpp, verifyShplemini, up to the batchMul call
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini, up to the batchMul call
 pub fn batch_opening_claim(
     env: &Env,
     proof: &Proof,
@@ -145,9 +150,11 @@ pub fn batch_opening_claim(
         return Err(VerifyError::ShpleminiFailed);
     }
     let log_n = vk.log_circuit_size as usize;
-    if proof.zk.is_some() || tp.libra_challenge.is_some() {
-        return Err(VerifyError::NotImplemented);
-    }
+    let zk = proof.zk.as_ref();
+    let (flavour, masking) = match zk {
+        None => (Flavour::NonZk, 0),
+        Some(_) => (Flavour::Zk, NUM_MASKING_POLYNOMIALS),
+    };
     let one = Fr::one(env);
 
     let squares = compute_squares(env, &tp.gemini_r, log_n);
@@ -155,7 +162,7 @@ pub fn batch_opening_claim(
     let mut scalars = Fr::zero_array::<MAX_MSM_SIZE>(env);
     let mut commitments: [G1Point; MAX_MSM_SIZE] = array::repeat(G1Point::infinity(env));
 
-    let batch_size = 3 * log_n + 1;
+    let fold_end = 3 * log_n + 1;
     let mut denominators = Fr::zero_array::<MAX_INVERSIONS>(env);
     denominators[0] = &tp.shplonk_z - &squares[0];
     denominators[1] = &tp.shplonk_z + &squares[0];
@@ -167,7 +174,7 @@ pub fn batch_opening_claim(
     {
         *denominator = challenge_power * &(&one - u) + u;
     }
-    for ([pos, neg], square) in denominators[3 + log_n..batch_size]
+    for ([pos, neg], square) in denominators[3 + log_n..fold_end]
         .as_chunks_mut::<2>()
         .0
         .iter_mut()
@@ -176,6 +183,15 @@ pub fn batch_opening_claim(
         *pos = &tp.shplonk_z - square;
         *neg = &tp.shplonk_z + square;
     }
+    let batch_size = match zk {
+        None => fold_end,
+        Some(_) => {
+            let generator = Fr::from_array(env, &SUBGROUP_GENERATOR);
+            denominators[fold_end] = &tp.shplonk_z - &(&generator * &tp.gemini_r);
+            denominators[fold_end + 1] = &tp.shplonk_z - &one;
+            fold_end + 2
+        }
+    };
     let mut inverted = Fr::zero_array::<MAX_INVERSIONS>(env);
     batch_inverse(&denominators[..batch_size], &mut inverted[..batch_size])
         .map_err(|_| VerifyError::ShpleminiFailed)?;
@@ -196,16 +212,21 @@ pub fn batch_opening_claim(
     let mut batched_evaluation = Fr::zero(env);
     let unshifted_scalar_neg = -&unshifted_scalar;
     let shifted_scalar_neg = -&shifted_scalar;
-    for (scalar, evaluation) in scalars[1..=NUMBER_UNSHIFTED]
+    let evaluations = zk
+        .map(|zk| &zk.gemini_masking_eval)
+        .into_iter()
+        .chain(&proof.sumcheck_evaluations[..NUMBER_UNSHIFTED]);
+    for (scalar, evaluation) in scalars[1..=flavour.number_unshifted()]
         .iter_mut()
-        .zip(&proof.sumcheck_evaluations)
+        .zip(evaluations)
     {
         *scalar = &unshifted_scalar_neg * &batching_challenge;
         batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
         batching_challenge = batching_challenge * &tp.rho;
     }
+    let shifted_commitments_start = 1 + masking + Wire::Wl.index();
     for (scalar, evaluation) in scalars
-        [SHIFTED_COMMITMENTS_START..SHIFTED_COMMITMENTS_START + NUMBER_TO_BE_SHIFTED]
+        [shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
         .iter_mut()
         .zip(&proof.sumcheck_evaluations[NUMBER_UNSHIFTED..])
     {
@@ -214,17 +235,24 @@ pub fn batch_opening_claim(
         batching_challenge = batching_challenge * &tp.rho;
     }
 
-    commitments[1..=NUMBER_OF_PRECOMPUTED_ENTITIES].clone_from_slice(&vk.commitments);
-    for (commitment, point) in commitments[1 + Wire::Wl.index()..].iter_mut().zip([
-        &proof.w1,
-        &proof.w2,
-        &proof.w3,
-        &proof.w4,
-        &proof.z_perm,
-        &proof.lookup_inverses,
-        &proof.lookup_read_counts,
-        &proof.lookup_read_tags,
-    ]) {
+    if let Some(zk) = zk {
+        commitments[1] = zk.gemini_masking_poly.clone();
+    }
+    commitments[1 + masking..=masking + NUMBER_OF_PRECOMPUTED_ENTITIES]
+        .clone_from_slice(&vk.commitments);
+    for (commitment, point) in commitments[1 + masking + Wire::Wl.index()..]
+        .iter_mut()
+        .zip([
+            &proof.w1,
+            &proof.w2,
+            &proof.w3,
+            &proof.w4,
+            &proof.z_perm,
+            &proof.lookup_inverses,
+            &proof.lookup_read_counts,
+            &proof.lookup_read_tags,
+        ])
+    {
         *commitment = point.clone();
     }
 
@@ -245,7 +273,7 @@ pub fn batch_opening_claim(
     batching_challenge = &tp.shplonk_nu * &tp.shplonk_nu;
 
     for (i, ([pos_inverted_denominator, neg_inverted_denominator], fold_comm)) in inverted
-        [3 + log_n..batch_size]
+        [3 + log_n..fold_end]
         .as_chunks::<2>()
         .0
         .iter()
@@ -254,7 +282,8 @@ pub fn batch_opening_claim(
     {
         let scaling_factor_pos = &batching_challenge * pos_inverted_denominator;
         let scaling_factor_neg = &batching_challenge * &tp.shplonk_nu * neg_inverted_denominator;
-        scalars[NUMBER_UNSHIFTED + 1 + i] = -&scaling_factor_neg + &(-&scaling_factor_pos);
+        scalars[flavour.number_unshifted() + 1 + i] =
+            -&scaling_factor_neg + &(-&scaling_factor_pos);
 
         let accum_contribution = &scaling_factor_neg * &proof.gemini_a_evaluations[i + 1];
         let accum_contribution =
@@ -262,23 +291,64 @@ pub fn batch_opening_claim(
         constant_term_accumulator = constant_term_accumulator + &accum_contribution;
         batching_challenge = batching_challenge * &tp.shplonk_nu * &tp.shplonk_nu;
 
-        commitments[NUMBER_UNSHIFTED + 1 + i] = fold_comm.clone();
+        commitments[flavour.number_unshifted() + 1 + i] = fold_comm.clone();
     }
 
-    commitments[NUMBER_UNSHIFTED + log_n] = G1Point::generator(env);
-    scalars[NUMBER_UNSHIFTED + log_n] = constant_term_accumulator;
+    let mut boundary = flavour.number_unshifted() + log_n;
+    if let Some(zk) = zk {
+        let claims: [(&Fr, Option<&Fr>); NUM_SMALL_IPA_OPENING_CLAIMS] = [
+            (&inverted[0], Some(&zk.libra_poly_evals[0])),
+            (&inverted[fold_end], Some(&zk.libra_poly_evals[1])),
+            (&inverted[0], Some(&zk.libra_poly_evals[2])),
+            (&inverted[fold_end + 1], None),
+            (&inverted[0], Some(&zk.libra_poly_evals[3])),
+        ];
+        let batching_scalars = claims.map(|(denominator, evaluation)| {
+            let scaling_factor = denominator * &batching_challenge;
+            batching_challenge = &batching_challenge * &tp.shplonk_nu;
+            if let Some(evaluation) = evaluation {
+                constant_term_accumulator =
+                    &constant_term_accumulator + &(&scaling_factor * evaluation);
+            }
+            -&scaling_factor
+        });
 
-    commitments[NUMBER_UNSHIFTED + log_n + 1] = proof.kzg_quotient.clone();
-    scalars[NUMBER_UNSHIFTED + log_n + 1] = tp.shplonk_z.clone();
+        scalars[boundary] = batching_scalars[0].clone();
+        scalars[boundary + 1] = &batching_scalars[1]
+            + &batching_scalars[2]
+            + &batching_scalars[SMALL_IPA_BOUNDARY_OPENING_IDX];
+        scalars[boundary + 2] = batching_scalars[NUM_SMALL_IPA_OPENING_CLAIMS - 1].clone();
+
+        commitments[boundary..boundary + LIBRA_COMMITMENTS].clone_from_slice(&zk.libra_commitments);
+        boundary += LIBRA_COMMITMENTS;
+    }
+
+    commitments[boundary] = G1Point::generator(env);
+    scalars[boundary] = constant_term_accumulator;
+
+    if let Some(zk) = zk {
+        check_evals_consistency(
+            env,
+            &zk.libra_poly_evals,
+            &tp.gemini_r,
+            &tp.sumcheck_u_challenges,
+            &zk.libra_evaluation,
+            log_n,
+        )?;
+    }
+
+    commitments[boundary + 1] = proof.kzg_quotient.clone();
+    scalars[boundary + 1] = tp.shplonk_z.clone();
 
     Ok(BatchOpeningClaim {
         commitments,
         scalars,
-        len: Flavour::NonZk.msm_size(log_n),
+        len: flavour.msm_size(log_n),
     })
 }
 
-// bb v6.1.0: honk_contract.hpp, verifyShplemini, the batchMul call and negateInplace
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini,
+// the batchMul call and negateInplace
 pub fn verify_shplemini(
     env: &Env,
     proof: &Proof,
@@ -308,13 +378,12 @@ mod tests {
         test_support::{reference_inputs, sumcheck_evaluation, word, zero_inputs},
         types::{
             ZkProof, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ENTITIES,
-            NUMBER_OF_ENTITIES_ZK, NUMBER_OF_WITNESS_ENTITIES, NUM_MASKING_POLYNOMIALS,
-            PAIRING_POINTS_SIZE,
+            NUMBER_OF_ENTITIES_ZK, NUMBER_OF_WITNESS_ENTITIES, PAIRING_POINTS_SIZE,
         },
         vk::load_vk_from_bytes,
     };
     use soroban_sdk::Bytes;
-    use std::vec::Vec;
+    use std::{format, vec::Vec};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
     /// `reference_inputs` with bb's key, the opening part of the proof and the
@@ -402,9 +471,17 @@ mod tests {
     }
 
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
-    /// rounds, so that no denominator is zero.
-    fn synthetic_inputs(env: &Env, log_n: usize) -> (Proof, Transcript, VerificationKey) {
-        let (proof, mut tp, vk) = zero_inputs(env, Flavour::NonZk, log_n);
+    /// rounds, so that no denominator is zero, and zero Libra polynomial
+    /// evaluations, so that the consistency check holds.
+    fn synthetic_inputs(
+        env: &Env,
+        flavour: Flavour,
+        log_n: usize,
+    ) -> (Proof, Transcript, VerificationKey) {
+        let (mut proof, mut tp, vk) = zero_inputs(env, flavour, log_n);
+        if let Some(zk) = &mut proof.zk {
+            zk.libra_poly_evals = Fr::zero_array(env);
+        }
         tp.gemini_r = Fr::from_u64(env, 3);
         tp.shplonk_z = Fr::from_u64(env, 5);
         for u in tp.sumcheck_u_challenges.iter_mut().take(log_n) {
@@ -414,8 +491,9 @@ mod tests {
     }
 
     /// The values bb inverts, in bb's call order: z − r, z + r, r, the fold
-    /// denominators from round `log_n` down to 1, then z ∓ r^(2^(i+1)).
-    fn denominators(env: &Env, tp: &Transcript, log_n: usize) -> Vec<Fr> {
+    /// denominators from round `log_n` down to 1, z ∓ r^(2^(i+1)), then in ZK
+    /// z − g·r and z − 1.
+    fn denominators(env: &Env, tp: &Transcript, flavour: Flavour, log_n: usize) -> Vec<Fr> {
         let one = Fr::one(env);
         let z = &tp.shplonk_z;
         let power = |i: usize| tp.gemini_r.pow(1 << i);
@@ -428,68 +506,97 @@ mod tests {
             values.push(z - &power(i + 1));
             values.push(z + &power(i + 1));
         }
+        if flavour.is_zk() {
+            let g = Fr::from_array(env, &SUBGROUP_GENERATOR);
+            values.push(z - &(&g * &tp.gemini_r));
+            values.push(z - &one);
+        }
         values
     }
 
     #[test]
-    fn non_zk_opening_claim_matches_bb() {
-        for circuit in circuits() {
+    fn opening_claim_matches_bb() {
+        for (fixture_flavour, circuit) in [FixtureFlavour::NonZk, FixtureFlavour::Zk]
+            .into_iter()
+            .flat_map(|flavour| circuits().into_iter().map(move |c| (flavour, c)))
+        {
             let env = Env::default();
-            let f = Fixture::load(&circuit, FixtureFlavour::NonZk);
+            let f = Fixture::load(&circuit, fixture_flavour);
             let r = &f.reference;
             let log_n = r.log_n();
+            let name = format!("{fixture_flavour:?} {circuit}");
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
             let (proof, tp, vk) = opening_inputs(&env, &f);
 
             let powers = r.words("shplemini.powersOfEvaluationChallenge");
-            assert_eq!(powers.len(), log_n, "{circuit}");
+            assert_eq!(powers.len(), log_n, "{name}");
             let squares = compute_squares(&env, &tp.gemini_r, log_n);
             for (k, power) in powers.iter().enumerate() {
-                assert_eq!(squares[k], fr(power), "{circuit} square {k}");
+                assert_eq!(squares[k], fr(power), "{name} square {k}");
             }
 
             let claim = batch_opening_claim(&env, &proof, &vk, &tp)
-                .unwrap_or_else(|e| panic!("{circuit}: {e:?}"));
+                .unwrap_or_else(|e| panic!("{name}: {e:?}"));
             let scalars = r.words("shplemini.scalars");
             let commitments = r.points("shplemini.commitments");
-            assert_eq!(claim.len, NUMBER_UNSHIFTED + log_n + 2, "{circuit}");
-            assert_eq!(claim.len, scalars.len(), "{circuit}");
-            assert_eq!(claim.len, commitments.len(), "{circuit}");
-            for (k, (scalar, commitment)) in scalars.iter().zip(&commitments).enumerate() {
-                assert_eq!(claim.scalars[k], fr(scalar), "{circuit} scalar {k}");
-                assert_eq!(
-                    claim.commitments[k].to_bytes(),
-                    *commitment,
-                    "{circuit} commitment {k}"
-                );
-            }
+            assert_eq!(
+                claim.len,
+                Flavour::from(fixture_flavour).msm_size(log_n),
+                "{name}"
+            );
+            assert_eq!(claim.len, scalars.len(), "{name}");
+            assert_eq!(claim.len, commitments.len(), "{name}");
             assert_eq!(
                 claim.scalars[1],
                 -fr(&r.word("shplemini.unshiftedScalar")),
-                "{circuit}"
+                "{name}"
             );
             assert_eq!(
-                claim.scalars[NUMBER_UNSHIFTED + log_n],
+                claim.scalars[claim.len - 2],
                 fr(&r.word("shplemini.constantTermAccumulator")),
-                "{circuit}"
+                "{name}"
             );
+            if fixture_flavour == FixtureFlavour::Zk {
+                let s = r.words("shplemini.batchingScalars");
+                let s: Vec<Fr> = s.iter().map(fr).collect();
+                assert_eq!(claim.scalars[37 + log_n], s[0], "{name} [G]");
+                assert_eq!(
+                    claim.scalars[38 + log_n],
+                    &s[1] + &s[2] + &s[3],
+                    "{name} [A]"
+                );
+                assert_eq!(claim.scalars[39 + log_n], s[4], "{name} [Q]");
+            }
+            for (k, (scalar, commitment)) in scalars.iter().zip(&commitments).enumerate() {
+                assert_eq!(claim.scalars[k], fr(scalar), "{name} scalar {k}");
+                assert_eq!(
+                    claim.commitments[k].to_bytes(),
+                    *commitment,
+                    "{name} commitment {k}"
+                );
+            }
         }
     }
 
     #[test]
     fn log_n_out_of_range_is_rejected() {
         let env = Env::default();
-        let (proof, tp, mut vk) = synthetic_inputs(&env, CONST_PROOF_SIZE_LOG_N);
-        for (log_circuit_size, expected) in [
-            (0, Err(VerifyError::ShpleminiFailed)),
-            (26, Err(VerifyError::ShpleminiFailed)),
-            ((1 << 32) + 5, Err(VerifyError::ShpleminiFailed)),
-            (1, Ok(())),
-            (25, Ok(())),
-        ] {
-            vk.log_circuit_size = log_circuit_size;
-            let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
-            assert_eq!(result, expected, "log_circuit_size {log_circuit_size}");
+        for flavour in [Flavour::NonZk, Flavour::Zk] {
+            let (proof, tp, mut vk) = synthetic_inputs(&env, flavour, CONST_PROOF_SIZE_LOG_N);
+            for (log_circuit_size, expected) in [
+                (0, Err(VerifyError::ShpleminiFailed)),
+                (26, Err(VerifyError::ShpleminiFailed)),
+                ((1 << 32) + 5, Err(VerifyError::ShpleminiFailed)),
+                (1, Ok(())),
+                (25, Ok(())),
+            ] {
+                vk.log_circuit_size = log_circuit_size;
+                let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
+                assert_eq!(
+                    result, expected,
+                    "{flavour:?} log_circuit_size {log_circuit_size}"
+                );
+            }
         }
     }
 
@@ -500,7 +607,7 @@ mod tests {
     fn log_n_one_has_no_fold_round() {
         let env = Env::default();
         let fr = |x: u64| Fr::from_u64(&env, x);
-        let (mut proof, mut tp, vk) = synthetic_inputs(&env, 1);
+        let (mut proof, mut tp, vk) = synthetic_inputs(&env, Flavour::NonZk, 1);
         proof.sumcheck_evaluations[0] = fr(13);
         proof.gemini_a_evaluations[0] = fr(17);
         tp.shplonk_nu = fr(11);
@@ -517,11 +624,42 @@ mod tests {
         assert_eq!(claim.scalars[NUMBER_UNSHIFTED + 1], expected);
     }
 
+    /// At log n 1 the claims start at ν², not ν⁴, and take ν², …, ν⁶ at the
+    /// points r, g·r, r, 1 and r.
+    #[test]
+    fn zk_log_n_one_opens_libra_claims_with_nu_squared() {
+        let env = Env::default();
+        let fr = |x: u64| Fr::from_u64(&env, x);
+        let (mut proof, mut tp, vk) = synthetic_inputs(&env, Flavour::Zk, 1);
+        tp.libra_challenge = None;
+        let nu = fr(11);
+        tp.shplonk_nu = nu.clone();
+        let kzg_quotient = G1Point(G1Point::generator(&env).0 + G1Point::generator(&env).0);
+        proof.kzg_quotient = kzg_quotient.clone();
+        let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
+        let (r, z) = (fr(3), fr(5));
+        let at_r = (&z - &r).inverse();
+        let at_gr = (&z - &(&g * &r)).inverse();
+        let at_one = (&z - &fr(1)).inverse();
+
+        let claim = batch_opening_claim(&env, &proof, &vk, &tp).expect("ZK log n 1");
+        assert_eq!(claim.len, 43);
+        assert_eq!(claim.scalars[38], -(nu.pow(2) * &at_r));
+        assert_eq!(
+            claim.scalars[39],
+            -(nu.pow(3) * &at_gr) - &(nu.pow(4) * &at_r) - &(nu.pow(5) * &at_one)
+        );
+        assert_eq!(claim.scalars[40], -(nu.pow(6) * &at_r));
+        assert_eq!(claim.commitments[41], G1Point::generator(&env));
+        assert_eq!(claim.commitments[42], kzg_quotient);
+    }
+
     #[test]
     fn zero_denominator_is_rejected() {
         let env = Env::default();
         let log_n = 5;
         let fr = |x: u64| Fr::from_u64(&env, x);
+        let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
         // r^(2^4) for r = 3, the last fold power at log n 5.
         let c = fr(3).pow(1 << 4);
         // (case, r, z, one changed u challenge)
@@ -541,82 +679,181 @@ mod tests {
             ("z = -r^(2^4)", fr(3), -&c, None),
             ("r = 2, z = -4", fr(2), -fr(4), None),
         ];
-        for (name, r, z, u) in cases {
-            let (proof, mut tp, vk) = synthetic_inputs(&env, log_n);
+        let zk_cases = [
+            ("z = g·r", fr(3), &g * &fr(3), None),
+            ("z = 1", fr(3), fr(1), None),
+        ];
+        for flavour in [Flavour::NonZk, Flavour::Zk] {
+            let zk_cases: &[_] = if flavour.is_zk() { &zk_cases } else { &[] };
+            for (name, r, z, u) in cases.iter().chain(zk_cases).cloned() {
+                let (proof, mut tp, vk) = synthetic_inputs(&env, flavour, log_n);
+                tp.gemini_r = r;
+                tp.shplonk_z = z;
+                if let Some((i, u)) = u {
+                    tp.sumcheck_u_challenges[i] = u;
+                }
+                let values = denominators(&env, &tp, flavour, log_n);
+                let batch_size = 3 * log_n + if flavour.is_zk() { 3 } else { 1 };
+                assert_eq!(values.len(), batch_size, "{flavour:?} {name}");
+                let zeros = values.iter().filter(|v| v.is_zero()).count();
+                assert_eq!(zeros, 1, "{flavour:?} {name}");
+
+                let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
+                assert_eq!(
+                    result,
+                    Err(VerifyError::ShpleminiFailed),
+                    "{flavour:?} {name}"
+                );
+            }
+        }
+
+        let (proof, mut tp, vk) = synthetic_inputs(&env, Flavour::NonZk, log_n);
+        tp.shplonk_z = fr(1);
+        let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
+        assert_eq!(result, Ok(()), "the claim at 1 is ZK only");
+    }
+
+    #[test]
+    fn zk_rejections_follow_bb_order() {
+        let env = Env::default();
+        let log_n = 5;
+        let fr = |x: u64| Fr::from_u64(&env, x);
+        let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
+        // (case, r, z, libra_poly_evals[0], zero denominators, expected)
+        for (name, r, z, e0, zeros, expected) in [
+            (
+                "r = g",
+                g.clone(),
+                fr(5),
+                0,
+                0,
+                VerifyError::GeminiChallengeInSubgroup,
+            ),
+            ("r = g, z = 1", g, fr(1), 0, 1, VerifyError::ShpleminiFailed),
+            (
+                "e0 = 1",
+                fr(3),
+                fr(5),
+                1,
+                0,
+                VerifyError::ConsistencyCheckFailed,
+            ),
+            (
+                "e0 = 1, z = 1",
+                fr(3),
+                fr(1),
+                1,
+                1,
+                VerifyError::ShpleminiFailed,
+            ),
+        ] {
+            let (mut proof, mut tp, vk) = synthetic_inputs(&env, Flavour::Zk, log_n);
             tp.gemini_r = r;
             tp.shplonk_z = z;
-            if let Some((i, u)) = u {
-                tp.sumcheck_u_challenges[i] = u;
-            }
-            let values = denominators(&env, &tp, log_n);
-            assert_eq!(values.len(), 3 * log_n + 1, "{name}");
-            assert_eq!(values.iter().filter(|v| v.is_zero()).count(), 1, "{name}");
+            proof.zk.as_mut().expect("ZK").libra_poly_evals[0] = fr(e0);
+            let values = denominators(&env, &tp, Flavour::Zk, log_n);
+            let count = values.iter().filter(|v| v.is_zero()).count();
+            assert_eq!(count, zeros, "{name}");
 
             let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
-            assert_eq!(result, Err(VerifyError::ShpleminiFailed), "{name}");
+            assert_eq!(result, Err(expected), "{name}");
         }
     }
 
     #[test]
-    fn zk_data_is_not_implemented() {
-        let env = Env::default();
-        let (proof, tp, vk) = synthetic_inputs(&env, 5);
-        assert_eq!(
-            batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ()),
-            Ok(())
-        );
+    fn pairing_points_match_bb() {
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            let mut branches = [false; 2];
+            for circuit in circuits() {
+                let env = Env::default();
+                let f = Fixture::load(&circuit, flavour);
+                let r = &f.reference;
+                let default = r.flag("shplemini.pairingPointsDefault");
+                branches[usize::from(default)] = true;
+                let (p0_path, p1_path) = if default {
+                    ("shplemini.P0", "shplemini.P1")
+                } else {
+                    ("shplemini.fold.P0BeforeFold", "shplemini.fold.P1BeforeFold")
+                };
+                let (proof, tp, vk) = opening_inputs(&env, &f);
 
-        let mut zk_proof = proof.clone();
-        zk_proof.zk = zero_inputs(&env, Flavour::Zk, 5).0.zk;
-        let result = batch_opening_claim(&env, &zk_proof, &vk, &tp).map(|_| ());
-        assert_eq!(result, Err(VerifyError::NotImplemented));
-
-        let mut zk_tp = tp.clone();
-        zk_tp.libra_challenge = Some(Fr::one(&env));
-        let result = batch_opening_claim(&env, &proof, &vk, &zk_tp).map(|_| ());
-        assert_eq!(result, Err(VerifyError::NotImplemented));
-    }
-
-    #[test]
-    fn non_zk_pairing_points_match_bb() {
-        let mut branches = [false; 2];
-        for circuit in circuits() {
-            let env = Env::default();
-            let f = Fixture::load(&circuit, FixtureFlavour::NonZk);
-            let r = &f.reference;
-            let default = r.flag("shplemini.pairingPointsDefault");
-            branches[usize::from(default)] = true;
-            let (p0_path, p1_path) = if default {
-                ("shplemini.P0", "shplemini.P1")
-            } else {
-                ("shplemini.fold.P0BeforeFold", "shplemini.fold.P1BeforeFold")
-            };
-            let (proof, tp, vk) = opening_inputs(&env, &f);
-
-            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp)
-                .unwrap_or_else(|e| panic!("{circuit}: {e:?}"));
-            assert_eq!(p0.to_bytes(), r.point(p0_path), "{circuit} P0");
-            assert_eq!(p1.to_bytes(), r.point(p1_path), "{circuit} P1");
-            assert!(
-                pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
-                "{circuit} pairing"
+                let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp)
+                    .unwrap_or_else(|e| panic!("{flavour:?} {circuit}: {e:?}"));
+                assert_eq!(p0.to_bytes(), r.point(p0_path), "{flavour:?} {circuit} P0");
+                assert_eq!(p1.to_bytes(), r.point(p1_path), "{flavour:?} {circuit} P1");
+                assert!(
+                    pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                    "{flavour:?} {circuit} pairing"
+                );
+            }
+            assert_eq!(
+                branches, [true; 2],
+                "{flavour:?} [folded, default] circuits seen"
             );
         }
-        assert_eq!(branches, [true; 2], "[folded, default] circuits seen");
     }
 
     #[test]
     fn shifted_kzg_quotient_fails_pairing() {
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            for circuit in ["simple_circuit", "coverage"] {
+                let env = Env::default();
+                let f = Fixture::load(circuit, flavour);
+                let (mut proof, tp, vk) = opening_inputs(&env, &f);
+                proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
+
+                let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
+                assert!(
+                    !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                    "{flavour:?} {circuit}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn negated_masking_commitment_fails_pairing() {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
-            let f = Fixture::load(circuit, FixtureFlavour::NonZk);
+            let f = Fixture::load(circuit, FixtureFlavour::Zk);
             let (mut proof, tp, vk) = opening_inputs(&env, &f);
-            proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
+            let masking = &mut proof.zk.as_mut().expect("ZK proof").gemini_masking_poly;
+            *masking = G1Point(-&masking.0);
 
             let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
             assert!(
                 !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
                 "{circuit}"
+            );
+        }
+    }
+
+    #[test]
+    fn tampered_libra_value_fails_opening_claim() {
+        for circuit in ["simple_circuit", "coverage"] {
+            let env = Env::default();
+            let f = Fixture::load(circuit, FixtureFlavour::Zk);
+            let (proof, tp, vk) = opening_inputs(&env, &f);
+            let claim = |proof: &Proof, tp: &Transcript| {
+                batch_opening_claim(&env, proof, &vk, tp).map(|_| ())
+            };
+            assert_eq!(claim(&proof, &tp), Ok(()), "{circuit}");
+
+            let mut tampered = proof.clone();
+            let zk = tampered.zk.as_mut().expect("ZK proof");
+            zk.libra_poly_evals[0] = &zk.libra_poly_evals[0] + &Fr::one(&env);
+            assert_eq!(
+                claim(&tampered, &tp),
+                Err(VerifyError::ConsistencyCheckFailed),
+                "{circuit} libra_poly_evals[0]"
+            );
+
+            let mut tampered = tp.clone();
+            tampered.gemini_r = &tp.gemini_r + &Fr::one(&env);
+            assert_eq!(
+                claim(&proof, &tampered),
+                Err(VerifyError::ConsistencyCheckFailed),
+                "{circuit} gemini_r"
             );
         }
     }
@@ -679,6 +916,8 @@ mod tests {
         let h = Fr::from_array(&env, &SUBGROUP_GENERATOR_INVERSE);
         assert_eq!(h.pow(SUBGROUP_SIZE as u64), Fr::one(&env));
         assert_eq!(h.pow(SUBGROUP_SIZE as u64 / 2), Fr::minus_one(&env));
+        let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
+        assert_eq!(g * &h, Fr::one(&env));
     }
 
     #[test]
