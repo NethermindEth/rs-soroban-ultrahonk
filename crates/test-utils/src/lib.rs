@@ -6,12 +6,10 @@
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
 //! verifier's constants, and the verifier does not depend on this crate.
 //!
-//! A verifier test that needs a [`Fixture`] can add this crate as a
-//! dev-dependency, which Cargo allows, but it has to be an integration test in
-//! the verifier's `tests/` directory. A `#[cfg(test)]` unit test is compiled
-//! into a second build of the verifier, while this crate links the first. The
-//! two builds define separate types, so a [`Flavour`] from one is not accepted
-//! where the other's is expected.
+//! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
+//! compile into a second build of the verifier, whose `Flavour` is a separate
+//! type; convert this crate's [`Flavour`] with `.into()` (the verifier's
+//! `test_support` module).
 
 mod reference;
 
@@ -76,6 +74,18 @@ impl Fixture {
             Bytes::from_slice(env, &self.public_inputs),
         )
     }
+}
+
+/// Returns every directory in `circuits/` that holds a circuit, sorted.
+pub fn circuits() -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(circuits_dir())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.join("Nargo.toml").is_file())
+        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    names
 }
 
 fn circuits_dir() -> PathBuf {
@@ -166,18 +176,6 @@ mod tests {
         }
     }
 
-    /// Every directory in `circuits/` that holds a circuit.
-    fn circuits() -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(circuits_dir())
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .filter(|path| path.join("Nargo.toml").is_file())
-            .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
-            .collect();
-        names.sort();
-        names
-    }
-
     #[test]
     fn every_circuit_loads_in_both_flavours() {
         let circuits = circuits();
@@ -202,6 +200,16 @@ mod tests {
             assert_eq!(f.proof.len(), flavour.proof_bytes(5));
             assert!(f.reference.flag("shplemini.pairingPointsDefault"));
             assert!(!f.reference.has("shplemini.fold"));
+        }
+    }
+
+    /// recursive verifies a simple_circuit proof, so its pairing points need folding.
+    #[test]
+    fn recursive_carries_pairing_points() {
+        for flavour in FLAVOURS {
+            let f = Fixture::load("recursive", flavour);
+            assert!(!f.reference.flag("shplemini.pairingPointsDefault"));
+            assert!(f.reference.has("shplemini.fold"));
         }
     }
 

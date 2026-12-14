@@ -30,19 +30,18 @@ fn identity_proof_verifies() {
 // Constructor negative tests
 // =========================================================================
 
-#[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
-fn constructor_rejects_empty_vk() {
-    let result = std::panic::catch_unwind(|| {
+fn constructor_panic(vk: &[u8]) -> String {
+    let panic = std::panic::catch_unwind(|| {
         let env = test_env();
-        let empty_vk = Bytes::new(&env);
-        let _ = env.register(IdentityContract, (empty_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+        let _ = env.register(IdentityContract, (Bytes::from_slice(&env, vk),));
+    })
+    .expect_err("expected constructor to panic");
+    panic.downcast_ref::<String>().cloned().unwrap_or_default()
+}
+
+#[test]
+fn constructor_rejects_empty_vk() {
+    let msg = constructor_panic(&[]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -50,20 +49,9 @@ fn constructor_rejects_empty_vk() {
 }
 
 #[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
 fn constructor_rejects_truncated_vk() {
-    let result = std::panic::catch_unwind(|| {
-        let env = test_env();
-        let f = Fixture::load("identity", Flavour::NonZk);
-        let truncated = truncate(&f.vk, f.vk.len() - 1);
-        let bad_vk = Bytes::from_slice(&env, &truncated);
-        let _ = env.register(IdentityContract, (bad_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+    let f = Fixture::load("identity", Flavour::NonZk);
+    let msg = constructor_panic(&truncate(&f.vk, f.vk.len() - 1));
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -72,21 +60,9 @@ fn constructor_rejects_truncated_vk() {
 
 #[test]
 fn constructor_rejects_invalid_parameters() {
-    let result = std::panic::catch_unwind(|| {
-        let env = test_env();
-        let f = Fixture::load("identity", Flavour::NonZk);
-        let mut bad_vk = f.vk.clone();
-        // log_circuit_size is the second u64 at bytes 8..16.
-        // Setting it to 29 (> CONST_PROOF_SIZE_LOG_N = 28) makes it invalid.
-        bad_vk[15] = 29;
-        let bad_vk = Bytes::from_slice(&env, &bad_vk);
-        let _ = env.register(IdentityContract, (bad_vk,));
-    });
-    let panic = result.expect_err("expected constructor to panic");
-    let msg = panic
-        .downcast_ref::<String>()
-        .map(|s| s.as_str())
-        .unwrap_or("");
+    let mut bad_vk = Fixture::load("identity", Flavour::NonZk).vk;
+    bad_vk[31] = 26;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #2)"),
         "constructor should fail with VkInvalidParameters (#2), got: {msg}"
@@ -94,7 +70,28 @@ fn constructor_rejects_invalid_parameters() {
 }
 
 #[test]
-#[ignore = "needs bb 6.1 VK loading (#57)"]
+fn constructor_rejects_invalid_point() {
+    let msg = constructor_panic(&mutate_byte(
+        &Fixture::load("identity", Flavour::NonZk).vk,
+        1887,
+        0x01,
+    ));
+    assert!(
+        msg.contains("Error(Contract, #7)"),
+        "constructor should fail with VkInvalidPoint (#7), got: {msg}"
+    );
+}
+
+#[test]
+fn constructor_stores_vk() {
+    let env = test_env();
+    let vk = Bytes::from_slice(&env, &Fixture::load("identity", Flavour::NonZk).vk);
+    let contract_id = env.register(IdentityContract, (vk.clone(),));
+    let client = IdentityContractClient::new(&env, &contract_id);
+    assert_eq!(client.vk_bytes(), vk);
+}
+
+#[test]
 fn constructor_rejects_double_initialization() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
