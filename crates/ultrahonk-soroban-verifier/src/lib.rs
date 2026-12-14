@@ -6,8 +6,8 @@
 //! The move from Barretenberg 0.87.0 is not finished. The shared types
 //! describe bb 6.1 proofs, but the stages that check them are still the 0.87
 //! code and are switched off until each is ported. Until then
-//! [`UltraHonkVerifier::new`] and [`UltraHonkVerifier::verify`] return
-//! `NotImplemented`, so the crate verifies nothing.
+//! [`UltraHonkVerifier::verify`] returns `NotImplemented`, so the crate
+//! verifies nothing.
 //!
 //! # Usage
 //!
@@ -57,13 +57,19 @@ pub mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
+#[allow(dead_code)] // called by sumcheck, which is not ported yet
+mod relations;
 pub mod types;
 pub mod verifier;
+mod vk;
 
-// Five more files in `src/` are still the bb 0.87 code and do not compile
-// against the 6.1 types: `utils` (key and proof loading), `transcript`,
-// `sumcheck`, `relations` and `shplemini`. The change that ports one of them
-// declares it here again.
+#[cfg(test)]
+mod test_support;
+
+// Four more files in `src/` are still the bb 0.87 code and do not compile
+// against the 6.1 types: `utils` (0.87 proof loading), `transcript`,
+// `sumcheck` and `shplemini`. The change that ports one of them declares it
+// here again.
 
 pub use flavour::Flavour;
 pub use verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
