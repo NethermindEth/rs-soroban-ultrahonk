@@ -40,9 +40,6 @@ jobs:
         with:
           node-version: '18'
 
-      - name: Install pinned Noir and bb
-        run: ./circuits/scripts/install_toolchain.sh
-
       - name: Cache cargo directories
         uses: actions/cache@v3
         with:
