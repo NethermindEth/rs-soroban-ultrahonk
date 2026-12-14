@@ -11,13 +11,32 @@ use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::public_inputs::{check_public_inputs, compute_public_input_delta};
 use ultrahonk_soroban_verifier::transcript::generate_transcript;
 use ultrahonk_soroban_verifier::types::{
-    Proof, Transcript, BATCHED_RELATION_PARTIAL_LENGTH, CONST_PROOF_SIZE_LOG_N, NUMBER_OF_ALPHAS,
-    NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+    G1Point, Proof, Transcript, BATCHED_RELATION_PARTIAL_LENGTH, CONST_PROOF_SIZE_LOG_N,
+    NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{add_be_words, circuits, Fixture, Reference, BN254_FR_MODULUS_BE as R};
+use ultrahonk_test_utils::{circuits, Fixture, Reference};
 
 const WORD: usize = 32;
+
+/// BN254 scalar-field modulus, `r`.
+const R: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
+];
+
+/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
+fn add_be_words(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    let mut carry = 0u16;
+    for i in (0..32).rev() {
+        let sum = a[i] as u16 + b[i] as u16 + carry;
+        out[i] = sum as u8;
+        carry = sum >> 8;
+    }
+    assert_eq!(carry, 0);
+    out
+}
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -146,6 +165,20 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Compares two challenge lists entry by entry and names the first that differs.
+fn assert_same_challenges(context: &str, ours: &Challenges, rederived: &Challenges) {
+    assert_eq!(ours.len(), rederived.len(), "{context}: challenge count");
+    for ((name, value), (rederived_name, rederived_value)) in ours.iter().zip(rederived) {
+        assert_eq!(name, rederived_name, "{context}");
+        assert!(
+            value == rederived_value,
+            "{context}: {name} differs\n  ours: 0x{}\n  re-derived: 0x{}",
+            hex(value),
+            hex(rederived_value)
+        );
+    }
+}
+
 fn word_at(bytes: &[u8], index: usize) -> [u8; 32] {
     bytes[index * WORD..(index + 1) * WORD].try_into().unwrap()
 }
@@ -153,6 +186,258 @@ fn word_at(bytes: &[u8], index: usize) -> [u8; 32] {
 fn with_word(bytes: &[u8], index: usize, word: [u8; 32]) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out[index * WORD..(index + 1) * WORD].copy_from_slice(&word);
+    out
+}
+
+fn split_limbs(coordinate: &[u8; WORD]) -> ([u8; WORD], [u8; WORD]) {
+    let mut lo = [0u8; WORD];
+    let mut hi = [0u8; WORD];
+    lo[15..].copy_from_slice(&coordinate[15..]);
+    hi[17..].copy_from_slice(&coordinate[..15]);
+    (lo, hi)
+}
+
+/// Builds a non-ZK proof whose every word is non-zero and distinct, for any
+/// supported circuit size.
+struct SyntheticProof<'a> {
+    env: &'a Env,
+    next_point: u64,
+    next_scalar: u64,
+    bytes: Vec<u8>,
+}
+
+impl<'a> SyntheticProof<'a> {
+    fn new(env: &'a Env) -> Self {
+        Self {
+            env,
+            next_point: 0,
+            next_scalar: 0,
+            bytes: Vec::new(),
+        }
+    }
+
+    fn next_point_bytes(&mut self) -> [u8; 64] {
+        let generator = G1Point::generator(self.env);
+        loop {
+            self.next_point += 1;
+            let scalar = Fr::from_u64(self.env, self.next_point);
+            let point = self
+                .env
+                .crypto()
+                .bn254()
+                .g1_mul(generator.as_bn254(), &scalar.0)
+                .to_array();
+            let x: [u8; WORD] = point[..WORD].try_into().unwrap();
+            let y: [u8; WORD] = point[WORD..].try_into().unwrap();
+            let limbs = [split_limbs(&x), split_limbs(&y)];
+            if [x, y]
+                .iter()
+                .all(|coordinate| coordinate.iter().any(|&b| b != 0))
+                && limbs
+                    .iter()
+                    .all(|(lo, hi)| lo.iter().any(|&b| b != 0) && hi.iter().any(|&b| b != 0))
+            {
+                return point;
+            }
+        }
+    }
+
+    fn pairing_point(&mut self) {
+        let point = self.next_point_bytes();
+        let x: [u8; WORD] = point[..WORD].try_into().unwrap();
+        let y: [u8; WORD] = point[WORD..].try_into().unwrap();
+        for coordinate in [x, y] {
+            let (lo, hi) = split_limbs(&coordinate);
+            self.bytes.extend_from_slice(&lo);
+            self.bytes.extend_from_slice(&hi);
+        }
+    }
+
+    fn point(&mut self) {
+        let point = self.next_point_bytes();
+        self.bytes.extend_from_slice(&point);
+    }
+
+    fn scalar(&mut self) {
+        self.next_scalar += 1;
+        let scalar = Fr::from_u64(self.env, self.next_scalar);
+        self.bytes.extend_from_slice(&scalar.to_bytes());
+    }
+}
+
+fn synthetic_proof(env: &Env, log_n: usize) -> Vec<u8> {
+    let mut proof = SyntheticProof::new(env);
+    proof.pairing_point();
+    proof.pairing_point();
+    for _ in 0..8 {
+        proof.point();
+    }
+    for _ in 0..log_n * BATCHED_RELATION_PARTIAL_LENGTH {
+        proof.scalar();
+    }
+    for _ in 0..NUMBER_OF_ENTITIES {
+        proof.scalar();
+    }
+    for _ in 0..log_n - 1 {
+        proof.point();
+    }
+    for _ in 0..log_n {
+        proof.scalar();
+    }
+    proof.point();
+    proof.point();
+
+    assert_eq!(proof.bytes.len(), Flavour::NonZk.proof_bytes(log_n));
+    let (words, rest) = proof.bytes.as_chunks::<WORD>();
+    assert!(rest.is_empty());
+    assert!(
+        words.iter().all(|word| word.iter().any(|&b| b != 0)),
+        "zero word at log_n {log_n}"
+    );
+    let mut unique = words.to_vec();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), words.len(), "duplicate word at log_n {log_n}");
+    proof.bytes
+}
+
+fn hash_to_fr_for_test(env: &Env, input: &[u8]) -> Fr {
+    let digest = env
+        .crypto()
+        .keccak256(&Bytes::from_slice(env, input))
+        .to_bytes()
+        .to_array();
+    Fr::from_array(env, &digest)
+}
+
+fn append_fr(out: &mut Vec<u8>, value: &Fr) {
+    out.extend_from_slice(&value.to_bytes());
+}
+
+fn append_point(out: &mut Vec<u8>, point: &G1Point) {
+    out.extend_from_slice(&point.to_bytes());
+}
+
+/// Derives the challenges directly from bb's transcript format, without
+/// using the verifier's transcript code, so synthetic proofs at sizes without
+/// reference values can be checked.
+fn rederive_challenges(
+    env: &Env,
+    proof: &Proof,
+    public_inputs: &[u8],
+    vk_hash: &Fr,
+    log_n: usize,
+) -> Challenges {
+    let mut input = Vec::new();
+    append_fr(&mut input, vk_hash);
+    input.extend_from_slice(public_inputs);
+    for limb in &proof.pairing_point_object {
+        append_fr(&mut input, limb);
+    }
+    for point in [&proof.w1, &proof.w2, &proof.w3] {
+        append_point(&mut input, point);
+    }
+    let eta = hash_to_fr_for_test(env, &input);
+    let rom_logup_gamma = hash_to_fr_for_test(env, &eta.to_bytes());
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &rom_logup_gamma);
+    for point in [
+        &proof.lookup_read_counts,
+        &proof.lookup_read_tags,
+        &proof.w4,
+    ] {
+        append_point(&mut input, point);
+    }
+    let beta = hash_to_fr_for_test(env, &input);
+    let gamma = hash_to_fr_for_test(env, &beta.to_bytes());
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &gamma);
+    for point in [&proof.lookup_inverses, &proof.z_perm] {
+        append_point(&mut input, point);
+    }
+    let alpha = hash_to_fr_for_test(env, &input);
+    let mut alphas = Vec::with_capacity(NUMBER_OF_ALPHAS);
+    alphas.push(alpha.clone());
+    for i in 1..NUMBER_OF_ALPHAS {
+        let next = &alphas[i - 1] * &alpha;
+        alphas.push(next);
+    }
+
+    let mut gate_challenges = Vec::with_capacity(log_n);
+    gate_challenges.push(hash_to_fr_for_test(env, &alphas[0].to_bytes()));
+    for i in 1..log_n {
+        let next = &gate_challenges[i - 1] * &gate_challenges[i - 1];
+        gate_challenges.push(next);
+    }
+
+    let mut sumcheck_u_challenges = Vec::with_capacity(log_n);
+    let mut previous_challenge = gate_challenges[0].clone();
+    for round in &proof.sumcheck_univariates[..log_n] {
+        let mut input = Vec::new();
+        append_fr(&mut input, &previous_challenge);
+        for coefficient in &round[..BATCHED_RELATION_PARTIAL_LENGTH] {
+            append_fr(&mut input, coefficient);
+        }
+        previous_challenge = hash_to_fr_for_test(env, &input);
+        sumcheck_u_challenges.push(previous_challenge.clone());
+    }
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &previous_challenge);
+    for evaluation in &proof.sumcheck_evaluations {
+        append_fr(&mut input, evaluation);
+    }
+    let rho = hash_to_fr_for_test(env, &input);
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &rho);
+    for commitment in &proof.gemini_fold_comms[..log_n - 1] {
+        append_point(&mut input, commitment);
+    }
+    let gemini_r = hash_to_fr_for_test(env, &input);
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &gemini_r);
+    for evaluation in &proof.gemini_a_evaluations[..log_n] {
+        append_fr(&mut input, evaluation);
+    }
+    let shplonk_nu = hash_to_fr_for_test(env, &input);
+
+    let mut input = Vec::new();
+    append_fr(&mut input, &shplonk_nu);
+    append_point(&mut input, &proof.shplonk_q);
+    let shplonk_z = hash_to_fr_for_test(env, &input);
+
+    let mut out = vec![
+        ("challenges.eta".to_owned(), eta.to_bytes()),
+        (
+            "challenges.romLogupGamma".to_owned(),
+            rom_logup_gamma.to_bytes(),
+        ),
+        ("challenges.beta".to_owned(), beta.to_bytes()),
+        ("challenges.gamma".to_owned(), gamma.to_bytes()),
+    ];
+    for (i, alpha) in alphas.iter().enumerate() {
+        out.push((format!("challenges.alphas[{i}]"), alpha.to_bytes()));
+    }
+    for (i, challenge) in gate_challenges.iter().enumerate() {
+        out.push((
+            format!("challenges.gateChallenges[{i}]"),
+            challenge.to_bytes(),
+        ));
+    }
+    for (i, challenge) in sumcheck_u_challenges.iter().enumerate() {
+        out.push((
+            format!("challenges.sumCheckUChallenges[{i}]"),
+            challenge.to_bytes(),
+        ));
+    }
+    out.push(("challenges.rho".to_owned(), rho.to_bytes()));
+    out.push(("challenges.geminiR".to_owned(), gemini_r.to_bytes()));
+    out.push(("challenges.shplonkNu".to_owned(), shplonk_nu.to_bytes()));
+    out.push(("challenges.shplonkZ".to_owned(), shplonk_z.to_bytes()));
     out
 }
 
@@ -181,6 +466,14 @@ fn every_challenge_and_the_delta_equal_bbs() {
                 hex(&expected(&case.reference, challenge))
             );
         }
+        let rederived = rederive_challenges(
+            &case.env,
+            &case.proof,
+            &case.public_inputs,
+            case.verifier.vk_hash(),
+            log_n,
+        );
+        assert_same_challenges(name, &ours, &rederived);
 
         let delta = case
             .delta(&case.public_inputs, &t.rel_params.beta, &t.rel_params.gamma)
@@ -500,17 +793,34 @@ fn a_zk_proof_is_not_implemented() {
 fn a_transcript_is_derived_for_every_supported_size() {
     for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
         let env = test_env();
-        let zeros = vec![0; Flavour::NonZk.proof_bytes(log_n)];
+        let proof_bytes = synthetic_proof(&env, log_n);
         let proof = load_proof(
             &env,
             Flavour::NonZk,
             log_n,
-            &Bytes::from_slice(&env, &zeros),
+            &Bytes::from_slice(&env, &proof_bytes),
         )
         .unwrap();
+        let mut public_inputs = Vec::new();
+        for value in [17u64, 39, 71] {
+            public_inputs.extend_from_slice(&Fr::from_u64(&env, value).to_bytes());
+        }
+        let vk_hash = Fr::from_u64(&env, 0xbadc0de);
+        let transcript = generate_transcript(
+            &env,
+            &proof,
+            &Bytes::from_slice(&env, &public_inputs),
+            &vk_hash,
+            log_n,
+        );
+        let ours = challenges(&transcript, log_n);
+        let rederived = rederive_challenges(&env, &proof, &public_inputs, &vk_hash, log_n);
+        assert_same_challenges(&format!("log_n {log_n}"), &ours, &rederived);
         let zero = Fr::zero(&env);
-        let transcript = generate_transcript(&env, &proof, &Bytes::new(&env), &zero, log_n);
         assert!(transcript.gate_challenges[log_n..]
+            .iter()
+            .all(|c| c == &zero));
+        assert!(transcript.sumcheck_u_challenges[log_n..]
             .iter()
             .all(|c| c == &zero));
     }
