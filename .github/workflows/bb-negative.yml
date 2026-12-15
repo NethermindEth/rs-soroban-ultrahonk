@@ -1,0 +1,51 @@
+name: bb negative cases
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'toolchain'
+      - 'scripts/install_toolchain.sh'
+      - 'crates/test-utils/**'
+      - 'crates/ultrahonk-soroban-verifier/tests/bb_negative.rs'
+      - '.github/workflows/bb-negative.yml'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  bb-negative:
+    name: bb rejects every negative case
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+
+      - name: Cache cargo directories
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Restore pinned toolchain
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/ultrahonk-toolchain
+            ~/.svm
+          key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain', 'scripts/install_toolchain.sh') }}
+
+      - name: Install bb
+        run: |
+          TOOL_ENV="$(bash scripts/install_toolchain.sh env bb)"
+          eval "${TOOL_ENV}"
+          dirname "${BB}" >> "${GITHUB_PATH}"
+
+      - name: Run bb on every negative case
+        run: cargo test -p ultrahonk_soroban_verifier --locked --test bb_negative -- --ignored bb_rejects_every_case
