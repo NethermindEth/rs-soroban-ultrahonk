@@ -45,9 +45,9 @@
 //!
 //! Default features are empty; the core is `no_std` and never allocates, so
 //! it needs no global allocator and no `alloc` feature on the Soroban SDK.
-//! `std` enables standard-library debug formatting helpers. `trace` emits
-//! diagnostic output only when `std` is also enabled. Use default features for
-//! Soroban Wasm builds.
+//! `trace` and `std` together print each verification stage's values under
+//! bb's reference names; either alone prints nothing. Use default features
+//! for Soroban Wasm builds.
 
 pub mod debug;
 pub mod ec;
