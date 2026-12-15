@@ -281,14 +281,17 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ruint::aliases::U256;
 
     #[test]
     fn combine_limbs_joins_the_high_15_and_the_low_17_bytes() {
         let coordinate: [u8; 32] = array::from_fn(|i| i as u8 + 1);
-        let mut lo = [0u8; 32];
-        let mut hi = [0u8; 32];
-        lo[15..].copy_from_slice(&coordinate[15..]);
-        hi[17..].copy_from_slice(&coordinate[..15]);
-        assert_eq!(combine_limbs(&lo, &hi), coordinate);
+        let int = U256::from_be_bytes::<32>(coordinate);
+        let lo: U256 = int & ((U256::ONE << 136) - U256::ONE);
+        let hi: U256 = int >> 136;
+        assert_eq!(
+            combine_limbs(&lo.to_be_bytes::<32>(), &hi.to_be_bytes::<32>()),
+            coordinate
+        );
     }
 }

@@ -10,21 +10,22 @@
 //! `loadProof` (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`), and
 //! does not come from the parser.
 
+use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::field::Fr;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::types::{G1Point, Proof};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture, Q};
+use ultrahonk_test_utils::{circuits, Fixture};
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 const WORD: usize = 32;
 
-/// BN254 scalar-field modulus, `r`.
-const R: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
-];
+/// BN254 scalar-field modulus `r`.
+const R: U256 = uint!(0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001_U256);
+
+/// BN254 base-field modulus, `Q` in bb's Solidity verifier.
+const Q: U256 = uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
 
 /// What one 32-byte word of a proof holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -193,56 +194,26 @@ impl Case {
     }
 }
 
-fn with_word(proof: &[u8], index: usize, word: [u8; 32]) -> Vec<u8> {
+fn with_word(proof: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = proof.to_vec();
-    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word);
+    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
     out
 }
 
-fn word_at(proof: &[u8], index: usize) -> [u8; 32] {
-    proof[index * WORD..(index + 1) * WORD].try_into().unwrap()
+fn word_at(proof: &[u8], index: usize) -> U256 {
+    U256::from_be_slice(&proof[index * WORD..(index + 1) * WORD])
 }
 
 /// Writes `(x, y)` into the pairing-point object as its first or second
 /// point, each coordinate as a low limb of 136 bits and a high limb of the
 /// rest.
-fn with_pairing_point(proof: &[u8], point: usize, x: [u8; 32], y: [u8; 32]) -> Vec<u8> {
+fn with_pairing_point(proof: &[u8], point: usize, x: U256, y: U256) -> Vec<u8> {
     let mut out = proof.to_vec();
     for (i, coordinate) in [x, y].into_iter().enumerate() {
-        let mut lo = [0u8; 32];
-        let mut hi = [0u8; 32];
-        lo[15..].copy_from_slice(&coordinate[15..]);
-        hi[17..].copy_from_slice(&coordinate[..15]);
+        let lo = coordinate & ((U256::ONE << 136) - U256::ONE);
         out = with_word(&out, point * 4 + i * 2, lo);
-        out = with_word(&out, point * 4 + i * 2 + 1, hi);
+        out = with_word(&out, point * 4 + i * 2 + 1, coordinate >> 136);
     }
-    out
-}
-
-/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
-fn add_be_words(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    let mut carry = 0u16;
-    for i in (0..32).rev() {
-        let sum = a[i] as u16 + b[i] as u16 + carry;
-        out[i] = sum as u8;
-        carry = sum >> 8;
-    }
-    assert_eq!(carry, 0);
-    out
-}
-
-/// `2^bits` as a big-endian 256-bit integer.
-fn pow2(bits: usize) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    out[31 - bits / 8] = 1 << (bits % 8);
-    out
-}
-
-/// `2^bits - 1` as a big-endian 256-bit integer.
-fn pow2_minus_one(bits: usize) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    out[32 - bits / 8..].fill(0xff);
     out
 }
 
@@ -289,7 +260,7 @@ fn elements_are_read_from_bbs_positions() {
     let evaluations = 8 + 16 + 5 * 8;
     assert_eq!(
         proof.sumcheck_evaluations[0].to_bytes(),
-        word_at(bytes, evaluations)
+        bytes[evaluations * WORD..][..WORD]
     );
     assert_eq!(
         proof.kzg_quotient.to_bytes(),
@@ -309,20 +280,20 @@ fn elements_are_read_from_bbs_positions() {
         zk.libra_commitments[0].to_bytes(),
         bytes[26 * WORD..28 * WORD]
     );
-    assert_eq!(zk.libra_sum.to_bytes(), word_at(bytes, 28));
+    assert_eq!(zk.libra_sum.to_bytes(), bytes[28 * WORD..][..WORD]);
     // 8 limbs, 10 points, the Libra sum, 5 rounds of 9 coefficients.
     let masking_eval = 8 + 20 + 1 + 5 * 9;
     assert_eq!(
         zk.gemini_masking_eval.to_bytes(),
-        word_at(bytes, masking_eval)
+        bytes[masking_eval * WORD..][..WORD]
     );
     assert_eq!(
         proof.sumcheck_evaluations[0].to_bytes(),
-        word_at(bytes, masking_eval + 1)
+        bytes[(masking_eval + 1) * WORD..][..WORD]
     );
     assert_eq!(
         zk.libra_evaluation.to_bytes(),
-        word_at(bytes, masking_eval + 42)
+        bytes[(masking_eval + 42) * WORD..][..WORD]
     );
     assert_eq!(
         proof.kzg_quotient.to_bytes(),
@@ -414,7 +385,7 @@ fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
         assert_eq!(scalars.len(), if flavour == Flavour::Zk { 98 } else { 86 });
 
         for i in scalars {
-            for word in [add_be_words(word_at(&case.proof, i), R), R] {
+            for word in [word_at(&case.proof, i) + R, R] {
                 assert_eq!(
                     case.verify(&with_word(&case.proof, i, word)),
                     VerifyError::NonCanonicalField,
@@ -439,9 +410,8 @@ fn an_invalid_point_is_rejected_in_every_slot() {
         for i in xs.into_iter().chain(ys) {
             // With one coordinate changed and the other kept, the point is
             // off the curve.
-            let mut off_curve = word_at(&case.proof, i);
-            off_curve[31] ^= 1;
-            for word in [off_curve, Q, [0xff; 32]] {
+            let off_curve = word_at(&case.proof, i) ^ U256::ONE;
+            for word in [off_curve, Q, U256::MAX] {
                 assert_eq!(
                     case.verify(&with_word(&case.proof, i, word)),
                     VerifyError::InvalidPoint,
@@ -476,8 +446,8 @@ fn a_pairing_point_limb_is_held_to_its_width() {
     for flavour in FLAVOURS {
         let case = Case::simple_circuit(flavour);
         // All eight limb widths are checked before either point is validated.
-        let bad_point = with_word(&case.proof, 0, pow2(0));
-        let bad_limb = with_word(&bad_point, 5, pow2(120));
+        let bad_point = with_word(&case.proof, 0, U256::ONE);
+        let bad_limb = with_word(&bad_point, 5, U256::ONE << 120);
         assert_eq!(case.verify(&bad_limb), VerifyError::LimbOutOfRange);
 
         let limbs = [(Slot::LowLimb, 136), (Slot::HighLimb, 120)];
@@ -489,7 +459,7 @@ fn a_pairing_point_limb_is_held_to_its_width() {
                 // The first value that is too wide, a value at or above r, and
                 // the largest word. bb checks the width first, so all three
                 // are limb errors and none is a field error.
-                for word in [pow2(bits), add_be_words(pow2(bits), R), [0xff; 32]] {
+                for word in [U256::ONE << bits, (U256::ONE << bits) + R, U256::MAX] {
                     assert_eq!(
                         case.verify(&with_word(&case.proof, i, word)),
                         VerifyError::LimbOutOfRange,
@@ -499,7 +469,7 @@ fn a_pairing_point_limb_is_held_to_its_width() {
                 // The widest value passes the width check. What stops it is
                 // the point it makes, which is not on the curve.
                 assert_eq!(
-                    case.verify(&with_word(&case.proof, i, pow2_minus_one(bits))),
+                    case.verify(&with_word(&case.proof, i, (U256::ONE << bits) - U256::ONE)),
                     VerifyError::InvalidPoint,
                     "{flavour:?}, limb {i}"
                 );
@@ -516,7 +486,7 @@ fn a_pairing_point_is_checked_like_every_other_point() {
     for flavour in FLAVOURS {
         let case = Case::simple_circuit(flavour);
         // The circuit verifies no proof, so its pairing points are the default.
-        assert!(case.proof[..8 * WORD].iter().all(|&b| b == 0));
+        assert!((0..8).all(|i| word_at(&case.proof, i) == U256::ZERO));
         // A point that is on the curve: the first commitment of the proof.
         let first = case.words(Slot::PointX)[0];
         let (x, y) = (word_at(&case.proof, first), word_at(&case.proof, first + 1));
@@ -530,20 +500,16 @@ fn a_pairing_point_is_checked_like_every_other_point() {
             let mixed = with_pairing_point(&case.proof, point, x, y);
             assert_eq!(case.verify(&mixed), VerifyError::PointAtInfinity);
 
-            let mut other_x = x;
-            other_x[31] ^= 1;
-            let mut other_y = y;
-            other_y[31] ^= 1;
             for (bad_x, bad_y) in [
                 // Off the curve.
-                (other_x, y),
-                (x, other_y),
+                (x ^ U256::ONE, y),
+                (x, y ^ U256::ONE),
                 // At or above the modulus, in limbs that are narrow enough.
                 (Q, y),
                 (x, Q),
-                (add_be_words(Q, pow2(0)), y),
-                (pow2(255), y),
-                (x, pow2_minus_one(256)),
+                (Q + U256::ONE, y),
+                (U256::ONE << 255, y),
+                (x, U256::MAX),
             ] {
                 assert_eq!(
                     case.verify(&with_pairing_point(&case.proof, point, bad_x, bad_y)),
