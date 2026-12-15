@@ -90,26 +90,12 @@ pub fn load_proof(
         libra_poly_evals: Fr::zero_array::<LIBRA_EVALUATIONS>(env),
     });
 
-    // bb checks the width of all eight limbs before it looks at the points
-    // they make, so a limb that is too wide is always a limb error.
     let mut limbs = [&[0u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE];
-    for (i, limb) in limbs.iter_mut().enumerate() {
-        let width = if i % 2 == 0 {
-            LOW_LIMB_BYTES
-        } else {
-            HIGH_LIMB_BYTES
-        };
-        *limb = r.limb(width)?;
+    for limb in &mut limbs {
+        *limb = r.word()?;
     }
-    let mut infinity_count = 0;
-    for [x_lo, x_hi, y_lo, y_hi] in limbs.as_chunks::<4>().0 {
-        let x = combine_limbs(x_lo, x_hi);
-        let y = combine_limbs(y_lo, y_hi);
-        G1Point::try_from_xy(env, &x, &y).map_err(|_| VerifyError::InvalidPoint)?;
-        if x == [0; FIELD_ELEMENT_SIZE] && y == [0; FIELD_ELEMENT_SIZE] {
-            infinity_count += 1;
-        }
-    }
+    let points = pairing_points(env, limbs)?;
+    let infinity_count = points.iter().filter(|point| *point == &infinity).count();
     if infinity_count == 1 {
         return Err(VerifyError::PointAtInfinity);
     }
@@ -212,6 +198,50 @@ pub(crate) fn combine_limbs(
     out
 }
 
+/// The two points of a pairing-point object, `P0` then `P1`, from its eight
+/// limbs as big-endian words.
+///
+/// The width of every limb is checked before either point is put together,
+/// as bb does, so a limb that is too wide is always a limb error. A limb
+/// within its width is below the scalar-field modulus, which makes it a
+/// canonical scalar as well: `Fr::from_array` keeps it as it is.
+///
+/// A point at infinity is accepted here. [`load_proof`] and
+/// [`fold_pairing_points`](crate::pairing::fold_pairing_points) each apply
+/// their own rule to it.
+///
+/// # Errors
+///
+/// - [`VerifyError::LimbOutOfRange`] when a low limb is wider than 136 bits
+///   or a high limb is wider than 120.
+/// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
+///   base-field modulus or a point is not on the curve.
+// bb v6.1.0: honk_contract.hpp, loadProof, convertPairingPointsToG1; honk_zk_contract.hpp, loadProof, convertPairingPointsToG1
+pub(crate) fn pairing_points(
+    env: &Env,
+    limbs: [&[u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE],
+) -> Result<[G1Point; 2], VerifyError> {
+    for (i, limb) in limbs.iter().enumerate() {
+        let width = if i % 2 == 0 {
+            LOW_LIMB_BYTES
+        } else {
+            HIGH_LIMB_BYTES
+        };
+        if limb[..FIELD_ELEMENT_SIZE - width].iter().any(|&b| b != 0) {
+            return Err(VerifyError::LimbOutOfRange);
+        }
+    }
+    let point = |limbs: &[&[u8; FIELD_ELEMENT_SIZE]; 4]| {
+        let x = combine_limbs(limbs[0], limbs[1]);
+        let y = combine_limbs(limbs[2], limbs[3]);
+        G1Point::try_from_xy(env, &x, &y).map_err(|_| VerifyError::InvalidPoint)
+    };
+    let [p0, p1] = limbs.as_chunks::<4>().0 else {
+        unreachable!("eight limbs are two chunks of four")
+    };
+    Ok([point(p0)?, point(p1)?])
+}
+
 /// Takes the proof's words one after another and checks each as the kind of
 /// element the caller asks for.
 struct Reader<'a> {
@@ -236,18 +266,6 @@ impl<'a> Reader<'a> {
             return Err(VerifyError::NonCanonicalField);
         }
         Ok(Fr::from_array(self.env, word))
-    }
-
-    /// A limb of the pairing-point object that fits in its last `width`
-    /// bytes. Such a value is below the scalar-field modulus, so it is a
-    /// canonical scalar as well.
-    // bb v6.1.0: honk_contract.hpp, loadProof; honk_zk_contract.hpp, loadProof
-    fn limb(&mut self, width: usize) -> Result<&'a [u8; FIELD_ELEMENT_SIZE], VerifyError> {
-        let word = self.word()?;
-        if word[..FIELD_ELEMENT_SIZE - width].iter().any(|&b| b != 0) {
-            return Err(VerifyError::LimbOutOfRange);
-        }
-        Ok(word)
     }
 
     /// A G1 point with both coordinates below the base-field modulus, on the
