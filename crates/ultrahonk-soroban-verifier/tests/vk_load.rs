@@ -1,3 +1,4 @@
+use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::types::{VerificationKey, Wire};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
@@ -6,10 +7,7 @@ use ultrahonk_test_utils::{circuits, Fixture};
 const VK_BYTES: usize = 1888;
 const FIRST_POINT: usize = 96;
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.
-const P: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
-];
+const P: U256 = uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
 
 /// bb v6.1.0: honk_contract.hpp, verifyShplemini, `commitments[1..=28]`.
 const WIRES: [Wire; 28] = [
@@ -228,24 +226,19 @@ fn coordinate_at_or_above_p_is_rejected() {
     let env = test_env();
     let raw = simple_circuit_vk();
     for i in 0..28 {
-        let vk = with(&raw, FIRST_POINT + 64 * i, &P);
+        let vk = with(&raw, FIRST_POINT + 64 * i, &P.to_be_bytes::<32>());
         assert_eq!(
             load(&env, &vk).err(),
             Some(VkLoadError::InvalidPoint),
             "slot {i} x = p"
         );
     }
-    let two_p = [
-        0x60, 0xc8, 0x9c, 0xe5, 0xc2, 0x63, 0x40, 0x53, 0x70, 0xa0, 0x8b, 0x6d, 0x03, 0x02, 0xb0,
-        0xbb, 0x2f, 0x02, 0xd5, 0x22, 0xd0, 0xe3, 0x95, 0x1a, 0x78, 0x41, 0x18, 0x2d, 0xb0, 0xf9,
-        0xfa, 0x8e,
-    ];
     for (at, value) in [
         (FIRST_POINT + 32, P),
-        (FIRST_POINT, two_p),
-        (FIRST_POINT, [0xff; 32]),
+        (FIRST_POINT, P + P),
+        (FIRST_POINT, U256::MAX),
     ] {
-        let vk = with(&raw, at, &value);
+        let vk = with(&raw, at, &value.to_be_bytes::<32>());
         assert_eq!(
             load(&env, &vk).err(),
             Some(VkLoadError::InvalidPoint),
