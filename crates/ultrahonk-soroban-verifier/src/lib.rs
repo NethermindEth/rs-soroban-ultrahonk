@@ -55,11 +55,13 @@
 //! Soroban Wasm builds.
 
 pub mod debug;
-pub mod ec;
+#[allow(dead_code)] // called by verify, which is not ported yet
+mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
-pub mod pairing;
+#[allow(dead_code)] // called by verify, which is not ported yet
+mod pairing;
 pub mod proof;
 pub mod public_inputs;
 mod relations;
