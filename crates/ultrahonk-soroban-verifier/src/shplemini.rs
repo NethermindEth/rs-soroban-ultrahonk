@@ -214,71 +214,9 @@ mod tests {
     extern crate std;
 
     use super::*;
-    use crate::{
-        test_support::{reference_inputs, sumcheck_evaluation, word, zero_inputs},
-        types::{FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE},
-        vk::load_vk_from_bytes,
-    };
-    use soroban_sdk::Bytes;
+    use crate::test_support::{reference_inputs, zero_inputs};
     use std::vec::Vec;
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
-
-    /// `reference_inputs` with bb's key, the opening part of the proof and the
-    /// opening challenges.
-    fn opening_inputs(env: &Env, f: &Fixture) -> (Proof, Transcript, VerificationKey) {
-        let r = &f.reference;
-        let log_n = r.log_n();
-        let (mut proof, mut tp, _) = reference_inputs(env, f, Flavour::NonZk);
-        let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
-        let point = |offset: usize| {
-            let bytes = f.proof[offset..offset + GROUP_ELEMENT_SIZE]
-                .try_into()
-                .unwrap();
-            G1Point::try_from_bytes(env, bytes).expect("proof point")
-        };
-
-        let witness = PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE;
-        [
-            proof.w1,
-            proof.w2,
-            proof.w3,
-            proof.lookup_read_counts,
-            proof.lookup_read_tags,
-            proof.w4,
-            proof.lookup_inverses,
-            proof.z_perm,
-        ] = array::from_fn(|k| point(witness + GROUP_ELEMENT_SIZE * k));
-
-        let fold_comms = sumcheck_evaluation(Flavour::NonZk, log_n, NUMBER_OF_ENTITIES);
-        for (k, comm) in proof
-            .gemini_fold_comms
-            .iter_mut()
-            .take(log_n - 1)
-            .enumerate()
-        {
-            *comm = point(fold_comms + GROUP_ELEMENT_SIZE * k);
-        }
-        let a_evaluations = fold_comms + GROUP_ELEMENT_SIZE * (log_n - 1);
-        for (k, a) in proof
-            .gemini_a_evaluations
-            .iter_mut()
-            .take(log_n)
-            .enumerate()
-        {
-            *a = word(env, &f.proof, a_evaluations + FIELD_ELEMENT_SIZE * k);
-        }
-        let shplonk_q = a_evaluations + FIELD_ELEMENT_SIZE * log_n;
-        proof.shplonk_q = point(shplonk_q);
-        proof.kzg_quotient = point(shplonk_q + GROUP_ELEMENT_SIZE);
-        assert_eq!(shplonk_q + 2 * GROUP_ELEMENT_SIZE, f.proof.len());
-
-        let fr = |path| Fr::from_array(env, &r.word(path));
-        tp.rho = fr("challenges.rho");
-        tp.gemini_r = fr("challenges.geminiR");
-        tp.shplonk_nu = fr("challenges.shplonkNu");
-        tp.shplonk_z = fr("challenges.shplonkZ");
-        (proof, tp, vk)
-    }
 
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
     /// rounds, so that no denominator is zero.
@@ -318,7 +256,7 @@ mod tests {
             let r = &f.reference;
             let log_n = r.log_n();
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
-            let (proof, tp, vk) = opening_inputs(&env, &f);
+            let (proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
 
             let powers = r.words("shplemini.powersOfEvaluationChallenge");
             assert_eq!(powers.len(), log_n, "{circuit}");
