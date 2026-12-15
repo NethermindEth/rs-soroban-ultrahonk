@@ -75,9 +75,8 @@ Shplemini batch openings with BN254 host operations. The application must select
 a trusted verification key and enforce its own authorization and replay policy.
 
 See the [contract wrapper](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/contracts/rs-soroban-ultrahonk)
-for a complete integration and the
-[verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md)
-for the supported proof format.
+for a complete integration and [`DEVIATIONS.md`](./DEVIATIONS.md) for every
+place where the verifier differs from Barretenberg.
 
 ## Building and testing from the repository
 

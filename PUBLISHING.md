@@ -96,8 +96,8 @@ tar -xOf target/package/ultrahonk_soroban_verifier-0.1.0.crate \
   ultrahonk_soroban_verifier-0.1.0/Cargo.toml
 ```
 
-Confirm the archive includes the source, README, `LICENSE-MIT`, `LICENSE-APACHE`, and verifier
-provenance file, and contains no generated proofs, credentials, build output,
+Confirm the archive includes the source, README, `LICENSE-MIT`, `LICENSE-APACHE`,
+and `DEVIATIONS.md`, and contains no generated proofs, credentials, build output,
 or unrelated contracts. Check that the normalized manifest has a crates.io
 version for `soroban-sdk` and no dependency on the private test helper. Its
 compressed size must fit crates.io's default 10 MiB limit.
