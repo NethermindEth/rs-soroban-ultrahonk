@@ -73,9 +73,6 @@ pub enum VerifyError {
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed,
-    /// A stage the proof has to pass is not ported to bb 6.1 yet. This
-    /// variant goes away when every stage is.
-    NotImplemented,
 }
 
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
