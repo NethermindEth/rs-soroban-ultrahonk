@@ -1,5 +1,9 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
+use soroban_sdk::testutils::cost_estimate::{
+    InvocationResourceLimits, NetworkInvocationResourceLimits,
+};
 use soroban_sdk::{Bytes, Env};
+use std::fs;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour};
 
@@ -22,34 +26,69 @@ fn proof_verifies() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
-fn print_budget_for_deploy_and_verify() {
-    let Fixture {
-        proof,
-        vk,
-        public_inputs,
-        ..
-    } = Fixture::load_default(Flavour::NonZk);
+fn verify_proof_fits_the_mainnet_limits() {
+    let (name, fixture) = circuits()
+        .into_iter()
+        .map(|name| {
+            let fixture = Fixture::load(&name, Flavour::NonZk);
+            (name, fixture)
+        })
+        .max_by_key(|(_, fixture)| fixture.proof.len())
+        .expect("at least one circuit");
 
     let env = Env::default();
+    let limits = InvocationResourceLimits::mainnet();
+    // The test binary is `<target>/<profile>/deps/<name>`; `stellar contract build` uses the same
+    // `<target>`, wherever `CARGO_TARGET_DIR` or `build.target-dir` puts it.
+    let test_binary = std::env::current_exe().expect("test binary path");
+    let target_dir = test_binary
+        .ancestors()
+        .nth(3)
+        .expect("test binary sits in <target>/<profile>/deps");
+    let wasm_path = target_dir.join("wasm32v1-none/release/rs_soroban_ultrahonk.wasm");
+    let wasm = fs::read(&wasm_path).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}; run `stellar contract build --optimize` first",
+            wasm_path.display()
+        )
+    });
+    let (proof, vk, public_inputs) = fixture.into_bytes(&env);
+    let contract_id = env.register(wasm.as_slice(), (vk,));
+    let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
 
-    // Measure deploy budget usage.
-    env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes = Bytes::from_slice(&env, &vk);
-    let client = register_client(&env, &vk_bytes);
+    env.cost_estimate()
+        .budget()
+        .reset_limits(limits.instructions as u64, limits.mem_bytes as u64);
+    assert_eq!(
+        client.try_verify_proof(&public_inputs, &proof),
+        Ok(Ok(())),
+        "{name}"
+    );
 
-    println!("=== Deploy budget usage ===");
-    env.cost_estimate().budget().print();
-
-    // Prepare proof inputs
-    let proof_bytes: Bytes = Bytes::from_slice(&env, &proof);
-    let public_inputs: Bytes = Bytes::from_slice(&env, &public_inputs);
-
-    // Measure verify_proof invocation budget usage in isolation.
-    env.cost_estimate().budget().reset_unlimited();
-    client.verify_proof(&public_inputs, &proof_bytes);
-    println!("=== verify_proof budget usage ===");
-    env.cost_estimate().budget().print();
+    let used = env.cost_estimate().resources();
+    let budget = env.cost_estimate().budget();
+    println!(
+        "{name}: verify_proof used {} instructions and {} memory bytes (budget {} / {}), \
+         against 100,000,000 (test default) and {} / {} (mainnet)",
+        used.instructions,
+        used.mem_bytes,
+        budget.cpu_instruction_cost(),
+        budget.memory_bytes_cost(),
+        limits.instructions,
+        limits.mem_bytes,
+    );
+    assert!(
+        used.instructions <= limits.instructions,
+        "{name}: {} instructions over the mainnet limit of {}",
+        used.instructions,
+        limits.instructions
+    );
+    assert!(
+        used.mem_bytes <= limits.mem_bytes,
+        "{name}: {} memory bytes over the mainnet limit of {}",
+        used.mem_bytes,
+        limits.mem_bytes
+    );
 }
 
 // =========================================================================
