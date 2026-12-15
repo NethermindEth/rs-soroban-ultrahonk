@@ -375,100 +375,11 @@ mod tests {
     use super::*;
     use crate::{
         ec::pairing_check,
-        test_support::{reference_inputs, sumcheck_evaluation, word, zero_inputs},
-        types::{
-            ZkProof, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ENTITIES,
-            NUMBER_OF_ENTITIES_ZK, NUMBER_OF_WITNESS_ENTITIES, PAIRING_POINTS_SIZE,
-        },
-        vk::load_vk_from_bytes,
+        test_support::{reference_inputs, zero_inputs},
+        types::ZkProof,
     };
-    use soroban_sdk::Bytes;
     use std::{format, vec::Vec};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
-
-    /// `reference_inputs` with bb's key, the opening part of the proof and the
-    /// opening challenges.
-    fn opening_inputs(env: &Env, f: &Fixture) -> (Proof, Transcript, VerificationKey) {
-        let r = &f.reference;
-        let log_n = r.log_n();
-        let flavour = if f.proof.len() == Flavour::Zk.proof_bytes(log_n) {
-            Flavour::Zk
-        } else {
-            Flavour::NonZk
-        };
-        let (mut proof, mut tp, _) = reference_inputs(env, f, flavour);
-        let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
-        let point = |offset: usize| {
-            let bytes = f.proof[offset..offset + GROUP_ELEMENT_SIZE]
-                .try_into()
-                .unwrap();
-            G1Point::try_from_bytes(env, bytes).expect("proof point")
-        };
-
-        let masking = match flavour {
-            Flavour::NonZk => 0,
-            Flavour::Zk => NUM_MASKING_POLYNOMIALS,
-        };
-        let witness = PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE + masking * GROUP_ELEMENT_SIZE;
-        [
-            proof.w1,
-            proof.w2,
-            proof.w3,
-            proof.lookup_read_counts,
-            proof.lookup_read_tags,
-            proof.w4,
-            proof.lookup_inverses,
-            proof.z_perm,
-        ] = array::from_fn(|k| point(witness + GROUP_ELEMENT_SIZE * k));
-
-        let fold_comms = match &mut proof.zk {
-            None => sumcheck_evaluation(flavour, log_n, NUMBER_OF_ENTITIES),
-            Some(zk) => {
-                let libra_commitments =
-                    sumcheck_evaluation(flavour, log_n, NUMBER_OF_ENTITIES_ZK + 1);
-                zk.gemini_masking_poly = point(PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE);
-                zk.libra_commitments = [
-                    point(witness + NUMBER_OF_WITNESS_ENTITIES * GROUP_ELEMENT_SIZE),
-                    point(libra_commitments),
-                    point(libra_commitments + GROUP_ELEMENT_SIZE),
-                ];
-                libra_commitments + 2 * GROUP_ELEMENT_SIZE
-            }
-        };
-        for (k, comm) in proof
-            .gemini_fold_comms
-            .iter_mut()
-            .take(log_n - 1)
-            .enumerate()
-        {
-            *comm = point(fold_comms + GROUP_ELEMENT_SIZE * k);
-        }
-        let a_evaluations = fold_comms + GROUP_ELEMENT_SIZE * (log_n - 1);
-        for (k, a) in proof
-            .gemini_a_evaluations
-            .iter_mut()
-            .take(log_n)
-            .enumerate()
-        {
-            *a = word(env, &f.proof, a_evaluations + FIELD_ELEMENT_SIZE * k);
-        }
-        let mut shplonk_q = a_evaluations + FIELD_ELEMENT_SIZE * log_n;
-        if let Some(zk) = &mut proof.zk {
-            zk.libra_poly_evals =
-                array::from_fn(|k| word(env, &f.proof, shplonk_q + FIELD_ELEMENT_SIZE * k));
-            shplonk_q += FIELD_ELEMENT_SIZE * LIBRA_EVALUATIONS;
-        }
-        proof.shplonk_q = point(shplonk_q);
-        proof.kzg_quotient = point(shplonk_q + GROUP_ELEMENT_SIZE);
-        assert_eq!(shplonk_q + 2 * GROUP_ELEMENT_SIZE, f.proof.len());
-
-        let fr = |path| Fr::from_array(env, &r.word(path));
-        tp.rho = fr("challenges.rho");
-        tp.gemini_r = fr("challenges.geminiR");
-        tp.shplonk_nu = fr("challenges.shplonkNu");
-        tp.shplonk_z = fr("challenges.shplonkZ");
-        (proof, tp, vk)
-    }
 
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
     /// rounds, so that no denominator is zero, and zero Libra polynomial
@@ -526,7 +437,7 @@ mod tests {
             let log_n = r.log_n();
             let name = format!("{fixture_flavour:?} {circuit}");
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
-            let (proof, tp, vk) = opening_inputs(&env, &f);
+            let (proof, tp, vk) = reference_inputs(&env, &f, fixture_flavour.into());
 
             let powers = r.words("shplemini.powersOfEvaluationChallenge");
             assert_eq!(powers.len(), log_n, "{name}");
@@ -775,7 +686,7 @@ mod tests {
                 } else {
                     ("shplemini.fold.P0BeforeFold", "shplemini.fold.P1BeforeFold")
                 };
-                let (proof, tp, vk) = opening_inputs(&env, &f);
+                let (proof, tp, vk) = reference_inputs(&env, &f, flavour.into());
 
                 let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp)
                     .unwrap_or_else(|e| panic!("{flavour:?} {circuit}: {e:?}"));
@@ -799,7 +710,7 @@ mod tests {
             for circuit in ["simple_circuit", "coverage"] {
                 let env = Env::default();
                 let f = Fixture::load(circuit, flavour);
-                let (mut proof, tp, vk) = opening_inputs(&env, &f);
+                let (mut proof, tp, vk) = reference_inputs(&env, &f, flavour.into());
                 proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
 
                 let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
@@ -816,7 +727,7 @@ mod tests {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::Zk);
-            let (mut proof, tp, vk) = opening_inputs(&env, &f);
+            let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
             let masking = &mut proof.zk.as_mut().expect("ZK proof").gemini_masking_poly;
             *masking = G1Point(-&masking.0);
 
@@ -833,7 +744,7 @@ mod tests {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::Zk);
-            let (proof, tp, vk) = opening_inputs(&env, &f);
+            let (proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
             let claim = |proof: &Proof, tp: &Transcript| {
                 batch_opening_claim(&env, proof, &vk, tp).map(|_| ())
             };
@@ -863,7 +774,7 @@ mod tests {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::NonZk);
-            let (mut proof, tp, vk) = opening_inputs(&env, &f);
+            let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
             let last = &mut proof.gemini_fold_comms[f.reference.log_n() - 2];
             *last = G1Point(-&last.0);
 
@@ -880,7 +791,7 @@ mod tests {
     fn kzg_quotient_at_infinity_gives_p1_at_infinity() {
         let env = Env::default();
         let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
-        let (mut proof, tp, vk) = opening_inputs(&env, &f);
+        let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.kzg_quotient = G1Point::infinity(&env);
 
         let (_, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect("kzg = O");
@@ -925,7 +836,7 @@ mod tests {
         for circuit in circuits() {
             let env = Env::default();
             let f = Fixture::load(&circuit, FixtureFlavour::Zk);
-            let (proof, tp, _) = opening_inputs(&env, &f);
+            let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
             let zk = proof.zk.as_ref().expect("ZK proof");
             assert_eq!(
                 consistency(&env, zk, &tp, f.reference.log_n()),
@@ -942,7 +853,7 @@ mod tests {
             let env = Env::default();
             let f = Fixture::load(&circuit, FixtureFlavour::Zk);
             let log_n = f.reference.log_n();
-            let (proof, tp, _) = opening_inputs(&env, &f);
+            let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
             let zk = proof.zk.expect("ZK proof");
             let bump = |x: &Fr| x + &Fr::one(&env);
             assert_eq!(consistency(&env, &zk, &tp, log_n), Ok(()), "{circuit}");

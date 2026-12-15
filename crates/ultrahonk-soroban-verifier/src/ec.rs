@@ -7,12 +7,7 @@ use soroban_sdk::{
 
 /// Standard BN254 G2 generator point `[1]_2`.
 ///
-/// Provenance: extracted from Barretenberg v0.82.2
-/// `barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp`
-/// where it appears as the fixed G2 point in the `pairing` function
-/// (the first 128 bytes of the precompile input after the RHS G1 point).
-/// Re-checked byte-for-byte against v0.87.0 `honk_contract.hpp:663-666`
-/// on 2026-09-04; unchanged between the two tags.
+/// bb v6.1.0: honk_contract.hpp, pairing
 ///
 /// The four 32-byte limbs are the canonical Ethereum BN254 precompile
 /// encoding: x₁, x₀, y₁, y₀ (each big-endian).
@@ -31,15 +26,11 @@ const RHS_G2_BYTES: [u8; 128] = [
 ///
 /// This is NOT the negated generator `-[1]_2`: negation preserves the x-coordinate,
 /// and this constant's x differs from `RHS_G2_BYTES` entirely, so it is a different
-/// point. The KZG check negates on the G1 side instead (`verify_shplemini` returns
-/// −Q as P1), so the G2 element paired with it is un-negated.
+/// point. The KZG check negates on the G1 side instead (the second G1 argument is
+/// `-Q`, the negated KZG quotient commitment), so the G2 element paired with it is
+/// un-negated.
 ///
-/// Provenance: extracted from Barretenberg v0.82.2
-/// `barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp`
-/// where it appears as the VK-derived G2 point in the `pairing` function
-/// (the last 128 bytes of the precompile input).
-/// Re-checked byte-for-byte against v0.87.0 `honk_contract.hpp:670-673`
-/// on 2026-09-04; unchanged between the two tags.
+/// bb v6.1.0: honk_contract.hpp, pairing
 const LHS_G2_BYTES: [u8; 128] = [
     0x26, 0x0e, 0x01, 0xb2, 0x51, 0xf6, 0xf1, 0xc7, 0xe7, 0xff, 0x4e, 0x58, 0x07, 0x91, 0xde, 0xe8,
     0xea, 0x51, 0xd8, 0x7a, 0x35, 0x8e, 0x03, 0x8b, 0x4e, 0xfe, 0x30, 0xfa, 0xc0, 0x93, 0x83, 0xc1,
@@ -88,6 +79,8 @@ pub fn lhs_g2_affine(env: &Env) -> Bn254G2Affine {
 /// trims both compute and metered budget. Falls back to the point at infinity
 /// for empty input because the host's `bn254_g1_msm` returns `InvalidInput`
 /// on empty vectors.
+///
+/// bb v6.1.0: honk_contract.hpp, batchMul
 #[inline(always)]
 pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affine, &'static str> {
     if coms.len() != scalars.len() {
@@ -110,6 +103,8 @@ pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affi
 }
 
 /// Pairing product check e(P0, rhs_g2) * e(P1, lhs_g2) == 1
+///
+/// bb v6.1.0: honk_contract.hpp, pairing
 #[inline(always)]
 pub fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -> bool {
     let mut g1s: Vec<Bn254G1Affine> = Vec::new(env);

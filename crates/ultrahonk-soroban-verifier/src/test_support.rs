@@ -7,15 +7,15 @@ use core::{array, cell::Cell};
 
 use crate::{
     field::Fr,
+    proof::load_proof,
     types::{
         G1Point, Proof, RelationParameters, Transcript, VerificationKey, ZkProof,
-        CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS,
-        NUMBER_OF_ENTITIES_ZK, NUMBER_OF_WITNESS_ENTITIES, NUM_MASKING_POLYNOMIALS,
-        PAIRING_POINTS_SIZE,
+        CONST_PROOF_SIZE_LOG_N,
     },
+    vk::load_vk_from_bytes,
     Flavour,
 };
-use soroban_sdk::Env;
+use soroban_sdk::{Bytes, Env};
 use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour};
 
 impl From<FixtureFlavour> for crate::Flavour {
@@ -25,37 +25,6 @@ impl From<FixtureFlavour> for crate::Flavour {
             FixtureFlavour::Zk => Self::Zk,
         }
     }
-}
-
-// Proof byte offsets, as in bb's `loadProof`. A ZK proof adds the Gemini masking and
-// Libra[0] commitments, then `libraSum`, ahead of the univariates.
-const LIBRA_SUM: usize = PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE
-    + (NUMBER_OF_WITNESS_ENTITIES + 2) * GROUP_ELEMENT_SIZE;
-
-fn sumcheck_univariate(flavour: Flavour, round: usize, j: usize) -> usize {
-    let start = match flavour {
-        Flavour::NonZk => {
-            PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE
-                + NUMBER_OF_WITNESS_ENTITIES * GROUP_ELEMENT_SIZE
-        }
-        Flavour::Zk => LIBRA_SUM + FIELD_ELEMENT_SIZE,
-    };
-    start + FIELD_ELEMENT_SIZE * (flavour.batched_relation_partial_length() * round + j)
-}
-
-/// bb's `sumcheckEvaluations[i]`, after the `log_n` rounds. In ZK, index 0 is the masking
-/// evaluation and `libraEvaluation` follows the `NUMBER_OF_ENTITIES_ZK` evaluations.
-pub(crate) fn sumcheck_evaluation(flavour: Flavour, log_n: usize, i: usize) -> usize {
-    sumcheck_univariate(flavour, log_n, 0) + FIELD_ELEMENT_SIZE * i
-}
-
-pub(crate) fn word(env: &Env, bytes: &[u8], offset: usize) -> Fr {
-    Fr::from_array(
-        env,
-        bytes[offset..offset + FIELD_ELEMENT_SIZE]
-            .try_into()
-            .unwrap(),
-    )
 }
 
 /// Inputs where every value the stage reads at `log_n` is zero or the point
@@ -149,9 +118,9 @@ pub(crate) fn zero_inputs(
     (proof, tp, vk)
 }
 
-/// `zero_inputs` with the first `log_n` rounds, the evaluations, the ZK
-/// values and the challenges taken from the proof bytes and bb's reference
-/// values.
+/// bb's proof and key, read by `load_proof` and `load_vk_from_bytes`, and
+/// bb's challenges. The transcript slots from round `log_n` on keep the
+/// fillers of `zero_inputs`.
 pub(crate) fn reference_inputs(
     env: &Env,
     f: &Fixture,
@@ -159,38 +128,13 @@ pub(crate) fn reference_inputs(
 ) -> (Proof, Transcript, VerificationKey) {
     let r = &f.reference;
     let log_n = r.log_n();
-    let (mut proof, mut tp, vk) = zero_inputs(env, flavour, log_n);
+    let proof =
+        load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
+    let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
+    let (_, mut tp, _) = zero_inputs(env, flavour, log_n);
     let fr = |w: &[u8; 32]| Fr::from_array(env, w);
-    let evaluation = |i| word(env, &f.proof, sumcheck_evaluation(flavour, log_n, i));
-
-    for (round, row) in proof
-        .sumcheck_univariates
-        .iter_mut()
-        .take(log_n)
-        .enumerate()
-    {
-        for (j, value) in row
-            .iter_mut()
-            .take(flavour.batched_relation_partial_length())
-            .enumerate()
-        {
-            *value = word(env, &f.proof, sumcheck_univariate(flavour, round, j));
-        }
-    }
-    let masking = match flavour {
-        Flavour::NonZk => 0,
-        Flavour::Zk => NUM_MASKING_POLYNOMIALS,
-    };
-    proof.sumcheck_evaluations = array::from_fn(|k| evaluation(masking + k));
-    if let Some(zk) = &mut proof.zk {
-        zk.libra_sum = word(env, &f.proof, LIBRA_SUM);
-        zk.gemini_masking_eval = evaluation(0);
-        zk.libra_evaluation = evaluation(NUMBER_OF_ENTITIES_ZK);
-        tp.libra_challenge = Some(fr(&r.word("challenges.libraChallenge")));
-    }
 
     let alphas = r.words("challenges.alphas");
-    assert_eq!(alphas.len(), NUMBER_OF_ALPHAS);
     tp.alphas = array::from_fn(|i| fr(&alphas[i]));
     for (slot, w) in tp
         .gate_challenges
@@ -213,6 +157,13 @@ pub(crate) fn reference_inputs(
         gamma: fr(&r.word("challenges.gamma")),
         public_inputs_delta: fr(&r.word("publicInputsDelta")),
     };
+    if flavour.is_zk() {
+        tp.libra_challenge = Some(fr(&r.word("challenges.libraChallenge")));
+    }
+    tp.rho = fr(&r.word("challenges.rho"));
+    tp.gemini_r = fr(&r.word("challenges.geminiR"));
+    tp.shplonk_nu = fr(&r.word("challenges.shplonkNu"));
+    tp.shplonk_z = fr(&r.word("challenges.shplonkZ"));
     (proof, tp, vk)
 }
 
