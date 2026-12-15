@@ -1,7 +1,7 @@
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::types::{VerificationKey, Wire};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
-use ultrahonk_test_utils::{circuits, mutate_byte, Fixture};
+use ultrahonk_test_utils::{circuits, Fixture};
 
 const VK_BYTES: usize = 1888;
 const FIRST_POINT: usize = 96;
@@ -259,7 +259,8 @@ fn off_curve_point_in_every_slot_is_rejected() {
     let env = test_env();
     let raw = simple_circuit_vk();
     for i in 0..28 {
-        let vk = mutate_byte(&raw, FIRST_POINT + 64 * i + 63, 0x01);
+        let mut vk = raw.clone();
+        vk[FIRST_POINT + 64 * i + 63] ^= 0x01;
         assert_eq!(
             load(&env, &vk).err(),
             Some(VkLoadError::InvalidPoint),
@@ -273,7 +274,8 @@ fn single_bit_flips_have_exact_outcomes() {
     let env = test_env();
     let raw = simple_circuit_vk();
     for b in 0..VK_BYTES {
-        let vk = mutate_byte(&raw, b, 0x01);
+        let mut vk = raw.clone();
+        vk[b] ^= 0x01;
         let got = load(&env, &vk);
         match b {
             31 => assert_eq!(got.as_ref().unwrap().log_circuit_size, 4),

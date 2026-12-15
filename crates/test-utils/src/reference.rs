@@ -257,3 +257,98 @@ fn parse_hex<const N: usize>(value: &Value) -> Option<[u8; N]> {
     hex::decode_to_slice(digits, &mut out).ok()?;
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        fixture::{file_stem, fixtures_dir},
+        Fixture,
+    };
+
+    /// The parts of a fixture before they are checked, so that a test can
+    /// damage one of them first.
+    struct Parts {
+        flavour: Flavour,
+        proof: Vec<u8>,
+        vk: Vec<u8>,
+        public_inputs: Vec<u8>,
+        json: Value,
+    }
+
+    impl Parts {
+        fn of_simple_circuit(flavour: Flavour) -> Self {
+            let f = Fixture::load("simple_circuit", flavour);
+            let path = fixtures_dir("simple_circuit")
+                .join(format!("{}.reference.json", file_stem(flavour)));
+            Self {
+                flavour,
+                proof: f.proof,
+                vk: f.vk,
+                public_inputs: f.public_inputs,
+                json: serde_json::from_slice(&fs::read(path).unwrap()).unwrap(),
+            }
+        }
+
+        fn parse_as(&self, flavour: Flavour) -> Reference {
+            Reference::parse(
+                "simple_circuit",
+                flavour,
+                &self.proof,
+                &self.vk,
+                &self.public_inputs,
+                &serde_json::to_vec(&self.json).unwrap(),
+            )
+        }
+
+        fn parse(&self) -> Reference {
+            self.parse_as(self.flavour)
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "reference values were not produced from this proof")]
+    fn reference_rejects_another_proof() {
+        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
+        parts.proof[0] ^= 1;
+        parts.parse();
+    }
+
+    #[test]
+    #[should_panic(expected = "meta.flavour")]
+    fn reference_rejects_another_flavour() {
+        Parts::of_simple_circuit(Flavour::Zk).parse_as(Flavour::NonZk);
+    }
+
+    #[test]
+    #[should_panic(expected = "another bb version")]
+    fn reference_rejects_another_bb_version() {
+        let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
+        parts.json["meta"]["bbVersion"] = "0.87.0".into();
+        parts.parse();
+    }
+
+    #[test]
+    #[should_panic(expected = "no reference value at challenges.eta")]
+    fn reference_rejects_a_missing_value() {
+        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
+        parts.json["challenges"]
+            .as_object_mut()
+            .unwrap()
+            .remove("eta")
+            .unwrap();
+        parts.parse();
+    }
+
+    #[test]
+    #[should_panic(expected = "length of shplemini.foldPosEvaluations")]
+    fn reference_rejects_a_short_array() {
+        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
+        parts.json["shplemini"]["foldPosEvaluations"]
+            .as_array_mut()
+            .unwrap()
+            .pop()
+            .unwrap();
+        parts.parse();
+    }
+}

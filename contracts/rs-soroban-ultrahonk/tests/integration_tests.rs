@@ -1,6 +1,6 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{circuits, mutate_byte, truncate, Fixture, Flavour};
+use ultrahonk_test_utils::{circuits, Fixture, Flavour};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -78,7 +78,7 @@ fn constructor_rejects_empty_vk() {
 #[test]
 fn constructor_rejects_truncated_vk() {
     let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let msg = constructor_panic(&truncate(&vk_bytes_raw, vk_bytes_raw.len() - 1));
+    let msg = constructor_panic(&vk_bytes_raw[..vk_bytes_raw.len() - 1]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -98,8 +98,9 @@ fn constructor_rejects_invalid_parameters() {
 
 #[test]
 fn constructor_rejects_invalid_point() {
-    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let msg = constructor_panic(&mutate_byte(&vk_bytes_raw, 1887, 0x01));
+    let mut bad_vk = Fixture::load_default(Flavour::NonZk).vk;
+    bad_vk[1887] ^= 0x01;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #7)"),
         "constructor should fail with VkInvalidPoint (#7), got: {msg}"
@@ -169,7 +170,8 @@ fn verify_proof_with_mutated_proof_fails() {
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    let mut bad_proof = proof.clone();
+    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
     let err = env
         .as_contract(&contract_id, || {
             UltraHonkVerifierContract::verify_proof(

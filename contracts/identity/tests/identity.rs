@@ -1,6 +1,6 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate, Fixture, Flavour};
+use ultrahonk_test_utils::{Fixture, Flavour};
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -51,7 +51,7 @@ fn constructor_rejects_empty_vk() {
 #[test]
 fn constructor_rejects_truncated_vk() {
     let f = Fixture::load("identity", Flavour::NonZk);
-    let msg = constructor_panic(&truncate(&f.vk, f.vk.len() - 1));
+    let msg = constructor_panic(&f.vk[..f.vk.len() - 1]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -71,11 +71,9 @@ fn constructor_rejects_invalid_parameters() {
 
 #[test]
 fn constructor_rejects_invalid_point() {
-    let msg = constructor_panic(&mutate_byte(
-        &Fixture::load("identity", Flavour::NonZk).vk,
-        1887,
-        0x01,
-    ));
+    let mut bad_vk = Fixture::load("identity", Flavour::NonZk).vk;
+    bad_vk[1887] ^= 0x01;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #7)"),
         "constructor should fail with VkInvalidPoint (#7), got: {msg}"
@@ -139,7 +137,8 @@ fn prove_identity_with_mutated_proof_fails() {
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    let mut bad_proof = proof.clone();
+    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
     let err = env
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
