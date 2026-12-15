@@ -1,5 +1,6 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
+use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
@@ -163,12 +164,16 @@ fn verify_proof_with_bad_proof_length_fails() {
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let (proof, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
+    let fixture = Fixture::load_default(Flavour::NonZk);
+    let log_n = fixture.reference.log_n();
+    let (proof, vk, public_inputs) = fixture.into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
+    // Last byte of word 24, sumcheck_univariates[0][0] in bb's loadProof.
     let mut bad_proof = proof.clone();
-    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
+    bad_proof.set(24 * 32 + 31, proof.get(24 * 32 + 31).unwrap() ^ 0x01);
+    load_proof(&env, Flavour::NonZk, log_n, &bad_proof).expect("the mutated proof parses");
     let err = env
         .as_contract(&contract_id, || {
             UltraHonkVerifierContract::verify_proof(
