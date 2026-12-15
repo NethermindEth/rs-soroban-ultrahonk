@@ -15,15 +15,16 @@
 > deploy; never take it from a caller. A proof only shows that the circuit behind
 > the given key accepts the public inputs.
 >
-> **Proof bytes are not a unique identifier.** Canonical encodings are now enforced
-> at parse time (see [verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md) §4.3), but an active prover can still
-> vary the fixed-slot padding, so distinct byte strings can verify for one statement.
-> Do not key deduplication, replay protection or nullifiers on raw proof bytes.
+> **Proof bytes are not a unique identifier.** A prover can make more than one
+> valid proof for the same statement. Do not key deduplication, replay protection
+> or nullifiers on raw proof bytes.
 
 Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
 contracts using `soroban-sdk` 28.x. Compatible proof tooling is **Nargo
 1.0.0-beta.9 + Barretenberg 0.87.0**, using the Keccak oracle. Contracts built
-with this SDK require Stellar protocol **28 or newer**.
+with this SDK require Stellar protocol **28 or newer**. It does not verify proofs
+of the Mega (Goblin) or rollup (IPA) flavors, or proofs that use the Poseidon2
+transcript.
 
 ## Installation
 
