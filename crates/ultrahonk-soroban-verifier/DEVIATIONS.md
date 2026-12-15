@@ -26,6 +26,15 @@ A difference that is not listed here is a bug.
 | Offset of the public inputs | `verify` passes the literal 5 to `computePublicInputDelta`. | `verify` passes the offset stored in the key. | The key loader accepts only an offset of 5. | `offset_other_than_5_is_rejected` in `tests/vk_load.rs` |
 | Hash function | The EVM's `keccak256`. | The Soroban host's `keccak256`. | It is the same function, and every challenge equals bb's. | `every_challenge_and_the_delta_equal_bbs` in `tests/transcript.rs` |
 
+## The Shplemini opening claim
+
+| Where | bb 6.1 | This crate | Why the result is the same | Test |
+| --- | --- | --- | --- | --- |
+| Circuit size | `$LOG_N` is an immutable that the constructor sets for one circuit. `verifyShplemini` uses it without a check. | `shplemini::batch_opening_claim` reads `log_circuit_size` from the key and rejects a value outside 1 to 25 with `ShpleminiFailed`. It checks the `u64` before it converts it to `usize`. | The key loader accepts only 1 to 25, so no loaded key fails here. The check on the `u64` stops a wasm32 build from truncating 2^32 + 5 to 5. | `log_n_out_of_range_is_rejected` in `src/shplemini.rs` |
+| Inversions | `verifyShplemini` and `computeFoldPosEvaluations` call `invert` on each of the 3·log n + 1 values one at a time. Each call reverts with `InvertOfZero` on a zero. | `batch_opening_claim` collects the same values in bb's order and inverts them with one `field::batch_inverse`. A zero gives `ShpleminiFailed`. | The product of the values is zero only when one value is zero, so the same inputs are rejected. Only the error is different. | `zero_denominator_is_rejected` in `src/shplemini.rs`, with nine inputs that each make one value zero |
+| Zero inverse | No check. | After the batch inversion, `batch_opening_claim` rejects a zero inverse with `ShpleminiFailed` (audit hardening `54325e0`). | The inverse of a value that is not zero is never zero, and `batch_inverse` rejects a zero product first. The check cannot fire, so the same proofs are accepted. | None. No input reaches the check. |
+| End of the stage | `verifyShplemini` builds the scalars and commitments, then calls `batchMul` and the pairing check in the same function. | `batch_opening_claim` stops at `BatchOpeningClaim`, the scalars and commitments that go into the MSM. The MSM and the pairing check are separate steps. | The MSM receives the same scalars and commitments. A test can compare each of them with bb's values. | `non_zk_opening_claim_matches_bb` in `src/shplemini.rs` |
+
 ## Folding the pairing points
 
 | Where | bb 6.1 | This crate | Why the result is the same | Test |
