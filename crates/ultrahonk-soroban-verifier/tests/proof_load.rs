@@ -2,9 +2,8 @@
 //! and each kind of malformed proof is rejected with its own error.
 //!
 //! The rejections are checked through [`UltraHonkVerifier::verify`], with the
-//! circuit's own key. The stages after the reader are not ported, so a proof
-//! that the reader accepts comes back as `NotImplemented`. The tests that need
-//! the parsed proof call [`load_proof`].
+//! circuit's own key. The tests that need the parsed proof call
+//! [`load_proof`].
 //!
 //! The layout the tests use is written here a second time, from bb's
 //! `loadProof` (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`), and
@@ -266,12 +265,6 @@ fn every_proof_parses_and_reserialises_to_the_same_bytes() {
             assert_eq!(proof.zk.is_some(), flavour == Flavour::Zk);
             assert!(
                 reserialise(&proof, case.log_n) == case.proof,
-                "{name} {flavour:?}"
-            );
-            // The reader accepts it, and the stage after the reader is missing.
-            assert_eq!(
-                case.verify(&case.proof),
-                VerifyError::NotImplemented,
                 "{name} {flavour:?}"
             );
         }
