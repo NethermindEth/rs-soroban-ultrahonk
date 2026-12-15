@@ -1,6 +1,6 @@
 [package]
 name = "ultrahonk_soroban_verifier"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.92"
 publish = ["crates-io"]
@@ -10,7 +10,7 @@ repository = "https://github.com/NethermindEth/rs-soroban-ultrahonk"
 readme = "README.md"
 keywords = ["ultrahonk", "noir", "soroban", "stellar", "cryptography"]
 categories = ["cryptography", "no-std"]
-include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/VERIFIER_PROVENANCE.md"]
+include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/VERIFIER_PROVENANCE.md", "/DEVIATIONS.md"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -21,6 +21,7 @@ soroban-sdk = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+ultrahonk-test-utils = { path = "../test-utils" }
 
 [features]
 default = []
