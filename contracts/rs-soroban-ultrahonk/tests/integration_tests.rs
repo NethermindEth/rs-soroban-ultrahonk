@@ -2,10 +2,13 @@ use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierCo
 use soroban_sdk::testutils::cost_estimate::{
     InvocationResourceLimits, NetworkInvocationResourceLimits,
 };
+use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{Bytes, Env};
 use std::fs;
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour};
+
+const FLAVOURS: &[Flavour] = &[Flavour::NonZk];
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -27,16 +30,15 @@ fn proof_verifies() {
 
 #[test]
 fn verify_proof_fits_the_mainnet_limits() {
-    let (name, fixture) = circuits()
-        .into_iter()
-        .map(|name| {
-            let fixture = Fixture::load(&name, Flavour::NonZk);
-            (name, fixture)
-        })
-        .max_by_key(|(_, fixture)| fixture.proof.len())
-        .expect("at least one circuit");
+    macro_rules! table_line {
+        ($($column:expr),* $(,)?) => {
+            format!(
+                "| {:<7} | {:<14} | {:>5} | {:>13} | {:>11} | {:<4} | {:<10} | {:>12} | {:>12} | {:>13} | {:>16} | {:>33} |",
+                $($column),*
+            )
+        };
+    }
 
-    let env = Env::default();
     let limits = InvocationResourceLimits::mainnet();
     // The test binary is `<target>/<profile>/deps/<name>`; `stellar contract build` uses the same
     // `<target>`, wherever `CARGO_TARGET_DIR` or `build.target-dir` puts it.
@@ -52,43 +54,99 @@ fn verify_proof_fits_the_mainnet_limits() {
             wasm_path.display()
         )
     });
-    let (proof, vk, public_inputs) = fixture.into_bytes(&env);
-    let contract_id = env.register(wasm.as_slice(), (vk,));
-    let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
 
-    env.cost_estimate()
-        .budget()
-        .reset_limits(limits.instructions as u64, limits.mem_bytes as u64);
-    assert_eq!(
-        client.try_verify_proof(&public_inputs, &proof),
-        Ok(Ok(())),
-        "{name}"
-    );
+    let mut rows = Vec::new();
+    for &flavour in FLAVOURS {
+        for name in circuits() {
+            let fixture = Fixture::load(&name, flavour);
+            let log_n = u64::from_be_bytes(fixture.vk[24..32].try_into().expect("VK word 0"));
+            assert_eq!(
+                log_n,
+                fixture.reference.log_n() as u64,
+                "{flavour:?} {name}"
+            );
+            let public_input_count = fixture.public_inputs.len() / 32;
+            let proof_len = fixture.proof.len();
+            let fold = !fixture.reference.flag("shplemini.pairingPointsDefault");
 
-    let used = env.cost_estimate().resources();
-    let budget = env.cost_estimate().budget();
-    println!(
-        "{name}: verify_proof used {} instructions and {} memory bytes (budget {} / {}), \
-         against 100,000,000 (test default) and {} / {} (mainnet)",
-        used.instructions,
-        used.mem_bytes,
-        budget.cpu_instruction_cost(),
-        budget.memory_bytes_cost(),
-        limits.instructions,
-        limits.mem_bytes,
-    );
-    assert!(
-        used.instructions <= limits.instructions,
-        "{name}: {} instructions over the mainnet limit of {}",
-        used.instructions,
-        limits.instructions
-    );
-    assert!(
-        used.mem_bytes <= limits.mem_bytes,
-        "{name}: {} memory bytes over the mainnet limit of {}",
-        used.mem_bytes,
-        limits.mem_bytes
-    );
+            let env = Env::default();
+            env.cost_estimate().enforce_resource_limits(limits.clone());
+            let (proof, vk, public_inputs) = fixture.into_bytes(&env);
+            let contract_id = env.register(wasm.as_slice(), (vk,));
+            let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
+
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                client.try_verify_proof(&public_inputs, &proof)
+            }))
+            .unwrap_or_else(|_| panic!("{flavour:?} {name}: verify_proof panicked"));
+            assert_eq!(result, Ok(Ok(())), "{flavour:?} {name}");
+            assert!(
+                env.cost_estimate()
+                    .budget()
+                    .tracker(ContractCostType::WasmInsnExec)
+                    .iterations
+                    > 0,
+                "{flavour:?} {name}: not run in the Wasm VM"
+            );
+            let used = env.cost_estimate().resources();
+            assert!(
+                used.instructions <= limits.instructions,
+                "{flavour:?} {name}: {} instructions over the mainnet limit of {}",
+                used.instructions,
+                limits.instructions
+            );
+            assert!(
+                used.mem_bytes <= limits.mem_bytes,
+                "{flavour:?} {name}: {} memory bytes over the mainnet limit of {}",
+                used.mem_bytes,
+                limits.mem_bytes
+            );
+
+            let line = table_line!(
+                format!("{flavour:?}"),
+                name,
+                log_n,
+                public_input_count,
+                proof_len,
+                if fold { "yes" } else { "no" },
+                format!("{result:?}"),
+                used.instructions,
+                used.mem_bytes,
+                limits.instructions - used.instructions,
+                limits.mem_bytes - used.mem_bytes,
+                env.cost_estimate().fee().total,
+            );
+            rows.push(((flavour.is_zk(), log_n, public_input_count), line));
+        }
+    }
+    assert!(rows.len() >= 10, "{} rows", rows.len());
+    rows.sort_by_key(|(key, _)| *key);
+
+    let mut table = vec![
+        table_line!(
+            "flavour",
+            "circuit",
+            "log n",
+            "public inputs",
+            "proof bytes",
+            "fold",
+            "result",
+            "instructions",
+            "memory bytes",
+            "CPU remaining",
+            "memory remaining",
+            "invocation resource fee (stroops)",
+        ),
+        "| ------- | -------------- | ----: | ------------: | ----------: | ---- | ---------- | -----------: | -----------: | ------------: | ---------------: | --------------------------------: |".to_owned(),
+    ];
+    table.extend(rows.into_iter().map(|(_, line)| line));
+    table.push(format!(
+        "limits: InvocationResourceLimits::mainnet() = {} instructions, {} memory bytes; \
+         invocation resource fee = cost_estimate().fee().total at the SDK's mainnet rates, \
+         without the transaction-size and historical-data fees that RPC simulation adds",
+        limits.instructions, limits.mem_bytes
+    ));
+    println!("{}", table.join("\n"));
 }
 
 // =========================================================================
