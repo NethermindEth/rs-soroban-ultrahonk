@@ -8,7 +8,6 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn proof_verifies() {
     for name in circuits() {
         let env = Env::default();
@@ -140,7 +139,6 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -162,7 +160,6 @@ fn verify_proof_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();

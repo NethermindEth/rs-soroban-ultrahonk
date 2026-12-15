@@ -14,7 +14,6 @@ fn test_env() -> Env {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn identity_proof_verifies() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -111,7 +110,6 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_bad_proof_length_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -129,7 +127,6 @@ fn prove_identity_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
