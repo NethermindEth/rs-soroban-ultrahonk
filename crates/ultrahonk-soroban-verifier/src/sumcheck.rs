@@ -199,13 +199,18 @@ pub fn verify_sumcheck(
         None => zero.clone(),
     };
     let mut pow_partial_evaluation = one.clone();
+    crate::trace!(
+        "sumcheck.roundTargets[0] = 0x{}",
+        crate::debug::Hex(&round_target.to_bytes())
+    );
 
-    for ((row, u), gate) in proof
+    for (((row, u), gate), _next_round) in proof
         .sumcheck_univariates
         .iter()
         .zip(&tp.sumcheck_u_challenges)
         .zip(&tp.gate_challenges)
         .take(log_n)
+        .zip(1..)
     {
         if !check_sum(row, &round_target) {
             return Err(VerifyError::SumcheckFailed);
@@ -221,8 +226,16 @@ pub fn verify_sumcheck(
                 compute_next_target_sum(row, u, zk_denominators, &points, &one, &zero)?
             }
         };
+        crate::trace!(
+            "sumcheck.roundTargets[{_next_round}] = 0x{}",
+            crate::debug::Hex(&round_target.to_bytes())
+        );
         pow_partial_evaluation = partially_evaluate_pow(&one, gate, pow_partial_evaluation, u);
     }
+    crate::trace!(
+        "sumcheck.powPartialEvaluation = 0x{}",
+        crate::debug::Hex(&pow_partial_evaluation.to_bytes())
+    );
 
     let mut grand_honk_relation_sum = accumulate_relation_evaluations(
         env,
@@ -231,29 +244,30 @@ pub fn verify_sumcheck(
         &tp.alphas,
         pow_partial_evaluation,
     );
+    crate::trace!(
+        "sumcheck.grandHonkRelationSum = 0x{}",
+        crate::debug::Hex(&grand_honk_relation_sum.to_bytes())
+    );
     if let Some((zk, libra_challenge)) = zk {
         let mut evaluation = one.clone();
         for u in tp.sumcheck_u_challenges.iter().take(log_n).skip(2) {
             evaluation = evaluation * (&one - u);
         }
+        crate::trace!(
+            "sumcheck.rowDisablingProduct = 0x{}",
+            crate::debug::Hex(&evaluation.to_bytes())
+        );
         grand_honk_relation_sum =
             grand_honk_relation_sum * (&one - &evaluation) + &zk.libra_evaluation * libra_challenge;
+        crate::trace!(
+            "sumcheck.maskedRelationSum = 0x{}",
+            crate::debug::Hex(&grand_honk_relation_sum.to_bytes())
+        );
     }
 
     if grand_honk_relation_sum == round_target {
         Ok(())
     } else {
-        crate::trace!("===== SUMCHECK FINAL CHECK FAILED =====");
-        crate::trace!(
-            "grand_relation = 0x{}",
-            crate::debug::Hex(&grand_honk_relation_sum.to_bytes())
-        );
-        crate::trace!("target = 0x{}", crate::debug::Hex(&round_target.to_bytes()));
-        crate::trace!(
-            "difference = 0x{}",
-            crate::debug::Hex(&(grand_honk_relation_sum - round_target).to_bytes())
-        );
-        crate::trace!("======================================");
         Err(VerifyError::SumcheckFailed)
     }
 }

@@ -311,36 +311,63 @@ pub fn generate_transcript(
     let shplonk_nu = generate_shplonk_nu_challenge(env, proof, &gemini_r, log_n);
     let shplonk_z = generate_shplonk_z_challenge(env, proof, &shplonk_nu);
 
-    trace!("===== TRANSCRIPT PARAMETERS =====");
-    trace!("vk_hash = 0x{}", crate::debug::Hex(&vk_hash.to_bytes()));
-    trace!("eta = 0x{}", crate::debug::Hex(&rel_params.eta.to_bytes()));
+    trace!("meta.vkHash = 0x{}", crate::debug::Hex(&vk_hash.to_bytes()));
     trace!(
-        "rom_logup_gamma = 0x{}",
+        "challenges.eta = 0x{}",
+        crate::debug::Hex(&rel_params.eta.to_bytes())
+    );
+    trace!(
+        "challenges.romLogupGamma = 0x{}",
         crate::debug::Hex(&rel_params.rom_logup_gamma.to_bytes())
     );
     trace!(
-        "beta = 0x{}",
+        "challenges.beta = 0x{}",
         crate::debug::Hex(&rel_params.beta.to_bytes())
     );
     trace!(
-        "gamma = 0x{}",
+        "challenges.gamma = 0x{}",
         crate::debug::Hex(&rel_params.gamma.to_bytes())
     );
     #[cfg(all(feature = "trace", feature = "std"))]
-    if let Some(libra_challenge) = &libra_challenge {
-        trace!(
-            "libra_challenge = 0x{}",
-            crate::debug::Hex(&libra_challenge.to_bytes())
-        );
+    {
+        for (i, alpha) in alphas.iter().enumerate() {
+            trace!(
+                "challenges.alphas[{i}] = 0x{}",
+                crate::debug::Hex(&alpha.to_bytes())
+            );
+        }
+        for (i, gate) in gate_challenges.iter().take(log_n).enumerate() {
+            trace!(
+                "challenges.gateChallenges[{i}] = 0x{}",
+                crate::debug::Hex(&gate.to_bytes())
+            );
+        }
+        if let Some(libra_challenge) = &libra_challenge {
+            trace!(
+                "challenges.libraChallenge = 0x{}",
+                crate::debug::Hex(&libra_challenge.to_bytes())
+            );
+        }
+        for (i, u) in sumcheck_u_challenges.iter().take(log_n).enumerate() {
+            trace!(
+                "challenges.sumCheckUChallenges[{i}] = 0x{}",
+                crate::debug::Hex(&u.to_bytes())
+            );
+        }
     }
-    trace!("rho = 0x{}", crate::debug::Hex(&rho.to_bytes()));
-    trace!("gemini_r = 0x{}", crate::debug::Hex(&gemini_r.to_bytes()));
+    trace!("challenges.rho = 0x{}", crate::debug::Hex(&rho.to_bytes()));
     trace!(
-        "shplonk_nu = 0x{}",
+        "challenges.geminiR = 0x{}",
+        crate::debug::Hex(&gemini_r.to_bytes())
+    );
+    trace!(
+        "challenges.shplonkNu = 0x{}",
         crate::debug::Hex(&shplonk_nu.to_bytes())
     );
-    trace!("shplonk_z = 0x{}", crate::debug::Hex(&shplonk_z.to_bytes()));
-    trace!("=================================");
+    trace!(
+        "challenges.shplonkZ = 0x{}",
+        crate::debug::Hex(&shplonk_z.to_bytes())
+    );
 
     Transcript {
         rel_params,

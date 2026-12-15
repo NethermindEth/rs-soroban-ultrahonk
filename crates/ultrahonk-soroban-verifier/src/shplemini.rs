@@ -357,6 +357,23 @@ pub fn verify_shplemini(
     tp: &Transcript,
 ) -> Result<(G1Point, G1Point), VerifyError> {
     let claim = batch_opening_claim(env, proof, vk, tp)?;
+    #[cfg(all(feature = "trace", feature = "std"))]
+    for (i, (scalar, commitment)) in claim
+        .scalars
+        .iter()
+        .zip(&claim.commitments)
+        .take(claim.len)
+        .enumerate()
+    {
+        crate::trace!(
+            "shplemini.scalars[{i}] = 0x{}",
+            crate::debug::Hex(&scalar.to_bytes())
+        );
+        crate::trace!(
+            "shplemini.commitments[{i}] = 0x{}",
+            crate::debug::Hex(&commitment.to_bytes())
+        );
+    }
     let p0 = G1Point(
         g1_msm(
             env,

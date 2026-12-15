@@ -102,7 +102,9 @@ fn fold_pairing_points(
     p0: &G1Point,
     p1: &G1Point,
 ) -> Result<(G1Point, G1Point), VerifyError> {
-    if pairing_points_are_default(pairing_point_object) {
+    let default = pairing_points_are_default(pairing_point_object);
+    crate::trace!("shplemini.pairingPointsDefault = {default}");
+    if default {
         return Ok((p0.clone(), p1.clone()));
     }
     let (proof_p0, proof_p1) = pairing_points_to_g1(env, pairing_point_object)?;
@@ -111,6 +113,26 @@ fn fold_pairing_points(
         return Err(VerifyError::PointAtInfinity);
     }
     let separator = recursion_separator(env, &proof_p0, &proof_p1, p0, p1);
+    crate::trace!(
+        "shplemini.fold.P0BeforeFold = 0x{}",
+        crate::debug::Hex(&p0.to_bytes())
+    );
+    crate::trace!(
+        "shplemini.fold.P1BeforeFold = 0x{}",
+        crate::debug::Hex(&p1.to_bytes())
+    );
+    crate::trace!(
+        "shplemini.fold.P0Other = 0x{}",
+        crate::debug::Hex(&proof_p0.to_bytes())
+    );
+    crate::trace!(
+        "shplemini.fold.P1Other = 0x{}",
+        crate::debug::Hex(&proof_p1.to_bytes())
+    );
+    crate::trace!(
+        "shplemini.fold.recursionSeparator = 0x{}",
+        crate::debug::Hex(&separator.to_bytes())
+    );
 
     let bn254 = env.crypto().bn254();
     let fold = |point: &G1Point, other: &G1Point| {
@@ -142,6 +164,8 @@ pub fn fold_and_check_pairing(
     p1: &G1Point,
 ) -> Result<(), VerifyError> {
     let (p0, p1) = fold_pairing_points(env, pairing_point_object, p0, p1)?;
+    crate::trace!("shplemini.P0 = 0x{}", crate::debug::Hex(&p0.to_bytes()));
+    crate::trace!("shplemini.P1 = 0x{}", crate::debug::Hex(&p1.to_bytes()));
     if pairing_check(env, p0.as_bn254(), p1.as_bn254()) {
         Ok(())
     } else {

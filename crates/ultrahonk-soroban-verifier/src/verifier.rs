@@ -173,6 +173,10 @@ impl UltraHonkVerifier {
             &transcript.rel_params.gamma,
             self.vk.pub_inputs_offset,
         )?;
+        crate::trace!(
+            "publicInputsDelta = 0x{}",
+            crate::debug::Hex(&transcript.rel_params.public_inputs_delta.to_bytes())
+        );
 
         verify_sumcheck(env, &proof, &transcript, &self.vk)?;
         let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
