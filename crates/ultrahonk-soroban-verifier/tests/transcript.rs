@@ -724,7 +724,12 @@ fn verify_rejects_public_inputs_of_another_count() {
                 wrong.len()
             );
         }
-        assert_eq!(case.verify(inputs), VerifyError::NotImplemented, "{name}");
+        assert_eq!(
+            case.verifier
+                .verify(&case.bytes(&case.proof_bytes), &case.bytes(inputs)),
+            Ok(()),
+            "{name}"
+        );
     }
 }
 
@@ -913,11 +918,6 @@ fn a_changed_zk_element_moves_the_challenges_from_its_round_on() {
     }
 }
 
-/// `verify` derives the challenges of both flavours. Its result does not
-/// show that yet, because the stages after the transcript are not ported and
-/// it ends in `NotImplemented` either way. The number of Keccak hashes it
-/// makes does: `10 + log_n` for a non-ZK proof, and one more, for the Libra
-/// challenge, for a ZK proof.
 #[test]
 fn verify_makes_the_hashes_of_the_transcript() {
     for name in circuits() {
@@ -930,12 +930,18 @@ fn verify_makes_the_hashes_of_the_transcript() {
                     .tracker(ContractCostType::ComputeKeccak256Hash)
                     .iterations
             };
-            let expected = 10 + case.log_n as u64 + u64::from(flavour == Flavour::Zk);
+            let expected = 10
+                + case.log_n as u64
+                + u64::from(flavour == Flavour::Zk)
+                + u64::from(!case.reference.flag("shplemini.pairingPointsDefault"));
 
             let before = hashes();
             assert_eq!(
-                case.verify(&case.public_inputs),
-                VerifyError::NotImplemented,
+                case.verifier.verify(
+                    &case.bytes(&case.proof_bytes),
+                    &case.bytes(&case.public_inputs)
+                ),
+                Ok(()),
                 "{name} {flavour:?}"
             );
             assert_eq!(hashes() - before, expected, "{name} {flavour:?}");
