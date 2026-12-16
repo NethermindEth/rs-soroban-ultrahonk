@@ -6,14 +6,12 @@ use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{circuits, with_word, word_at, Harness, BN254_FR_MODULUS as R, WORD};
 
-const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
 #[test]
 fn every_committed_proof_verifies() {
     let names = circuits();
     assert!(names.len() >= 10);
     for name in &names {
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             assert_eq!(
                 harness.verify(&harness.fixture.proof, &harness.fixture.public_inputs),
@@ -37,8 +35,8 @@ fn the_tornado_e2e_proof_verifies() {
 
 #[test]
 fn a_proof_checked_against_another_key_fails_sumcheck() {
-    for flavour in FLAVOURS {
-        let case = Harness::of("simple_circuit", flavour);
+    for flavour in Flavour::all() {
+        let case = Harness::default(flavour);
         let other = Harness::of("fib_chain", flavour);
         assert_eq!(other.log_n(), case.log_n());
         // Word 1 of the key's header counts the public inputs.
@@ -55,7 +53,7 @@ fn a_proof_checked_against_another_key_fails_sumcheck() {
 #[test]
 fn a_changed_public_input_fails_sumcheck() {
     for name in ["simple_circuit", "many_pubs"] {
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             let inputs = &harness.fixture.public_inputs;
             let last = inputs.len() / WORD - 1;

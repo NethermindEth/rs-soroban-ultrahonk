@@ -11,21 +11,21 @@
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
 //! compile into a second build of the verifier, whose `Flavour` and
 //! `VerifyError` are separate types; convert this crate's [`Flavour`] and
-//! [`VerifyError`] with `.into()` (the verifier's `test_support` and
+//! [`VerifyError`] with `.into()` (the verifier's `flavour` and
 //! `verifier` modules).
 
+mod bb_values;
 mod fixture;
 mod harness;
 mod layout;
-mod reference;
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
 
-pub use fixture::{circuits, Fixture};
+pub use bb_values::BbValues;
+pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
 pub use layout::{layout, Slot};
-pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.
@@ -67,5 +67,12 @@ pub fn word_at(bytes: &[u8], index: usize) -> U256 {
 pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
+    out
+}
+
+/// A copy of `bytes` with `new` written from byte `at`.
+pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[at..at + new.len()].copy_from_slice(new);
     out
 }
