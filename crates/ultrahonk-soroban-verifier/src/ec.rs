@@ -101,17 +101,3 @@ pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affi
     }
     Ok(env.crypto().bn254().g1_msm(vp, vs))
 }
-
-/// Pairing product check e(P0, rhs_g2) * e(P1, lhs_g2) == 1
-///
-/// bb v6.1.0: honk_contract.hpp, pairing
-#[inline(always)]
-pub fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -> bool {
-    let mut g1s: Vec<Bn254G1Affine> = Vec::new(env);
-    g1s.push_back(p0.clone());
-    g1s.push_back(p1.clone());
-    let mut g2s: Vec<Bn254G2Affine> = Vec::new(env);
-    g2s.push_back(rhs_g2_affine(env));
-    g2s.push_back(lhs_g2_affine(env));
-    env.crypto().bn254().pairing_check(g1s, g2s)
-}
