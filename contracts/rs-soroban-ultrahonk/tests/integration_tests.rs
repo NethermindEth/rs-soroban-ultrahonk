@@ -10,18 +10,6 @@ use ultrahonk_test_utils::{circuits, Fixture, Flavour};
 
 const FLAVOURS: &[Flavour] = &[Flavour::NonZk];
 
-/// Names the outcome of a `try_verify_proof` call: `Ok`, the contract error, or the host error.
-fn outcome<E: std::fmt::Debug, H: std::fmt::Debug>(
-    result: &Result<Result<(), E>, Result<Error, H>>,
-) -> String {
-    match result {
-        Ok(Ok(())) => "Ok".to_owned(),
-        Ok(Err(e)) => format!("{e:?}"),
-        Err(Ok(e)) => format!("{e:?}"),
-        Err(Err(e)) => format!("{e:?}"),
-    }
-}
-
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
     UltraHonkVerifierContractClient::new(env, &contract_id)
@@ -68,17 +56,18 @@ fn verify_proof_fits_the_mainnet_limits() {
             let in_wasm = budget.tracker(ContractCostType::WasmInsnExec).iterations > 0;
             let in_limits =
                 used.instructions <= limits.instructions && used.mem_bytes <= limits.mem_bytes;
-            if result != Ok(Ok(())) || !in_wasm || !in_limits {
+            let outcome = match result {
+                Ok(Ok(())) => "Ok".to_owned(),
+                other => format!("{other:?}"),
+            };
+            if outcome != "Ok" || !in_wasm || !in_limits {
                 failures.push(format!(
-                    "{flavour:?} {name}: {result:?}, Wasm {in_wasm}, limits {in_limits}"
+                    "{flavour:?} {name}: {outcome}, Wasm {in_wasm}, limits {in_limits}"
                 ));
             }
             let (cpu, mem) = (used.instructions, used.mem_bytes);
             println!("{flavour:?} {name}: {cpu} instructions, {mem} memory bytes");
-            rows.push_str(&format!(
-                "{name}\t{flavour:?}\t{}\t{cpu}\n",
-                outcome(&result)
-            ));
+            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{cpu}\n"));
         }
     }
 
