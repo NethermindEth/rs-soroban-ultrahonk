@@ -284,14 +284,12 @@ mod tests {
     //! [`UltraHonkVerifier::verify`] with the circuit's own key.
 
     use super::*;
-    use crate::test_support::HarnessExt;
+    use crate::test_support::{split_limbs, HarnessExt};
     use ruint::aliases::U256;
     use ultrahonk_test_utils::{
-        circuits, layout, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS as Q,
-        BN254_FR_MODULUS as R, WORD,
+        circuits, layout, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS,
+        BN254_FR_MODULUS, WORD,
     };
-
-    const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
     /// Writes a parsed proof back in bb's order.
     fn reserialise(proof: &Proof, log_n: usize) -> Vec<u8> {
@@ -354,9 +352,9 @@ mod tests {
     fn with_pairing_point(proof: &[u8], point: usize, x: U256, y: U256) -> Vec<u8> {
         let mut out = proof.to_vec();
         for (i, coordinate) in [x, y].into_iter().enumerate() {
-            let lo = coordinate & ((U256::ONE << 136) - U256::ONE);
+            let (lo, hi) = split_limbs(coordinate);
             out = with_word(&out, point * 4 + i * 2, lo);
-            out = with_word(&out, point * 4 + i * 2 + 1, coordinate >> 136);
+            out = with_word(&out, point * 4 + i * 2 + 1, hi);
         }
         out
     }
@@ -366,7 +364,7 @@ mod tests {
         let names = circuits();
         assert!(names.len() >= 9);
         for name in &names {
-            for flavour in FLAVOURS {
+            for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
                 assert_eq!(
                     layout(flavour.into(), harness.log_n()).len() * WORD,
@@ -389,7 +387,7 @@ mod tests {
 
     #[test]
     fn elements_are_read_from_bbs_positions() {
-        let harness = Harness::of("simple_circuit", Flavour::NonZk.into());
+        let harness = Harness::default(Flavour::NonZk.into());
         let bytes = &harness.fixture.proof;
         let proof = harness.load(bytes).unwrap();
         assert_eq!(proof.w1.to_bytes(), bytes[8 * WORD..10 * WORD]);
@@ -405,7 +403,7 @@ mod tests {
             bytes[bytes.len() - 2 * WORD..]
         );
 
-        let harness = Harness::of("simple_circuit", Flavour::Zk.into());
+        let harness = Harness::default(Flavour::Zk.into());
         let bytes = &harness.fixture.proof;
         let proof = harness.load(bytes).unwrap();
         let zk = proof.zk.as_ref().unwrap();
@@ -441,7 +439,7 @@ mod tests {
 
     #[test]
     fn a_log_n_outside_1_to_25_is_rejected_at_its_own_length() {
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             for log_n in [0, 26] {
                 let proof = vec![0; flavour.proof_bytes(log_n)];
                 assert_eq!(
@@ -454,8 +452,8 @@ mod tests {
 
     #[test]
     fn a_proof_for_another_circuit_size_is_rejected() {
-        for flavour in FLAVOURS {
-            let harness = Harness::of("simple_circuit", flavour.into());
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
             for wrong_log_n in [
                 0,
                 1,
@@ -491,8 +489,8 @@ mod tests {
     /// rejects it later where it must not appear.
     #[test]
     fn the_point_at_infinity_is_accepted_in_every_slot() {
-        for flavour in FLAVOURS {
-            let harness = Harness::of("simple_circuit", flavour.into());
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
             for i in harness.slot_words(Slot::PointX) {
                 let mut with_infinity = harness.fixture.proof.clone();
                 with_infinity[i * WORD..(i + 2) * WORD].fill(0);
@@ -509,8 +507,8 @@ mod tests {
     /// that is checked when the proof is read, together with the curve check.
     #[test]
     fn a_pairing_point_is_checked_like_every_other_point() {
-        for flavour in FLAVOURS {
-            let harness = Harness::of("simple_circuit", flavour.into());
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
             // The circuit verifies no proof, so its pairing points are the default.
             assert!((0..8).all(|i| word_at(&harness.fixture.proof, i) == U256::ZERO));
             // A point that is on the curve: the first commitment of the proof.
@@ -537,9 +535,9 @@ mod tests {
                     (x ^ U256::ONE, y),
                     (x, y ^ U256::ONE),
                     // At or above the modulus, in limbs that are narrow enough.
-                    (Q, y),
-                    (x, Q),
-                    (Q + U256::ONE, y),
+                    (BN254_FP_MODULUS, y),
+                    (x, BN254_FP_MODULUS),
+                    (BN254_FP_MODULUS + U256::ONE, y),
                     (U256::ONE << 255, y),
                     (x, U256::MAX),
                 ] {
@@ -560,7 +558,7 @@ mod tests {
 
     #[test]
     fn layout_matches_proof_bytes_at_every_size() {
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             for log_n in 1..=25 {
                 assert_eq!(
                     layout(flavour.into(), log_n).len() * WORD,
@@ -576,7 +574,7 @@ mod tests {
     #[test]
     fn a_proof_of_every_size_is_read_to_its_end() {
         let env = test_env();
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             for log_n in 1..=25 {
                 let zeros = vec![0u8; layout(flavour.into(), log_n).len() * WORD];
                 let proof = load(&env, flavour, log_n, &zeros)
@@ -586,7 +584,13 @@ mod tests {
                 // The last word is read: r in it is rejected as a coordinate.
                 let last = zeros.len() / WORD - 1;
                 assert_eq!(
-                    load(&env, flavour, log_n, &with_word(&zeros, last, R)).unwrap_err(),
+                    load(
+                        &env,
+                        flavour,
+                        log_n,
+                        &with_word(&zeros, last, BN254_FR_MODULUS)
+                    )
+                    .unwrap_err(),
                     VerifyError::InvalidPoint,
                     "{flavour:?}, log_n {log_n}"
                 );
@@ -602,8 +606,8 @@ mod tests {
     /// `log_n` rounds. The rest of the arrays stays zero.
     #[test]
     fn unused_array_entries_are_zero() {
-        for flavour in FLAVOURS {
-            let harness = Harness::of("simple_circuit", flavour.into());
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
             let zero = Fr::zero(&harness.env);
             let infinity = G1Point::infinity(&harness.env);
             let log_n = harness.log_n();
@@ -627,8 +631,7 @@ mod tests {
     fn combine_limbs_joins_the_high_15_and_the_low_17_bytes() {
         let coordinate: [u8; 32] = array::from_fn(|i| i as u8 + 1);
         let int = U256::from_be_bytes::<32>(coordinate);
-        let lo: U256 = int & ((U256::ONE << 136) - U256::ONE);
-        let hi: U256 = int >> 136;
+        let (lo, hi) = split_limbs(int);
         assert_eq!(
             combine_limbs(&lo.to_be_bytes::<32>(), &hi.to_be_bytes::<32>()),
             coordinate

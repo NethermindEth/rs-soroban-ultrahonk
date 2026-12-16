@@ -11,21 +11,21 @@
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
 //! compile into a second build of the verifier, whose `Flavour` and
 //! `VerifyError` are separate types; convert this crate's [`Flavour`] and
-//! [`VerifyError`] with `.into()` (the verifier's `test_support` and
+//! [`VerifyError`] with `.into()` (the verifier's `flavour` and
 //! `verifier` modules).
 
+mod bb_values;
 mod fixture;
 mod harness;
 mod layout;
-mod reference;
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
 
-pub use fixture::{circuits, Fixture};
+pub use bb_values::BbValues;
+pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
 pub use layout::{layout, Slot};
-pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.

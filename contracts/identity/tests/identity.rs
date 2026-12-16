@@ -131,7 +131,7 @@ fn prove_identity_with_bad_proof_length_fails() {
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
-    let log_n = f.reference.log_n();
+    let log_n = f.bb_values.log_n();
     let (proof, vk, pi) = f.into_bytes(&env);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));

@@ -83,8 +83,8 @@ mod tests {
         out
     }
 
-    fn simple_circuit_vk() -> Vec<u8> {
-        Fixture::load("simple_circuit", FixtureFlavour::NonZk).vk
+    fn default_vk() -> Vec<u8> {
+        Fixture::load_default(FixtureFlavour::NonZk).vk
     }
 
     fn with(vk: &[u8], at: usize, bytes: &[u8]) -> Vec<u8> {
@@ -97,16 +97,15 @@ mod tests {
     fn every_fixture_vk_loads() {
         let env = test_env();
         for name in circuits() {
-            for fixture_flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-                let flavour: Flavour = fixture_flavour.into();
-                let f = Fixture::load(&name, fixture_flavour);
+            for flavour in Flavour::all() {
+                let f = Fixture::load(&name, flavour.into());
                 let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk))
                     .unwrap_or_else(|e| panic!("{name} {flavour:?}: {e:?}"));
                 assert_eq!(v.flavour(), flavour);
                 let vk = v.vk();
                 assert_eq!(
                     vk.log_circuit_size,
-                    f.reference.log_n() as u64,
+                    f.bb_values.log_n() as u64,
                     "{name} {flavour:?}"
                 );
                 // bb's verify: publicInputs.length == publicInputsSize - PAIRING_POINTS_SIZE (8).
@@ -131,7 +130,7 @@ mod tests {
         for name in circuits() {
             let f = Fixture::load(&name, FixtureFlavour::NonZk);
             let vk = load(&env, &f.vk).unwrap();
-            let commitments = f.reference.points("shplemini.commitments");
+            let commitments = f.bb_values.points("shplemini.commitments");
             for (i, point) in vk.commitments.iter().enumerate() {
                 assert_eq!(point.to_bytes(), commitments[1 + i], "{name} slot {i}");
             }
@@ -141,21 +140,21 @@ mod tests {
     #[test]
     fn log_n_25_loads() {
         let env = test_env();
-        let vk = with(&simple_circuit_vk(), 31, &[25]);
+        let vk = with(&default_vk(), 31, &[25]);
         assert_eq!(load(&env, &vk).unwrap().log_circuit_size, 25);
     }
 
     #[test]
     fn public_input_count_8_loads() {
         let env = test_env();
-        let vk = with(&simple_circuit_vk(), 63, &[8]);
+        let vk = with(&default_vk(), 63, &[8]);
         assert_eq!(load(&env, &vk).unwrap().num_public_inputs, 8);
     }
 
     #[test]
     fn single_bit_flips_have_exact_outcomes() {
         let env = test_env();
-        let raw = simple_circuit_vk();
+        let raw = default_vk();
         for b in 0..VK_BYTES {
             let mut vk = raw.clone();
             vk[b] ^= 0x01;
