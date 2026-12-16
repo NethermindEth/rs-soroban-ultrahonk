@@ -29,15 +29,9 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 use ultrahonk_soroban_verifier::{
-    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS},
+    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS, NUM_SMALL_IPA_OPENING_CLAIMS},
     Flavour,
 };
-
-/// Openings of the Libra polynomials that the ZK opening check batches.
-///
-/// BB: `NUM_SMALL_IPA_OPENING_CLAIMS` in `honk_zk_contract.hpp`. The verifier
-/// crate has no constant for it yet.
-const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 
 /// The name bb uses for the verifier target of a flavour, which is what
 /// `meta.flavour` records.

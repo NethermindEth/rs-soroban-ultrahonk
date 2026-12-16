@@ -29,10 +29,10 @@ impl From<FixtureFlavour> for crate::Flavour {
 
 /// Inputs where every value the stage reads at `log_n` is zero or the point
 /// at infinity, and every value it must not read (rounds and Gemini
-/// evaluations from `log_n` on, the slots past the flavour's row width, the
-/// masking and Libra polynomial evaluations) is a distinct non-zero filler,
-/// and every fold commitment from `log_n - 1` on is the generator, so reading
-/// one changes the result.
+/// evaluations from `log_n` on, the slots past the flavour's row width, and,
+/// in sumcheck, the masking and Libra polynomial evaluations) is a distinct
+/// non-zero filler, and every fold commitment from `log_n - 1` on is the
+/// generator, so reading one changes the result.
 pub(crate) fn zero_inputs(
     env: &Env,
     flavour: Flavour,
