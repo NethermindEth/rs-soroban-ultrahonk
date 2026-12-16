@@ -38,21 +38,25 @@ fn verify_proof_fits_the_mainnet_limits() {
     let wasm =
         fs::read(WASM).unwrap_or_else(|e| panic!("{WASM}: {e}; run `stellar contract build`"));
 
+    let limits = InvocationResourceLimits::mainnet();
     let mut rows = String::new();
     let mut failures = Vec::new();
     for &flavour in FLAVOURS {
         for name in circuits() {
             let env = Env::default();
-            // A call over a mainnet limit panics with `Error(Budget, ExceededLimit)`, so this
-            // fails the test without a limit check of its own.
-            env.cost_estimate()
-                .enforce_resource_limits(InvocationResourceLimits::mainnet());
+            // Not enforced, so an over-limit call still runs to the end and writes its row.
+            env.cost_estimate().disable_resource_limits();
             let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
             let contract_id = env.register(wasm.as_slice(), (vk,));
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
             let result = client.try_verify_proof(&public_inputs, &proof);
 
+            let used = env.cost_estimate().resources();
+            let (cpu, mem) = (used.instructions, used.mem_bytes);
             let outcome = match &result {
+                _ if cpu > limits.instructions || mem > limits.mem_bytes => {
+                    "OverMainnetLimit".to_owned()
+                }
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
@@ -60,8 +64,6 @@ fn verify_proof_fits_the_mainnet_limits() {
             if outcome != "Ok" {
                 failures.push(format!("{flavour:?} {name}: {outcome}"));
             }
-            let used = env.cost_estimate().resources();
-            let (cpu, mem) = (used.instructions, used.mem_bytes);
             println!("{flavour:?} {name}: {cpu} instructions, {mem} memory bytes");
             rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{cpu}\n"));
         }
