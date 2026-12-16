@@ -27,6 +27,15 @@ impl From<FixtureFlavour> for crate::Flavour {
     }
 }
 
+impl From<crate::Flavour> for FixtureFlavour {
+    fn from(flavour: crate::Flavour) -> Self {
+        match flavour {
+            crate::Flavour::NonZk => Self::NonZk,
+            crate::Flavour::Zk => Self::Zk,
+        }
+    }
+}
+
 /// Inputs where every value the stage reads at `log_n` is zero or the point
 /// at infinity, and every value it must not read (rounds and Gemini
 /// evaluations from `log_n` on, the slots past the flavour's row width, the
@@ -180,6 +189,7 @@ mod tests {
         ] {
             let fixture = Fixture::load("simple_circuit", fixture_flavour);
             assert_eq!(Flavour::from(fixture_flavour), flavour);
+            assert_eq!(FixtureFlavour::from(flavour), fixture_flavour);
             assert_eq!(
                 flavour.proof_bytes(fixture.reference.log_n()),
                 fixture.proof.len()
