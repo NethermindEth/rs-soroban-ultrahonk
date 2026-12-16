@@ -84,8 +84,8 @@ pub(crate) fn g1_msm(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::BN254_FP_MODULUS_BE;
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::BN254_FP_MODULUS;
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -105,9 +105,10 @@ mod tests {
         );
 
         // Explicitly: the SRS element is not the generator's negation.
+        let p = U256::from_be_bytes(BN254_FP_MODULUS_BE);
         let word = U256::from_be_slice;
-        let neg_y1 = BN254_FP_MODULUS - word(&gen[64..96]);
-        let neg_y0 = BN254_FP_MODULUS - word(&gen[96..128]);
+        let neg_y1 = p - word(&gen[64..96]);
+        let neg_y0 = p - word(&gen[96..128]);
         let is_negated_generator = gen[0..64] == srs[0..64]
             && word(&srs[64..96]) == neg_y1
             && word(&srs[96..128]) == neg_y0;

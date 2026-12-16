@@ -1,6 +1,6 @@
 //! [`Harness`]: a circuit's fixture with a verifier built from its key.
 
-use crate::{layout, test_env, Fixture, Flavour, Slot, DEFAULT_CIRCUIT};
+use crate::{layout, test_env, Fixture, Flavour, Slot};
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 
@@ -25,14 +25,9 @@ impl Harness {
         }
     }
 
-    /// The harness of `DEFAULT_CIRCUIT`, whose doc gives the shape tests rely on.
-    pub fn default(flavour: Flavour) -> Self {
-        Self::of(DEFAULT_CIRCUIT, flavour)
-    }
-
     /// The circuit's log size, from bb's values.
     pub fn log_n(&self) -> usize {
-        self.fixture.bb_values.log_n()
+        self.fixture.reference.log_n()
     }
 
     /// Indices of the words of the proof that hold `slot`.

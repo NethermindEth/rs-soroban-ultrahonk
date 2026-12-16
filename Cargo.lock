@@ -1911,7 +1911,6 @@ dependencies = [
 name = "ultrahonk_soroban_verifier"
 version = "0.1.1"
 dependencies = [
- "hex",
  "ruint",
  "soroban-sdk",
  "ultrahonk-test-utils",

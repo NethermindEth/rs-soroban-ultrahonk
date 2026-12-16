@@ -1,16 +1,10 @@
 //! [`Fixture`]: a circuit's committed proof, key, public inputs and reference values.
 
-use crate::{BbValues, Flavour};
+use crate::{Flavour, Reference};
 use soroban_sdk::{Bytes, Env};
 use std::{fs, path::PathBuf};
 
-/// The circuit `load_default` loads. Tests rely on its shape: `log_n` 5, one
-/// public input besides the 8 pairing-point limbs, and no pairing points to
-/// fold.
-pub const DEFAULT_CIRCUIT: &str = "simple_circuit";
-
-/// The only circuit whose proof carries pairing points to fold.
-pub const RECURSIVE_CIRCUIT: &str = "recursive";
+const DEFAULT_CIRCUIT: &str = "simple_circuit";
 
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
@@ -19,7 +13,7 @@ pub struct Fixture {
     pub vk: Vec<u8>,
     pub public_inputs: Vec<u8>,
     /// bb's reference values for `proof`.
-    pub bb_values: BbValues,
+    pub reference: Reference,
 }
 
 impl Fixture {
@@ -33,7 +27,7 @@ impl Fixture {
     /// # Panics
     ///
     /// Panics if a file is missing, or if the reference values do not belong
-    /// to the proof; see [`BbValues`] for what is checked.
+    /// to the proof; see [`Reference`] for what is checked.
     pub fn load(name: &str, flavour: Flavour) -> Self {
         let dir = fixtures_dir(name);
         let read = |file: &str| {
@@ -43,7 +37,7 @@ impl Fixture {
         let proof = read(&format!("{stem}.proof"));
         let vk = read("vk");
         let public_inputs = read("public_inputs");
-        let bb_values = BbValues::parse(
+        let reference = Reference::parse(
             name,
             flavour,
             &proof,
@@ -55,18 +49,13 @@ impl Fixture {
             proof,
             vk,
             public_inputs,
-            bb_values,
+            reference,
         }
     }
 
-    /// Loads the fixture of [`DEFAULT_CIRCUIT`].
+    /// Loads a fixture for tests that need one valid circuit and do not depend on which.
     pub fn load_default(flavour: Flavour) -> Self {
         Self::load(DEFAULT_CIRCUIT, flavour)
-    }
-
-    /// The key of [`DEFAULT_CIRCUIT`], from its non-ZK fixture.
-    pub fn default_vk() -> Vec<u8> {
-        Self::load_default(Flavour::NonZk).vk
     }
 
     /// Converts the raw byte vectors into Soroban `Bytes` values.
@@ -111,16 +100,18 @@ pub(crate) fn file_stem(flavour: Flavour) -> &'static str {
 mod tests {
     use super::*;
 
+    const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
+
     #[test]
     fn every_circuit_loads_in_both_flavours() {
         let circuits = circuits();
         assert!(!circuits.is_empty());
         for name in &circuits {
-            for flavour in Flavour::all() {
+            for flavour in FLAVOURS {
                 let f = Fixture::load(name, flavour);
                 assert_eq!(
                     f.proof.len(),
-                    flavour.proof_bytes(f.bb_values.log_n()),
+                    flavour.proof_bytes(f.reference.log_n()),
                     "{name} {flavour:?}"
                 );
             }
@@ -130,21 +121,21 @@ mod tests {
     /// simple_circuit verifies no other proof, so there is nothing to fold.
     #[test]
     fn simple_circuit_carries_no_pairing_points() {
-        for flavour in Flavour::all() {
+        for flavour in FLAVOURS {
             let f = Fixture::load("simple_circuit", flavour);
             assert_eq!(f.proof.len(), flavour.proof_bytes(5));
-            assert!(f.bb_values.flag("shplemini.pairingPointsDefault"));
-            assert!(!f.bb_values.has("shplemini.fold"));
+            assert!(f.reference.flag("shplemini.pairingPointsDefault"));
+            assert!(!f.reference.has("shplemini.fold"));
         }
     }
 
     /// recursive verifies a simple_circuit proof, so its pairing points need folding.
     #[test]
     fn recursive_carries_pairing_points() {
-        for flavour in Flavour::all() {
-            let f = Fixture::load(RECURSIVE_CIRCUIT, flavour);
-            assert!(!f.bb_values.flag("shplemini.pairingPointsDefault"));
-            assert!(f.bb_values.has("shplemini.fold"));
+        for flavour in FLAVOURS {
+            let f = Fixture::load("recursive", flavour);
+            assert!(!f.reference.flag("shplemini.pairingPointsDefault"));
+            assert!(f.reference.has("shplemini.fold"));
         }
     }
 }

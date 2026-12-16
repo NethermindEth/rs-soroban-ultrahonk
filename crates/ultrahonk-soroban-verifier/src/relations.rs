@@ -549,7 +549,9 @@ mod tests {
         Flavour,
     };
     use soroban_sdk::Env;
-    use ultrahonk_test_utils::{circuits, BbValues, Fixture, Flavour as FixtureFlavour};
+    use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour, Reference};
+
+    const FLAVOURS: [FixtureFlavour; 2] = [FixtureFlavour::NonZk, FixtureFlavour::Zk];
 
     /// Reads the 41 relation inputs from the proof bytes, where bb `loadProof` puts them, and the
     /// relation parameters and pow from the reference values.
@@ -558,7 +560,7 @@ mod tests {
         fixture: &Fixture,
         flavour: Flavour,
     ) -> ([Fr; NUMBER_OF_ENTITIES], RelationParameters, Fr) {
-        let log_n = fixture.bb_values.log_n();
+        let log_n = fixture.reference.log_n();
         // ZK adds the Gemini masking and Libra[0] commitments, libraSum, and the masking evaluation.
         let words_before = match flavour {
             Flavour::NonZk => PAIRING_POINTS_SIZE + 2 * NUMBER_OF_WITNESS_ENTITIES,
@@ -577,7 +579,7 @@ mod tests {
             Fr::from_array(env, &word)
         });
 
-        let fr = |path: &str| Fr::from_array(env, &fixture.bb_values.word(path));
+        let fr = |path: &str| Fr::from_array(env, &fixture.reference.word(path));
         let rp = RelationParameters {
             eta: fr("challenges.eta"),
             rom_logup_gamma: fr("challenges.romLogupGamma"),
@@ -588,8 +590,8 @@ mod tests {
         (p, rp, fr("sumcheck.powPartialEvaluation"))
     }
 
-    fn alphas(env: &Env, bb_values: &BbValues) -> [Fr; NUMBER_OF_ALPHAS] {
-        let words = bb_values.words("challenges.alphas");
+    fn alphas(env: &Env, reference: &Reference) -> [Fr; NUMBER_OF_ALPHAS] {
+        let words = reference.words("challenges.alphas");
         core::array::from_fn(|i| Fr::from_array(env, &words[i]))
     }
 
@@ -632,14 +634,14 @@ mod tests {
 
     #[test]
     fn subrelations_match_bb() {
-        for flavour in FixtureFlavour::all() {
+        for flavour in FLAVOURS {
             let mut non_zero = [false; NUMBER_OF_SUBRELATIONS];
             for circuit in circuits() {
                 let env = Env::default();
                 let fixture = Fixture::load(&circuit, flavour);
                 let (p, rp, pow) = inputs(&env, &fixture, flavour.into());
                 let actual = slots(&env, &p, &rp, &pow);
-                let expected = fixture.bb_values.words("sumcheck.subrelations");
+                let expected = fixture.reference.words("sumcheck.subrelations");
                 for k in 0..NUMBER_OF_SUBRELATIONS {
                     assert_eq!(
                         actual[k].to_bytes(),
@@ -658,14 +660,14 @@ mod tests {
     #[test]
     fn batched_sum_matches_bb() {
         for circuit in circuits() {
-            for flavour in FixtureFlavour::all() {
+            for flavour in FLAVOURS {
                 let env = Env::default();
                 let fixture = Fixture::load(&circuit, flavour);
                 let (p, rp, pow) = inputs(&env, &fixture, flavour.into());
-                let alphas = alphas(&env, &fixture.bb_values);
+                let alphas = alphas(&env, &fixture.reference);
                 assert_eq!(
                     accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow).to_bytes(),
-                    fixture.bb_values.word("sumcheck.grandHonkRelationSum"),
+                    fixture.reference.word("sumcheck.grandHonkRelationSum"),
                     "{circuit} {flavour:?}"
                 );
             }
@@ -676,21 +678,21 @@ mod tests {
     /// the last sumcheck evaluation, `Z_PERM_SHIFT`.
     #[test]
     fn z_perm_shift_plus_one_changes_slots_0_and_1() {
-        for flavour in FixtureFlavour::all() {
+        for flavour in FLAVOURS {
             let env = Env::default();
-            let fixture = Fixture::load_default(flavour);
+            let fixture = Fixture::load("simple_circuit", flavour);
             let (mut p, rp, pow) = inputs(&env, &fixture, flavour.into());
             p[Wire::ZPermShift] = &p[Wire::ZPermShift] + &Fr::one(&env);
             let actual = slots(&env, &p, &rp, &pow);
-            let expected = fixture.bb_values.words("sumcheck.subrelations");
+            let expected = fixture.reference.words("sumcheck.subrelations");
             for k in 0..NUMBER_OF_SUBRELATIONS {
                 let changed = actual[k].to_bytes() != expected[k];
                 assert_eq!(changed, k < 2, "{flavour:?} slot {k}");
             }
-            let alphas = alphas(&env, &fixture.bb_values);
+            let alphas = alphas(&env, &fixture.reference);
             assert_ne!(
                 accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow).to_bytes(),
-                fixture.bb_values.word("sumcheck.grandHonkRelationSum"),
+                fixture.reference.word("sumcheck.grandHonkRelationSum"),
                 "{flavour:?}"
             );
         }

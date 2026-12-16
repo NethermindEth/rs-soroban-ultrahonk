@@ -165,7 +165,7 @@ fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let fixture = Fixture::load_default(Flavour::NonZk);
-    let log_n = fixture.bb_values.log_n();
+    let log_n = fixture.reference.log_n();
     let (proof, vk, public_inputs) = fixture.into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));

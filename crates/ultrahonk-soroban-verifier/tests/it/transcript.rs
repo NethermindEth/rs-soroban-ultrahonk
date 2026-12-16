@@ -7,7 +7,7 @@ use ultrahonk_test_utils::{circuits, Harness};
 #[test]
 fn verify_makes_the_hashes_of_the_transcript() {
     for name in circuits() {
-        for flavour in Flavour::all() {
+        for flavour in [Flavour::NonZk, Flavour::Zk] {
             let harness = Harness::of(&name, flavour);
             let hashes = || {
                 harness
@@ -24,7 +24,7 @@ fn verify_makes_the_hashes_of_the_transcript() {
                 + u64::from(
                     !harness
                         .fixture
-                        .bb_values
+                        .reference
                         .flag("shplemini.pairingPointsDefault"),
                 );
 

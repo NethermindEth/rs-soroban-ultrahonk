@@ -356,16 +356,18 @@ pub(crate) fn generate_transcript(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::proof::load_proof;
-    use crate::test_support::{split_limbs, HarnessExt};
+    use crate::test_support::HarnessExt;
     use crate::types::{
         ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
         PAIRING_POINTS_SIZE,
     };
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{circuits, test_env, word_at, BbValues, Harness, WORD};
+    use ultrahonk_test_utils::{circuits, test_env, word_at, Harness, Reference, WORD};
+
+    pub(crate) const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
     /// Challenges with the names they have in bb's reference file.
     type Challenges = Vec<(String, [u8; 32])>;
@@ -398,14 +400,18 @@ mod tests {
     }
 
     /// bb's value for a name [`challenges`] gives.
-    fn expected(bb_values: &BbValues, name: &str) -> [u8; 32] {
+    fn expected(reference: &Reference, name: &str) -> [u8; 32] {
         match name.split_once('[') {
             Some((array, index)) => {
                 let index: usize = index.trim_end_matches(']').parse().unwrap();
-                bb_values.words(array)[index]
+                reference.words(array)[index]
             }
-            None => bb_values.word(name),
+            None => reference.word(name),
         }
+    }
+
+    pub(crate) fn hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     /// Compares two challenge lists entry by entry and names the first that differs.
@@ -416,8 +422,8 @@ mod tests {
             assert!(
                 value == rederived_value,
                 "{context}: {name} differs\n  ours: 0x{}\n  re-derived: 0x{}",
-                hex::encode(value),
-                hex::encode(rederived_value)
+                hex(value),
+                hex(rederived_value)
             );
         }
     }
@@ -425,6 +431,14 @@ mod tests {
     /// A G1 point's `x` and `y`.
     fn coordinates(point: &[u8; 64]) -> [U256; 2] {
         [word_at(point, 0), word_at(point, 1)]
+    }
+
+    /// A coordinate's low 136-bit limb and high limb, as bb's pairing-point object holds it.
+    fn split_limbs(coordinate: U256) -> (U256, U256) {
+        (
+            coordinate & ((U256::ONE << 136) - U256::ONE),
+            coordinate >> 136,
+        )
     }
 
     /// Builds a proof of either flavour whose every word is non-zero and
@@ -735,7 +749,7 @@ mod tests {
     fn every_challenge_and_the_delta_equal_bbs() {
         let names = circuits();
         assert!(names.len() >= 9);
-        for (circuit, flavour) in names.iter().flat_map(|n| Flavour::all().map(|f| (n, f))) {
+        for (circuit, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
             let name = &format!("{circuit} {flavour:?}");
             let harness = Harness::of(circuit, flavour.into());
             let zk = flavour == Flavour::Zk;
@@ -749,19 +763,19 @@ mod tests {
             );
             assert_eq!(t.libra_challenge.is_some(), zk);
             assert_eq!(
-                harness.fixture.bb_values.has("challenges.libraChallenge"),
+                harness.fixture.reference.has("challenges.libraChallenge"),
                 zk
             );
             for array in ["gateChallenges", "sumCheckUChallenges"] {
                 let length = harness
                     .fixture
-                    .bb_values
+                    .reference
                     .words(&format!("challenges.{array}"))
                     .len();
                 assert_eq!(length, log_n, "{name}: {array}");
             }
             if let Some((challenge, value)) = ours.iter().find(|(challenge, value)| {
-                *value != expected(&harness.fixture.bb_values, challenge)
+                *value != expected(&harness.fixture.reference, challenge)
             }) {
                 panic!(
                     concat!(
@@ -770,8 +784,8 @@ mod tests {
                     ),
                     name,
                     challenge,
-                    hex::encode(value),
-                    hex::encode(expected(&harness.fixture.bb_values, challenge))
+                    hex(value),
+                    hex(&expected(&harness.fixture.reference, challenge))
                 );
             }
             let rederived = rederive_challenges(
@@ -791,8 +805,8 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(
-                hex::encode(delta.to_bytes()),
-                hex::encode(harness.fixture.bb_values.word("publicInputsDelta")),
+                hex(&delta.to_bytes()),
+                hex(&harness.fixture.reference.word("publicInputsDelta")),
                 "{name}: publicInputsDelta"
             );
 
@@ -808,7 +822,7 @@ mod tests {
     /// that round's challenge and every later one, and leaves the earlier ones.
     #[test]
     fn a_changed_element_moves_the_challenges_from_its_round_on() {
-        let harness = Harness::default(Flavour::NonZk.into());
+        let harness = Harness::of("simple_circuit", Flavour::NonZk.into());
         let log_n = harness.log_n();
         let env = &harness.env;
         let original = challenges(&harness.transcript(), log_n);
@@ -939,7 +953,7 @@ mod tests {
     /// that flavour.
     #[test]
     fn a_changed_zk_element_moves_the_challenges_from_its_round_on() {
-        let harness = Harness::default(Flavour::Zk.into());
+        let harness = Harness::of("simple_circuit", Flavour::Zk.into());
         let log_n = harness.log_n();
         let last = log_n - 1;
         let one = Fr::one(&harness.env);
@@ -1024,7 +1038,7 @@ mod tests {
 
     #[test]
     fn a_transcript_is_derived_for_every_supported_size() {
-        for flavour in Flavour::all() {
+        for flavour in FLAVOURS {
             for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 let env = test_env();
                 let proof_bytes = synthetic_proof(&env, flavour, log_n);

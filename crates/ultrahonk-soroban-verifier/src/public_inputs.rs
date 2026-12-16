@@ -135,9 +135,10 @@ pub(crate) fn compute_public_input_delta(
 mod tests {
     use super::*;
     use crate::test_support::HarnessExt;
+    use crate::transcript::tests::{hex, FLAVOURS};
     use crate::Flavour;
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{circuits, with_word, Harness, BN254_FR_MODULUS, WORD};
+    use ultrahonk_test_utils::{circuits, with_word, Harness, BN254_FR_MODULUS as R, WORD};
 
     /// No fixture has more public inputs than one read holds, so the reads
     /// after the first are checked here.
@@ -193,22 +194,22 @@ mod tests {
     #[test]
     fn the_delta_equals_bbs_given_bbs_beta_and_gamma() {
         let names = circuits();
-        for (name, flavour) in names.iter().flat_map(|n| Flavour::all().map(|f| (n, f))) {
+        for (name, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
             let harness = Harness::of(name, flavour.into());
             let beta = Fr::from_array(
                 &harness.env,
-                &harness.fixture.bb_values.word("challenges.beta"),
+                &harness.fixture.reference.word("challenges.beta"),
             );
             let gamma = Fr::from_array(
                 &harness.env,
-                &harness.fixture.bb_values.word("challenges.gamma"),
+                &harness.fixture.reference.word("challenges.gamma"),
             );
             let delta = harness
                 .delta(&harness.fixture.public_inputs, &beta, &gamma)
                 .unwrap();
             assert_eq!(
-                hex::encode(delta.to_bytes()),
-                hex::encode(harness.fixture.bb_values.word("publicInputsDelta")),
+                hex(&delta.to_bytes()),
+                hex(&harness.fixture.reference.word("publicInputsDelta")),
                 "{name} {flavour:?}"
             );
         }
@@ -234,11 +235,7 @@ mod tests {
     fn the_largest_canonical_public_input_is_accepted() {
         let harness = Harness::of("many_pubs", Flavour::NonZk.into());
         for i in 0..harness.fixture.public_inputs.len() / WORD {
-            let largest = with_word(
-                &harness.fixture.public_inputs,
-                i,
-                BN254_FR_MODULUS - U256::ONE,
-            );
+            let largest = with_word(&harness.fixture.public_inputs, i, R - U256::ONE);
             assert_eq!(
                 check_public_inputs(&harness.bytes(&largest), &harness.vk()),
                 Ok(()),
@@ -253,7 +250,7 @@ mod tests {
     /// that is not.
     #[test]
     fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
-        let harness = Harness::default(Flavour::NonZk.into());
+        let harness = Harness::of("simple_circuit", Flavour::NonZk.into());
         let mut vk = harness.vk();
         vk.num_public_inputs = 8;
 
@@ -274,7 +271,7 @@ mod tests {
     /// for an input of zero at offset 5.
     #[test]
     fn a_zero_denominator_is_rejected() {
-        let harness = Harness::default(Flavour::NonZk.into());
+        let harness = Harness::of("simple_circuit", Flavour::NonZk.into());
         let env = &harness.env;
         assert_eq!(harness.vk().pub_inputs_offset, 5);
         let beta = Fr::one(env);
@@ -301,7 +298,7 @@ mod tests {
 
     #[test]
     fn public_input_counts_below_eight_are_rejected() {
-        let harness = Harness::default(Flavour::NonZk.into());
+        let harness = Harness::of("simple_circuit", Flavour::NonZk.into());
         let mut vk = harness.vk();
         for count in [0, 7] {
             vk.num_public_inputs = count;

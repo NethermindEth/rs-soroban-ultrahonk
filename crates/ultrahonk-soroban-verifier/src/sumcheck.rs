@@ -388,7 +388,7 @@ mod tests {
         for circuit in circuits() {
             let env = Env::default();
             let f = Fixture::load(&circuit, fixture_flavour);
-            let r = &f.bb_values;
+            let r = &f.reference;
             let log_n = r.log_n();
             let (proof, tp, vk) = reference_inputs(&env, &f, flavour);
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
@@ -447,7 +447,7 @@ mod tests {
     #[test]
     fn non_zk_flipped_univariate_fails_round_check() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::NonZk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.sumcheck_univariates[0][0] = &proof.sumcheck_univariates[0][0] + &Fr::one(&env);
 
@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn non_zk_changed_coefficient_seven_fails_next_round() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::NonZk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.sumcheck_univariates[0][7] = &proof.sumcheck_univariates[0][7] + &Fr::one(&env);
 
@@ -469,7 +469,7 @@ mod tests {
     #[test]
     fn non_zk_final_check_fails() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::NonZk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.sumcheck_evaluations[Wire::ZPermShift] =
             &proof.sumcheck_evaluations[Wire::ZPermShift] + &Fr::one(&env);
@@ -481,7 +481,7 @@ mod tests {
     #[test]
     fn log_n_out_of_range_is_rejected() {
         let env = Env::default();
-        for flavour in Flavour::all() {
+        for flavour in [Flavour::NonZk, Flavour::Zk] {
             let (proof, mut tp, mut vk) = zero_inputs(&env, flavour, CONST_PROOF_SIZE_LOG_N);
             // A zero challenge is the domain point 0, which the stage rejects.
             tp.sumcheck_u_challenges = array::from_fn(|_| Fr::from_u64(&env, 100));
@@ -511,7 +511,7 @@ mod tests {
     #[test]
     fn zk_flipped_univariate_fails_round_check() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         proof.sumcheck_univariates[0][0] = &proof.sumcheck_univariates[0][0] + &Fr::one(&env);
 
@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn zk_changed_libra_sum_fails_round_check() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         let zk = proof.zk.as_mut().expect("ZK reference inputs");
         zk.libra_sum = &zk.libra_sum + &Fr::one(&env);
@@ -534,7 +534,7 @@ mod tests {
     #[test]
     fn zk_changed_ninth_value_fails_next_round() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         proof.sumcheck_univariates[0][8] = &proof.sumcheck_univariates[0][8] + &Fr::one(&env);
 
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn zk_final_check_fails() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         proof.sumcheck_evaluations[Wire::ZPermShift] =
             &proof.sumcheck_evaluations[Wire::ZPermShift] + &Fr::one(&env);
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn zk_changed_libra_evaluation_fails_final_check() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         let zk = proof.zk.as_mut().expect("ZK reference inputs");
         zk.libra_evaluation = &zk.libra_evaluation + &Fr::one(&env);
@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn zk_masking_evaluation_is_not_read() {
         let env = Env::default();
-        let f = Fixture::load_default(FixtureFlavour::Zk);
+        let f = Fixture::load("simple_circuit", FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
         let zk = proof.zk.as_mut().expect("ZK reference inputs");
         zk.gemini_masking_eval = &zk.gemini_masking_eval + &Fr::one(&env);
