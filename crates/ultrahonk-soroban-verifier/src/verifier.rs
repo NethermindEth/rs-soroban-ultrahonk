@@ -1,16 +1,12 @@
 //! The verifier's entry point and its error types.
-//!
-//! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
-//! time. [`UltraHonkVerifier::verify`] runs the stages that are ported and
-//! then fails with `NotImplemented` instead of running 0.87 code on a 6.1
-//! proof. So far it reads the proof, checks the public inputs and derives the
-//! challenges and the public-input delta. The verifier accepts nothing in
-//! the meantime.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
+use crate::pairing::fold_and_check_pairing;
 use crate::proof::load_proof;
 use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
+use crate::shplemini::verify_shplemini;
+use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
 use crate::types::VerificationKey;
 use crate::vk;
@@ -77,9 +73,6 @@ pub enum VerifyError {
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed,
-    /// A stage the proof has to pass is not ported to bb 6.1 yet. This
-    /// variant goes away when every stage is.
-    NotImplemented,
 }
 
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
@@ -151,11 +144,13 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// A proof that cannot be read is rejected with the error
-    /// [`load_proof`] gives, and public inputs that do not fit the key with
-    /// the error [`check_public_inputs`] gives. Everything else is rejected
-    /// with [`VerifyError::NotImplemented`] until the stages that check the
-    /// proof are ported.
+    /// Returns the error of the first check that fails, in bb's order: the
+    /// errors of [`load_proof`] and [`check_public_inputs`],
+    /// [`VerifyError::InvertOfZero`] for the public-input delta,
+    /// [`VerifyError::SumcheckFailed`], then for a ZK proof
+    /// [`VerifyError::GeminiChallengeInSubgroup`] or
+    /// [`VerifyError::ConsistencyCheckFailed`], and
+    /// [`VerifyError::ShpleminiFailed`].
     // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
@@ -179,9 +174,8 @@ impl UltraHonkVerifier {
             self.vk.pub_inputs_offset,
         )?;
 
-        // Sumcheck is the next stage to be ported and takes the transcript
-        // from here.
-        let _transcript = transcript;
-        Err(VerifyError::NotImplemented)
+        verify_sumcheck(env, &proof, &transcript, &self.vk)?;
+        let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
+        fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
     }
 }

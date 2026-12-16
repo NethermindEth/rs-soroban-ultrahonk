@@ -26,7 +26,7 @@ cargo install --locked stellar-cli@30.0.1
 Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
 
 ### 3. Noir and Barretenberg
-The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run the installer on its own:
+The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. To run the installer on its own:
 ```bash
 bash scripts/install_toolchain.sh             # nargo and bb
 bash scripts/install_toolchain.sh env nargo   # install, then print `export NARGO=<path>` (nargo, bb or forge)
