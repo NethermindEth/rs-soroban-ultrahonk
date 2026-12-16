@@ -4,13 +4,14 @@
 use ruint::aliases::U256;
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{
-    layout, with_word, word_at, Harness, Slot, BN254_FP_MODULUS as Q, BN254_FR_MODULUS as R, WORD,
+    with_word, word_at, Harness, Layout, Slot, BN254_FP_MODULUS as Q, BN254_FR_MODULUS as R, WORD,
 };
 
 /// Indices of the words of `harness`'s proof that hold `slot`.
 fn slot_words(harness: &Harness, slot: Slot) -> Vec<usize> {
-    let slots = layout(harness.verifier.flavour(), harness.log_n());
-    (0..slots.len()).filter(|&i| slots[i] == slot).collect()
+    let layout = Layout::new(harness.verifier.flavour(), harness.log_n());
+    let slots = layout.slots().into_iter().enumerate();
+    slots.filter(|&(_, s)| s == slot).map(|(i, _)| i).collect()
 }
 
 #[test]

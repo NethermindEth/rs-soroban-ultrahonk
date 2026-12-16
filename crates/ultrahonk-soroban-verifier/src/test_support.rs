@@ -248,3 +248,29 @@ pub(crate) fn reference_inputs(
     tp.shplonk_z = fr(&r.word("challenges.shplonkZ"));
     (proof, tp, vk)
 }
+
+#[test]
+fn constants_match_types() {
+    use crate::types;
+    use ultrahonk_test_utils as tu;
+    let be = U256::from_be_bytes;
+    assert_eq!(tu::BN254_FR_MODULUS, be(types::BN254_FR_MODULUS_BE));
+    assert_eq!(tu::BN254_FP_MODULUS, be(types::BN254_FP_MODULUS_BE));
+    assert_eq!(tu::WORD, types::FIELD_ELEMENT_SIZE);
+    assert_eq!(
+        tu::BATCHED_RELATION_PARTIAL_LENGTH,
+        types::BATCHED_RELATION_PARTIAL_LENGTH
+    );
+    assert_eq!(
+        tu::ZK_BATCHED_RELATION_PARTIAL_LENGTH,
+        types::ZK_BATCHED_RELATION_PARTIAL_LENGTH
+    );
+    assert_eq!(tu::NUMBER_OF_ENTITIES, types::NUMBER_OF_ENTITIES);
+    assert_eq!(tu::NUMBER_OF_ENTITIES_ZK, types::NUMBER_OF_ENTITIES_ZK);
+    assert_eq!(
+        tu::NUMBER_OF_PRECOMPUTED_ENTITIES,
+        types::NUMBER_OF_PRECOMPUTED_ENTITIES
+    );
+    assert_eq!(tu::PAIRING_POINTS_SIZE, types::PAIRING_POINTS_SIZE);
+    assert_eq!(tu::LIBRA_EVALUATIONS, types::LIBRA_EVALUATIONS);
+}

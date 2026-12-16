@@ -1,13 +1,6 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
-use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_test_utils::{Fixture, Flavour};
-
-fn test_env() -> Env {
-    let env = Env::default();
-    env.ledger().set_protocol_version(28);
-    env.cost_estimate().budget().reset_unlimited();
-    env
-}
+use soroban_sdk::Bytes;
+use ultrahonk_test_utils::{test_env, Fixture, Flavour};
 
 // =========================================================================
 // Happy path
