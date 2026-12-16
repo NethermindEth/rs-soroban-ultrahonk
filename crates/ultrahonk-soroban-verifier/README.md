@@ -81,9 +81,9 @@ for the supported proof format.
 ## Building and testing from the repository
 
 The minimum supported Rust version (MSRV) is **1.92.0**, declared as
-`rust-version = "1.92"` in the manifest. CI checks the extracted crate with
-default and all features on Rust 1.92.0 and builds the Soroban contract that
-embeds it for `wasm32v1-none`. These checks use the committed dependency lockfile;
+`rust-version = "1.92"` in the manifest. CI checks the extracted crate on
+Rust 1.92.0 and builds the Soroban contract that embeds it for
+`wasm32v1-none`. These checks use the committed dependency lockfile;
 dependency updates must continue to pass them. The other CI jobs use stable Rust.
 
 Install the `wasm32v1-none` target and Stellar CLI 30.0.1, then build the example
@@ -101,7 +101,6 @@ them from a repository checkout, not from the downloaded crates.io archive:
 # Requires Nargo 1.0.0-beta.9 and Barretenberg 0.87.0.
 ./circuits/scripts/build_all.sh simple_circuit fib_chain small_circuit lookup_heavy range_heavy many_pubs
 cargo test -p ultrahonk_soroban_verifier --locked
-cargo test -p ultrahonk_soroban_verifier --locked --all-features
 ```
 
 Fixtures are committed under `circuits/<name>/fixtures/` and are not distributed
