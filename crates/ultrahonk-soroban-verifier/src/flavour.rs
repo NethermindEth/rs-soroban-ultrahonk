@@ -89,7 +89,7 @@ impl Flavour {
     ///
     /// BB: the length of `scalars` in `verifyShplemini` (`honk_contract.hpp`)
     /// and `$MSMSize` (`honk_zk_contract.hpp`).
-    pub const fn msm_size(self, log_n: usize) -> usize {
+    pub(crate) const fn msm_size(self, log_n: usize) -> usize {
         match self {
             Flavour::NonZk => NUMBER_UNSHIFTED + log_n + 2,
             Flavour::Zk => NUMBER_UNSHIFTED_ZK + log_n + LIBRA_COMMITMENTS + 2,
