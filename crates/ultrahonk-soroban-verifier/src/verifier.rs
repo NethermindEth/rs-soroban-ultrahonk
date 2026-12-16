@@ -215,7 +215,7 @@ mod tests {
     use super::*;
     use crate::test_support::HarnessExt;
     use crate::types::G1Point;
-    use ultrahonk_test_utils::{Harness, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT, WORD};
+    use ultrahonk_test_utils::{with_bytes, Harness, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT, WORD};
 
     /// The proof elements the tests change.
     #[derive(Clone, Copy, Debug)]
@@ -265,12 +265,6 @@ mod tests {
         G1Point::infinity(env)
     }
 
-    fn with_bytes(proof: &[u8], word: usize, bytes: &[u8]) -> Vec<u8> {
-        let mut out = proof.to_vec();
-        out[word * WORD..][..bytes.len()].copy_from_slice(bytes);
-        out
-    }
-
     /// The circuit's proof with the scalar at `element` increased by one, and
     /// the new scalar.
     fn plus_one(harness: &Harness, element: Element) -> (Vec<u8>, Fr) {
@@ -278,7 +272,7 @@ mod tests {
         let at = word(harness, element);
         let old = proof[at * WORD..][..WORD].try_into().unwrap();
         let new = Fr::from_array(env, old) + Fr::one(env);
-        (with_bytes(proof, at, &new.to_bytes()), new)
+        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
     }
 
     /// The circuit's proof with the point at `element` replaced by `change` of
@@ -292,7 +286,7 @@ mod tests {
         let at = word(harness, element);
         let old = proof[at * WORD..][..2 * WORD].try_into().unwrap();
         let new = change(env, G1Point::try_from_bytes(env, old).unwrap());
-        (with_bytes(proof, at, &new.to_bytes()), new)
+        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
     }
 
     /// The error `verify` gives for `proof` with the circuit's public inputs.

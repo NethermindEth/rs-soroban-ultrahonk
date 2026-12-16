@@ -64,6 +64,11 @@ impl Fixture {
         Self::load(DEFAULT_CIRCUIT, flavour)
     }
 
+    /// The key of [`DEFAULT_CIRCUIT`], from its non-ZK fixture.
+    pub fn default_vk() -> Vec<u8> {
+        Self::load_default(Flavour::NonZk).vk
+    }
+
     /// Converts the raw byte vectors into Soroban `Bytes` values.
     pub fn into_bytes(self, env: &Env) -> (Bytes, Bytes, Bytes) {
         (

@@ -69,3 +69,10 @@ pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
     out
 }
+
+/// A copy of `bytes` with `new` written from byte `at`.
+pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[at..at + new.len()].copy_from_slice(new);
+    out
+}
