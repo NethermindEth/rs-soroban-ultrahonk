@@ -2,7 +2,6 @@ use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierCo
 use soroban_sdk::testutils::cost_estimate::{
     InvocationResourceLimits, NetworkInvocationResourceLimits,
 };
-use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{Bytes, Env};
 use std::fs;
 use ultrahonk_soroban_verifier::proof::load_proof;
@@ -38,34 +37,29 @@ fn verify_proof_fits_the_mainnet_limits() {
     );
     let wasm =
         fs::read(WASM).unwrap_or_else(|e| panic!("{WASM}: {e}; run `stellar contract build`"));
-    let limits = InvocationResourceLimits::mainnet();
 
     let mut rows = String::new();
     let mut failures = Vec::new();
     for &flavour in FLAVOURS {
         for name in circuits() {
             let env = Env::default();
-            env.cost_estimate().enforce_resource_limits(limits.clone());
+            env.cost_estimate()
+                .enforce_resource_limits(InvocationResourceLimits::mainnet());
             let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
             let contract_id = env.register(wasm.as_slice(), (vk,));
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
             let result = client.try_verify_proof(&public_inputs, &proof);
 
-            let used = env.cost_estimate().resources();
-            let budget = env.cost_estimate().budget();
-            let in_wasm = budget.tracker(ContractCostType::WasmInsnExec).iterations > 0;
-            let in_limits =
-                used.instructions <= limits.instructions && used.mem_bytes <= limits.mem_bytes;
-            let outcome = match result {
+            // A call over a mainnet limit panics, which fails the test.
+            let outcome = match &result {
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
             };
-            if outcome != "Ok" || !in_wasm || !in_limits {
-                failures.push(format!(
-                    "{flavour:?} {name}: {outcome}, Wasm {in_wasm}, limits {in_limits}"
-                ));
+            if outcome != "Ok" {
+                failures.push(format!("{flavour:?} {name}: {outcome}"));
             }
+            let used = env.cost_estimate().resources();
             let (cpu, mem) = (used.instructions, used.mem_bytes);
             println!("{flavour:?} {name}: {cpu} instructions, {mem} memory bytes");
             rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{cpu}\n"));

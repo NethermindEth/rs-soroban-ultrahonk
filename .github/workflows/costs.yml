@@ -51,58 +51,28 @@ jobs:
       - name: Measure the PR
         run: |
           stellar contract build --package rs-soroban-ultrahonk --optimize
-          COSTS_OUT="${RUNNER_TEMP}/head.tsv" cargo test -p rs-soroban-ultrahonk --locked \
-            --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact --nocapture \
-            | tee "${RUNNER_TEMP}/head.log" || true
+          COSTS_OUT="${GITHUB_WORKSPACE}/head.tsv" cargo test -p rs-soroban-ultrahonk --locked \
+            --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact --nocapture || true
 
       - name: Measure the base branch
         run: |
-          git worktree add "${RUNNER_TEMP}/base" "${{ github.event.pull_request.base.sha }}"
-          cd "${RUNNER_TEMP}/base"
+          git worktree add ../base "${{ github.event.pull_request.base.sha }}"
+          cd ../base
           if grep -q COSTS_OUT contracts/rs-soroban-ultrahonk/tests/integration_tests.rs; then
             stellar contract build --package rs-soroban-ultrahonk --optimize
-            COSTS_OUT="${RUNNER_TEMP}/base.tsv" cargo test -p rs-soroban-ultrahonk --locked \
+            COSTS_OUT="${GITHUB_WORKSPACE}/base.tsv" cargo test -p rs-soroban-ultrahonk --locked \
               --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact || true
           fi
 
+      # Red, without blocking the merge, on a failed proof or a rise above 5%.
       - name: Write the cost comment
-        id: render
         run: |
-          if [[ ! -f "${RUNNER_TEMP}/head.tsv" ]]; then
-            echo "::error::The cost test wrote no rows; see the Measure the PR step."
-            exit 1
-          fi
-          args=("${RUNNER_TEMP}/head.tsv")
-          [[ -f "${RUNNER_TEMP}/base.tsv" ]] && args+=("${RUNNER_TEMP}/base.tsv")
-          status=0
-          python3 .github/scripts/cost_comment.py "${args[@]}" > "${RUNNER_TEMP}/costs.md" || status=$?
-          echo "status=${status}" >> "${GITHUB_OUTPUT}"
-          {
-            cat "${RUNNER_TEMP}/costs.md"
-            echo
-            echo '### Instructions and memory on the PR'
-            echo
-            echo '```'
-            grep -E '^(NonZk|Zk) ' "${RUNNER_TEMP}/head.log" || true
-            echo '```'
-          } >> "${GITHUB_STEP_SUMMARY}"
+          python3 .github/scripts/cost_comment.py head.tsv $(ls base.tsv 2>/dev/null) > costs.md || rc=$?
+          cat costs.md >> "${GITHUB_STEP_SUMMARY}"
+          exit "${rc:-0}"
 
       - name: Post the cost comment on the PR
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: ${{ !cancelled() && hashFiles('head.tsv') != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          id="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate \
-            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- verify-proof-costs -->"))) | .id' | head -n1)"
-          if [[ -n "${id}" ]]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@${RUNNER_TEMP}/costs.md" >/dev/null
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -F "body=@${RUNNER_TEMP}/costs.md" >/dev/null
-          fi
-
-      - name: Fail on a failed proof or a rise above 5%
-        if: steps.render.outputs.status != '0'
-        run: |
-          echo "::error::A proof failed or rose more than 5% in instructions; see the cost comment."
-          exit 1
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file costs.md --edit-last --create-if-none
