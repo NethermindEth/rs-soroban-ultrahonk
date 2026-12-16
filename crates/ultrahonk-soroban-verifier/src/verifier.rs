@@ -167,7 +167,7 @@ impl UltraHonkVerifier {
     /// # Errors
     ///
     /// Returns the error of the first check that fails, in bb's order: the
-    /// errors of [`load_proof`] and [`check_public_inputs`],
+    /// errors of [`load_proof`] and `check_public_inputs`,
     /// [`VerifyError::InvertOfZero`] for the public-input delta,
     /// [`VerifyError::SumcheckFailed`], then for a ZK proof
     /// [`VerifyError::GeminiChallengeInSubgroup`] or

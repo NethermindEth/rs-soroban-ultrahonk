@@ -11,7 +11,6 @@ use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::field::Fr;
 use ultrahonk_soroban_verifier::proof::load_proof;
-use ultrahonk_soroban_verifier::public_inputs::check_public_inputs;
 use ultrahonk_soroban_verifier::types::{G1Point, Proof};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, Fixture};
@@ -314,10 +313,7 @@ fn a_changed_public_input_fails_sumcheck() {
             let mut inputs = case.public_inputs.clone();
             inputs[last..].copy_from_slice(&new.to_bytes());
             assert_ne!(inputs, case.public_inputs);
-            assert_eq!(
-                check_public_inputs(&Bytes::from_slice(&case.env, &inputs), case.verifier.vk()),
-                Ok(())
-            );
+            // `verify` checks the inputs before sumcheck, so this error shows they fit the key.
             assert_eq!(
                 case.verify(&case.proof, &inputs),
                 Err(VerifyError::SumcheckFailed),
