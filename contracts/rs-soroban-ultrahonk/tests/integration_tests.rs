@@ -54,20 +54,21 @@ fn verify_proof_fits_the_mainnet_limits() {
     }
 
     let limits = InvocationResourceLimits::mainnet();
-    // The test binary is `<target>/<profile>/deps/<name>`; `stellar contract build` uses the same
-    // `<target>`, wherever `CARGO_TARGET_DIR` or `build.target-dir` puts it.
+    // `stellar contract build` writes to the `<target>` that holds the test binary. The binary
+    // sits at a depth that depends on the Cargo version, so search its ancestors.
+    const WASM: &str = "wasm32v1-none/release/rs_soroban_ultrahonk.wasm";
     let test_binary = std::env::current_exe().expect("test binary path");
-    let target_dir = test_binary
+    let wasm_path = test_binary
         .ancestors()
-        .nth(3)
-        .expect("test binary sits in <target>/<profile>/deps");
-    let wasm_path = target_dir.join("wasm32v1-none/release/rs_soroban_ultrahonk.wasm");
-    let wasm = fs::read(&wasm_path).unwrap_or_else(|e| {
-        panic!(
-            "{}: {e}; run `stellar contract build --optimize` first",
-            wasm_path.display()
-        )
-    });
+        .map(|dir| dir.join(WASM))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "no {WASM} above {}; run `stellar contract build --optimize` first",
+                test_binary.display()
+            )
+        });
+    let wasm = fs::read(&wasm_path).unwrap_or_else(|e| panic!("{}: {e}", wasm_path.display()));
 
     let mut rows = Vec::new();
     let mut costs = String::new();

@@ -70,6 +70,10 @@ jobs:
       - name: Write the cost comment
         id: render
         run: |
+          if [[ ! -f "${RUNNER_TEMP}/head.tsv" ]]; then
+            echo "::error::The cost test wrote no rows; see the Measure the PR step."
+            exit 1
+          fi
           args=("${RUNNER_TEMP}/head.tsv")
           [[ -f "${RUNNER_TEMP}/base.tsv" ]] && args+=("${RUNNER_TEMP}/base.tsv")
           status=0
