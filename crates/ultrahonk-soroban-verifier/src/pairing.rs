@@ -148,8 +148,6 @@ mod tests {
     const FLAVOURS: [FixtureFlavour; 2] = [FixtureFlavour::NonZk, FixtureFlavour::Zk];
     const RECURSIVE: &str = "recursive";
 
-    type Object = [Fr; PAIRING_POINTS_SIZE];
-
     fn test_env() -> Env {
         let env = Env::default();
         env.ledger().set_protocol_version(28);
@@ -172,24 +170,6 @@ mod tests {
         let (p0, p1) = verify_shplemini(env, &proof, &vk, &tp)
             .unwrap_or_else(|e| panic!("{flavour:?} {circuit}: {e:?}"));
         (proof, p0, p1)
-    }
-
-    /// The pairing-point object of two points: `x_lo, x_hi, y_lo, y_hi` of
-    /// each, where `lo` holds the low 136 bits of a coordinate and `hi` the
-    /// rest.
-    fn object_of(env: &Env, p0: &G1Point, p1: &G1Point) -> Object {
-        let mut limbs = [[0u8; 32]; PAIRING_POINTS_SIZE];
-        for (point, point_limbs) in [p0, p1].into_iter().zip(limbs.chunks_mut(4)) {
-            let bytes = point.to_bytes();
-            for (coordinate, [lo, hi]) in bytes
-                .chunks(32)
-                .zip(point_limbs.as_chunks_mut::<2>().0.iter_mut())
-            {
-                lo[15..].copy_from_slice(&coordinate[15..]);
-                hi[17..].copy_from_slice(&coordinate[..15]);
-            }
-        }
-        limbs.map(|limb| Fr::from_array(env, &limb))
     }
 
     #[test]
@@ -230,22 +210,6 @@ mod tests {
         }
     }
 
-    /// The tests below change the carried points through their limbs, so
-    /// `object_of` has to give back the object it reads.
-    #[test]
-    fn object_of_inverts_the_limb_join() {
-        for flavour in FLAVOURS {
-            let env = test_env();
-            let (proof, ..) = opening(&env, RECURSIVE, flavour);
-            let (q0, q1) = pairing_points_to_g1(&env, &proof.pairing_point_object).unwrap();
-            assert_eq!(
-                object_of(&env, &q0, &q1),
-                proof.pairing_point_object,
-                "{flavour:?}"
-            );
-        }
-    }
-
     /// Each change leaves two valid points on the curve, so the fold runs and
     /// the pairing check is what rejects the proof. The verifier's own pair
     /// is unchanged and passes alone.
@@ -255,13 +219,18 @@ mod tests {
             let env = test_env();
             let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
             assert!(pairing_check(&env, p0.as_bn254(), p1.as_bn254()));
-            let (q0, q1) = pairing_points_to_g1(&env, &proof.pairing_point_object).unwrap();
-            let negated = |q: &G1Point| G1Point(-&q.0);
+            let carried = &proof.pairing_point_object;
+            let mut swapped = carried.clone();
+            swapped.rotate_left(4);
+            let mut p0_twice = carried.clone();
+            p0_twice[4..].clone_from_slice(&carried[..4]);
+            let mut p1_twice = carried.clone();
+            p1_twice[..4].clone_from_slice(&carried[4..]);
 
             for (name, object) in [
-                ("P0' negated", object_of(&env, &negated(&q0), &q1)),
-                ("P1' negated", object_of(&env, &q0, &negated(&q1))),
-                ("P0' and P1' swapped", object_of(&env, &q1, &q0)),
+                ("P0' and P1' swapped", swapped),
+                ("P0' in both places", p0_twice),
+                ("P1' in both places", p1_twice),
             ] {
                 assert_eq!(
                     fold_and_check_pairing(&env, &object, &p0, &p1),
@@ -309,8 +278,8 @@ mod tests {
             });
             let mut off_curve = proof.pairing_point_object.clone();
             off_curve[2] = &off_curve[2] + &Fr::one(&env);
-            let (q0, _) = pairing_points_to_g1(&env, &proof.pairing_point_object).unwrap();
-            let one_at_infinity = object_of(&env, &q0, &G1Point::infinity(&env));
+            let mut one_at_infinity = proof.pairing_point_object.clone();
+            one_at_infinity[4..].fill(Fr::zero(&env));
 
             for (name, object, expected) in [
                 ("limb 0 of 137 bits", too_wide, VerifyError::LimbOutOfRange),
