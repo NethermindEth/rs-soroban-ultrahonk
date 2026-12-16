@@ -147,14 +147,15 @@ impl UltraHonkVerifier {
     }
 
     /// The parsed verification key.
-    pub fn vk(&self) -> &VerificationKey {
+    #[cfg(test)]
+    pub(crate) fn vk(&self) -> &VerificationKey {
         &self.vk
     }
 
-    /// Returns the key's hash: keccak-256 of its bytes, reduced mod r.
+    /// The key's hash, big-endian: keccak-256 of its bytes, reduced mod r.
     // bb v6.1.0: honk_contract.hpp, $VK_HASH
-    pub fn vk_hash(&self) -> &Fr {
-        &self.vk_hash
+    pub fn vk_hash(&self) -> [u8; 32] {
+        self.vk_hash.to_bytes()
     }
 
     /// Verify a proof against the loaded key.
@@ -167,7 +168,7 @@ impl UltraHonkVerifier {
     /// # Errors
     ///
     /// Returns the error of the first check that fails, in bb's order: the
-    /// errors of [`load_proof`] and `check_public_inputs`,
+    /// errors of `load_proof` and `check_public_inputs`,
     /// [`VerifyError::InvertOfZero`] for the public-input delta,
     /// [`VerifyError::SumcheckFailed`], then for a ZK proof
     /// [`VerifyError::GeminiChallengeInSubgroup`] or

@@ -51,18 +51,18 @@
 
 pub mod debug;
 mod ec;
-pub mod field;
-pub mod flavour;
-pub mod hash;
+mod field;
+mod flavour;
+mod hash;
 mod pairing;
-pub mod proof;
+mod proof;
 mod public_inputs;
 mod relations;
 mod shplemini;
 mod sumcheck;
 mod transcript;
-pub mod types;
-pub mod verifier;
+mod types;
+mod verifier;
 mod vk;
 
 #[cfg(test)]
