@@ -291,57 +291,6 @@ mod tests {
         BN254_FR_MODULUS, WORD,
     };
 
-    /// Writes a parsed proof back in bb's order.
-    fn reserialise(proof: &Proof, log_n: usize) -> Vec<u8> {
-        fn frs<'a>(out: &mut Vec<u8>, values: impl IntoIterator<Item = &'a Fr>) {
-            for value in values {
-                out.extend(value.to_bytes());
-            }
-        }
-        fn g1s<'a>(out: &mut Vec<u8>, points: impl IntoIterator<Item = &'a G1Point>) {
-            for point in points {
-                out.extend(point.to_bytes());
-            }
-        }
-
-        let zk = proof.zk.as_ref();
-        let coefficients = if zk.is_some() { 9 } else { 8 };
-        let mut out = Vec::new();
-
-        frs(&mut out, &proof.pairing_point_object);
-        g1s(&mut out, zk.map(|zk| &zk.gemini_masking_poly));
-        g1s(
-            &mut out,
-            [
-                &proof.w1,
-                &proof.w2,
-                &proof.w3,
-                &proof.lookup_read_counts,
-                &proof.lookup_read_tags,
-                &proof.w4,
-                &proof.lookup_inverses,
-                &proof.z_perm,
-            ],
-        );
-        g1s(&mut out, zk.map(|zk| &zk.libra_commitments[0]));
-        frs(&mut out, zk.map(|zk| &zk.libra_sum));
-        for round in &proof.sumcheck_univariates[..log_n] {
-            frs(&mut out, &round[..coefficients]);
-        }
-        frs(&mut out, zk.map(|zk| &zk.gemini_masking_eval));
-        frs(&mut out, &proof.sumcheck_evaluations);
-        frs(&mut out, zk.map(|zk| &zk.libra_evaluation));
-        g1s(
-            &mut out,
-            zk.iter().flat_map(|zk| &zk.libra_commitments[1..]),
-        );
-        g1s(&mut out, &proof.gemini_fold_comms[..log_n - 1]);
-        frs(&mut out, &proof.gemini_a_evaluations[..log_n]);
-        frs(&mut out, zk.iter().flat_map(|zk| &zk.libra_poly_evals));
-        g1s(&mut out, [&proof.shplonk_q, &proof.kzg_quotient]);
-        out
-    }
-
     fn load(env: &Env, flavour: Flavour, log_n: usize, proof: &[u8]) -> Result<Proof, VerifyError> {
         load_proof(env, flavour, log_n, &Bytes::from_slice(env, proof))
     }
@@ -378,7 +327,7 @@ mod tests {
 
                 assert_eq!(proof.zk.is_some(), flavour == Flavour::Zk);
                 assert!(
-                    reserialise(&proof, harness.log_n()) == harness.fixture.proof,
+                    proof.to_bytes(harness.log_n()) == harness.fixture.proof,
                     "{name} {flavour:?}"
                 );
             }
@@ -497,7 +446,7 @@ mod tests {
                 let proof = harness
                     .load(&with_infinity)
                     .unwrap_or_else(|e| panic!("{flavour:?}, word {i}: {e:?}"));
-                assert!(reserialise(&proof, harness.log_n()) == with_infinity);
+                assert!(proof.to_bytes(harness.log_n()) == with_infinity);
             }
         }
     }
@@ -521,7 +470,7 @@ mod tests {
             let first_finite = with_pairing_point(&harness.fixture.proof, 0, x, y);
             let both_finite = with_pairing_point(&first_finite, 1, x, y);
             let proof = harness.load(&both_finite).unwrap();
-            assert!(reserialise(&proof, harness.log_n()) == both_finite);
+            assert!(proof.to_bytes(harness.log_n()) == both_finite);
 
             for point in 0..2 {
                 let mixed = with_pairing_point(&harness.fixture.proof, point, x, y);
@@ -579,7 +528,7 @@ mod tests {
                 let zeros = vec![0u8; layout(flavour.into(), log_n).len() * WORD];
                 let proof = load(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
-                assert!(reserialise(&proof, log_n) == zeros);
+                assert!(proof.to_bytes(log_n) == zeros);
 
                 // The last word is read: r in it is rejected as a coordinate.
                 let last = zeros.len() / WORD - 1;

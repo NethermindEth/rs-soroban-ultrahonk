@@ -67,22 +67,6 @@ mod tests {
             .map(|v| v.vk().clone())
     }
 
-    fn reserialise(vk: &VerificationKey) -> Vec<u8> {
-        let mut out = Vec::with_capacity(VK_BYTES);
-        for word in [
-            vk.log_circuit_size,
-            vk.num_public_inputs,
-            vk.pub_inputs_offset,
-        ] {
-            out.extend([0u8; 24]);
-            out.extend(word.to_be_bytes());
-        }
-        for point in &vk.commitments {
-            out.extend(point.to_bytes());
-        }
-        out
-    }
-
     fn default_vk() -> Vec<u8> {
         Fixture::load_default(FixtureFlavour::NonZk).vk
     }
@@ -115,11 +99,7 @@ mod tests {
                     "{name} {flavour:?}"
                 );
                 assert_eq!(vk.pub_inputs_offset, 5, "{name}");
-                assert_eq!(
-                    reserialise(vk),
-                    f.vk,
-                    "{name} {flavour:?}: not re-serialised"
-                );
+                assert_eq!(vk.to_bytes(), f.vk, "{name} {flavour:?}: not re-serialised");
             }
         }
     }
@@ -178,7 +158,7 @@ mod tests {
                 ),
             }
             if let Ok(key) = got {
-                assert_eq!(reserialise(&key), vk, "byte {b}");
+                assert_eq!(key.to_bytes(), vk, "byte {b}");
             }
         }
     }
