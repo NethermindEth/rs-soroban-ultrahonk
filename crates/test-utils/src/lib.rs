@@ -2,8 +2,8 @@
 //!
 //! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`,
 //! [`Harness`] for checking a fixture through the verifier's public API,
-//! [`test_env`], the BN254 moduli, access to 32-byte words and bb's proof
-//! [`layout`].
+//! [`test_env`], the BN254 moduli, access to 32-byte words, and bb's proof
+//! [`layout`] with the first word of each [`Element`].
 //!
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
 //! verifier's constants, and the verifier does not depend on this crate.
@@ -25,7 +25,7 @@ use soroban_sdk::{testutils::Ledger, Env};
 pub use bb_values::BbValues;
 pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
-pub use layout::{layout, Slot};
+pub use layout::{layout, word_of, Element, Slot};
 pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.

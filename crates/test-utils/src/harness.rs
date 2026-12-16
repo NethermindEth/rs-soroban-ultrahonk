@@ -1,6 +1,6 @@
 //! [`Harness`]: a circuit's fixture with a verifier built from its key.
 
-use crate::{layout, test_env, Fixture, Flavour, Slot, DEFAULT_CIRCUIT};
+use crate::{layout, test_env, word_of, Element, Fixture, Flavour, Slot, DEFAULT_CIRCUIT};
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 
@@ -39,6 +39,11 @@ impl Harness {
     pub fn slot_words(&self, slot: Slot) -> Vec<usize> {
         let slots = layout(self.verifier.flavour(), self.log_n());
         (0..slots.len()).filter(|&i| slots[i] == slot).collect()
+    }
+
+    /// Index of the first word of `element` in the proof.
+    pub fn word_of(&self, element: Element) -> usize {
+        word_of(self.verifier.flavour(), self.log_n(), element)
     }
 
     /// `bytes` as `Bytes` in the harness's `Env`.

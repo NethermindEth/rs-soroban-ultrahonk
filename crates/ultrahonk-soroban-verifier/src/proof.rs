@@ -287,7 +287,7 @@ mod tests {
     use crate::test_support::{split_limbs, HarnessExt};
     use ruint::aliases::U256;
     use ultrahonk_test_utils::{
-        circuits, layout, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS,
+        circuits, layout, test_env, with_word, word_at, Element, Harness, Slot, BN254_FP_MODULUS,
         BN254_FR_MODULUS, WORD,
     };
 
@@ -334,56 +334,90 @@ mod tests {
         }
     }
 
+    /// The first value of every element is read from the first word `word_of` gives.
     #[test]
     fn elements_are_read_from_bbs_positions() {
-        let harness = Harness::default(Flavour::NonZk.into());
-        let bytes = &harness.fixture.proof;
-        let proof = harness.load(bytes).unwrap();
-        assert_eq!(proof.w1.to_bytes(), bytes[8 * WORD..10 * WORD]);
-        assert_eq!(proof.w4.to_bytes(), bytes[18 * WORD..20 * WORD]);
-        // 8 limbs, 8 points, 5 rounds of 8 coefficients.
-        let evaluations = 8 + 16 + 5 * 8;
-        assert_eq!(
-            proof.sumcheck_evaluations[0].to_bytes(),
-            bytes[evaluations * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.kzg_quotient.to_bytes(),
-            bytes[bytes.len() - 2 * WORD..]
-        );
-
-        let harness = Harness::default(Flavour::Zk.into());
-        let bytes = &harness.fixture.proof;
-        let proof = harness.load(bytes).unwrap();
-        let zk = proof.zk.as_ref().unwrap();
-        assert_eq!(
-            zk.gemini_masking_poly.to_bytes(),
-            bytes[8 * WORD..10 * WORD]
-        );
-        assert_eq!(proof.w1.to_bytes(), bytes[10 * WORD..12 * WORD]);
-        assert_eq!(
-            zk.libra_commitments[0].to_bytes(),
-            bytes[26 * WORD..28 * WORD]
-        );
-        assert_eq!(zk.libra_sum.to_bytes(), bytes[28 * WORD..][..WORD]);
-        // 8 limbs, 10 points, the Libra sum, 5 rounds of 9 coefficients.
-        let masking_eval = 8 + 20 + 1 + 5 * 9;
-        assert_eq!(
-            zk.gemini_masking_eval.to_bytes(),
-            bytes[masking_eval * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.sumcheck_evaluations[0].to_bytes(),
-            bytes[(masking_eval + 1) * WORD..][..WORD]
-        );
-        assert_eq!(
-            zk.libra_evaluation.to_bytes(),
-            bytes[(masking_eval + 42) * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.kzg_quotient.to_bytes(),
-            bytes[bytes.len() - 2 * WORD..]
-        );
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
+            let bytes = &harness.fixture.proof;
+            let p = harness.load(bytes).unwrap();
+            let mut firsts = vec![
+                (
+                    Element::PairingPoints,
+                    p.pairing_point_object[0].to_bytes().to_vec(),
+                ),
+                (Element::W1, p.w1.to_bytes().to_vec()),
+                (Element::W2, p.w2.to_bytes().to_vec()),
+                (Element::W3, p.w3.to_bytes().to_vec()),
+                (
+                    Element::LookupReadCounts,
+                    p.lookup_read_counts.to_bytes().to_vec(),
+                ),
+                (
+                    Element::LookupReadTags,
+                    p.lookup_read_tags.to_bytes().to_vec(),
+                ),
+                (Element::W4, p.w4.to_bytes().to_vec()),
+                (
+                    Element::LookupInverses,
+                    p.lookup_inverses.to_bytes().to_vec(),
+                ),
+                (Element::ZPerm, p.z_perm.to_bytes().to_vec()),
+                (
+                    Element::SumcheckUnivariates,
+                    p.sumcheck_univariates[0][0].to_bytes().to_vec(),
+                ),
+                (
+                    Element::SumcheckEvaluations,
+                    p.sumcheck_evaluations[0].to_bytes().to_vec(),
+                ),
+                (
+                    Element::GeminiFoldComms,
+                    p.gemini_fold_comms[0].to_bytes().to_vec(),
+                ),
+                (
+                    Element::GeminiAEvaluations,
+                    p.gemini_a_evaluations[0].to_bytes().to_vec(),
+                ),
+                (Element::ShplonkQ, p.shplonk_q.to_bytes().to_vec()),
+                (Element::KzgQuotient, p.kzg_quotient.to_bytes().to_vec()),
+            ];
+            if let Some(zk) = &p.zk {
+                firsts.extend([
+                    (
+                        Element::GeminiMaskingPoly,
+                        zk.gemini_masking_poly.to_bytes().to_vec(),
+                    ),
+                    (Element::LibraSum, zk.libra_sum.to_bytes().to_vec()),
+                    (
+                        Element::GeminiMaskingEval,
+                        zk.gemini_masking_eval.to_bytes().to_vec(),
+                    ),
+                    (
+                        Element::LibraEvaluation,
+                        zk.libra_evaluation.to_bytes().to_vec(),
+                    ),
+                    (
+                        Element::LibraPolyEvals,
+                        zk.libra_poly_evals[0].to_bytes().to_vec(),
+                    ),
+                ]);
+                for (i, commitment) in zk.libra_commitments.iter().enumerate() {
+                    firsts.push((Element::LibraCommitment(i), commitment.to_bytes().to_vec()));
+                }
+            }
+            for (element, first) in firsts {
+                assert_eq!(
+                    first,
+                    bytes[harness.word_of(element) * WORD..][..first.len()],
+                    "{flavour:?} {element:?}"
+                );
+            }
+            assert_eq!(
+                harness.word_of(Element::KzgQuotient) + 2,
+                bytes.len() / WORD
+            );
+        }
     }
 
     #[test]
