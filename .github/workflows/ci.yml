@@ -128,13 +128,7 @@ jobs:
           node-version: '18'
 
       - name: Cache cargo directories
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Setup environment
         run: ./scripts/setup.sh
@@ -149,8 +143,27 @@ jobs:
         run: stellar contract build --optimize --features wasm-cost
         working-directory: contracts/tornado_classic/contracts
 
+      - name: Restore pinned toolchain
+        id: toolchain-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/ultrahonk-toolchain
+            ~/.svm
+          key: >-
+            toolchain-${{ runner.os }}-${{ hashFiles('toolchain', 'scripts/install_toolchain.sh') }}
+
       - name: Build all circuits
         run: ./circuits/scripts/build_all.sh
+
+      - name: Save pinned toolchain
+        if: ${{ !cancelled() && steps.toolchain-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/ultrahonk-toolchain
+            ~/.svm
+          key: ${{ steps.toolchain-cache.outputs.cache-primary-key }}
 
       - name: Check committed fixtures match the fresh build
         run: |

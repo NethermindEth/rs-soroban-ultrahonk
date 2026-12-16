@@ -6,6 +6,7 @@
 //! the pair to fold them into is not ported yet, so the tests take that pair
 //! from bb's reference values.
 
+use ruint::{aliases::U256, uint};
 use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::ec::pairing_check;
@@ -16,10 +17,13 @@ use ultrahonk_soroban_verifier::pairing::{
 use ultrahonk_soroban_verifier::proof::load_proof;
 use ultrahonk_soroban_verifier::types::{G1Point, PAIRING_POINTS_SIZE};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture, Reference, Q};
+use ultrahonk_test_utils::{circuits, Fixture, Reference};
 
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 const RECURSIVE: &str = "recursive";
+
+/// BN254 base-field modulus, `Q` in bb's Solidity verifier.
+const Q: U256 = uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
 
 type Object = [Fr; PAIRING_POINTS_SIZE];
 
@@ -105,12 +109,16 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn split_coordinate(coordinate: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
-    let mut lo = [0u8; 32];
-    let mut hi = [0u8; 32];
-    lo[15..].copy_from_slice(&coordinate[15..]);
-    hi[17..].copy_from_slice(&coordinate[..15]);
-    (lo, hi)
+/// A coordinate's low 136-bit limb and high limb.
+fn split_coordinate(coordinate: U256) -> (U256, U256) {
+    (
+        coordinate & ((U256::ONE << 136) - U256::ONE),
+        coordinate >> 136,
+    )
+}
+
+fn fr(env: &Env, word: U256) -> Fr {
+    Fr::from_array(env, &word.to_be_bytes())
 }
 
 /// The proof's two points, the separator and the folded pair all equal
@@ -221,24 +229,19 @@ fn a_changed_limb_is_rejected() {
 fn a_coordinate_at_or_above_q_is_rejected() {
     for flavour in FLAVOURS {
         let case = Case::of(RECURSIVE, flavour);
-        let (q_lo, q_hi) = split_coordinate(&Q);
-        let mut q_plus_one = Q;
-        q_plus_one[31] += 1;
-        let (q_plus_one_lo, q_plus_one_hi) = split_coordinate(&q_plus_one);
-        let mut hi_above_q = q_hi;
-        hi_above_q[31] += 1;
+        let (q_lo, q_hi) = split_coordinate(Q);
 
         for point in 0..2 {
             for coordinate in 0..2 {
                 for (lo, hi) in [
-                    (&q_lo, &q_hi),
-                    (&q_plus_one_lo, &q_plus_one_hi),
-                    (&q_lo, &hi_above_q),
+                    (q_lo, q_hi),
+                    split_coordinate(Q + U256::ONE),
+                    (q_lo, q_hi + U256::ONE),
                 ] {
                     let mut object = case.object.clone();
                     let base = 4 * point + 2 * coordinate;
-                    object[base] = Fr::from_array(&case.env, lo);
-                    object[base + 1] = Fr::from_array(&case.env, hi);
+                    object[base] = fr(&case.env, lo);
+                    object[base + 1] = fr(&case.env, hi);
                     assert_eq!(
                         case.fold(&object),
                         Err(VerifyError::InvalidPoint),
@@ -257,10 +260,8 @@ fn a_limb_that_is_too_wide_is_rejected() {
     let case = Case::of(RECURSIVE, Flavour::NonZk);
     for i in 0..PAIRING_POINTS_SIZE {
         let bits = if i % 2 == 0 { 136 } else { 120 };
-        let mut word = [0u8; 32];
-        word[31 - bits / 8] = 1;
         let mut object = case.object.clone();
-        object[i] = Fr::from_array(&case.env, &word);
+        object[i] = fr(&case.env, U256::ONE << bits);
         assert_eq!(
             case.fold(&object),
             Err(VerifyError::LimbOutOfRange),
