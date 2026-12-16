@@ -142,18 +142,7 @@ mod tests {
         hash::hash_to_fr, proof::load_proof, shplemini::verify_shplemini,
         transcript::generate_transcript, types::Proof, vk::load_vk_from_bytes,
     };
-    use soroban_sdk::testutils::Ledger;
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
-
-    const FLAVOURS: [FixtureFlavour; 2] = [FixtureFlavour::NonZk, FixtureFlavour::Zk];
-    const RECURSIVE: &str = "recursive";
-
-    fn test_env() -> Env {
-        let env = Env::default();
-        env.ledger().set_protocol_version(28);
-        env.cost_estimate().budget().reset_unlimited();
-        env
-    }
 
     /// The proof as `load_proof` reads it, and the pair its opening check
     /// ends with. The challenges come from the transcript, not from bb's
@@ -174,9 +163,9 @@ mod tests {
 
     #[test]
     fn every_proof_passes() {
-        for flavour in FLAVOURS {
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
             for circuit in circuits() {
-                let env = test_env();
+                let env = Env::default();
                 let (proof, p0, p1) = opening(&env, &circuit, flavour);
                 assert_eq!(
                     fold_and_check_pairing(&env, &proof.pairing_point_object, &p0, &p1),
@@ -190,13 +179,13 @@ mod tests {
     /// From the proof bytes to the pair bb gives to its pairing check.
     #[test]
     fn the_opening_pair_folds_to_bbs_final_pair() {
-        for flavour in FLAVOURS {
-            let env = test_env();
-            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            let env = Env::default();
+            let (proof, p0, p1) = opening(&env, "recursive", flavour);
             let folded = fold_pairing_points(&env, &proof.pairing_point_object, &p0, &p1).unwrap();
             assert_ne!(folded, (p0, p1), "{flavour:?}");
 
-            let reference = Fixture::load(RECURSIVE, flavour).reference;
+            let reference = Fixture::load("recursive", flavour).reference;
             assert_eq!(
                 folded.0.to_bytes(),
                 reference.point("shplemini.P0"),
@@ -215,9 +204,9 @@ mod tests {
     /// is unchanged and passes alone.
     #[test]
     fn a_carried_pair_that_fails_its_own_check_is_rejected() {
-        for flavour in FLAVOURS {
-            let env = test_env();
-            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            let env = Env::default();
+            let (proof, p0, p1) = opening(&env, "recursive", flavour);
             assert!(pairing_check(&env, p0.as_bn254(), p1.as_bn254()));
             let carried = &proof.pairing_point_object;
             let mut swapped = carried.clone();
@@ -245,9 +234,9 @@ mod tests {
     /// own, and the default object, which skips the fold, cannot either.
     #[test]
     fn a_failing_opening_pair_is_rejected_with_or_without_a_fold() {
-        for flavour in FLAVOURS {
-            for circuit in [RECURSIVE, "simple_circuit"] {
-                let env = test_env();
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            for circuit in ["recursive", "simple_circuit"] {
+                let env = Env::default();
                 let (proof, p0, p1) = opening(&env, circuit, flavour);
                 let shifted = |p: &G1Point| G1Point(p.0.clone() + G1Point::generator(&env).0);
 
@@ -267,9 +256,9 @@ mod tests {
 
     #[test]
     fn errors_of_the_fold_are_returned() {
-        for flavour in FLAVOURS {
-            let env = test_env();
-            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
+        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+            let env = Env::default();
+            let (proof, p0, p1) = opening(&env, "recursive", flavour);
             let mut too_wide = proof.pairing_point_object.clone();
             too_wide[0] = Fr::from_array(&env, &{
                 let mut limb = [0u8; 32];
