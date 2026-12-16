@@ -21,9 +21,9 @@
 > or nullifiers on raw proof bytes.
 
 Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
-contracts using `soroban-sdk` 28.x. Compatible proof tooling is the Nargo and
+contracts using `soroban-sdk` 30.x. Compatible proof tooling is the Nargo and
 Barretenberg release pinned in the repository's `toolchain` file, using the
-Keccak oracle. Contracts built with this SDK require Stellar protocol **28 or newer**. It does not verify proofs
+Keccak oracle. Contracts built with this SDK require Stellar protocol **30 or newer**. It does not verify proofs
 of the Mega (Goblin) or rollup (IPA) flavors, or proofs that use the Poseidon2
 transcript.
 
