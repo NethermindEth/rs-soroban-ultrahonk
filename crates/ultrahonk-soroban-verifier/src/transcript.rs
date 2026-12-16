@@ -361,11 +361,13 @@ mod tests {
     use crate::proof::load_proof;
     use crate::test_support::{split_limbs, HarnessExt};
     use crate::types::{
-        ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
-        PAIRING_POINTS_SIZE,
+        ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
     };
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{circuits, test_env, word_at, BbValues, Harness, WORD};
+    use std::collections::VecDeque;
+    use ultrahonk_test_utils::{
+        circuits, layout, test_env, word_at, BbValues, Harness, Slot, WORD,
+    };
 
     /// Challenges with the names they have in bb's reference file.
     type Challenges = Vec<(String, [u8; 32])>;
@@ -433,6 +435,8 @@ mod tests {
         env: &'a Env,
         next_point: u64,
         next_scalar: u64,
+        /// Words of the last point that later slots take.
+        pending: VecDeque<[u8; WORD]>,
         bytes: Vec<u8>,
     }
 
@@ -442,6 +446,7 @@ mod tests {
                 env,
                 next_point: 0,
                 next_scalar: 0,
+                pending: VecDeque::new(),
                 bytes: Vec::new(),
             }
         }
@@ -466,74 +471,38 @@ mod tests {
             }
         }
 
-        fn pairing_point(&mut self) {
-            let point = self.next_point_bytes();
-            for coordinate in coordinates(&point) {
-                let (lo, hi) = split_limbs(coordinate);
-                self.bytes.extend(lo.to_be_bytes::<WORD>());
-                self.bytes.extend(hi.to_be_bytes::<WORD>());
-            }
-        }
-
-        fn point(&mut self) {
-            let point = self.next_point_bytes();
-            self.bytes.extend_from_slice(&point);
-        }
-
-        fn scalar(&mut self) {
-            self.next_scalar += 1;
-            let scalar = Fr::from_u64(self.env, self.next_scalar);
-            self.bytes.extend_from_slice(&scalar.to_bytes());
+        /// Appends the next word of kind `slot`.
+        fn push(&mut self, slot: Slot) {
+            let word = match slot {
+                Slot::Scalar => {
+                    self.next_scalar += 1;
+                    Fr::from_u64(self.env, self.next_scalar).to_bytes()
+                }
+                Slot::PointX => {
+                    let [x, y] = coordinates(&self.next_point_bytes());
+                    self.pending.push_back(y.to_be_bytes());
+                    x.to_be_bytes()
+                }
+                Slot::LowLimb if self.pending.is_empty() => {
+                    for coordinate in coordinates(&self.next_point_bytes()) {
+                        let (lo, hi) = split_limbs(coordinate);
+                        self.pending.extend([lo.to_be_bytes(), hi.to_be_bytes()]);
+                    }
+                    self.pending.pop_front().unwrap()
+                }
+                Slot::LowLimb | Slot::HighLimb | Slot::PointY => self.pending.pop_front().unwrap(),
+            };
+            self.bytes.extend_from_slice(&word);
         }
     }
 
-    /// The elements are written in the order `load_proof` reads them.
+    /// The words are written in the order of [`layout`].
     fn synthetic_proof(env: &Env, flavour: Flavour, log_n: usize) -> Vec<u8> {
-        let zk = flavour.is_zk();
         let mut proof = SyntheticProof::new(env);
-        proof.pairing_point();
-        proof.pairing_point();
-        if zk {
-            // The Gemini masking commitment.
-            proof.point();
+        for slot in layout(flavour.into(), log_n) {
+            proof.push(slot);
         }
-        for _ in 0..8 {
-            proof.point();
-        }
-        if zk {
-            // The first Libra commitment and the Libra sum.
-            proof.point();
-            proof.scalar();
-        }
-        for _ in 0..log_n * flavour.batched_relation_partial_length() {
-            proof.scalar();
-        }
-        if zk {
-            // The Gemini masking evaluation.
-            proof.scalar();
-        }
-        for _ in 0..NUMBER_OF_ENTITIES {
-            proof.scalar();
-        }
-        if zk {
-            // The Libra evaluation and the second and third Libra commitments.
-            proof.scalar();
-            proof.point();
-            proof.point();
-        }
-        for _ in 0..log_n - 1 {
-            proof.point();
-        }
-        for _ in 0..log_n {
-            proof.scalar();
-        }
-        if zk {
-            for _ in 0..LIBRA_EVALUATIONS {
-                proof.scalar();
-            }
-        }
-        proof.point();
-        proof.point();
+        assert!(proof.pending.is_empty());
 
         assert_eq!(proof.bytes.len(), flavour.proof_bytes(log_n));
         let (words, rest) = proof.bytes.as_chunks::<WORD>();
@@ -549,13 +518,8 @@ mod tests {
         proof.bytes
     }
 
-    fn hash_to_fr_for_test(env: &Env, input: &[u8]) -> Fr {
-        let digest = env
-            .crypto()
-            .keccak256(&Bytes::from_slice(env, input))
-            .to_bytes()
-            .to_array();
-        Fr::from_array(env, &digest)
+    fn hash(env: &Env, input: &[u8]) -> Fr {
+        hash_to_fr(&Bytes::from_slice(env, input))
     }
 
     fn append_fr(out: &mut Vec<u8>, value: &Fr) {
@@ -596,8 +560,8 @@ mod tests {
         for point in [&proof.w1, &proof.w2, &proof.w3] {
             append_point(&mut input, point);
         }
-        let eta = hash_to_fr_for_test(env, &input);
-        let rom_logup_gamma = hash_to_fr_for_test(env, &eta.to_bytes());
+        let eta = hash(env, &input);
+        let rom_logup_gamma = hash(env, &eta.to_bytes());
 
         let mut input = Vec::new();
         append_fr(&mut input, &rom_logup_gamma);
@@ -608,15 +572,15 @@ mod tests {
         ] {
             append_point(&mut input, point);
         }
-        let beta = hash_to_fr_for_test(env, &input);
-        let gamma = hash_to_fr_for_test(env, &beta.to_bytes());
+        let beta = hash(env, &input);
+        let gamma = hash(env, &beta.to_bytes());
 
         let mut input = Vec::new();
         append_fr(&mut input, &gamma);
         for point in [&proof.lookup_inverses, &proof.z_perm] {
             append_point(&mut input, point);
         }
-        let alpha = hash_to_fr_for_test(env, &input);
+        let alpha = hash(env, &input);
         let mut alphas = Vec::with_capacity(NUMBER_OF_ALPHAS);
         alphas.push(alpha.clone());
         for i in 1..NUMBER_OF_ALPHAS {
@@ -625,7 +589,7 @@ mod tests {
         }
 
         let mut gate_challenges = Vec::with_capacity(log_n);
-        gate_challenges.push(hash_to_fr_for_test(env, &alphas[0].to_bytes()));
+        gate_challenges.push(hash(env, &alphas[0].to_bytes()));
         for i in 1..log_n {
             let next = &gate_challenges[i - 1] * &gate_challenges[i - 1];
             gate_challenges.push(next);
@@ -636,7 +600,7 @@ mod tests {
             append_fr(&mut input, &gate_challenges[0]);
             append_point(&mut input, &zk.libra_commitments[0]);
             append_fr(&mut input, &zk.libra_sum);
-            hash_to_fr_for_test(env, &input)
+            hash(env, &input)
         });
 
         let mut sumcheck_u_challenges = Vec::with_capacity(log_n);
@@ -649,7 +613,7 @@ mod tests {
             for coefficient in &round[..flavour.batched_relation_partial_length()] {
                 append_fr(&mut input, coefficient);
             }
-            previous_challenge = hash_to_fr_for_test(env, &input);
+            previous_challenge = hash(env, &input);
             sumcheck_u_challenges.push(previous_challenge.clone());
         }
 
@@ -666,14 +630,14 @@ mod tests {
             append_point(&mut input, &zk.libra_commitments[1]);
             append_point(&mut input, &zk.libra_commitments[2]);
         }
-        let rho = hash_to_fr_for_test(env, &input);
+        let rho = hash(env, &input);
 
         let mut input = Vec::new();
         append_fr(&mut input, &rho);
         for commitment in &proof.gemini_fold_comms[..log_n - 1] {
             append_point(&mut input, commitment);
         }
-        let gemini_r = hash_to_fr_for_test(env, &input);
+        let gemini_r = hash(env, &input);
 
         let mut input = Vec::new();
         append_fr(&mut input, &gemini_r);
@@ -685,12 +649,12 @@ mod tests {
                 append_fr(&mut input, evaluation);
             }
         }
-        let shplonk_nu = hash_to_fr_for_test(env, &input);
+        let shplonk_nu = hash(env, &input);
 
         let mut input = Vec::new();
         append_fr(&mut input, &shplonk_nu);
         append_point(&mut input, &proof.shplonk_q);
-        let shplonk_z = hash_to_fr_for_test(env, &input);
+        let shplonk_z = hash(env, &input);
 
         let mut out = vec![
             ("challenges.eta".to_owned(), eta.to_bytes()),
