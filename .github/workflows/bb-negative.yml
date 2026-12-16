@@ -33,7 +33,7 @@ jobs:
       - name: Cache cargo directories
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - name: Restore pinned toolchain
+      - name: Restore cached circuit toolchain (nargo, bb, forge)
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -41,7 +41,7 @@ jobs:
             ~/.svm
           key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain', 'scripts/install_toolchain.sh') }}
 
-      - name: Install bb
+      - name: Add bb to PATH (downloads it on a cache miss)
         run: |
           TOOL_ENV="$(bash scripts/install_toolchain.sh env bb)"
           eval "${TOOL_ENV}"
