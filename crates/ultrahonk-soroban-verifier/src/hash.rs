@@ -18,9 +18,9 @@ pub(crate) fn hash_to_fr(bytes: &Bytes) -> Fr {
 mod tests {
     use super::*;
 
-    use crate::types::BN254_FR_MODULUS_BE as R;
     use ruint::aliases::U256;
     use soroban_sdk::Env;
+    use ultrahonk_test_utils::BN254_FR_MODULUS;
 
     /// Keccak-256 of the empty string starts with `c5`, so it is above the
     /// modulus, which starts with `30`. The challenge must be that digest
@@ -30,10 +30,10 @@ mod tests {
         let env = Env::default();
         let empty = Bytes::new(&env);
         let digest = hash32(&empty).to_array();
-        assert!(digest >= R);
+        assert!(U256::from_be_bytes(digest) >= BN254_FR_MODULUS);
 
         let challenge = hash_to_fr(&empty).to_bytes();
         let int = U256::from_be_bytes::<32>;
-        assert_eq!(int(challenge), int(digest) % int(R));
+        assert_eq!(int(challenge), int(digest) % BN254_FR_MODULUS);
     }
 }

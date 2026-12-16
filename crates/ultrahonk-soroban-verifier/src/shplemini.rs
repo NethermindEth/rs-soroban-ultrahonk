@@ -274,7 +274,7 @@ mod tests {
         for circuit in circuits() {
             let env = Env::default();
             let f = Fixture::load(&circuit, FixtureFlavour::NonZk);
-            let r = &f.reference;
+            let r = &f.bb_values;
             let log_n = r.log_n();
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
             let (proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
@@ -362,7 +362,7 @@ mod tests {
         let fr = |x: u64| Fr::from_u64(&env, x);
         // r^(2^4) for r = 3, the last fold power at log n 5.
         let c = fr(3).pow(1 << 4);
-        // (case, r, z, one changed u challenge)
+        // (harness, r, z, one changed u challenge)
         let cases = [
             ("z = r", fr(3), fr(3), None),
             ("z = -r", fr(3), -fr(3), None),
@@ -421,7 +421,7 @@ mod tests {
         for circuit in circuits() {
             let env = Env::default();
             let f = Fixture::load(&circuit, FixtureFlavour::NonZk);
-            let r = &f.reference;
+            let r = &f.bb_values;
             let default = r.flag("shplemini.pairingPointsDefault");
             branches[usize::from(default)] = true;
             let (p0_path, p1_path) = if default {
@@ -465,7 +465,7 @@ mod tests {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::NonZk);
             let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
-            let last = &mut proof.gemini_fold_comms[f.reference.log_n() - 2];
+            let last = &mut proof.gemini_fold_comms[f.bb_values.log_n() - 2];
             *last = G1Point(-&last.0);
 
             let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
@@ -480,7 +480,7 @@ mod tests {
     #[test]
     fn kzg_quotient_at_infinity_gives_p1_at_infinity() {
         let env = Env::default();
-        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
+        let f = Fixture::load_default(FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.kzg_quotient = G1Point::infinity(&env);
 

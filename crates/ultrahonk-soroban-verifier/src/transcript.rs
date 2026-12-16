@@ -356,93 +356,16 @@ pub(crate) fn generate_transcript(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
     use crate::proof::load_proof;
-    use crate::public_inputs::compute_public_input_delta;
+    use crate::test_support::{split_limbs, HarnessExt};
     use crate::types::{
         ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
         PAIRING_POINTS_SIZE,
     };
-    use crate::{UltraHonkVerifier, VerifyError};
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{circuits, test_env, word_at, Fixture, Reference, WORD};
-
-    pub(crate) const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
-    /// A circuit's proof of one flavour with a verifier built from its key.
-    pub(crate) struct Case {
-        pub(crate) env: Env,
-        pub(crate) public_inputs: Vec<u8>,
-        pub(crate) reference: Reference,
-        pub(crate) verifier: UltraHonkVerifier,
-        log_n: usize,
-        proof: Proof,
-    }
-
-    impl Case {
-        pub(crate) fn of(name: &str, flavour: Flavour) -> Self {
-            let env = test_env();
-            let fixture = Fixture::load(name, flavour.into());
-            let verifier =
-                UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &fixture.vk))
-                    .unwrap();
-            let log_n = verifier.vk().log_circuit_size as usize;
-            let proof = load_proof(
-                &env,
-                flavour,
-                log_n,
-                &Bytes::from_slice(&env, &fixture.proof),
-            )
-            .unwrap();
-            Self {
-                env,
-                public_inputs: fixture.public_inputs,
-                reference: fixture.reference,
-                verifier,
-                log_n,
-                proof,
-            }
-        }
-
-        pub(crate) fn simple_circuit() -> Self {
-            Self::of("simple_circuit", Flavour::NonZk)
-        }
-
-        pub(crate) fn bytes(&self, bytes: &[u8]) -> Bytes {
-            Bytes::from_slice(&self.env, bytes)
-        }
-
-        fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
-            generate_transcript(
-                &self.env,
-                proof,
-                &self.bytes(public_inputs),
-                vk_hash,
-                self.log_n,
-            )
-        }
-
-        pub(crate) fn transcript(&self) -> Transcript {
-            self.transcript_of(&self.proof, &self.public_inputs, self.verifier.vk_hash())
-        }
-
-        pub(crate) fn delta(
-            &self,
-            public_inputs: &[u8],
-            beta: &Fr,
-            gamma: &Fr,
-        ) -> Result<Fr, VerifyError> {
-            compute_public_input_delta(
-                &self.env,
-                &self.bytes(public_inputs),
-                &self.proof.pairing_point_object,
-                beta,
-                gamma,
-                self.verifier.vk().pub_inputs_offset,
-            )
-        }
-    }
+    use ultrahonk_test_utils::{circuits, test_env, word_at, BbValues, Harness, WORD};
 
     /// Challenges with the names they have in bb's reference file.
     type Challenges = Vec<(String, [u8; 32])>;
@@ -475,18 +398,14 @@ pub(crate) mod tests {
     }
 
     /// bb's value for a name [`challenges`] gives.
-    fn expected(reference: &Reference, name: &str) -> [u8; 32] {
+    fn expected(bb_values: &BbValues, name: &str) -> [u8; 32] {
         match name.split_once('[') {
             Some((array, index)) => {
                 let index: usize = index.trim_end_matches(']').parse().unwrap();
-                reference.words(array)[index]
+                bb_values.words(array)[index]
             }
-            None => reference.word(name),
+            None => bb_values.word(name),
         }
-    }
-
-    pub(crate) fn hex(bytes: &[u8]) -> String {
-        bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     /// Compares two challenge lists entry by entry and names the first that differs.
@@ -497,8 +416,8 @@ pub(crate) mod tests {
             assert!(
                 value == rederived_value,
                 "{context}: {name} differs\n  ours: 0x{}\n  re-derived: 0x{}",
-                hex(value),
-                hex(rederived_value)
+                hex::encode(value),
+                hex::encode(rederived_value)
             );
         }
     }
@@ -506,14 +425,6 @@ pub(crate) mod tests {
     /// A G1 point's `x` and `y`.
     fn coordinates(point: &[u8; 64]) -> [U256; 2] {
         [word_at(point, 0), word_at(point, 1)]
-    }
-
-    /// A coordinate's low 136-bit limb and high limb, as bb's pairing-point object holds it.
-    fn split_limbs(coordinate: U256) -> (U256, U256) {
-        (
-            coordinate & ((U256::ONE << 136) - U256::ONE),
-            coordinate >> 136,
-        )
     }
 
     /// Builds a proof of either flavour whose every word is non-zero and
@@ -824,12 +735,12 @@ pub(crate) mod tests {
     fn every_challenge_and_the_delta_equal_bbs() {
         let names = circuits();
         assert!(names.len() >= 9);
-        for (circuit, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
+        for (circuit, flavour) in names.iter().flat_map(|n| Flavour::all().map(|f| (n, f))) {
             let name = &format!("{circuit} {flavour:?}");
-            let case = Case::of(circuit, flavour);
+            let harness = Harness::of(circuit, flavour.into());
             let zk = flavour == Flavour::Zk;
-            let log_n = case.log_n;
-            let t = case.transcript();
+            let log_n = harness.log_n();
+            let t = harness.transcript();
 
             let ours = challenges(&t, log_n);
             assert_eq!(
@@ -837,15 +748,21 @@ pub(crate) mod tests {
                 4 + NUMBER_OF_ALPHAS + 2 * log_n + 4 + usize::from(zk)
             );
             assert_eq!(t.libra_challenge.is_some(), zk);
-            assert_eq!(case.reference.has("challenges.libraChallenge"), zk);
+            assert_eq!(
+                harness.fixture.bb_values.has("challenges.libraChallenge"),
+                zk
+            );
             for array in ["gateChallenges", "sumCheckUChallenges"] {
-                let length = case.reference.words(&format!("challenges.{array}")).len();
+                let length = harness
+                    .fixture
+                    .bb_values
+                    .words(&format!("challenges.{array}"))
+                    .len();
                 assert_eq!(length, log_n, "{name}: {array}");
             }
-            if let Some((challenge, value)) = ours
-                .iter()
-                .find(|(challenge, value)| *value != expected(&case.reference, challenge))
-            {
+            if let Some((challenge, value)) = ours.iter().find(|(challenge, value)| {
+                *value != expected(&harness.fixture.bb_values, challenge)
+            }) {
                 panic!(
                     concat!(
                         "{}: {} is the first value that differs\n",
@@ -853,30 +770,34 @@ pub(crate) mod tests {
                     ),
                     name,
                     challenge,
-                    hex(value),
-                    hex(&expected(&case.reference, challenge))
+                    hex::encode(value),
+                    hex::encode(expected(&harness.fixture.bb_values, challenge))
                 );
             }
             let rederived = rederive_challenges(
-                &case.env,
-                &case.proof,
-                &case.public_inputs,
-                case.verifier.vk_hash(),
+                &harness.env,
+                &harness.proof(),
+                &harness.fixture.public_inputs,
+                harness.unit_verifier().vk_hash(),
                 log_n,
             );
             assert_same_challenges(name, &ours, &rederived);
 
-            let delta = case
-                .delta(&case.public_inputs, &t.rel_params.beta, &t.rel_params.gamma)
+            let delta = harness
+                .delta(
+                    &harness.fixture.public_inputs,
+                    &t.rel_params.beta,
+                    &t.rel_params.gamma,
+                )
                 .unwrap();
             assert_eq!(
-                hex(&delta.to_bytes()),
-                hex(&case.reference.word("publicInputsDelta")),
+                hex::encode(delta.to_bytes()),
+                hex::encode(harness.fixture.bb_values.word("publicInputsDelta")),
                 "{name}: publicInputsDelta"
             );
 
             // The rounds a proof does not have leave their challenges at zero.
-            let zero = Fr::zero(&case.env);
+            let zero = Fr::zero(&harness.env);
             assert!(t.gate_challenges[log_n..].iter().all(|c| *c == zero));
             assert!(t.sumcheck_u_challenges[log_n..].iter().all(|c| *c == zero));
             assert_eq!(t.rel_params.public_inputs_delta, zero);
@@ -887,10 +808,10 @@ pub(crate) mod tests {
     /// that round's challenge and every later one, and leaves the earlier ones.
     #[test]
     fn a_changed_element_moves_the_challenges_from_its_round_on() {
-        let case = Case::simple_circuit();
-        let log_n = case.log_n;
-        let env = &case.env;
-        let original = challenges(&case.transcript(), log_n);
+        let harness = Harness::default(Flavour::NonZk.into());
+        let log_n = harness.log_n();
+        let env = &harness.env;
+        let original = challenges(&harness.transcript(), log_n);
         let position = |name: &str| original.iter().position(|(n, _)| n == name).unwrap();
         let one = Fr::one(env);
 
@@ -899,24 +820,32 @@ pub(crate) mod tests {
             changes.push((what, first.to_owned(), challenges(&t, log_n)));
         };
 
-        let other_hash = case.verifier.vk_hash() + &one;
+        let other_hash = harness.unit_verifier().vk_hash() + &one;
         change(
             "the key's hash",
             "challenges.eta",
-            case.transcript_of(&case.proof, &case.public_inputs, &other_hash),
+            harness.transcript_of(
+                &harness.proof(),
+                &harness.fixture.public_inputs,
+                &other_hash,
+            ),
         );
-        let mut inputs = case.public_inputs.clone();
+        let mut inputs = harness.fixture.public_inputs.clone();
         *inputs.last_mut().unwrap() ^= 1;
         change(
             "a public input",
             "challenges.eta",
-            case.transcript_of(&case.proof, &inputs, case.verifier.vk_hash()),
+            harness.transcript_of(&harness.proof(), &inputs, harness.unit_verifier().vk_hash()),
         );
 
         let with = |edit: &dyn Fn(&mut Proof)| {
-            let mut proof = case.proof.clone();
+            let mut proof = harness.proof();
             edit(&mut proof);
-            case.transcript_of(&proof, &case.public_inputs, case.verifier.vk_hash())
+            harness.transcript_of(
+                &proof,
+                &harness.fixture.public_inputs,
+                harness.unit_verifier().vk_hash(),
+            )
         };
         let last = log_n - 1;
         change(
@@ -1014,11 +943,11 @@ pub(crate) mod tests {
     /// that flavour.
     #[test]
     fn a_changed_zk_element_moves_the_challenges_from_its_round_on() {
-        let case = Case::of("simple_circuit", Flavour::Zk);
-        let log_n = case.log_n;
+        let harness = Harness::default(Flavour::Zk.into());
+        let log_n = harness.log_n();
         let last = log_n - 1;
-        let one = Fr::one(&case.env);
-        let original = challenges(&case.transcript(), log_n);
+        let one = Fr::one(&harness.env);
+        let original = challenges(&harness.transcript(), log_n);
         let position = |name: &str| original.iter().position(|(n, _)| n == name).unwrap();
         assert_eq!(
             position("challenges.libraChallenge") + 1,
@@ -1026,11 +955,15 @@ pub(crate) mod tests {
         );
 
         let with = |edit: &dyn Fn(&mut Proof, &mut ZkProof)| {
-            let mut proof = case.proof.clone();
+            let mut proof = harness.proof();
             let mut zk = proof.zk.take().unwrap();
             edit(&mut proof, &mut zk);
             proof.zk = Some(zk);
-            let t = case.transcript_of(&proof, &case.public_inputs, case.verifier.vk_hash());
+            let t = harness.transcript_of(
+                &proof,
+                &harness.fixture.public_inputs,
+                harness.unit_verifier().vk_hash(),
+            );
             challenges(&t, log_n)
         };
         let last_u = format!("challenges.sumCheckUChallenges[{last}]");
@@ -1098,7 +1031,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_transcript_is_derived_for_every_supported_size() {
-        for flavour in FLAVOURS {
+        for flavour in Flavour::all() {
             for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 let env = test_env();
                 let proof_bytes = synthetic_proof(&env, flavour, log_n);

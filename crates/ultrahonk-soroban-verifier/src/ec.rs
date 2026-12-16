@@ -98,9 +98,8 @@ pub(crate) fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::BN254_FP_MODULUS_BE;
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour};
+    use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour, BN254_FP_MODULUS};
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -120,10 +119,9 @@ mod tests {
         );
 
         // Explicitly: the SRS element is not the generator's negation.
-        let p = U256::from_be_bytes(BN254_FP_MODULUS_BE);
         let word = U256::from_be_slice;
-        let neg_y1 = p - word(&gen[64..96]);
-        let neg_y0 = p - word(&gen[96..128]);
+        let neg_y1 = BN254_FP_MODULUS - word(&gen[64..96]);
+        let neg_y0 = BN254_FP_MODULUS - word(&gen[96..128]);
         let is_negated_generator = gen[0..64] == srs[0..64]
             && word(&srs[64..96]) == neg_y1
             && word(&srs[96..128]) == neg_y0;
@@ -188,9 +186,9 @@ mod tests {
     #[test]
     fn pairing_check_takes_bbs_pair_in_order() {
         let env = Env::default();
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let reference = Fixture::load("identity", flavour).reference;
-            let point = |name| G1Point::try_from_bytes(&env, &reference.point(name)).unwrap();
+        for flavour in FixtureFlavour::all() {
+            let bb_values = Fixture::load("identity", flavour).bb_values;
+            let point = |name| G1Point::try_from_bytes(&env, &bb_values.point(name)).unwrap();
             let (p0, p1) = (point("shplemini.P0"), point("shplemini.P1"));
             assert!(
                 pairing_check(&env, p0.as_bn254(), p1.as_bn254()),

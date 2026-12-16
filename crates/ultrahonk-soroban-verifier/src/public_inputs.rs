@@ -134,10 +134,10 @@ pub(crate) fn compute_public_input_delta(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::transcript::tests::{hex, Case, FLAVOURS};
+    use crate::test_support::HarnessExt;
     use crate::Flavour;
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{circuits, with_word, BN254_FR_MODULUS as R, WORD};
+    use ultrahonk_test_utils::{circuits, with_word, Harness, BN254_FR_MODULUS, WORD};
 
     /// No fixture has more public inputs than one read holds, so the reads
     /// after the first are checked here.
@@ -193,14 +193,22 @@ mod tests {
     #[test]
     fn the_delta_equals_bbs_given_bbs_beta_and_gamma() {
         let names = circuits();
-        for (name, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
-            let case = Case::of(name, flavour);
-            let beta = Fr::from_array(&case.env, &case.reference.word("challenges.beta"));
-            let gamma = Fr::from_array(&case.env, &case.reference.word("challenges.gamma"));
-            let delta = case.delta(&case.public_inputs, &beta, &gamma).unwrap();
+        for (name, flavour) in names.iter().flat_map(|n| Flavour::all().map(|f| (n, f))) {
+            let harness = Harness::of(name, flavour.into());
+            let beta = Fr::from_array(
+                &harness.env,
+                &harness.fixture.bb_values.word("challenges.beta"),
+            );
+            let gamma = Fr::from_array(
+                &harness.env,
+                &harness.fixture.bb_values.word("challenges.gamma"),
+            );
+            let delta = harness
+                .delta(&harness.fixture.public_inputs, &beta, &gamma)
+                .unwrap();
             assert_eq!(
-                hex(&delta.to_bytes()),
-                hex(&case.reference.word("publicInputsDelta")),
+                hex::encode(delta.to_bytes()),
+                hex::encode(harness.fixture.bb_values.word("publicInputsDelta")),
                 "{name} {flavour:?}"
             );
         }
@@ -209,9 +217,12 @@ mod tests {
     #[test]
     fn check_public_inputs_accepts_what_the_key_expects() {
         for name in circuits() {
-            let case = Case::of(&name, Flavour::NonZk);
+            let harness = Harness::of(&name, Flavour::NonZk.into());
             assert_eq!(
-                check_public_inputs(&case.bytes(&case.public_inputs), case.verifier.vk()),
+                check_public_inputs(
+                    &harness.bytes(&harness.fixture.public_inputs),
+                    harness.unit_verifier().vk()
+                ),
                 Ok(()),
                 "{name}"
             );
@@ -221,11 +232,15 @@ mod tests {
     /// `r - 1` is the largest canonical value and is accepted in every slot.
     #[test]
     fn the_largest_canonical_public_input_is_accepted() {
-        let case = Case::of("many_pubs", Flavour::NonZk);
-        for i in 0..case.public_inputs.len() / WORD {
-            let largest = with_word(&case.public_inputs, i, R - U256::ONE);
+        let harness = Harness::of("many_pubs", Flavour::NonZk.into());
+        for i in 0..harness.fixture.public_inputs.len() / WORD {
+            let largest = with_word(
+                &harness.fixture.public_inputs,
+                i,
+                BN254_FR_MODULUS - U256::ONE,
+            );
             assert_eq!(
-                check_public_inputs(&case.bytes(&largest), case.verifier.vk()),
+                check_public_inputs(&harness.bytes(&largest), harness.unit_verifier().vk()),
                 Ok(()),
                 "input {i}"
             );
@@ -238,18 +253,18 @@ mod tests {
     /// that is not.
     #[test]
     fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
-        let case = Case::simple_circuit();
-        let mut vk = case.verifier.vk().clone();
+        let harness = Harness::default(Flavour::NonZk.into());
+        let mut vk = harness.unit_verifier().vk().clone();
         vk.num_public_inputs = 8;
 
-        assert_eq!(check_public_inputs(&case.bytes(&[]), &vk), Ok(()));
+        assert_eq!(check_public_inputs(&harness.bytes(&[]), &vk), Ok(()));
         assert_eq!(
-            check_public_inputs(&case.bytes(&[0u8; WORD]), &vk),
+            check_public_inputs(&harness.bytes(&[0u8; WORD]), &vk),
             Err(VerifyError::PublicInputsLength)
         );
         // The delta is then a quotient over the eight limbs alone.
-        let t = case.transcript();
-        assert!(case
+        let t = harness.transcript();
+        assert!(harness
             .delta(&[], &t.rel_params.beta, &t.rel_params.gamma)
             .is_ok());
     }
@@ -259,39 +274,39 @@ mod tests {
     /// for an input of zero at offset 5.
     #[test]
     fn a_zero_denominator_is_rejected() {
-        let case = Case::simple_circuit();
-        let env = &case.env;
-        assert_eq!(case.verifier.vk().pub_inputs_offset, 5);
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        assert_eq!(harness.unit_verifier().vk().pub_inputs_offset, 5);
         let beta = Fr::one(env);
         let gamma = Fr::from_u64(env, 6);
         let zero_input = [0u8; WORD];
 
         assert_eq!(
-            case.delta(&zero_input, &beta, &gamma),
+            harness.delta(&zero_input, &beta, &gamma),
             Err(VerifyError::InvertOfZero)
         );
         // The factors after the first are `γ - 6 - k` for the eight limbs, which
         // are zero in this proof, so γ from 6 to 14 gives a zero and 5 does not.
-        assert!(case
+        assert!(harness
             .delta(&zero_input, &beta, &Fr::from_u64(env, 5))
             .is_ok());
         assert_eq!(
-            case.delta(&zero_input, &beta, &Fr::from_u64(env, 14)),
+            harness.delta(&zero_input, &beta, &Fr::from_u64(env, 14)),
             Err(VerifyError::InvertOfZero)
         );
-        assert!(case
+        assert!(harness
             .delta(&zero_input, &beta, &Fr::from_u64(env, 15))
             .is_ok());
     }
 
     #[test]
     fn public_input_counts_below_eight_are_rejected() {
-        let case = Case::simple_circuit();
-        let mut vk = case.verifier.vk().clone();
+        let harness = Harness::default(Flavour::NonZk.into());
+        let mut vk = harness.unit_verifier().vk().clone();
         for count in [0, 7] {
             vk.num_public_inputs = count;
             assert_eq!(
-                check_public_inputs(&case.bytes(&[]), &vk),
+                check_public_inputs(&harness.bytes(&[]), &vk),
                 Err(VerifyError::PublicInputsLength)
             );
         }

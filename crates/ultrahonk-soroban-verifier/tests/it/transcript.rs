@@ -12,7 +12,7 @@ use ultrahonk_test_utils::{circuits, Harness};
 #[test]
 fn verify_makes_the_hashes_of_the_transcript() {
     for name in circuits() {
-        for flavour in [Flavour::NonZk, Flavour::Zk] {
+        for flavour in Flavour::all() {
             let harness = Harness::of(&name, flavour);
             let hashes = || {
                 harness

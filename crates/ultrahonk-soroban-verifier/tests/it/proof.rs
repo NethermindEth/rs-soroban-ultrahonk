@@ -7,18 +7,16 @@ use ultrahonk_test_utils::{
     layout, with_word, word_at, Harness, Slot, BN254_FP_MODULUS as Q, BN254_FR_MODULUS as R, WORD,
 };
 
-const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
 /// Indices of the words of `harness`'s proof that hold `slot`.
-fn words(harness: &Harness, slot: Slot) -> Vec<usize> {
+fn slot_words(harness: &Harness, slot: Slot) -> Vec<usize> {
     let slots = layout(harness.verifier.flavour(), harness.log_n());
     (0..slots.len()).filter(|&i| slots[i] == slot).collect()
 }
 
 #[test]
 fn a_proof_of_another_length_is_rejected() {
-    for flavour in FLAVOURS {
-        let harness = Harness::of("simple_circuit", flavour);
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
         let bytes = &harness.fixture.proof;
         let mut one_word_longer = bytes.clone();
         one_word_longer.extend([0u8; WORD]);
@@ -49,8 +47,8 @@ fn a_proof_of_another_length_is_rejected() {
 /// apart.
 #[test]
 fn a_proof_of_the_other_flavour_is_rejected() {
-    let non_zk = Harness::of("simple_circuit", Flavour::NonZk);
-    let zk = Harness::of("simple_circuit", Flavour::Zk);
+    let non_zk = Harness::default(Flavour::NonZk);
+    let zk = Harness::default(Flavour::Zk);
     assert_eq!(
         zk.verify_proof(&non_zk.fixture.proof),
         VerifyError::ProofLength
@@ -65,9 +63,9 @@ fn a_proof_of_the_other_flavour_is_rejected() {
 /// every scalar slot. So is `r` itself.
 #[test]
 fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
-    for flavour in FLAVOURS {
-        let harness = Harness::of("simple_circuit", flavour);
-        let scalars = words(&harness, Slot::Scalar);
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
+        let scalars = slot_words(&harness, Slot::Scalar);
         assert_eq!(scalars.len(), if flavour == Flavour::Zk { 98 } else { 86 });
 
         for i in scalars {
@@ -86,10 +84,10 @@ fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
 /// is a coordinate at or above the base-field modulus.
 #[test]
 fn an_invalid_point_is_rejected_in_every_slot() {
-    for flavour in FLAVOURS {
-        let harness = Harness::of("simple_circuit", flavour);
-        let xs = words(&harness, Slot::PointX);
-        let ys = words(&harness, Slot::PointY);
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
+        let xs = slot_words(&harness, Slot::PointX);
+        let ys = slot_words(&harness, Slot::PointY);
         assert_eq!(xs.len(), if flavour == Flavour::Zk { 18 } else { 14 });
         assert_eq!(ys.len(), xs.len());
 
@@ -112,8 +110,8 @@ fn an_invalid_point_is_rejected_in_every_slot() {
 /// 136 bits for a low limb and 120 bits for a high one.
 #[test]
 fn a_pairing_point_limb_is_held_to_its_width() {
-    for flavour in FLAVOURS {
-        let harness = Harness::of("simple_circuit", flavour);
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
         // All eight limb widths are checked before either point is validated.
         let bad_point = with_word(&harness.fixture.proof, 0, U256::ONE);
         let bad_limb = with_word(&bad_point, 5, U256::ONE << 120);
@@ -121,7 +119,7 @@ fn a_pairing_point_limb_is_held_to_its_width() {
 
         let limbs = [(Slot::LowLimb, 136), (Slot::HighLimb, 120)];
         for (slot, bits) in limbs {
-            let words = words(&harness, slot);
+            let words = slot_words(&harness, slot);
             assert_eq!(words.len(), 4);
             for i in words {
                 assert!(i < 8);

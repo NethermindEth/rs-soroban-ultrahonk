@@ -1,7 +1,6 @@
 //! `verify`'s checks of the public inputs.
 
 use ruint::aliases::U256;
-use soroban_sdk::Bytes;
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{with_word, word_at, Harness, BN254_FR_MODULUS as R, WORD};
 
@@ -69,12 +68,14 @@ fn verify_rejects_a_public_input_at_or_above_r() {
 
 #[test]
 fn the_proof_is_read_before_the_public_inputs() {
-    let harness = Harness::of("simple_circuit", Flavour::NonZk);
+    let harness = Harness::default(Flavour::NonZk);
     assert!(!harness.fixture.public_inputs.is_empty());
     let proof = &harness.fixture.proof;
-    let short = Bytes::from_slice(&harness.env, &proof[..proof.len() - WORD]);
+    let short = &proof[..proof.len() - WORD];
     assert_eq!(
-        harness.verifier.verify(&short, &Bytes::new(&harness.env)),
+        harness
+            .verifier
+            .verify(&harness.bytes(short), &harness.bytes(&[])),
         Err(VerifyError::ProofLength)
     );
 }
