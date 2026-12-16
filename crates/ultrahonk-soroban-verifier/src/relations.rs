@@ -501,7 +501,7 @@ fn scale_and_batch_subrelations(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
-pub fn accumulate_relation_evaluations(
+pub(crate) fn accumulate_relation_evaluations(
     env: &Env,
     purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,

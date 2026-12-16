@@ -13,12 +13,12 @@
 //!   SHA-256 in `meta`;
 //! - it was produced by the bb version pinned in `toolchain`;
 //! - it has the shape of its flavour: every value a stage test reads is
-//!   present, and the arrays have the lengths the verifier's own constants
-//!   give them.
+//!   present, and the proof and MSM have the sizes that `Flavour::proof_bytes`
+//!   and `Flavour::msm_size` give them.
 //!
 //! The last check works in both directions. It rejects a damaged file, and it
-//! fails when a constant in `ultrahonk_soroban_verifier` disagrees with what
-//! bb produced.
+//! fails when one of those two sizes disagrees with what bb produced. The
+//! verifier's own tests check the alpha and subrelation counts.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -117,15 +117,15 @@ impl BbValues {
         ] {
             self.word(&format!("challenges.{name}"));
         }
-        self.words("challenges.alphas");
+        self.words("challenges.alphas"); // present; relations.rs tests check the count
         assert_eq!(self.words("challenges.gateChallenges").len(), log_n);
         assert_eq!(self.words("challenges.sumCheckUChallenges").len(), log_n);
         assert_eq!(self.has("challenges.libraChallenge"), zk);
         self.word("publicInputsDelta");
 
         self.word("sumcheck.powPartialEvaluation");
-        self.words("sumcheck.subrelations");
-        // One target per round, and the one the relation sum is compared with.
+        self.words("sumcheck.subrelations"); // present; relations.rs tests check the count
+                                             // One target per round, and the one the relation sum is compared with.
         let round_targets = self.words("sumcheck.roundTargets");
         assert_eq!(round_targets.len(), log_n + 1);
         let relation_sum = if zk {
