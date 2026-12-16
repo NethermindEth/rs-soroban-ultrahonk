@@ -284,12 +284,9 @@ mod tests {
     //! [`UltraHonkVerifier::verify`] with the circuit's own key; a proof the
     //! reader accepts comes back as `NotImplemented`.
 
-    extern crate std;
-
     use super::*;
     use crate::UltraHonkVerifier;
     use ruint::aliases::U256;
-    use std::{vec, vec::Vec};
     use ultrahonk_test_utils::{
         circuits, layout, test_env, with_word, word_at, Fixture, Slot, BN254_FP_MODULUS as Q,
         BN254_FR_MODULUS as R, WORD,

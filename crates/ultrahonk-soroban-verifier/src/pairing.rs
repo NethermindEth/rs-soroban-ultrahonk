@@ -124,8 +124,6 @@ mod tests {
     //! the pair to fold them into is not ported yet, so the tests take that pair
     //! from bb's reference values.
 
-    extern crate std;
-
     use super::*;
     use crate::{
         ec::pairing_check, proof::load_proof, types::BN254_FP_MODULUS_BE, UltraHonkVerifier,
@@ -133,7 +131,6 @@ mod tests {
     use ruint::aliases::U256;
     use soroban_sdk::testutils::Ledger;
     use soroban_sdk::xdr::ContractCostType;
-    use std::{format, string::String};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour, Reference};
 
     const FLAVOURS: [FixtureFlavour; 2] = [FixtureFlavour::NonZk, FixtureFlavour::Zk];

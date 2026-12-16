@@ -56,11 +56,8 @@ fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use super::*;
     use crate::{Flavour, UltraHonkVerifier};
-    use std::vec::Vec;
     use ultrahonk_test_utils::{circuits, test_env, Fixture, Flavour as FixtureFlavour};
 
     const FIRST_POINT: usize = VK_HEADER_WORDS * FIELD_ELEMENT_SIZE;

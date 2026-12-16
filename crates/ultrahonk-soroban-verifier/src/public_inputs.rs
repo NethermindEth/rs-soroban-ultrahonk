@@ -133,8 +133,6 @@ pub(crate) fn compute_public_input_delta(
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use super::*;
     use crate::transcript::tests::{hex, Case, FLAVOURS};
     use crate::Flavour;

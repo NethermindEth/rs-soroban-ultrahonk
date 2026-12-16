@@ -1,4 +1,4 @@
-#![cfg_attr(not(feature = "std"), no_std)]
+#![cfg_attr(not(any(feature = "std", test)), no_std)]
 
 //! UltraHonk proof verification for Soroban contracts, for the Keccak proofs
 //! of Barretenberg **6.1.0** on BN254, with or without zero knowledge.

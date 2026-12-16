@@ -357,8 +357,6 @@ pub(crate) fn generate_transcript(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    extern crate std;
-
     use super::*;
     use crate::proof::load_proof;
     use crate::public_inputs::compute_public_input_delta;
@@ -368,7 +366,6 @@ pub(crate) mod tests {
     };
     use crate::{UltraHonkVerifier, VerifyError};
     use ruint::aliases::U256;
-    use std::{borrow::ToOwned, format, string::String, vec, vec::Vec};
     use ultrahonk_test_utils::{circuits, test_env, word_at, Fixture, Reference, WORD};
 
     pub(crate) const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
