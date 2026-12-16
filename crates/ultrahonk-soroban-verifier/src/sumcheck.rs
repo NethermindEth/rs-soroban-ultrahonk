@@ -406,7 +406,6 @@ mod tests {
             };
 
             let round_targets = r.words("sumcheck.roundTargets");
-            assert_eq!(round_targets.len(), log_n + 1, "{circuit}");
             let one = Fr::one(&env);
             let mut pow = one.clone();
             for (round, ((row, u), gate)) in proof

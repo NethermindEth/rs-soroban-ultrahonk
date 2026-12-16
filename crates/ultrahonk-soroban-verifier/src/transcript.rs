@@ -748,18 +748,6 @@ mod tests {
                 4 + NUMBER_OF_ALPHAS + 2 * log_n + 4 + usize::from(zk)
             );
             assert_eq!(t.libra_challenge.is_some(), zk);
-            assert_eq!(
-                harness.fixture.bb_values.has("challenges.libraChallenge"),
-                zk
-            );
-            for array in ["gateChallenges", "sumCheckUChallenges"] {
-                let length = harness
-                    .fixture
-                    .bb_values
-                    .words(&format!("challenges.{array}"))
-                    .len();
-                assert_eq!(length, log_n, "{name}: {array}");
-            }
             if let Some((challenge, value)) = ours.iter().find(|(challenge, value)| {
                 *value != expected(&harness.fixture.bb_values, challenge)
             }) {

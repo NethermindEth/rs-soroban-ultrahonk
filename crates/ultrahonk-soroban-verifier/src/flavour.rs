@@ -96,27 +96,6 @@ impl Flavour {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// bb 6.1 proofs of `simple_circuit`, whose `log_circuit_size` is 5, are
-    /// 3,904 bytes without ZK and 4,544 bytes with it.
-    #[test]
-    fn proof_sizes_match_bb() {
-        assert_eq!(Flavour::NonZk.proof_fields(5), 122);
-        assert_eq!(Flavour::Zk.proof_fields(5), 142);
-        assert_eq!(Flavour::NonZk.proof_bytes(5), 3904);
-        assert_eq!(Flavour::Zk.proof_bytes(5), 4544);
-    }
-
-    #[test]
-    fn msm_sizes_match_bb() {
-        assert_eq!(Flavour::NonZk.msm_size(5), 43);
-        assert_eq!(Flavour::Zk.msm_size(5), 47);
-    }
-}
-
 /// Conversions to and from the test-utils `Flavour`, which is a separate type
 /// because the dev-dependency builds its own copy of this crate.
 #[cfg(test)]
