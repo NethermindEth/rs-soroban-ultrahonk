@@ -7,3 +7,4 @@
 mod proof;
 mod public_inputs;
 mod transcript;
+mod vk;
