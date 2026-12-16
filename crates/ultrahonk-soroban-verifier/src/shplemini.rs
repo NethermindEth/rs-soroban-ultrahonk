@@ -7,7 +7,8 @@ use crate::{
     field::{batch_inverse, Fr},
     types::{
         G1Point, Proof, Transcript, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N,
-        NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED,
+        LIBRA_EVALUATIONS, LIBRA_UNIVARIATES_LENGTH, NUMBER_OF_PRECOMPUTED_ENTITIES,
+        NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED, SUBGROUP_SIZE,
     },
     verifier::VerifyError,
     Flavour,
@@ -17,6 +18,10 @@ use soroban_sdk::Env;
 const SHIFTED_COMMITMENTS_START: usize = 1 + Wire::Wl.index();
 const MAX_MSM_SIZE: usize = Flavour::NonZk.msm_size(CONST_PROOF_SIZE_LOG_N);
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 1;
+const SUBGROUP_GENERATOR_INVERSE: [u8; 32] = [
+    0x20, 0x4b, 0xd3, 0x27, 0x74, 0x22, 0xfa, 0xd3, 0x64, 0x75, 0x1a, 0xd9, 0x38, 0xe2, 0xb5, 0xe6,
+    0xa5, 0x4c, 0xf8, 0xc6, 0x87, 0x12, 0x84, 0x8a, 0x69, 0x2c, 0x55, 0x3d, 0x03, 0x29, 0xf5, 0xd6,
+];
 
 pub struct BatchOpeningClaim {
     commitments: [G1Point; MAX_MSM_SIZE],
@@ -64,6 +69,69 @@ fn compute_fold_pos_evaluations(
         *fold_pos = batched_eval_accumulator.clone();
     }
     fold_pos_evaluations
+}
+
+// bb v6.1.0: honk_zk_contract.hpp, checkEvalsConsistency
+fn check_evals_consistency(
+    env: &Env,
+    libra_poly_evals: &[Fr; LIBRA_EVALUATIONS],
+    gemini_r: &Fr,
+    u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
+    libra_eval: &Fr,
+    log_n: usize,
+) -> Result<(), VerifyError> {
+    let one = Fr::one(env);
+    let vanishing_poly_eval = gemini_r.pow(SUBGROUP_SIZE as u64) - &one;
+    if vanishing_poly_eval.is_zero() {
+        return Err(VerifyError::GeminiChallengeInSubgroup);
+    }
+
+    let mut challenge_poly_lagrange = Fr::zero_array::<SUBGROUP_SIZE>(env);
+    challenge_poly_lagrange[0] = one.clone();
+    for (chunk, u) in challenge_poly_lagrange[1..]
+        .as_chunks_mut::<LIBRA_UNIVARIATES_LENGTH>()
+        .0
+        .iter_mut()
+        .zip(u_challenges)
+        .take(log_n)
+    {
+        chunk[0] = one.clone();
+        for idx in 1..LIBRA_UNIVARIATES_LENGTH {
+            chunk[idx] = &chunk[idx - 1] * u;
+        }
+    }
+
+    let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
+    let mut root_power = one.clone();
+    let mut denominators = Fr::zero_array::<SUBGROUP_SIZE>(env);
+    for denominator in &mut denominators {
+        *denominator = &root_power * gemini_r - &one;
+        root_power = root_power * &generator_inverse;
+    }
+    let mut inverted = Fr::zero_array::<SUBGROUP_SIZE>(env);
+    batch_inverse(&denominators, &mut inverted).map_err(|_| VerifyError::ConsistencyCheckFailed)?;
+    let mut challenge_poly_eval = Fr::zero(env);
+    for (lagrange, inverse) in challenge_poly_lagrange.iter().zip(&inverted) {
+        challenge_poly_eval = challenge_poly_eval + &(lagrange * inverse);
+    }
+
+    let numerator = &vanishing_poly_eval * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+    let challenge_poly_eval = challenge_poly_eval * &numerator;
+    let lagrange_first = &inverted[0] * &numerator;
+    let lagrange_last = &inverted[SUBGROUP_SIZE - 1] * &numerator;
+
+    let mut diff = &lagrange_first * &libra_poly_evals[2];
+    diff = diff
+        + &((gemini_r - &generator_inverse)
+            * &(&libra_poly_evals[1]
+                - &libra_poly_evals[2]
+                - &(&libra_poly_evals[0] * &challenge_poly_eval)));
+    diff = diff + &(&lagrange_last * &(&libra_poly_evals[2] - libra_eval))
+        - &(&vanishing_poly_eval * &libra_poly_evals[3]);
+    if !diff.is_zero() {
+        return Err(VerifyError::ConsistencyCheckFailed);
+    }
+    Ok(())
 }
 
 // bb v6.1.0: honk_contract.hpp, verifyShplemini, up to the batchMul call
@@ -238,6 +306,7 @@ mod tests {
     use crate::{
         ec::pairing_check,
         test_support::{reference_inputs, zero_inputs},
+        types::ZkProof,
     };
     use std::vec::Vec;
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
@@ -489,5 +558,160 @@ mod tests {
 
         let (_, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect("kzg = O");
         assert_eq!(p1.to_bytes(), [0; 64]);
+    }
+
+    fn consistency(
+        env: &Env,
+        zk: &ZkProof,
+        tp: &Transcript,
+        log_n: usize,
+    ) -> Result<(), VerifyError> {
+        check_evals_consistency(
+            env,
+            &zk.libra_poly_evals,
+            &tp.gemini_r,
+            &tp.sumcheck_u_challenges,
+            &zk.libra_evaluation,
+            log_n,
+        )
+    }
+
+    /// Libra evaluations 11, 13, 17 and the fourth that solves bb's identity
+    /// for the first `log_n` rounds of `u`, with the Lagrange basis of H
+    /// written as L_i(r) = gⁱ·Z_H(r) / (|H|·(r − gⁱ)).
+    fn solved_libra_evals(
+        env: &Env,
+        r: &Fr,
+        u: &[Fr; CONST_PROOF_SIZE_LOG_N],
+        libra_eval: &Fr,
+        log_n: usize,
+    ) -> [Fr; LIBRA_EVALUATIONS] {
+        let g = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE).inverse();
+        let vanishing = r.pow(SUBGROUP_SIZE as u64) - &Fr::one(env);
+        let scale = &vanishing * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+        let lagrange = |i: usize| {
+            let root = g.pow(i as u64);
+            &root * &scale * &(r - &root).inverse()
+        };
+        let mut challenge_poly = lagrange(0);
+        for (round, u) in u[..log_n].iter().enumerate() {
+            for k in 0..LIBRA_UNIVARIATES_LENGTH {
+                let i = 1 + LIBRA_UNIVARIATES_LENGTH * round + k;
+                challenge_poly = challenge_poly + &(u.pow(k as u64) * &lagrange(i));
+            }
+        }
+
+        let [e0, e1, e2] = [11, 13, 17].map(|x| Fr::from_u64(env, x));
+        let e3 = (&lagrange(0) * &e2
+            + &((r - &g.pow(SUBGROUP_SIZE as u64 - 1)) * &(&e1 - &e2 - &(&e0 * &challenge_poly)))
+            + &(&lagrange(SUBGROUP_SIZE - 1) * &(&e2 - libra_eval)))
+            * &vanishing.inverse();
+        [e0, e1, e2, e3]
+    }
+
+    #[test]
+    fn subgroup_generator_inverse_has_order_256() {
+        let env = Env::default();
+        let h = Fr::from_array(&env, &SUBGROUP_GENERATOR_INVERSE);
+        assert_eq!(h.pow(SUBGROUP_SIZE as u64), Fr::one(&env));
+        assert_eq!(h.pow(SUBGROUP_SIZE as u64 / 2), Fr::minus_one(&env));
+    }
+
+    #[test]
+    fn evals_consistency_holds_for_bb_proofs() {
+        for circuit in circuits() {
+            let env = Env::default();
+            let f = Fixture::load(&circuit, FixtureFlavour::Zk);
+            let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
+            let zk = proof.zk.as_ref().expect("ZK proof");
+            assert_eq!(
+                consistency(&env, zk, &tp, f.reference.log_n()),
+                Ok(()),
+                "{circuit}"
+            );
+        }
+    }
+
+    #[test]
+    fn tampered_libra_value_fails_consistency() {
+        let failed = Err(VerifyError::ConsistencyCheckFailed);
+        for circuit in circuits() {
+            let env = Env::default();
+            let f = Fixture::load(&circuit, FixtureFlavour::Zk);
+            let log_n = f.reference.log_n();
+            let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
+            let zk = proof.zk.expect("ZK proof");
+            let bump = |x: &Fr| x + &Fr::one(&env);
+            assert_eq!(consistency(&env, &zk, &tp, log_n), Ok(()), "{circuit}");
+
+            for k in 0..LIBRA_EVALUATIONS {
+                let mut tampered = zk.clone();
+                tampered.libra_poly_evals[k] = bump(&zk.libra_poly_evals[k]);
+                let result = consistency(&env, &tampered, &tp, log_n);
+                assert_eq!(result, failed, "{circuit} libra_poly_evals[{k}]");
+            }
+            let mut tampered = zk.clone();
+            tampered.libra_evaluation = bump(&zk.libra_evaluation);
+            let result = consistency(&env, &tampered, &tp, log_n);
+            assert_eq!(result, failed, "{circuit} libra_evaluation");
+
+            let mut tampered = tp.clone();
+            tampered.gemini_r = bump(&tp.gemini_r);
+            let result = consistency(&env, &zk, &tampered, log_n);
+            assert_eq!(result, failed, "{circuit} gemini_r");
+
+            let mut tampered = tp.clone();
+            tampered.sumcheck_u_challenges[log_n - 1] = bump(&tp.sumcheck_u_challenges[log_n - 1]);
+            let result = consistency(&env, &zk, &tampered, log_n);
+            assert_eq!(result, failed, "{circuit} u[log_n - 1]");
+        }
+    }
+
+    #[test]
+    fn gemini_challenge_in_subgroup_is_rejected() {
+        let env = Env::default();
+        let h = Fr::from_array(&env, &SUBGROUP_GENERATOR_INVERSE);
+        for (name, r) in [
+            ("1", Fr::one(&env)),
+            ("g", h.inverse()),
+            ("g^-1", h),
+            ("-1", Fr::minus_one(&env)),
+        ] {
+            let zero = Fr::zero_array(&env);
+            assert_eq!(
+                check_evals_consistency(&env, &zero, &r, &Fr::zero_array(&env), &zero[0], 5),
+                Err(VerifyError::GeminiChallengeInSubgroup),
+                "r = {name}"
+            );
+        }
+    }
+
+    /// The check reads u_0 to u_{log n − 1} and no other round. bb accepts
+    /// r = 0 here: Z_H(0) = −1 and every denominator is −1. The opening claim
+    /// rejects it at the r⁻¹ inversion.
+    #[test]
+    fn consistency_reads_exactly_log_n_rounds() {
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        let fr = |x: u64| Fr::from_u64(&env, x);
+        let u: [Fr; CONST_PROOF_SIZE_LOG_N] = array::from_fn(|i| fr(23 + i as u64));
+        let libra_eval = fr(19);
+        for (r, log_n) in [(fr(3), 1), (fr(3), CONST_PROOF_SIZE_LOG_N), (fr(0), 5)] {
+            let evals = solved_libra_evals(&env, &r, &u, &libra_eval, log_n);
+            let check = |u: &[Fr; CONST_PROOF_SIZE_LOG_N]| {
+                check_evals_consistency(&env, &evals, &r, u, &libra_eval, log_n)
+            };
+            assert_eq!(check(&u), Ok(()), "log n {log_n}");
+            for round in 0..CONST_PROOF_SIZE_LOG_N {
+                let mut tampered = u.clone();
+                tampered[round] = &u[round] + &fr(1);
+                let expected = if round < log_n {
+                    Err(VerifyError::ConsistencyCheckFailed)
+                } else {
+                    Ok(())
+                };
+                assert_eq!(check(&tampered), expected, "log n {log_n}, u[{round}]");
+            }
+        }
     }
 }
