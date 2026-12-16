@@ -10,6 +10,18 @@ use ultrahonk_test_utils::{circuits, Fixture, Flavour};
 
 const FLAVOURS: &[Flavour] = &[Flavour::NonZk];
 
+/// Names the outcome of a `try_verify_proof` call: `Ok`, the contract error, or the host error.
+fn outcome<E: std::fmt::Debug, H: std::fmt::Debug>(
+    result: &Result<Result<(), E>, Result<Error, H>>,
+) -> String {
+    match result {
+        Ok(Ok(())) => "Ok".to_owned(),
+        Ok(Err(e)) => format!("{e:?}"),
+        Err(Ok(e)) => format!("{e:?}"),
+        Err(Err(e)) => format!("{e:?}"),
+    }
+}
+
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
     UltraHonkVerifierContractClient::new(env, &contract_id)
@@ -28,6 +40,8 @@ fn proof_verifies() {
     }
 }
 
+/// Writes one `circuit flavour result instructions` row per proof to `$COSTS_OUT` when it is
+/// set, then fails on any row that did not verify or broke a limit.
 #[test]
 fn verify_proof_fits_the_mainnet_limits() {
     macro_rules! table_line {
@@ -56,6 +70,8 @@ fn verify_proof_fits_the_mainnet_limits() {
     });
 
     let mut rows = Vec::new();
+    let mut costs = String::new();
+    let mut failures = Vec::new();
     for &flavour in FLAVOURS {
         for name in circuits() {
             let fixture = Fixture::load(&name, flavour);
@@ -79,28 +95,36 @@ fn verify_proof_fits_the_mainnet_limits() {
                 client.try_verify_proof(&public_inputs, &proof)
             }))
             .unwrap_or_else(|_| panic!("{flavour:?} {name}: verify_proof panicked"));
-            assert_eq!(result, Ok(Ok(())), "{flavour:?} {name}");
-            assert!(
-                env.cost_estimate()
-                    .budget()
-                    .tracker(ContractCostType::WasmInsnExec)
-                    .iterations
-                    > 0,
-                "{flavour:?} {name}: not run in the Wasm VM"
-            );
             let used = env.cost_estimate().resources();
-            assert!(
-                used.instructions <= limits.instructions,
-                "{flavour:?} {name}: {} instructions over the mainnet limit of {}",
-                used.instructions,
-                limits.instructions
-            );
-            assert!(
-                used.mem_bytes <= limits.mem_bytes,
-                "{flavour:?} {name}: {} memory bytes over the mainnet limit of {}",
-                used.mem_bytes,
-                limits.mem_bytes
-            );
+            costs.push_str(&format!(
+                "{name}\t{flavour:?}\t{}\t{}\n",
+                outcome(&result),
+                used.instructions
+            ));
+            if result != Ok(Ok(())) {
+                failures.push(format!("{flavour:?} {name}: {result:?}"));
+            }
+            if env
+                .cost_estimate()
+                .budget()
+                .tracker(ContractCostType::WasmInsnExec)
+                .iterations
+                == 0
+            {
+                failures.push(format!("{flavour:?} {name}: not run in the Wasm VM"));
+            }
+            if used.instructions > limits.instructions {
+                failures.push(format!(
+                    "{flavour:?} {name}: {} instructions over the mainnet limit of {}",
+                    used.instructions, limits.instructions
+                ));
+            }
+            if used.mem_bytes > limits.mem_bytes {
+                failures.push(format!(
+                    "{flavour:?} {name}: {} memory bytes over the mainnet limit of {}",
+                    used.mem_bytes, limits.mem_bytes
+                ));
+            }
 
             let line = table_line!(
                 format!("{flavour:?}"),
@@ -147,6 +171,11 @@ fn verify_proof_fits_the_mainnet_limits() {
         limits.instructions, limits.mem_bytes
     ));
     println!("{}", table.join("\n"));
+
+    if let Ok(path) = std::env::var("COSTS_OUT") {
+        fs::write(&path, costs).unwrap_or_else(|e| panic!("{path}: {e}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 // =========================================================================

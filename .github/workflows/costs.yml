@@ -1,0 +1,104 @@
+name: Costs
+
+on:
+  pull_request:
+    paths:
+      - 'crates/ultrahonk-soroban-verifier/src/**'
+      - 'crates/test-utils/**'
+      - 'contracts/rs-soroban-ultrahonk/**'
+      - 'circuits/*/fixtures/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/scripts/cost_comment.py'
+      - '.github/workflows/costs.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  costs:
+    name: verify_proof cost
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32v1-none --no-self-update
+          rustup default stable
+
+      - name: Install Stellar CLI
+        uses: stellar/stellar-cli@f2a7b74175c34585f3b30a1abf42a2d41cbcc390 # v30.0.1
+        with:
+          version: v30.0.1
+
+      - name: Cache cargo directories
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      # The test fails on a proof that does not verify; the comment still reports it.
+      - name: Measure the PR
+        run: |
+          stellar contract build --package rs-soroban-ultrahonk --optimize
+          COSTS_OUT="${RUNNER_TEMP}/head.tsv" cargo test -p rs-soroban-ultrahonk --locked \
+            --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact --nocapture \
+            | tee "${RUNNER_TEMP}/head.log" || true
+
+      - name: Measure the base branch
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: |
+          git worktree add "${RUNNER_TEMP}/base" "${{ github.event.pull_request.base.sha }}"
+          cd "${RUNNER_TEMP}/base"
+          if grep -q COSTS_OUT contracts/rs-soroban-ultrahonk/tests/integration_tests.rs; then
+            stellar contract build --package rs-soroban-ultrahonk --optimize
+            COSTS_OUT="${RUNNER_TEMP}/base.tsv" cargo test -p rs-soroban-ultrahonk --locked \
+              --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact || true
+          fi
+
+      - name: Write the cost comment
+        id: render
+        run: |
+          args=("${RUNNER_TEMP}/head.tsv")
+          [[ -f "${RUNNER_TEMP}/base.tsv" ]] && args+=("${RUNNER_TEMP}/base.tsv")
+          status=0
+          python3 .github/scripts/cost_comment.py "${args[@]}" > "${RUNNER_TEMP}/costs.md" || status=$?
+          echo "status=${status}" >> "${GITHUB_OUTPUT}"
+          {
+            cat "${RUNNER_TEMP}/costs.md"
+            echo
+            echo '### Full measurement of the PR'
+            echo
+            grep '^|' "${RUNNER_TEMP}/head.log" || true
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Post the cost comment on the PR
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- verify-proof-costs -->"))) | .id' | head -n1)"
+          if [[ -n "${id}" ]]; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -F "body=@${RUNNER_TEMP}/costs.md" >/dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -F "body=@${RUNNER_TEMP}/costs.md" >/dev/null
+          fi
+
+      - name: Fail on a failed proof or a rise above 5%
+        if: steps.render.outputs.status != '0'
+        run: |
+          echo "::error::A proof failed or rose more than 5% in instructions; see the cost comment."
+          exit 1
