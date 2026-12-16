@@ -371,15 +371,12 @@ pub fn verify_shplemini(
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use super::*;
     use crate::{
         ec::pairing_check,
         test_support::{reference_inputs, zero_inputs},
         types::ZkProof,
     };
-    use std::{format, vec::Vec};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
