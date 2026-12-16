@@ -37,8 +37,8 @@
 //! All `Bytes` arguments must belong to the same `Env`. Verification keys are
 //! 1,888 bytes. A proof's length depends on its flavour and on the circuit
 //! size; `verify` rejects any other length with [`VerifyError::ProofLength`].
-//! Public inputs are concatenated
-//! canonical, big-endian 32-byte field elements in circuit order.
+//! Public inputs are concatenated canonical, big-endian 32-byte field elements
+//! in circuit order.
 //!
 //! # Security properties
 //!
