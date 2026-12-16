@@ -1,7 +1,8 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::proof::load_proof;
-use ultrahonk_test_utils::{Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
+use ultrahonk_test_utils::proof::{word_of, Element};
+use ultrahonk_test_utils::{Fixture, Flavour, WORD};
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -137,7 +138,8 @@ fn prove_identity_with_mutated_proof_fails() {
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
     // Last byte of sumcheck_univariates[0][0].
-    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
+    let first = word_of(Flavour::NonZk, log_n, Element::SumcheckUnivariates);
+    let byte = ((first + 1) * WORD - 1) as u32;
     let mut bad_proof = proof.clone();
     bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
     load_proof(&env, Flavour::NonZk, log_n, &bad_proof).expect("the mutated proof parses");

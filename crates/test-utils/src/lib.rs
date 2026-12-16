@@ -33,11 +33,6 @@ pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 /// Bytes in one word of a proof, a key or the public inputs.
 pub const WORD: usize = 32;
 
-/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
-/// pairing-point limbs and eight commitments come first.
-// bb v6.1.0: honk_contract.hpp, loadProof
-pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
-
 /// What one 32-byte word of a proof or key holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slot {
