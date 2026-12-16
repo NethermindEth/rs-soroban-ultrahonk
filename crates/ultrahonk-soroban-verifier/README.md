@@ -1,12 +1,13 @@
 # UltraHonk Soroban Verifier
 
-> **Supported flavor: `UltraKeccakFlavor` — non-ZK, non-recursive.**
-> This verifier implements Barretenberg's *non-zero-knowledge* Keccak-transcript
-> flavor. It provides **no witness-hiding guarantee**: a proof carries
-> witness-dependent protocol messages, and on-chain wrappers accept the full
-> proof as public transaction input. Do not use it for privacy-sensitive
-> circuits, and do not treat a private circuit input as secret merely because it
-> is not a public input. `UltraZKFlavor` is not implemented.
+> **Supported flavors: `UltraKeccakFlavor` (non-ZK) and `UltraKeccakZKFlavor`
+> (ZK).** Proofs of circuits that verify other proofs are accepted too: their
+> pairing points are folded into the final pairing check.
+> Only a ZK proof hides the witness. A non-ZK proof carries witness-dependent
+> protocol messages, and on-chain wrappers accept the full proof as public
+> transaction input. Do not use non-ZK proofs for privacy-sensitive circuits,
+> and do not treat a private circuit input as secret merely because it is not a
+> public input.
 >
 > A successful verification also does **not** bind the proof to the transaction
 > submitter and provides no replay protection; see the contract READMEs.
@@ -21,7 +22,7 @@
 
 Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
 contracts using `soroban-sdk` 28.x. Compatible proof tooling is **Nargo
-1.0.0-beta.9 + Barretenberg 0.87.0**, using the Keccak oracle. Contracts built
+1.0.0 + Barretenberg 6.1.0**, using the Keccak oracle. Contracts built
 with this SDK require Stellar protocol **28 or newer**. It does not verify proofs
 of the Mega (Goblin) or rollup (IPA) flavors, or proofs that use the Poseidon2
 transcript.
@@ -98,7 +99,7 @@ The workspace tests need the private helper crate and the circuit fixtures. Run
 them from a repository checkout, not from the downloaded crates.io archive:
 
 ```bash
-# Requires Nargo 1.0.0-beta.9 and Barretenberg 0.87.0.
+# Requires Nargo 1.0.0 and Barretenberg 6.1.0.
 ./circuits/scripts/build_all.sh simple_circuit fib_chain small_circuit lookup_heavy range_heavy many_pubs
 cargo test -p ultrahonk_soroban_verifier --locked
 cargo test -p ultrahonk_soroban_verifier --locked --all-features
