@@ -15,45 +15,45 @@ use soroban_sdk::Env;
 
 /// Upper bound on `log_circuit_size`. Arrays indexed by sumcheck round have
 /// this length; a proof fills the first `log_circuit_size` entries.
-pub const CONST_PROOF_SIZE_LOG_N: usize = 25;
+pub(crate) const CONST_PROOF_SIZE_LOG_N: usize = 25;
 pub const NUMBER_OF_SUBRELATIONS: usize = 31;
 /// Powers of alpha that batch the subrelations: `alpha, ..., alpha^30`.
 pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
 /// Coefficients in one sumcheck round univariate of a non-ZK proof.
-pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
+pub(crate) const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
 /// Coefficients in one sumcheck round univariate of a ZK proof.
-pub const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
-pub const NUMBER_OF_ENTITIES: usize = 41;
+pub(crate) const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
+pub(crate) const NUMBER_OF_ENTITIES: usize = 41;
 /// Entities a ZK proof adds in front of the others: the Gemini masking
 /// polynomial.
-pub const NUM_MASKING_POLYNOMIALS: usize = 1;
-pub const NUMBER_OF_ENTITIES_ZK: usize = NUMBER_OF_ENTITIES + NUM_MASKING_POLYNOMIALS;
-pub const NUMBER_UNSHIFTED: usize = 36;
-pub const NUMBER_UNSHIFTED_ZK: usize = NUMBER_UNSHIFTED + NUM_MASKING_POLYNOMIALS;
-pub const NUMBER_TO_BE_SHIFTED: usize = 5;
+pub(crate) const NUM_MASKING_POLYNOMIALS: usize = 1;
+pub(crate) const NUMBER_OF_ENTITIES_ZK: usize = NUMBER_OF_ENTITIES + NUM_MASKING_POLYNOMIALS;
+pub(crate) const NUMBER_UNSHIFTED: usize = 36;
+pub(crate) const NUMBER_UNSHIFTED_ZK: usize = NUMBER_UNSHIFTED + NUM_MASKING_POLYNOMIALS;
+pub(crate) const NUMBER_TO_BE_SHIFTED: usize = 5;
 /// Commitments stored in the verification key: `Wire::Sigma1` up to
 /// `Wire::QPoseidon2Internal`.
-pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+pub(crate) const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
 /// Commitments to witness polynomials at the start of every proof.
-pub const NUMBER_OF_WITNESS_ENTITIES: usize = 8;
+pub(crate) const NUMBER_OF_WITNESS_ENTITIES: usize = 8;
 /// Limbs of the pairing-point object: two G1 points, each coordinate split
 /// into a low limb of 136 bits and a high limb of 120 bits.
-pub const PAIRING_POINTS_SIZE: usize = 8;
+pub(crate) const PAIRING_POINTS_SIZE: usize = 8;
 /// Commitments to the Libra polynomials in a ZK proof.
-pub const LIBRA_COMMITMENTS: usize = 3;
+pub(crate) const LIBRA_COMMITMENTS: usize = 3;
 /// Evaluations of the Libra polynomials in a ZK proof.
-pub const LIBRA_EVALUATIONS: usize = 4;
+pub(crate) const LIBRA_EVALUATIONS: usize = 4;
 pub(crate) const SUBGROUP_SIZE: usize = 256;
 pub(crate) const LIBRA_UNIVARIATES_LENGTH: usize = 9;
 /// Openings of the Libra polynomials that the ZK opening check batches.
-pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+pub(crate) const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 pub(crate) const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
 /// Added to the public-input offset in the numerator of the public-input
 /// delta.
-pub const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
+pub(crate) const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
 
-pub const FIELD_ELEMENT_SIZE: usize = 32;
-pub const GROUP_ELEMENT_SIZE: usize = 64;
+pub(crate) const FIELD_ELEMENT_SIZE: usize = 32;
+pub(crate) const GROUP_ELEMENT_SIZE: usize = 64;
 
 /// Position of every polynomial in bb's entity order.
 ///

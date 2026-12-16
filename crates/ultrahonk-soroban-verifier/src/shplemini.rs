@@ -467,6 +467,12 @@ mod tests {
             );
             if fixture_flavour == FixtureFlavour::Zk {
                 let s = r.words("shplemini.batchingScalars");
+                assert_eq!(s.len(), NUM_SMALL_IPA_OPENING_CLAIMS, "{name}");
+                assert_eq!(
+                    r.words("shplemini.denominators").len(),
+                    NUM_SMALL_IPA_OPENING_CLAIMS,
+                    "{name}"
+                );
                 let s: Vec<Fr> = s.iter().map(fr).collect();
                 assert_eq!(claim.scalars[37 + log_n], s[0], "{name} [G]");
                 assert_eq!(

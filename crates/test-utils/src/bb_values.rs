@@ -29,7 +29,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 use ultrahonk_soroban_verifier::{
-    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS, NUM_SMALL_IPA_OPENING_CLAIMS},
+    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS},
     Flavour,
 };
 
@@ -160,8 +160,9 @@ impl BbValues {
         self.point("shplemini.P1");
         self.flag("shplemini.pairingPointsDefault");
         if zk {
-            len("shplemini.denominators", NUM_SMALL_IPA_OPENING_CLAIMS);
-            len("shplemini.batchingScalars", NUM_SMALL_IPA_OPENING_CLAIMS);
+            // Present; the shplemini.rs tests check the counts.
+            self.words("shplemini.denominators");
+            self.words("shplemini.batchingScalars");
             for name in [
                 "vanishingPolyEval",
                 "challengePolyEval",
