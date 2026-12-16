@@ -1,19 +1,8 @@
-//! The element and kind of every word of a proof, written from bb's `loadProof` (v6.1.0,
-//! `honk_contract.hpp` and `honk_zk_contract.hpp`) and not from the parser.
+//! bb's proof layout: the kind of every word and the first word of every element, written from
+//! bb's `loadProof` (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`) and not from the
+//! parser.
 
-use crate::Flavour;
-
-/// What one 32-byte word of a proof holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Slot {
-    /// A limb of the pairing-point object that must be below 2^136.
-    LowLimb,
-    /// A limb of the pairing-point object that must be below 2^120.
-    HighLimb,
-    Scalar,
-    PointX,
-    PointY,
-}
+use crate::{Flavour, Slot};
 
 /// A proof element, in bb's order.
 #[derive(Clone, Copy, Debug, PartialEq)]

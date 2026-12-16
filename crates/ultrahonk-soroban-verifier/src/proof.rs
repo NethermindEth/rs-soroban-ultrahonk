@@ -286,9 +286,10 @@ mod tests {
     use super::*;
     use crate::test_support::{split_limbs, HarnessExt};
     use ruint::aliases::U256;
+    use ultrahonk_test_utils::proof::{self, Element};
     use ultrahonk_test_utils::{
-        circuits, layout, test_env, with_word, word_at, Element, Harness, Slot, BN254_FP_MODULUS,
-        BN254_FR_MODULUS, WORD,
+        circuits, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS, BN254_FR_MODULUS,
+        WORD,
     };
 
     fn load(env: &Env, flavour: Flavour, log_n: usize, proof: &[u8]) -> Result<Proof, VerifyError> {
@@ -316,7 +317,7 @@ mod tests {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
                 assert_eq!(
-                    layout(flavour.into(), harness.log_n()).len() * WORD,
+                    proof::layout(flavour.into(), harness.log_n()).len() * WORD,
                     harness.fixture.proof.len(),
                     "{name} {flavour:?}"
                 );
@@ -544,7 +545,7 @@ mod tests {
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
                 assert_eq!(
-                    layout(flavour.into(), log_n).len() * WORD,
+                    proof::layout(flavour.into(), log_n).len() * WORD,
                     flavour.proof_bytes(log_n),
                     "{flavour:?}, log_n {log_n}"
                 );
@@ -559,7 +560,7 @@ mod tests {
         let env = test_env();
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
-                let zeros = vec![0u8; layout(flavour.into(), log_n).len() * WORD];
+                let zeros = vec![0u8; proof::layout(flavour.into(), log_n).len() * WORD];
                 let proof = load(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
                 assert!(proof.to_bytes(log_n) == zeros);

@@ -2,8 +2,10 @@
 //!
 //! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`,
 //! [`Harness`] for checking a fixture through the verifier's public API,
-//! [`test_env`], the BN254 moduli, access to 32-byte words, and bb's proof
-//! [`layout`] with the first word of each [`Element`].
+//! [`test_env`], the BN254 moduli, and access to 32-byte words.
+//!
+//! [`proof`] and [`vk`] give bb's layout of a proof and of a key: the [`Slot`] of every word,
+//! and the offsets of their elements.
 //!
 //! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
 //! verifier's constants, and the verifier does not depend on this crate.
@@ -17,7 +19,8 @@
 mod bb_values;
 mod fixture;
 mod harness;
-mod layout;
+pub mod proof;
+pub mod vk;
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
@@ -25,7 +28,6 @@ use soroban_sdk::{testutils::Ledger, Env};
 pub use bb_values::BbValues;
 pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
-pub use layout::{layout, word_of, Element, Slot};
 pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.
@@ -36,18 +38,19 @@ pub const WORD: usize = 32;
 // bb v6.1.0: honk_contract.hpp, loadProof
 pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
 
-/// Bytes in bb's key: three header words, then 28 points of 64 bytes.
-pub const VK_BYTES: usize = 1888;
-
-/// Offset of the first point in bb's key, after the three header words.
-pub const VK_FIRST_POINT: usize = 96;
-
-/// Commitments in bb's key.
-pub const VK_POINTS: usize = 28;
-
-/// Offset of commitment `i` in bb's key.
-pub fn vk_point(i: usize) -> usize {
-    VK_FIRST_POINT + 64 * i
+/// What one 32-byte word of a proof or key holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Slot {
+    /// A header word of a key: log size, public-input count or public-input offset. Key only.
+    Header,
+    /// A limb of the pairing-point object that must be below 2^136. Proof only.
+    LowLimb,
+    /// A limb of the pairing-point object that must be below 2^120. Proof only.
+    HighLimb,
+    /// A scalar-field value. Proof only.
+    Scalar,
+    PointX,
+    PointY,
 }
 
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.

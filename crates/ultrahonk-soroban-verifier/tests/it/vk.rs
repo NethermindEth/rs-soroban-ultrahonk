@@ -2,11 +2,18 @@ use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 use ultrahonk_test_utils::{
-    circuits, test_env, vk_point, with_bytes, Fixture, BN254_FP_MODULUS, VK_BYTES, VK_POINTS, WORD,
+    circuits, test_env, vk, with_bytes, with_word, word_at, Fixture, Slot, BN254_FP_MODULUS as Q,
+    WORD,
 };
 
 fn load_err(env: &Env, vk: &[u8]) -> Option<VkLoadError> {
     UltraHonkVerifier::new(env, Flavour::NonZk, &Bytes::from_slice(env, vk)).err()
+}
+
+/// Indices of the words of a key that hold `slot`.
+fn key_words(slot: Slot) -> Vec<usize> {
+    let slots = vk::layout();
+    (0..slots.len()).filter(|&i| slots[i] == slot).collect()
 }
 
 #[test]
@@ -29,11 +36,11 @@ fn vk_hash_equals_bb_for_every_fixture() {
 fn every_length_but_1888_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for len in 0..=VK_BYTES + 2 {
+    for len in 0..=vk::BYTES + 2 {
         let mut vk = raw.clone();
         vk.resize(len, 0);
         let got = load_err(&env, &vk);
-        if len == VK_BYTES {
+        if len == vk::BYTES {
             assert_eq!(got, None);
         } else {
             assert_eq!(got, Some(VkLoadError::InvalidLength), "length {len}");
@@ -59,7 +66,7 @@ fn log_n_above_25_is_rejected() {
 fn header_high_bytes_are_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for w in 0..3 {
+    for w in key_words(Slot::Header) {
         for (at, byte) in [(WORD * w, 0x80), (WORD * w + 23, 0x01)] {
             assert_eq!(
                 load_err(&env, &with_bytes(&raw, at, &[byte])),
@@ -94,24 +101,20 @@ fn public_input_count_below_8_is_rejected() {
 fn coordinate_at_or_above_p_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..VK_POINTS {
-        let vk = with_bytes(&raw, vk_point(i), &BN254_FP_MODULUS.to_be_bytes::<WORD>());
+    let xs = key_words(Slot::PointX);
+    assert_eq!(xs.len(), vk::POINTS);
+    for &i in &xs {
         assert_eq!(
-            load_err(&env, &vk),
+            load_err(&env, &with_word(&raw, i, Q)),
             Some(VkLoadError::InvalidPoint),
-            "slot {i} x = p"
+            "word {i}, x = p"
         );
     }
-    for (at, value) in [
-        (vk_point(0) + WORD, BN254_FP_MODULUS),
-        (vk_point(0), BN254_FP_MODULUS + BN254_FP_MODULUS),
-        (vk_point(0), U256::MAX),
-    ] {
-        let vk = with_bytes(&raw, at, &value.to_be_bytes::<WORD>());
+    for (i, word) in [(xs[0] + 1, Q), (xs[0], Q + Q), (xs[0], U256::MAX)] {
         assert_eq!(
-            load_err(&env, &vk),
+            load_err(&env, &with_word(&raw, i, word)),
             Some(VkLoadError::InvalidPoint),
-            "byte {at}"
+            "word {i}"
         );
     }
 }
@@ -120,13 +123,15 @@ fn coordinate_at_or_above_p_is_rejected() {
 fn off_curve_point_in_every_slot_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..VK_POINTS {
-        let mut vk = raw.clone();
-        vk[vk_point(i) + 2 * WORD - 1] ^= 0x01;
+    let ys = key_words(Slot::PointY);
+    assert_eq!(ys.len(), vk::POINTS);
+    for i in ys {
+        // With y changed and x kept, the point is off the curve.
+        let off_curve = word_at(&raw, i) ^ U256::ONE;
         assert_eq!(
-            load_err(&env, &vk),
+            load_err(&env, &with_word(&raw, i, off_curve)),
             Some(VkLoadError::InvalidPoint),
-            "slot {i}"
+            "word {i}"
         );
     }
 }
