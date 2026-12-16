@@ -1,7 +1,4 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
-use soroban_sdk::testutils::cost_estimate::{
-    InvocationResourceLimits, NetworkInvocationResourceLimits,
-};
 use soroban_sdk::{Bytes, Env};
 use std::fs;
 use ultrahonk_soroban_verifier::proof::load_proof;
@@ -27,36 +24,53 @@ fn proof_verifies() {
     }
 }
 
-/// Runs `verify_proof` on every proof in the optimised Wasm under the mainnet limits. With
-/// `$COSTS_OUT` set, writes one `circuit flavour result instructions` row per proof there.
-#[test]
-fn verify_proof_fits_the_mainnet_limits() {
-    const WASM: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm"
-    );
-    let wasm =
-        fs::read(WASM).unwrap_or_else(|e| panic!("{WASM}: {e}; run `stellar contract build`"));
+const WASM: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm"
+);
 
-    let limits = InvocationResourceLimits::mainnet();
+fn read_wasm() -> Vec<u8> {
+    fs::read(WASM).unwrap_or_else(|e| panic!("{WASM}: {e}; run `stellar contract build`"))
+}
+
+/// Deploys the optimised Wasm and verifies every proof under all mainnet limits, which
+/// `Env::default()` enforces on each call.
+#[test]
+fn wasm_deploy_and_verify_fit_mainnet_limits() {
+    let wasm = read_wasm();
+    for &flavour in FLAVOURS {
+        for name in circuits() {
+            let env = Env::default();
+            let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
+            let contract_id = env.register(wasm.as_slice(), (vk,));
+            let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
+            let result = client.try_verify_proof(&public_inputs, &proof);
+            assert_eq!(result, Ok(Ok(())), "{flavour:?} {name}");
+        }
+    }
+}
+
+/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, with
+/// limits off. With `$COSTS_OUT` set, writes one `circuit flavour result deploy verify` row
+/// of instructions per proof there.
+#[test]
+#[ignore = "cost measurement; the Costs job runs it"]
+fn verify_proof_costs() {
+    let wasm = read_wasm();
     let mut rows = String::new();
     let mut failures = Vec::new();
     for &flavour in FLAVOURS {
         for name in circuits() {
             let env = Env::default();
-            // Not enforced, so an over-limit call still runs to the end and writes its row.
             env.cost_estimate().disable_resource_limits();
             let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
             let contract_id = env.register(wasm.as_slice(), (vk,));
+            let deploy = env.cost_estimate().resources();
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
             let result = client.try_verify_proof(&public_inputs, &proof);
+            let verify = env.cost_estimate().resources();
 
-            let used = env.cost_estimate().resources();
-            let (cpu, mem) = (used.instructions, used.mem_bytes);
             let outcome = match &result {
-                _ if cpu > limits.instructions || mem > limits.mem_bytes => {
-                    "OverMainnetLimit".to_owned()
-                }
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
@@ -64,8 +78,13 @@ fn verify_proof_fits_the_mainnet_limits() {
             if outcome != "Ok" {
                 failures.push(format!("{flavour:?} {name}: {outcome}"));
             }
-            println!("{flavour:?} {name}: {cpu} instructions, {mem} memory bytes");
-            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{cpu}\n"));
+            let (d, v) = (deploy.instructions, verify.instructions);
+            println!(
+                "{flavour:?} {name}: deploy {d} instructions, {} memory bytes; \
+                 verify {v} instructions, {} memory bytes",
+                deploy.mem_bytes, verify.mem_bytes
+            );
+            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\n"));
         }
     }
 

@@ -52,16 +52,16 @@ jobs:
         run: |
           stellar contract build --package rs-soroban-ultrahonk --optimize
           COSTS_OUT="${GITHUB_WORKSPACE}/head.tsv" cargo test -p rs-soroban-ultrahonk --locked \
-            --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact --nocapture || true
+            --test integration_tests verify_proof_costs -- --exact --ignored --nocapture || true
 
       - name: Measure the base branch
         run: |
           git worktree add ../base "${{ github.event.pull_request.base.sha }}"
           cd ../base
-          if grep -q COSTS_OUT contracts/rs-soroban-ultrahonk/tests/integration_tests.rs; then
+          if grep -q "fn verify_proof_costs" contracts/rs-soroban-ultrahonk/tests/integration_tests.rs; then
             stellar contract build --package rs-soroban-ultrahonk --optimize
             COSTS_OUT="${GITHUB_WORKSPACE}/base.tsv" cargo test -p rs-soroban-ultrahonk --locked \
-              --test integration_tests verify_proof_fits_the_mainnet_limits -- --exact || true
+              --test integration_tests verify_proof_costs -- --exact --ignored || true
           fi
 
       # Red, without blocking the merge, on a failed proof or a rise above 5%.
