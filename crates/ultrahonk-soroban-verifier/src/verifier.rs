@@ -167,7 +167,7 @@ impl UltraHonkVerifier {
     /// # Errors
     ///
     /// Returns the error of the first check that fails, in bb's order: the
-    /// errors of [`load_proof`] and [`check_public_inputs`],
+    /// errors of [`load_proof`] and `check_public_inputs`,
     /// [`VerifyError::InvertOfZero`] for the public-input delta,
     /// [`VerifyError::SumcheckFailed`], then for a ZK proof
     /// [`VerifyError::GeminiChallengeInSubgroup`] or
@@ -199,5 +199,261 @@ impl UltraHonkVerifier {
         verify_sumcheck(env, &proof, &transcript, &self.vk)?;
         let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
         fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! `verify` on proofs with one element changed: each is rejected with the
+    //! error of the check that catches the change. Each changed proof is first
+    //! read back with [`load_proof`], so the reader cannot be what rejects it.
+    //!
+    //! The positions of the elements are written from bb's `loadProof`
+    //! (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`), not taken
+    //! from the parser.
+
+    use super::*;
+    use crate::test_support::HarnessExt;
+    use crate::types::{G1Point, Proof};
+    use ultrahonk_test_utils::{Harness, WORD};
+
+    const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
+
+    /// The proof elements the tests change.
+    #[derive(Clone, Copy, Debug)]
+    enum Element {
+        GeminiMasking,
+        W1,
+        FirstUnivariate,
+        LastEvaluation,
+        LastFold,
+        FirstLibraPolyEval,
+        KzgQuotient,
+    }
+
+    /// The index of an element's first word. A point is two words, `x` then `y`.
+    fn word(flavour: Flavour, log_n: usize, element: Element) -> usize {
+        use Element::*;
+        let l = log_n;
+        match (flavour, element) {
+            (Flavour::NonZk, W1) => 8,
+            (Flavour::NonZk, FirstUnivariate) => 24,
+            (Flavour::NonZk, LastEvaluation) => 64 + 8 * l,
+            (Flavour::NonZk, LastFold) => 61 + 10 * l,
+            (Flavour::NonZk, KzgQuotient) => 65 + 11 * l,
+            (Flavour::NonZk, GeminiMasking | FirstLibraPolyEval) => {
+                panic!("a non-ZK proof has no {element:?}")
+            }
+            (Flavour::Zk, GeminiMasking) => 8,
+            (Flavour::Zk, W1) => 10,
+            (Flavour::Zk, FirstUnivariate) => 29,
+            (Flavour::Zk, LastEvaluation) => 70 + 9 * l,
+            (Flavour::Zk, LastFold) => 72 + 11 * l,
+            (Flavour::Zk, FirstLibraPolyEval) => 74 + 12 * l,
+            (Flavour::Zk, KzgQuotient) => 80 + 12 * l,
+        }
+    }
+
+    fn negated(_: &Env, point: G1Point) -> G1Point {
+        G1Point(-point.0)
+    }
+
+    fn plus_generator(env: &Env, point: G1Point) -> G1Point {
+        G1Point(point.0 + G1Point::generator(env).0)
+    }
+
+    fn at_infinity(env: &Env, _: G1Point) -> G1Point {
+        G1Point::infinity(env)
+    }
+
+    fn with_bytes(proof: &[u8], word: usize, bytes: &[u8]) -> Vec<u8> {
+        let mut out = proof.to_vec();
+        out[word * WORD..][..bytes.len()].copy_from_slice(bytes);
+        out
+    }
+
+    /// A circuit's proof of one flavour, with a verifier built from its key.
+    struct Case {
+        harness: Harness,
+        flavour: Flavour,
+        log_n: usize,
+    }
+
+    impl Case {
+        fn of(name: &str, flavour: Flavour) -> Self {
+            let harness = Harness::of(name, flavour.into());
+            let log_n = harness.log_n();
+            Self {
+                harness,
+                flavour,
+                log_n,
+            }
+        }
+
+        fn env(&self) -> &Env {
+            &self.harness.env
+        }
+
+        fn proof(&self) -> &[u8] {
+            &self.harness.fixture.proof
+        }
+
+        /// `verify`'s result for `proof` with the circuit's public inputs.
+        fn verify(&self, proof: &[u8]) -> Result<(), VerifyError> {
+            self.harness
+                .verify(proof, &self.harness.fixture.public_inputs)
+                .map_err(VerifyError::from)
+        }
+
+        /// `proof` as the reader returns it, which must accept it.
+        fn load(&self, proof: &[u8]) -> Proof {
+            self.harness.load(proof).unwrap_or_else(|e| {
+                panic!("{:?}: the reader rejects the proof: {e:?}", self.flavour)
+            })
+        }
+
+        /// The proof with the scalar at `element` increased by one, and the
+        /// new scalar.
+        fn plus_one(&self, element: Element) -> (Vec<u8>, Fr) {
+            let at = word(self.flavour, self.log_n, element);
+            let old = self.proof()[at * WORD..][..WORD].try_into().unwrap();
+            let new = Fr::from_array(self.env(), old) + Fr::one(self.env());
+            (with_bytes(self.proof(), at, &new.to_bytes()), new)
+        }
+
+        /// The proof with the point at `element` replaced by `change` of it,
+        /// and the new point.
+        fn with_point(
+            &self,
+            element: Element,
+            change: fn(&Env, G1Point) -> G1Point,
+        ) -> (Vec<u8>, G1Point) {
+            let at = word(self.flavour, self.log_n, element);
+            let old = self.proof()[at * WORD..][..2 * WORD].try_into().unwrap();
+            let new = change(
+                self.env(),
+                G1Point::try_from_bytes(self.env(), old).unwrap(),
+            );
+            (with_bytes(self.proof(), at, &new.to_bytes()), new)
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol, testRevertSumcheckFailedRoundCheck
+    #[test]
+    fn a_changed_round_univariate_fails_sumcheck() {
+        for name in ["simple_circuit", "coverage"] {
+            for flavour in FLAVOURS {
+                let case = Case::of(name, flavour);
+                let (bad, value) = case.plus_one(Element::FirstUnivariate);
+                assert_eq!(case.load(&bad).sumcheck_univariates[0][0], value);
+                assert_eq!(
+                    case.verify(&bad),
+                    Err(VerifyError::SumcheckFailed),
+                    "{name} {flavour:?}"
+                );
+            }
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol, testRevertSumcheckFailedFinalCheck
+    #[test]
+    fn a_changed_sumcheck_evaluation_fails_the_final_check() {
+        for flavour in FLAVOURS {
+            let case = Case::of("simple_circuit", flavour);
+            let (bad, value) = case.plus_one(Element::LastEvaluation);
+            assert_eq!(case.load(&bad).sumcheck_evaluations.last(), Some(&value));
+            assert_eq!(
+                case.verify(&bad),
+                Err(VerifyError::SumcheckFailed),
+                "{flavour:?}"
+            );
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol,
+    // testRevertSumcheckFailedWitnessCommitment; NegativeTestBaseZK.sol, test_GeminiMaskingPoly_Negated
+    #[test]
+    fn a_negated_witness_commitment_fails_sumcheck() {
+        for flavour in FLAVOURS {
+            let case = Case::of("simple_circuit", flavour);
+            let (bad, point) = case.with_point(Element::W1, negated);
+            assert_eq!(case.load(&bad).w1, point);
+            assert_eq!(
+                case.verify(&bad),
+                Err(VerifyError::SumcheckFailed),
+                "{flavour:?}"
+            );
+        }
+
+        let case = Case::of("simple_circuit", Flavour::Zk);
+        let (bad, point) = case.with_point(Element::GeminiMasking, negated);
+        assert_eq!(case.load(&bad).zk.unwrap().gemini_masking_poly, point);
+        assert_eq!(case.verify(&bad), Err(VerifyError::SumcheckFailed));
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol, testRevertShpleminiFailedGeminiFoldComm;
+    // NegativeTestBaseZK.sol, testRevertConsistencyCheckFailedGeminiFoldComm
+    #[test]
+    fn a_negated_fold_commitment_fails_the_opening() {
+        for (flavour, expected) in [
+            (Flavour::NonZk, VerifyError::ShpleminiFailed),
+            (Flavour::Zk, VerifyError::ConsistencyCheckFailed),
+        ] {
+            let case = Case::of("simple_circuit", flavour);
+            let (bad, point) = case.with_point(Element::LastFold, negated);
+            assert_eq!(case.load(&bad).gemini_fold_comms[case.log_n - 2], point);
+            assert_eq!(case.verify(&bad), Err(expected), "{flavour:?}");
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol, testRevertShpleminiFailedPairing
+    #[test]
+    fn a_shifted_kzg_quotient_fails_the_pairing() {
+        for name in ["simple_circuit", "recursive"] {
+            for flavour in FLAVOURS {
+                let case = Case::of(name, flavour);
+                let (bad, point) = case.with_point(Element::KzgQuotient, plus_generator);
+                assert_eq!(case.load(&bad).kzg_quotient, point);
+                assert_eq!(
+                    case.verify(&bad),
+                    Err(VerifyError::ShpleminiFailed),
+                    "{name} {flavour:?}"
+                );
+            }
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBaseZK.sol, testRevertConsistencyCheckFailedFinalCheck
+    #[test]
+    fn a_changed_libra_evaluation_fails_the_consistency_check() {
+        let case = Case::of("simple_circuit", Flavour::Zk);
+        let (bad, value) = case.plus_one(Element::FirstLibraPolyEval);
+        assert_eq!(case.load(&bad).zk.unwrap().libra_poly_evals[0], value);
+        assert_eq!(case.verify(&bad), Err(VerifyError::ConsistencyCheckFailed));
+    }
+
+    #[test]
+    fn points_at_infinity_are_rejected_without_a_trap() {
+        for flavour in FLAVOURS {
+            for name in ["simple_circuit", "recursive"] {
+                let case = Case::of(name, flavour);
+                let (bad, point) = case.with_point(Element::KzgQuotient, at_infinity);
+                assert_eq!(case.load(&bad).kzg_quotient, point);
+                assert_eq!(
+                    case.verify(&bad),
+                    Err(VerifyError::ShpleminiFailed),
+                    "{name} {flavour:?}"
+                );
+            }
+
+            let case = Case::of("simple_circuit", flavour);
+            let (bad, point) = case.with_point(Element::W1, at_infinity);
+            assert_eq!(case.load(&bad).w1, point);
+            assert_eq!(
+                case.verify(&bad),
+                Err(VerifyError::SumcheckFailed),
+                "{flavour:?}"
+            );
+        }
     }
 }
