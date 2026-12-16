@@ -375,7 +375,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        ec::pairing_check,
+        pairing::fold_and_check_pairing,
         test_support::{reference_inputs, zero_inputs},
         types::ZkProof,
     };
@@ -693,8 +693,9 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{flavour:?} {circuit}: {e:?}"));
                 assert_eq!(p0.to_bytes(), r.point(p0_path), "{flavour:?} {circuit} P0");
                 assert_eq!(p1.to_bytes(), r.point(p1_path), "{flavour:?} {circuit} P1");
-                assert!(
-                    pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Ok(()),
                     "{flavour:?} {circuit} pairing"
                 );
             }
@@ -715,8 +716,9 @@ mod tests {
                 proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
 
                 let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-                assert!(
-                    !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Err(VerifyError::ShpleminiFailed),
                     "{flavour:?} {circuit}"
                 );
             }
@@ -739,8 +741,9 @@ mod tests {
                 *commitment = G1Point(-&commitment.0);
 
                 let (p0, p1) = verify_shplemini(&env, &tampered, &vk, &tp).expect(circuit);
-                assert!(
-                    !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Err(VerifyError::ShpleminiFailed),
                     "{circuit} commitment {k}"
                 );
             }
@@ -793,8 +796,9 @@ mod tests {
             *last = G1Point(-&last.0);
 
             let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-            assert!(
-                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+            assert_eq!(
+                fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                Err(VerifyError::ShpleminiFailed),
                 "{circuit}: with r fixed the pairing fails; in a full verify r changes \
                  too, and the result is still ShpleminiFailed"
             );
