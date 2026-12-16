@@ -13,11 +13,9 @@
 //!   SHA-256 in `meta`;
 //! - it was produced by the bb version pinned in `toolchain`;
 //! - it has the shape of its flavour: every value a stage test reads is
-//!   present, and the proof has the size that `Flavour::proof_bytes` gives it.
+//!   present.
 //!
-//! The last check works in both directions. It rejects a damaged file, and it
-//! fails when that size disagrees with what bb produced. The verifier's own
-//! tests check the alpha, subrelation and MSM sizes.
+//! The verifier's own tests check the proof, alpha, subrelation and MSM sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -91,18 +89,16 @@ impl BbValues {
                 "reference values were not produced from this {name}"
             );
         }
-        bb_values.check_shape(flavour, proof.len());
+        bb_values.check_shape(flavour);
         bb_values
     }
 
-    fn check_shape(&self, flavour: Flavour, proof_len: usize) {
+    fn check_shape(&self, flavour: Flavour) {
         let zk = flavour.is_zk();
         let log_n = self.log_n();
         let len = |path: &str, expected: usize| {
             assert_eq!(self.array(path).len(), expected, "length of {path}");
         };
-
-        assert_eq!(proof_len, flavour.proof_bytes(log_n), "length of the proof");
 
         for name in [
             "eta",

@@ -315,9 +315,15 @@ mod tests {
         for name in &names {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
+                let length = harness.fixture.proof.len();
+                assert_eq!(
+                    flavour.proof_bytes(harness.log_n()),
+                    length,
+                    "{name} {flavour:?}"
+                );
                 assert_eq!(
                     layout(flavour.into(), harness.log_n()).len() * WORD,
-                    harness.fixture.proof.len(),
+                    length,
                     "{name} {flavour:?}"
                 );
 

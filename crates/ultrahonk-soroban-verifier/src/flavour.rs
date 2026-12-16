@@ -79,7 +79,7 @@ impl Flavour {
     }
 
     /// Length of a proof in bytes, for a circuit with `log_n` sumcheck rounds.
-    pub const fn proof_bytes(self, log_n: usize) -> usize {
+    pub(crate) const fn proof_bytes(self, log_n: usize) -> usize {
         self.proof_fields(log_n) * FIELD_ELEMENT_SIZE
     }
 

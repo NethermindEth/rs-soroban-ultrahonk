@@ -160,8 +160,8 @@ impl UltraHonkVerifier {
 
     /// Verify a proof against the loaded key.
     ///
-    /// `proof_bytes` is the proof as bb writes it, of
-    /// [`Flavour::proof_bytes`] bytes. `public_inputs_bytes` holds the
+    /// `proof_bytes` is the proof as bb writes it, of the length its flavour
+    /// and the key's circuit size fix. `public_inputs_bytes` holds the
     /// circuit's public inputs in circuit order, each a canonical big-endian
     /// 32-byte field element, without the proof's pairing-point object.
     ///
