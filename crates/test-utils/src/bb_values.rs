@@ -13,12 +13,11 @@
 //!   SHA-256 in `meta`;
 //! - it was produced by the bb version pinned in `toolchain`;
 //! - it has the shape of its flavour: every value a stage test reads is
-//!   present, and the proof and MSM have the sizes that `Flavour::proof_bytes`
-//!   and `Flavour::msm_size` give them.
+//!   present, and the proof has the size that `Flavour::proof_bytes` gives it.
 //!
 //! The last check works in both directions. It rejects a damaged file, and it
-//! fails when one of those two sizes disagrees with what bb produced. The
-//! verifier's own tests check the alpha and subrelation counts.
+//! fails when that size disagrees with what bb produced. The verifier's own
+//! tests check the alpha, subrelation and MSM sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -146,10 +145,6 @@ impl BbValues {
         ] {
             self.word(&format!("shplemini.{name}"));
         }
-        let msm_size = flavour.msm_size(log_n);
-        assert_eq!(self.words("shplemini.scalars").len(), msm_size);
-        // Every scalar of the MSM has the commitment it multiplies.
-        assert_eq!(self.points("shplemini.commitments").len(), msm_size);
         self.point("shplemini.P0");
         self.point("shplemini.P1");
         self.flag("shplemini.pairingPointsDefault");
