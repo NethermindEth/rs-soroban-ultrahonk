@@ -263,15 +263,6 @@ pub(crate) struct VerificationKey {
     pub(crate) commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
-impl VerificationKey {
-    /// Commitment to a precomputed polynomial, or `None` when `wire` is a
-    /// witness or shifted polynomial, whose commitment is in the proof.
-    #[cfg(test)]
-    pub(crate) fn commitment(&self, wire: Wire) -> Option<&G1Point> {
-        self.commitments.get(wire.index())
-    }
-}
-
 /// A parsed UltraHonk proof of either flavour.
 ///
 /// The fields every proof has are at the top level, and those only a ZK proof
