@@ -173,6 +173,22 @@ Run all unit and integration tests across the Cargo workspace (including `rs-sor
 cargo test --workspace --all-features --release
 ```
 
+## Moving to a new bb version
+
+1. Pin the new version in [`toolchain`](toolchain) and rebuild the fixtures and their reference
+   values with `circuits/scripts/build_all.sh`.
+2. Compare `honk_contract.hpp` and `honk_zk_contract.hpp` between the two versions. Port each
+   change, constants included, into `crates/ultrahonk-soroban-verifier`: a function goes into
+   the Rust function whose `// bb v6.1.0:` line names it, a constant into `src/types.rs`. Check
+   every row of [`DEVIATIONS.md`](crates/ultrahonk-soroban-verifier/DEVIATIONS.md) again. Then
+   replace both spellings of bb's version, 6.1.0 and 6.1, everywhere `git grep -n '6\.1'` finds
+   them, including the top of `DEVIATIONS.md`, `src/lib.rs`, every `// bb v6.1.0:` line and this
+   step.
+3. The transcript must absorb the same values as bb, in the same order and encoding. A changed
+   order is a soundness bug even when every test passes.
+4. Run `cargo test -p ultrahonk_soroban_verifier --all-features`. The stage tests compare each
+   value with bb's reference values.
+
 ## References
 
 - Noir language: https://noir-lang.org/
