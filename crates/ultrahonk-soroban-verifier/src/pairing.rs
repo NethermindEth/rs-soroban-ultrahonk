@@ -151,8 +151,6 @@ pub fn fold_and_check_pairing(
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use super::*;
     use crate::{
         hash::hash_to_fr, proof::load_proof, shplemini::verify_shplemini,
@@ -160,7 +158,6 @@ mod tests {
     };
     use ruint::{aliases::U256, uint};
     use soroban_sdk::xdr::ContractCostType;
-    use std::{format, string::String};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour, Reference};
 
     /// The proof as `load_proof` reads it, and the pair its opening check
