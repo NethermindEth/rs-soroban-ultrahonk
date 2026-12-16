@@ -253,32 +253,46 @@ fn verify_proof_with_bad_proof_length_fails() {
     assert_eq!(err as u32, Error::ProofParseError as u32);
 }
 
-#[test]
-fn verify_proof_with_mutated_proof_fails() {
+/// Changes the proof element at `first_sumcheck_byte`. The proof keeps its
+/// length and still parses, so only the cryptographic checks can reject it.
+fn assert_mutated_proof_fails(
+    deployed: ContractFlavour,
+    flavour: Flavour,
+    first_sumcheck_byte: usize,
+) {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let fixture = Fixture::load_default(Flavour::NonZk);
+    let fixture = Fixture::load_default(flavour);
     let log_n = fixture.reference.log_n();
     let (proof, vk, public_inputs) = fixture.into_bytes(&env);
-
-    let contract_id = env.register(
-        UltraHonkVerifierContract,
-        (vk.clone(), ContractFlavour::NonZk),
-    );
+    let client = register_client(&env, &vk, deployed);
 
     // Last byte of sumcheck_univariates[0][0].
-    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
+    let byte = first_sumcheck_byte as u32 + 31;
     let mut bad_proof = proof.clone();
     bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
-    load_proof(&env, Flavour::NonZk, log_n, &bad_proof).expect("the mutated proof parses");
-    let err = env
-        .as_contract(&contract_id, || {
-            UltraHonkVerifierContract::verify_proof(
-                env.clone(),
-                public_inputs.clone(),
-                bad_proof.clone(),
-            )
-        })
-        .expect_err("expected VerificationFailed");
-    assert_eq!(err as u32, Error::VerificationFailed as u32);
+    load_proof(&env, flavour, log_n, &bad_proof).expect("the mutated proof parses");
+    assert_eq!(
+        client.try_verify_proof(&public_inputs, &bad_proof),
+        Err(Ok(Error::VerificationFailed))
+    );
+}
+
+#[test]
+fn verify_proof_with_mutated_proof_fails() {
+    assert_mutated_proof_fails(
+        ContractFlavour::NonZk,
+        Flavour::NonZk,
+        NON_ZK_FIRST_SUMCHECK_BYTE,
+    );
+}
+
+#[cfg(feature = "zk")]
+#[test]
+fn verify_proof_with_mutated_zk_proof_fails() {
+    assert_mutated_proof_fails(
+        ContractFlavour::Zk,
+        Flavour::Zk,
+        ultrahonk_test_utils::ZK_FIRST_SUMCHECK_BYTE,
+    );
 }

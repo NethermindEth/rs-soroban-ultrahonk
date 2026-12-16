@@ -21,3 +21,9 @@ pub use ultrahonk_soroban_verifier::Flavour;
 /// pairing-point limbs and eight commitments come first.
 // bb v6.1.0: honk_contract.hpp, loadProof
 pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
+
+/// Byte offset of `sumcheck_univariates[0][0]` in a ZK proof: the Gemini
+/// masking commitment, a Libra commitment and the Libra sum also come before
+/// it.
+// bb v6.1.0: honk_zk_contract.hpp, loadProof
+pub const ZK_FIRST_SUMCHECK_BYTE: usize = 29 * 32;
