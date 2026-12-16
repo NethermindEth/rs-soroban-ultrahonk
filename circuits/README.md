@@ -6,14 +6,22 @@ This directory is the canonical home for Noir circuits used by the verifier, exa
 
 ```text
 circuits/
-  simple_circuit/  Nargo.toml, Prover.toml, src/main.nr, target/
-  fib_chain/       Nargo.toml, Prover.toml, src/main.nr, target/
-  tornado/         Nargo.toml, Prover.toml, src/main.nr, target/
+  coverage/        gates that reach every UltraHonk relation
+  fib_chain/       ten Fibonacci steps
+  identity/        a Poseidon2 preimage; used by the identity contract
+  lookup_heavy/    50 rounds of u32 XOR (lookups)
+  many_pubs/       18 public inputs
+  range_heavy/     100 u64 comparisons (range checks)
+  recursive/       verifies a simple_circuit proof (see below)
+  simple_circuit/  one inequality between a private and a public input
+  small_circuit/   one public input that must equal 1
+  tornado/         Tornado-style Merkle membership; used by the mixer contract
   scripts/         build_all.sh
 ```
 
-Each circuit directory must contain a `Nargo.toml`. The build scripts discover
-those directories automatically and skip anything without a Noir manifest.
+Each circuit directory holds `Nargo.toml`, `Prover.toml`, `src/main.nr` and the committed
+`fixtures/`; a build adds `target/`. The build scripts discover those directories
+automatically and skip anything without a Noir manifest.
 
 ## Rebuild Artifacts
 
