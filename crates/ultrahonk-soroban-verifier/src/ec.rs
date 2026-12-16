@@ -1,7 +1,7 @@
 use crate::field::Fr;
 use crate::types::G1Point;
 use soroban_sdk::{
-    crypto::bn254::{Bn254Fr, Bn254G1Affine, Bn254G2Affine},
+    crypto::bn254::{Bn254Fr, Bn254G1Affine},
     Env, Vec,
 };
 
@@ -11,7 +11,7 @@ use soroban_sdk::{
 ///
 /// The four 32-byte limbs are the canonical Ethereum BN254 precompile
 /// encoding: x₁, x₀, y₁, y₀ (each big-endian).
-const RHS_G2_BYTES: [u8; 128] = [
+pub(crate) const RHS_G2_BYTES: [u8; 128] = [
     0x19, 0x8e, 0x93, 0x93, 0x92, 0x0d, 0x48, 0x3a, 0x72, 0x60, 0xbf, 0xb7, 0x31, 0xfb, 0x5d, 0x25,
     0xf1, 0xaa, 0x49, 0x33, 0x35, 0xa9, 0xe7, 0x12, 0x97, 0xe4, 0x85, 0xb7, 0xae, 0xf3, 0x12, 0xc2,
     0x18, 0x00, 0xde, 0xef, 0x12, 0x1f, 0x1e, 0x76, 0x42, 0x6a, 0x00, 0x66, 0x5e, 0x5c, 0x44, 0x79,
@@ -31,7 +31,7 @@ const RHS_G2_BYTES: [u8; 128] = [
 /// un-negated.
 ///
 /// bb v6.1.0: honk_contract.hpp, pairing
-const LHS_G2_BYTES: [u8; 128] = [
+pub(crate) const LHS_G2_BYTES: [u8; 128] = [
     0x26, 0x0e, 0x01, 0xb2, 0x51, 0xf6, 0xf1, 0xc7, 0xe7, 0xff, 0x4e, 0x58, 0x07, 0x91, 0xde, 0xe8,
     0xea, 0x51, 0xd8, 0x7a, 0x35, 0x8e, 0x03, 0x8b, 0x4e, 0xfe, 0x30, 0xfa, 0xc0, 0x93, 0x83, 0xc1,
     0x01, 0x18, 0xc4, 0xd5, 0xb8, 0x37, 0xbc, 0xc2, 0xbc, 0x89, 0xb5, 0xb3, 0x98, 0xb5, 0x97, 0x4e,
@@ -45,31 +45,6 @@ const LHS_G2_BYTES: [u8; 128] = [
 /// Uncompressed G1 point at infinity (64 zero bytes), Ethereum order x||y.
 const G1_INFINITY_AFFINE_BYTES: [u8; 64] = [0u8; 64];
 
-/// Accessors exposing the fixed G2 constants so a regression test can pin their
-/// bytes. The constants are the guard against the `LHS_G2_BYTES` mislabel (audit
-/// N-01), not the comments describing them.
-#[doc(hidden)]
-#[inline(always)]
-pub fn rhs_g2_bytes_for_test() -> [u8; 128] {
-    RHS_G2_BYTES
-}
-
-#[doc(hidden)]
-#[inline(always)]
-pub fn lhs_g2_bytes_for_test() -> [u8; 128] {
-    LHS_G2_BYTES
-}
-
-#[inline(always)]
-pub fn rhs_g2_affine(env: &Env) -> Bn254G2Affine {
-    Bn254G2Affine::from_array(env, &RHS_G2_BYTES)
-}
-
-#[inline(always)]
-pub fn lhs_g2_affine(env: &Env) -> Bn254G2Affine {
-    Bn254G2Affine::from_array(env, &LHS_G2_BYTES)
-}
-
 /// Multi-scalar multiplication on G1: ∑ sᵢ·Cᵢ
 ///
 /// Thin shim over the host-native `Bn254::g1_msm` which dispatches to a
@@ -82,7 +57,11 @@ pub fn lhs_g2_affine(env: &Env) -> Bn254G2Affine {
 ///
 /// bb v6.1.0: honk_contract.hpp, batchMul
 #[inline(always)]
-pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affine, &'static str> {
+pub(crate) fn g1_msm(
+    env: &Env,
+    coms: &[G1Point],
+    scalars: &[Fr],
+) -> Result<Bn254G1Affine, &'static str> {
     if coms.len() != scalars.len() {
         return Err("msm len mismatch");
     }
@@ -100,4 +79,77 @@ pub fn g1_msm(env: &Env, coms: &[G1Point], scalars: &[Fr]) -> Result<Bn254G1Affi
         return Ok(Bn254G1Affine::from_array(env, &G1_INFINITY_AFFINE_BYTES));
     }
     Ok(env.crypto().bn254().g1_msm(vp, vs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::BN254_FP_MODULUS_BE;
+    use ruint::aliases::U256;
+
+    /// The two fixed G2 constants must remain distinct points, and the SRS element must
+    /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
+    /// test fails rather than the pairing silently changing meaning.
+    #[test]
+    fn g2_constants_are_distinct_points_not_negations() {
+        // Byte layout per constant: x1 || x0 || y1 || y0, each 32 bytes big-endian.
+        let gen = RHS_G2_BYTES;
+        let srs = LHS_G2_BYTES;
+
+        // Negation preserves x. If the SRS element were +/- the generator, its x would match.
+        assert_ne!(
+            gen[0..64],
+            srs[0..64],
+            "SRS G2 element must not share the generator's x-coordinate; if it did, it \
+             could plausibly be +/-[1]_2 and the LHS_G2_BYTES label would be defensible"
+        );
+
+        // Explicitly: the SRS element is not the generator's negation.
+        let p = U256::from_be_bytes(BN254_FP_MODULUS_BE);
+        let word = U256::from_be_slice;
+        let neg_y1 = p - word(&gen[64..96]);
+        let neg_y0 = p - word(&gen[96..128]);
+        let is_negated_generator = gen[0..64] == srs[0..64]
+            && word(&srs[64..96]) == neg_y1
+            && word(&srs[96..128]) == neg_y0;
+        assert!(
+            !is_negated_generator,
+            "LHS_G2_BYTES must be the SRS element [x]_2, not the negated generator -[1]_2"
+        );
+    }
+
+    #[test]
+    fn g1_msm_with_only_zero_scalars_is_identity() {
+        let env = Env::default();
+        let g = G1Point::generator(&env);
+        let zero = Fr::zero(&env);
+        let sum = g1_msm(&env, &[g.clone(), g], &[zero.clone(), zero]).expect("equal lengths");
+        assert_eq!(G1Point(sum).to_bytes(), [0u8; 64]);
+    }
+
+    #[test]
+    fn g1_msm_skips_zero_scalar_terms() {
+        let env = Env::default();
+        let g = G1Point::generator(&env);
+        let three = Fr::from_u64(&env, 3);
+        let expected = G1Point(env.crypto().bn254().g1_mul(g.as_bn254(), &three.0)).to_bytes();
+        let with_zero = g1_msm(
+            &env,
+            &[g.clone(), g.clone()],
+            &[three.clone(), Fr::zero(&env)],
+        )
+        .expect("equal lengths");
+        let without = g1_msm(&env, &[g], &[three]).expect("equal lengths");
+        assert_eq!(G1Point(with_zero).to_bytes(), expected);
+        assert_eq!(G1Point(without).to_bytes(), expected);
+    }
+
+    #[test]
+    fn g1_msm_rejects_length_mismatch() {
+        let env = Env::default();
+        let g = G1Point::generator(&env);
+        let one = Fr::one(&env);
+        let result = g1_msm(&env, &[g.clone(), g], &[one.clone(), one.clone(), one]);
+        assert!(matches!(result, Err("msm len mismatch")));
+    }
 }
