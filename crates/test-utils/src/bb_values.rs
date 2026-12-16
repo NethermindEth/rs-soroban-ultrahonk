@@ -15,7 +15,8 @@
 //! - it has the shape of its flavour: every value a stage test reads is
 //!   present.
 //!
-//! The verifier's own tests check the proof, alpha, subrelation and MSM sizes.
+//! The verifier's own tests check the proof, alpha, subrelation, MSM and Libra
+//! opening sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -112,15 +113,17 @@ impl BbValues {
         ] {
             self.word(&format!("challenges.{name}"));
         }
-        self.words("challenges.alphas"); // present; relations.rs tests check the count
+        // Present; the relations.rs tests check the count.
+        self.words("challenges.alphas");
         assert_eq!(self.words("challenges.gateChallenges").len(), log_n);
         assert_eq!(self.words("challenges.sumCheckUChallenges").len(), log_n);
         assert_eq!(self.has("challenges.libraChallenge"), zk);
         self.word("publicInputsDelta");
 
         self.word("sumcheck.powPartialEvaluation");
-        self.words("sumcheck.subrelations"); // present; relations.rs tests check the count
-                                             // One target per round, and the one the relation sum is compared with.
+        // Present; the relations.rs tests check the count.
+        self.words("sumcheck.subrelations");
+        // One target per round, and the one the relation sum is compared with.
         let round_targets = self.words("sumcheck.roundTargets");
         assert_eq!(round_targets.len(), log_n + 1);
         let relation_sum = if zk {

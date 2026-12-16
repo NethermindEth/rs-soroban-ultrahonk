@@ -17,7 +17,9 @@ use crate::types::{
 /// [`Flavour::Zk`] proofs (`UltraKeccakZKFlavor`).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Flavour {
+    /// Proofs that do not hide the witness.
     NonZk,
+    /// Proofs that hide the witness.
     Zk,
 }
 
@@ -27,6 +29,7 @@ impl Flavour {
         [Flavour::NonZk, Flavour::Zk]
     }
 
+    /// Whether proofs of this flavour hide the witness.
     pub const fn is_zk(self) -> bool {
         matches!(self, Flavour::Zk)
     }
