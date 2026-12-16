@@ -36,12 +36,6 @@ pub const WORD: usize = 32;
 // bb v6.1.0: honk_contract.hpp, loadProof
 pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
 
-/// Bytes in bb's key: three header words, then 28 points of 64 bytes.
-pub const VK_BYTES: usize = 1888;
-
-/// Offset of the first point in bb's key, after the three header words.
-pub const VK_FIRST_POINT: usize = 96;
-
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.
 pub const BN254_FP_MODULUS: U256 =
     uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
