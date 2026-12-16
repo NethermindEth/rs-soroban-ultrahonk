@@ -31,6 +31,9 @@ pub(crate) trait HarnessExt {
     /// A verifier of this build, from the harness's key and flavour.
     fn unit_verifier(&self) -> UltraHonkVerifier;
 
+    /// The key's hash as a field element.
+    fn vk_hash(&self) -> Fr;
+
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript;
 
     fn transcript(&self) -> Transcript;
@@ -57,6 +60,10 @@ impl HarnessExt for Harness {
         .unwrap()
     }
 
+    fn vk_hash(&self) -> Fr {
+        Fr::from_array(&self.env, &self.unit_verifier().vk_hash())
+    }
+
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
         generate_transcript(
             &self.env,
@@ -68,11 +75,7 @@ impl HarnessExt for Harness {
     }
 
     fn transcript(&self) -> Transcript {
-        self.transcript_of(
-            &self.proof(),
-            &self.fixture.public_inputs,
-            self.unit_verifier().vk_hash(),
-        )
+        self.transcript_of(&self.proof(), &self.fixture.public_inputs, &self.vk_hash())
     }
 
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {

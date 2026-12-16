@@ -53,12 +53,12 @@
 
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod ec;
-pub mod field;
-pub mod flavour;
-pub mod hash;
+mod field;
+mod flavour;
+mod hash;
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod pairing;
-pub mod proof;
+mod proof;
 mod public_inputs;
 mod relations;
 #[allow(dead_code)] // called by verify, which is not ported yet
@@ -66,8 +66,8 @@ mod shplemini;
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod sumcheck;
 mod transcript;
-pub mod types;
-pub mod verifier;
+mod types;
+mod verifier;
 mod vk;
 
 #[cfg(test)]

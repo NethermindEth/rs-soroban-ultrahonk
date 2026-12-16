@@ -746,7 +746,7 @@ mod tests {
                 &harness.env,
                 &harness.proof(),
                 &harness.fixture.public_inputs,
-                harness.unit_verifier().vk_hash(),
+                &harness.vk_hash(),
                 log_n,
             );
             assert_same_challenges(name, &ours, &rederived);
@@ -788,7 +788,7 @@ mod tests {
             changes.push((what, first.to_owned(), challenges(&t, log_n)));
         };
 
-        let other_hash = harness.unit_verifier().vk_hash() + &one;
+        let other_hash = harness.vk_hash() + &one;
         change(
             "the key's hash",
             "challenges.eta",
@@ -803,17 +803,13 @@ mod tests {
         change(
             "a public input",
             "challenges.eta",
-            harness.transcript_of(&harness.proof(), &inputs, harness.unit_verifier().vk_hash()),
+            harness.transcript_of(&harness.proof(), &inputs, &harness.vk_hash()),
         );
 
         let with = |edit: &dyn Fn(&mut Proof)| {
             let mut proof = harness.proof();
             edit(&mut proof);
-            harness.transcript_of(
-                &proof,
-                &harness.fixture.public_inputs,
-                harness.unit_verifier().vk_hash(),
-            )
+            harness.transcript_of(&proof, &harness.fixture.public_inputs, &harness.vk_hash())
         };
         let last = log_n - 1;
         change(
@@ -927,11 +923,8 @@ mod tests {
             let mut zk = proof.zk.take().unwrap();
             edit(&mut proof, &mut zk);
             proof.zk = Some(zk);
-            let t = harness.transcript_of(
-                &proof,
-                &harness.fixture.public_inputs,
-                harness.unit_verifier().vk_hash(),
-            );
+            let t =
+                harness.transcript_of(&proof, &harness.fixture.public_inputs, &harness.vk_hash());
             challenges(&t, log_n)
         };
         let last_u = format!("challenges.sumCheckUChallenges[{last}]");

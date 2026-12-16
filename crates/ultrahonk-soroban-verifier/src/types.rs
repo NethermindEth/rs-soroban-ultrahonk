@@ -16,9 +16,9 @@ use soroban_sdk::Env;
 /// Upper bound on `log_circuit_size`. Arrays indexed by sumcheck round have
 /// this length; a proof fills the first `log_circuit_size` entries.
 pub(crate) const CONST_PROOF_SIZE_LOG_N: usize = 25;
-pub const NUMBER_OF_SUBRELATIONS: usize = 31;
+pub(crate) const NUMBER_OF_SUBRELATIONS: usize = 31;
 /// Powers of alpha that batch the subrelations: `alpha, ..., alpha^30`.
-pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
+pub(crate) const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
 /// Coefficients in one sumcheck round univariate of a non-ZK proof.
 pub(crate) const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
 /// Coefficients in one sumcheck round univariate of a ZK proof.
@@ -62,7 +62,7 @@ pub(crate) const GROUP_ELEMENT_SIZE: usize = 64;
 /// BB: `WIRE` in `honk_contract.hpp`, which mirrors
 /// `UltraFlavor_Generated::EntityId`.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub enum Wire {
+pub(crate) enum Wire {
     Sigma1 = 0,
     Sigma2 = 1,
     Sigma3 = 2,
@@ -107,7 +107,7 @@ pub enum Wire {
 }
 
 impl Wire {
-    pub const fn index(self) -> usize {
+    pub(crate) const fn index(self) -> usize {
         self as usize
     }
 }
@@ -149,7 +149,7 @@ pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
 
 /// Why a G1 point encoding was rejected at parse time.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
-pub enum PointError {
+pub(crate) enum PointError {
     /// A coordinate was greater than or equal to the base-field modulus.
     CoordinateOutOfRange,
     /// Coordinates were in range but the point is not on the curve.
@@ -162,11 +162,11 @@ pub enum PointError {
 ///
 /// BB: `curve::BN254::AffineElement`
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct G1Point(pub Bn254G1Affine);
+pub(crate) struct G1Point(pub(crate) Bn254G1Affine);
 
 impl G1Point {
     #[inline(always)]
-    pub fn as_bn254(&self) -> &Bn254G1Affine {
+    pub(crate) fn as_bn254(&self) -> &Bn254G1Affine {
         &self.0
     }
 
@@ -191,7 +191,7 @@ impl G1Point {
     /// or above the base modulus makes that call itself error — which is a trap
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
-    pub fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
+    pub(crate) fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
             return Err(PointError::CoordinateOutOfRange);
@@ -212,7 +212,7 @@ impl G1Point {
     }
 
     /// Validating constructor for the 64-byte `x || y` verification-key layout.
-    pub fn try_from_bytes(env: &Env, bytes: &[u8; 64]) -> Result<Self, PointError> {
+    pub(crate) fn try_from_bytes(env: &Env, bytes: &[u8; 64]) -> Result<Self, PointError> {
         let x: &[u8; 32] = bytes[..32].try_into().expect("x");
         let y: &[u8; 32] = bytes[32..].try_into().expect("y");
         Self::try_from_xy(env, x, y)
@@ -226,16 +226,16 @@ impl G1Point {
     }
 
     #[inline(always)]
-    pub fn to_bytes(&self) -> [u8; 64] {
+    pub(crate) fn to_bytes(&self) -> [u8; 64] {
         self.0.to_array()
     }
 
     #[inline(always)]
-    pub fn infinity(env: &Env) -> Self {
+    pub(crate) fn infinity(env: &Env) -> Self {
         G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
     }
 
-    pub fn generator(env: &Env) -> Self {
+    pub(crate) fn generator(env: &Env) -> Self {
         let mut x = [0u8; 32];
         let mut y = [0u8; 32];
         x[31] = 1;
@@ -253,20 +253,21 @@ impl G1Point {
 /// BB: `NativeVerificationKey_` in `flavor/flavor.hpp`, whose
 /// `to_field_elements` gives the field order.
 #[derive(Clone, Debug)]
-pub struct VerificationKey {
-    pub log_circuit_size: u64,
+pub(crate) struct VerificationKey {
+    pub(crate) log_circuit_size: u64,
     /// Number of public inputs including the `PAIRING_POINTS_SIZE` limbs of
     /// the pairing-point object.
-    pub num_public_inputs: u64,
-    pub pub_inputs_offset: u64,
+    pub(crate) num_public_inputs: u64,
+    pub(crate) pub_inputs_offset: u64,
     /// Commitments to the precomputed polynomials, indexed by [`Wire`].
-    pub commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
+    pub(crate) commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
 impl VerificationKey {
     /// Commitment to a precomputed polynomial, or `None` when `wire` is a
     /// witness or shifted polynomial, whose commitment is in the proof.
-    pub fn commitment(&self, wire: Wire) -> Option<&G1Point> {
+    #[cfg(test)]
+    pub(crate) fn commitment(&self, wire: Wire) -> Option<&G1Point> {
         self.commitments.get(wire.index())
     }
 }
@@ -284,77 +285,78 @@ impl VerificationKey {
 /// BB: `Honk.Proof` and `Honk.ZKProof`; the order on the wire is that of
 /// `TranscriptLib.loadProof` and `ZKTranscriptLib.loadProof`.
 #[derive(Clone, Debug)]
-pub struct Proof {
-    pub pairing_point_object: [Fr; PAIRING_POINTS_SIZE],
+pub(crate) struct Proof {
+    pub(crate) pairing_point_object: [Fr; PAIRING_POINTS_SIZE],
     // Wire commitments
-    pub w1: G1Point,
-    pub w2: G1Point,
-    pub w3: G1Point,
-    pub w4: G1Point,
+    pub(crate) w1: G1Point,
+    pub(crate) w2: G1Point,
+    pub(crate) w3: G1Point,
+    pub(crate) w4: G1Point,
     // Lookup and permutation helpers
-    pub lookup_read_counts: G1Point,
-    pub lookup_read_tags: G1Point,
-    pub lookup_inverses: G1Point,
-    pub z_perm: G1Point,
+    pub(crate) lookup_read_counts: G1Point,
+    pub(crate) lookup_read_tags: G1Point,
+    pub(crate) lookup_inverses: G1Point,
+    pub(crate) z_perm: G1Point,
     // Sumcheck
-    pub sumcheck_univariates: [[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH]; CONST_PROOF_SIZE_LOG_N],
+    pub(crate) sumcheck_univariates:
+        [[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH]; CONST_PROOF_SIZE_LOG_N],
     /// Evaluations indexed by [`Wire`].
-    pub sumcheck_evaluations: [Fr; NUMBER_OF_ENTITIES],
+    pub(crate) sumcheck_evaluations: [Fr; NUMBER_OF_ENTITIES],
     // Gemini
-    pub gemini_fold_comms: [G1Point; CONST_PROOF_SIZE_LOG_N - 1],
-    pub gemini_a_evaluations: [Fr; CONST_PROOF_SIZE_LOG_N],
+    pub(crate) gemini_fold_comms: [G1Point; CONST_PROOF_SIZE_LOG_N - 1],
+    pub(crate) gemini_a_evaluations: [Fr; CONST_PROOF_SIZE_LOG_N],
     // Shplonk and KZG
-    pub shplonk_q: G1Point,
-    pub kzg_quotient: G1Point,
+    pub(crate) shplonk_q: G1Point,
+    pub(crate) kzg_quotient: G1Point,
     /// The ZK-only part: `Some` for a ZK proof, `None` otherwise.
-    pub zk: Option<ZkProof>,
+    pub(crate) zk: Option<ZkProof>,
 }
 
 /// The fields a ZK proof carries in addition to those of a non-ZK proof.
 ///
 /// BB: the extra members of `Honk.ZKProof`.
 #[derive(Clone, Debug)]
-pub struct ZkProof {
+pub(crate) struct ZkProof {
     /// Commitment to the Gemini masking polynomial, sent right after the
     /// pairing-point object.
-    pub gemini_masking_poly: G1Point,
+    pub(crate) gemini_masking_poly: G1Point,
     /// Evaluation of the Gemini masking polynomial. bb stores it at index 0
     /// of `sumcheckEvaluations`, ahead of the 41 entity evaluations.
-    pub gemini_masking_eval: Fr,
-    pub libra_commitments: [G1Point; LIBRA_COMMITMENTS],
-    pub libra_sum: Fr,
-    pub libra_evaluation: Fr,
-    pub libra_poly_evals: [Fr; LIBRA_EVALUATIONS],
+    pub(crate) gemini_masking_eval: Fr,
+    pub(crate) libra_commitments: [G1Point; LIBRA_COMMITMENTS],
+    pub(crate) libra_sum: Fr,
+    pub(crate) libra_evaluation: Fr,
+    pub(crate) libra_poly_evals: [Fr; LIBRA_EVALUATIONS],
 }
 
 /// Challenges and derived values the relations take as parameters.
 ///
 /// BB: `Honk.RelationParameters`
 #[derive(Clone, Debug)]
-pub struct RelationParameters {
-    pub eta: Fr,
+pub(crate) struct RelationParameters {
+    pub(crate) eta: Fr,
     /// Additive offset of the ROM log-derivative relation.
-    pub rom_logup_gamma: Fr,
-    pub beta: Fr,
-    pub gamma: Fr,
-    pub public_inputs_delta: Fr,
+    pub(crate) rom_logup_gamma: Fr,
+    pub(crate) beta: Fr,
+    pub(crate) gamma: Fr,
+    pub(crate) public_inputs_delta: Fr,
 }
 
 /// All Fiat–Shamir challenges of one proof.
 ///
 /// BB: `Transcript` and `ZKTranscript`
 #[derive(Clone, Debug)]
-pub struct Transcript {
-    pub rel_params: RelationParameters,
-    pub alphas: [Fr; NUMBER_OF_ALPHAS],
-    pub gate_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
+pub(crate) struct Transcript {
+    pub(crate) rel_params: RelationParameters,
+    pub(crate) alphas: [Fr; NUMBER_OF_ALPHAS],
+    pub(crate) gate_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
     /// `Some` for a ZK proof, `None` otherwise.
-    pub libra_challenge: Option<Fr>,
-    pub sumcheck_u_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
-    pub rho: Fr,
-    pub gemini_r: Fr,
-    pub shplonk_nu: Fr,
-    pub shplonk_z: Fr,
+    pub(crate) libra_challenge: Option<Fr>,
+    pub(crate) sumcheck_u_challenges: [Fr; CONST_PROOF_SIZE_LOG_N],
+    pub(crate) rho: Fr,
+    pub(crate) gemini_r: Fr,
+    pub(crate) shplonk_nu: Fr,
+    pub(crate) shplonk_z: Fr,
 }
 
 #[cfg(test)]

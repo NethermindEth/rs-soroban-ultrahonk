@@ -32,7 +32,7 @@ impl Flavour {
     }
 
     /// Coefficients in one sumcheck round univariate.
-    pub const fn batched_relation_partial_length(self) -> usize {
+    pub(crate) const fn batched_relation_partial_length(self) -> usize {
         match self {
             Flavour::NonZk => BATCHED_RELATION_PARTIAL_LENGTH,
             Flavour::Zk => ZK_BATCHED_RELATION_PARTIAL_LENGTH,
@@ -40,7 +40,7 @@ impl Flavour {
     }
 
     /// Sumcheck evaluations in the proof.
-    pub const fn number_of_entities(self) -> usize {
+    pub(crate) const fn number_of_entities(self) -> usize {
         match self {
             Flavour::NonZk => NUMBER_OF_ENTITIES,
             Flavour::Zk => NUMBER_OF_ENTITIES_ZK,
@@ -48,7 +48,8 @@ impl Flavour {
     }
 
     /// Unshifted commitments in the batch opening.
-    pub const fn number_unshifted(self) -> usize {
+    #[allow(dead_code)] // called by the ZK opening claim, which is not ported yet
+    pub(crate) const fn number_unshifted(self) -> usize {
         match self {
             Flavour::NonZk => NUMBER_UNSHIFTED,
             Flavour::Zk => NUMBER_UNSHIFTED_ZK,
@@ -60,7 +61,7 @@ impl Flavour {
     ///
     /// BB: `calculateProofSize` in `honk_contract.hpp` and
     /// `honk_zk_contract.hpp`.
-    pub const fn proof_fields(self, log_n: usize) -> usize {
+    pub(crate) const fn proof_fields(self, log_n: usize) -> usize {
         let fold_comms = log_n.saturating_sub(1);
         let common = PAIRING_POINTS_SIZE
             + NUMBER_OF_WITNESS_ENTITIES * 2

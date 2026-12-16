@@ -60,7 +60,7 @@ const HIGH_LIMB_BYTES: usize = 15;
 /// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
 ///   infinity. Eight zero limbs encode the default pair and are accepted.
 // bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
-pub fn load_proof(
+pub(crate) fn load_proof(
     env: &Env,
     flavour: Flavour,
     log_n: usize,
