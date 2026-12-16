@@ -56,8 +56,6 @@ jobs:
             | tee "${RUNNER_TEMP}/head.log" || true
 
       - name: Measure the base branch
-        env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
           git worktree add "${RUNNER_TEMP}/base" "${{ github.event.pull_request.base.sha }}"
           cd "${RUNNER_TEMP}/base"

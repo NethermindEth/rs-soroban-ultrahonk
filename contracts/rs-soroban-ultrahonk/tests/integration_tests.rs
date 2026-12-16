@@ -44,15 +44,12 @@ fn proof_verifies() {
 /// `$COSTS_OUT` set, writes one `circuit flavour result instructions` row per proof there.
 #[test]
 fn verify_proof_fits_the_mainnet_limits() {
-    const WASM: &str = "wasm32v1-none/release/rs_soroban_ultrahonk.wasm";
-    // `stellar contract build` writes to the `<target>` that holds the test binary.
-    let test_binary = std::env::current_exe().expect("test binary path");
-    let wasm_path = test_binary
-        .ancestors()
-        .map(|dir| dir.join(WASM))
-        .find(|path| path.is_file())
-        .unwrap_or_else(|| panic!("no {WASM} above the test binary; run `stellar contract build`"));
-    let wasm = fs::read(&wasm_path).unwrap();
+    const WASM: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm"
+    );
+    let wasm =
+        fs::read(WASM).unwrap_or_else(|e| panic!("{WASM}: {e}; run `stellar contract build`"));
     let limits = InvocationResourceLimits::mainnet();
 
     let mut rows = String::new();
