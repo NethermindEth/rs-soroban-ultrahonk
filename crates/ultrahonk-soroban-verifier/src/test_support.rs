@@ -8,6 +8,8 @@ use core::{array, cell::Cell};
 use crate::{
     field::Fr,
     proof::load_proof,
+    public_inputs::compute_public_input_delta,
+    transcript::generate_transcript,
     types::{
         G1Point, Proof, RelationParameters, Transcript, VerificationKey, ZkProof,
         CONST_PROOF_SIZE_LOG_N,
@@ -39,17 +41,69 @@ impl From<crate::Flavour> for FixtureFlavour {
 /// Methods of the test-utils [`Harness`] that return types of this test build of the
 /// crate, which test-utils cannot name because it links the normal build.
 pub(crate) trait HarnessExt {
+    /// The circuit's key as `load_vk_from_bytes` reads it.
+    fn vk(&self) -> VerificationKey;
+
+    /// The key's hash as a field element.
+    fn vk_hash(&self) -> Fr;
+
+    fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript;
+
+    fn transcript(&self) -> Transcript;
+
     /// `proof` as `load_proof` reads it for this circuit's flavour and size.
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError>;
+
+    /// The circuit's proof as `load_proof` reads it.
+    fn proof(&self) -> Proof;
+
+    fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError>;
 }
 
 impl HarnessExt for Harness {
+    fn vk(&self) -> VerificationKey {
+        load_vk_from_bytes(&self.env, &self.bytes(&self.fixture.vk)).unwrap()
+    }
+
+    fn vk_hash(&self) -> Fr {
+        Fr::from_array(&self.env, &self.verifier.vk_hash().to_bytes())
+    }
+
+    fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
+        generate_transcript(
+            &self.env,
+            proof,
+            &self.bytes(public_inputs),
+            vk_hash,
+            self.log_n(),
+        )
+    }
+
+    fn transcript(&self) -> Transcript {
+        self.transcript_of(&self.proof(), &self.fixture.public_inputs, &self.vk_hash())
+    }
+
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {
         load_proof(
             &self.env,
             self.verifier.flavour().into(),
             self.log_n(),
             &self.bytes(proof),
+        )
+    }
+
+    fn proof(&self) -> Proof {
+        self.load(&self.fixture.proof).unwrap()
+    }
+
+    fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError> {
+        compute_public_input_delta(
+            &self.env,
+            &self.bytes(public_inputs),
+            &self.proof().pairing_point_object,
+            beta,
+            gamma,
+            self.vk().pub_inputs_offset,
         )
     }
 }
