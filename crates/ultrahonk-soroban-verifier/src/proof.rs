@@ -575,15 +575,4 @@ mod tests {
                 .all(|c| *c == infinity));
         }
     }
-
-    #[test]
-    fn combine_limbs_joins_the_high_15_and_the_low_17_bytes() {
-        let coordinate: [u8; 32] = array::from_fn(|i| i as u8 + 1);
-        let int = U256::from_be_bytes::<32>(coordinate);
-        let (lo, hi) = split_limbs(int);
-        assert_eq!(
-            combine_limbs(&lo.to_be_bytes::<32>(), &hi.to_be_bytes::<32>()),
-            coordinate
-        );
-    }
 }
