@@ -176,5 +176,8 @@ jobs:
       - name: Test verifier with all features
         run: cargo test -p ultrahonk_soroban_verifier --locked --all-features
 
+      - name: Test verifier contract with the ZK flavour
+        run: cargo test -p rs-soroban-ultrahonk --locked --features zk
+
       - name: Run integration tests
         run: RUST_TEST_THREADS=1 cargo test -p rs-soroban-ultrahonk --test integration_tests -- --nocapture

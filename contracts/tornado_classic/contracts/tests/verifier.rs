@@ -1,6 +1,6 @@
 use soroban_sdk::{Address, Bytes, Env};
 
-use rs_soroban_ultrahonk::UltraHonkVerifierContract;
+use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use soroban_env_host::DiagnosticLevel;
 use std::sync::{Mutex, OnceLock};
 
@@ -22,7 +22,10 @@ fn verify_proof_with_constructor_vk() {
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
-    let verifier_id: Address = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
+    let verifier_id: Address = env.register(
+        UltraHonkVerifierContract,
+        (vk_bytes.clone(), Flavour::NonZk),
+    );
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 

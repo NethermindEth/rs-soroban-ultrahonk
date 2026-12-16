@@ -8,6 +8,10 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Lets the constructor accept the ZK flavour.
+zk = []
+
 [dependencies]
 soroban-sdk = { workspace = true, features = ["alloc"] }
 ultrahonk_soroban_verifier = { path = "../../crates/ultrahonk-soroban-verifier", default-features = false }

@@ -59,8 +59,8 @@ interface ActualResult {
   rentFee?: bigint;
 }
 
-function loadArtifacts(datasetDir: string): Artifacts {
-  const proofPath = path.resolve(datasetDir, 'non_zk.proof');
+function loadArtifacts(datasetDir: string, flavour: string): Artifacts {
+  const proofPath = path.resolve(datasetDir, `${flavour}.proof`);
   const publicInputsPath = path.resolve(datasetDir, 'public_inputs');
   for (const file of [proofPath, publicInputsPath]) {
     if (!fs.existsSync(file)) {
@@ -264,7 +264,12 @@ async function main() {
   });
   parser.add_argument('--dataset', {
     default: DEFAULT_DATASET_DIR,
-    help: 'Directory with public_inputs and non_zk.proof',
+    help: 'Directory with public_inputs, non_zk.proof and zk.proof',
+  });
+  parser.add_argument('--flavour', {
+    default: 'non_zk',
+    choices: ['non_zk', 'zk'],
+    help: 'Proof to send; must match the flavour the contract was deployed with (default: non_zk)',
   });
   parser.add_argument('--rpc-url', {
     default: DEFAULT_RPC_URL,
@@ -284,13 +289,14 @@ async function main() {
   });
 
   const args = parser.parse_args();
-  const artifacts = loadArtifacts(args.dataset);
+  const artifacts = loadArtifacts(args.dataset, args.flavour);
   const server = new SorobanRpc.Server(args.rpc_url, { allowHttp: true });
   const keypair = Keypair.fromSecret(args.source_secret);
   const publicInputsScVal = nativeToScVal(artifacts.publicInputs, { type: 'bytes' });
   const proofBytesScVal = nativeToScVal(artifacts.proofBytes, { type: 'bytes' });
 
   console.log(`Dataset       : ${args.dataset}`);
+  console.log(`Flavour       : ${args.flavour}`);
   console.log(`Contract ID   : ${args.contract_id}`);
   console.log(`Method        : ${args.method}`);
   console.log(`Source account: ${keypair.publicKey()}`);
