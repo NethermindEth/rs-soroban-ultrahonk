@@ -153,7 +153,7 @@ impl UltraHonkVerifier {
     ///
     /// A proof that cannot be read is rejected with the error
     /// [`load_proof`] gives, and public inputs that do not fit the key with
-    /// the error [`check_public_inputs`] gives. Everything else is rejected
+    /// the error `check_public_inputs` gives. Everything else is rejected
     /// with [`VerifyError::NotImplemented`] until the stages that check the
     /// proof are ported.
     // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify

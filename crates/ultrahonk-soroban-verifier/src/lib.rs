@@ -63,13 +63,13 @@ pub mod hash;
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod pairing;
 pub mod proof;
-pub mod public_inputs;
+mod public_inputs;
 mod relations;
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod shplemini;
 #[allow(dead_code)] // called by verify, which is not ported yet
 mod sumcheck;
-pub mod transcript;
+mod transcript;
 pub mod types;
 pub mod verifier;
 mod vk;

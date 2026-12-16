@@ -285,7 +285,7 @@ fn generate_shplonk_z_challenge(env: &Env, proof: &Proof, previous_challenge: &F
 /// The public-input delta in the relation parameters is left at zero for the
 /// caller to fill in.
 // bb v6.1.0: honk_contract.hpp, generateTranscript; honk_zk_contract.hpp, generateTranscript
-pub fn generate_transcript(
+pub(crate) fn generate_transcript(
     env: &Env,
     proof: &Proof,
     public_inputs: &Bytes,

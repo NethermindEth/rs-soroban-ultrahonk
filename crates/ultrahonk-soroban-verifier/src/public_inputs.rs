@@ -53,7 +53,10 @@ fn for_each_word<E>(
 /// - [`VerifyError::NonCanonicalField`] when an input is at or above the
 ///   scalar-field modulus.
 // bb v6.1.0: honk_contract.hpp, verify, generateEtaChallenge; honk_zk_contract.hpp, verify, generateEtaChallenge
-pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Result<(), VerifyError> {
+pub(crate) fn check_public_inputs(
+    public_inputs: &Bytes,
+    vk: &VerificationKey,
+) -> Result<(), VerifyError> {
     let word = FIELD_ELEMENT_SIZE as u32;
     if !public_inputs.len().is_multiple_of(word) {
         return Err(VerifyError::PublicInputsLength);
@@ -92,7 +95,7 @@ pub fn check_public_inputs(public_inputs: &Bytes, vk: &VerificationKey) -> Resul
 ///
 /// [`VerifyError::InvertOfZero`] when the denominator is zero.
 // bb v6.1.0: honk_contract.hpp, computePublicInputDelta; honk_zk_contract.hpp, computePublicInputDelta
-pub fn compute_public_input_delta(
+pub(crate) fn compute_public_input_delta(
     env: &Env,
     public_inputs: &Bytes,
     pairing_point_object: &[Fr; PAIRING_POINTS_SIZE],
@@ -130,7 +133,13 @@ pub fn compute_public_input_delta(
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
+
     use super::*;
+    use crate::transcript::tests::{hex, Case, FLAVOURS};
+    use crate::Flavour;
+    use ruint::aliases::U256;
+    use ultrahonk_test_utils::{circuits, with_word, BN254_FR_MODULUS as R, WORD};
 
     /// No fixture has more public inputs than one read holds, so the reads
     /// after the first are checked here.
@@ -178,5 +187,115 @@ mod tests {
             }
         });
         assert_eq!((result, seen), (Err(()), 40));
+    }
+
+    /// The delta needs only β and γ from the transcript. With bb's values for
+    /// both it is checked on its own, so a wrong delta is told apart from a
+    /// wrong challenge.
+    #[test]
+    fn the_delta_equals_bbs_given_bbs_beta_and_gamma() {
+        let names = circuits();
+        for (name, flavour) in names.iter().flat_map(|n| FLAVOURS.map(|f| (n, f))) {
+            let case = Case::of(name, flavour);
+            let beta = Fr::from_array(&case.env, &case.reference.word("challenges.beta"));
+            let gamma = Fr::from_array(&case.env, &case.reference.word("challenges.gamma"));
+            let delta = case.delta(&case.public_inputs, &beta, &gamma).unwrap();
+            assert_eq!(
+                hex(&delta.to_bytes()),
+                hex(&case.reference.word("publicInputsDelta")),
+                "{name} {flavour:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn check_public_inputs_accepts_what_the_key_expects() {
+        for name in circuits() {
+            let case = Case::of(&name, Flavour::NonZk);
+            assert_eq!(
+                check_public_inputs(&case.bytes(&case.public_inputs), case.verifier.vk()),
+                Ok(()),
+                "{name}"
+            );
+        }
+    }
+
+    /// `r - 1` is the largest canonical value and is accepted in every slot.
+    #[test]
+    fn the_largest_canonical_public_input_is_accepted() {
+        let case = Case::of("many_pubs", Flavour::NonZk);
+        for i in 0..case.public_inputs.len() / WORD {
+            let largest = with_word(&case.public_inputs, i, R - U256::ONE);
+            assert_eq!(
+                check_public_inputs(&case.bytes(&largest), case.verifier.vk()),
+                Ok(()),
+                "input {i}"
+            );
+        }
+    }
+
+    /// A circuit can have no public inputs of its own. Its key then counts only
+    /// the eight limbs of the pairing-point object, and the caller passes
+    /// nothing. No fixture is such a circuit, so the key here is made from one
+    /// that is not.
+    #[test]
+    fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
+        let case = Case::simple_circuit();
+        let mut vk = case.verifier.vk().clone();
+        vk.num_public_inputs = 8;
+
+        assert_eq!(check_public_inputs(&case.bytes(&[]), &vk), Ok(()));
+        assert_eq!(
+            check_public_inputs(&case.bytes(&[0u8; WORD]), &vk),
+            Err(VerifyError::PublicInputsLength)
+        );
+        // The delta is then a quotient over the eight limbs alone.
+        let t = case.transcript();
+        assert!(case
+            .delta(&[], &t.rel_params.beta, &t.rel_params.gamma)
+            .is_ok());
+    }
+
+    /// Audit 969a141: a zero denominator is an error. With β = 1 and γ = 6 the
+    /// first denominator factor is `γ - β·(offset + 1) + input`, which is zero
+    /// for an input of zero at offset 5.
+    #[test]
+    fn a_zero_denominator_is_rejected() {
+        let case = Case::simple_circuit();
+        let env = &case.env;
+        assert_eq!(case.verifier.vk().pub_inputs_offset, 5);
+        let beta = Fr::one(env);
+        let gamma = Fr::from_u64(env, 6);
+        let zero_input = [0u8; WORD];
+
+        assert_eq!(
+            case.delta(&zero_input, &beta, &gamma),
+            Err(VerifyError::InvertOfZero)
+        );
+        // The factors after the first are `γ - 6 - k` for the eight limbs, which
+        // are zero in this proof, so γ from 6 to 14 gives a zero and 5 does not.
+        assert!(case
+            .delta(&zero_input, &beta, &Fr::from_u64(env, 5))
+            .is_ok());
+        assert_eq!(
+            case.delta(&zero_input, &beta, &Fr::from_u64(env, 14)),
+            Err(VerifyError::InvertOfZero)
+        );
+        assert!(case
+            .delta(&zero_input, &beta, &Fr::from_u64(env, 15))
+            .is_ok());
+    }
+
+    #[test]
+    fn public_input_counts_below_eight_are_rejected() {
+        let case = Case::simple_circuit();
+        let mut vk = case.verifier.vk().clone();
+        for count in [0, 7] {
+            vk.num_public_inputs = count;
+            assert_eq!(
+                check_public_inputs(&case.bytes(&[]), &vk),
+                Err(VerifyError::PublicInputsLength)
+            );
+        }
     }
 }
