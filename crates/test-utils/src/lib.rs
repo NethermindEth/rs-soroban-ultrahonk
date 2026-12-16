@@ -16,3 +16,8 @@ mod reference;
 pub use fixture::{circuits, Fixture};
 pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::Flavour;
+
+/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
+/// pairing-point limbs and eight commitments come first.
+// bb v6.1.0: honk_contract.hpp, loadProof
+pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
