@@ -1,7 +1,4 @@
 //! Helpers shared by the unit tests, and the bridge to `ultrahonk-test-utils`.
-//!
-//! The dev-dependency builds a second copy of this crate, so its `Flavour`
-//! is a different type from `crate::Flavour`.
 
 use core::{array, cell::Cell};
 
@@ -17,25 +14,16 @@ use crate::{
     vk::load_vk_from_bytes,
     Flavour, VerifyError,
 };
+use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour, Harness};
+use ultrahonk_test_utils::{Fixture, Harness};
 
-impl From<FixtureFlavour> for crate::Flavour {
-    fn from(flavour: FixtureFlavour) -> Self {
-        match flavour {
-            FixtureFlavour::NonZk => Self::NonZk,
-            FixtureFlavour::Zk => Self::Zk,
-        }
-    }
-}
-
-impl From<crate::Flavour> for FixtureFlavour {
-    fn from(flavour: crate::Flavour) -> Self {
-        match flavour {
-            crate::Flavour::NonZk => Self::NonZk,
-            crate::Flavour::Zk => Self::Zk,
-        }
-    }
+/// A coordinate's low 136-bit limb and high limb, as bb's pairing-point object holds it.
+pub(crate) fn split_limbs(coordinate: U256) -> (U256, U256) {
+    (
+        coordinate & ((U256::ONE << 136) - U256::ONE),
+        coordinate >> 136,
+    )
 }
 
 /// Methods of the test-utils [`Harness`] that return types of this test build of the
@@ -207,7 +195,7 @@ pub(crate) fn reference_inputs(
     f: &Fixture,
     flavour: Flavour,
 ) -> (Proof, Transcript, VerificationKey) {
-    let r = &f.reference;
+    let r = &f.bb_values;
     let log_n = r.log_n();
     let proof =
         load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
@@ -246,26 +234,4 @@ pub(crate) fn reference_inputs(
     tp.shplonk_nu = fr(&r.word("challenges.shplonkNu"));
     tp.shplonk_z = fr(&r.word("challenges.shplonkZ"));
     (proof, tp, vk)
-}
-
-mod tests {
-    use super::FixtureFlavour;
-    use crate::Flavour;
-    use ultrahonk_test_utils::Fixture;
-
-    #[test]
-    fn fixture_flavours_convert() {
-        for (fixture_flavour, flavour) in [
-            (FixtureFlavour::NonZk, Flavour::NonZk),
-            (FixtureFlavour::Zk, Flavour::Zk),
-        ] {
-            let fixture = Fixture::load("simple_circuit", fixture_flavour);
-            assert_eq!(Flavour::from(fixture_flavour), flavour);
-            assert_eq!(FixtureFlavour::from(flavour), fixture_flavour);
-            assert_eq!(
-                flavour.proof_bytes(fixture.reference.log_n()),
-                fixture.proof.len()
-            );
-        }
-    }
 }

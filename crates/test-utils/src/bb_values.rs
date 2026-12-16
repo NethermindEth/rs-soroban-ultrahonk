@@ -5,7 +5,7 @@
 //! verifier bb generates, and `circuits/scripts/build_all.sh` runs the tool
 //! for every circuit, so CI notices a file that no longer matches its proof.
 //!
-//! A [`Reference`] exists only inside a [`crate::Fixture`], which loads it
+//! A [`BbValues`] exists only inside a [`crate::Fixture`], which loads it
 //! together with the proof it was computed from. Loading checks three things
 //! before any test reads a value:
 //!
@@ -54,11 +54,11 @@ fn pinned_bb_version() -> String {
 }
 
 /// bb's reference values for one proof.
-pub struct Reference {
+pub struct BbValues {
     values: Value,
 }
 
-impl Reference {
+impl BbValues {
     /// Parses a reference file and checks it against the inputs it is loaded
     /// with. Panics with the reason when a check fails.
     pub(crate) fn parse(
@@ -70,16 +70,16 @@ impl Reference {
         json: &[u8],
     ) -> Self {
         let values = serde_json::from_slice(json).expect("reference file is not valid JSON");
-        let reference = Self { values };
+        let bb_values = Self { values };
 
-        assert_eq!(reference.string("meta.circuit"), circuit, "meta.circuit");
+        assert_eq!(bb_values.string("meta.circuit"), circuit, "meta.circuit");
         assert_eq!(
-            reference.string("meta.flavour"),
+            bb_values.string("meta.flavour"),
             bb_target(flavour),
             "meta.flavour"
         );
         assert_eq!(
-            reference.string("meta.bbVersion"),
+            bb_values.string("meta.bbVersion"),
             pinned_bb_version(),
             "reference values were produced by another bb version than `toolchain` pins"
         );
@@ -88,15 +88,15 @@ impl Reference {
             ("vk", vk),
             ("publicInputs", public_inputs),
         ] {
-            let expected = reference.word(&format!("meta.{name}Sha256"));
+            let expected = bb_values.word(&format!("meta.{name}Sha256"));
             let actual: [u8; 32] = Sha256::digest(bytes).into();
             assert_eq!(
                 actual, expected,
                 "reference values were not produced from this {name}"
             );
         }
-        reference.check_shape(flavour, proof.len());
-        reference
+        bb_values.check_shape(flavour, proof.len());
+        bb_values
     }
 
     fn check_shape(&self, flavour: Flavour, proof_len: usize) {
@@ -284,8 +284,8 @@ mod tests {
             }
         }
 
-        fn parse_as(&self, flavour: Flavour) -> Reference {
-            Reference::parse(
+        fn parse_as(&self, flavour: Flavour) -> BbValues {
+            BbValues::parse(
                 "simple_circuit",
                 flavour,
                 &self.proof,
@@ -295,7 +295,7 @@ mod tests {
             )
         }
 
-        fn parse(&self) -> Reference {
+        fn parse(&self) -> BbValues {
             self.parse_as(self.flavour)
         }
     }
