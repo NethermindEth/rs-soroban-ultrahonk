@@ -22,7 +22,7 @@ fn proof_verifies() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
+#[ignore = "prints the budget and asserts nothing; run with --ignored --nocapture"]
 fn print_budget_for_deploy_and_verify() {
     let Fixture {
         proof,
