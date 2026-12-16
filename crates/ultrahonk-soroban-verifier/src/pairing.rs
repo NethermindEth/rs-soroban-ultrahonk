@@ -25,7 +25,7 @@ use soroban_sdk::{
 /// Whether the pairing-point object is the default one, eight zero limbs,
 /// which a proof has when its circuit verifies no other proof.
 // bb v6.1.0: honk_contract.hpp, arePairingPointsDefault; honk_zk_contract.hpp, arePairingPointsDefault
-pub fn pairing_points_are_default(pairing_point_object: &[Fr; PAIRING_POINTS_SIZE]) -> bool {
+pub(crate) fn pairing_points_are_default(pairing_point_object: &[Fr; PAIRING_POINTS_SIZE]) -> bool {
     pairing_point_object.iter().all(Fr::is_zero)
 }
 
@@ -44,7 +44,7 @@ pub fn pairing_points_are_default(pairing_point_object: &[Fr; PAIRING_POINTS_SIZ
 /// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
 ///   base-field modulus or a point is not on the curve.
 // bb v6.1.0: honk_contract.hpp, convertPairingPointsToG1; honk_zk_contract.hpp, convertPairingPointsToG1
-pub fn pairing_points_to_g1(
+pub(crate) fn pairing_points_to_g1(
     env: &Env,
     pairing_point_object: &[Fr; PAIRING_POINTS_SIZE],
 ) -> Result<(G1Point, G1Point), VerifyError> {
@@ -60,7 +60,7 @@ pub fn pairing_points_to_g1(
 /// `p1` is the point that goes into the pairing check, which is the negated
 /// KZG quotient commitment.
 // bb v6.1.0: honk_contract.hpp, generateRecursionSeparator; honk_zk_contract.hpp, generateRecursionSeparator
-pub fn recursion_separator(
+pub(crate) fn recursion_separator(
     env: &Env,
     proof_p0: &G1Point,
     proof_p1: &G1Point,
@@ -135,7 +135,7 @@ fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -> bool {
 /// Runs one pairing check that covers both `p0` and `p1`, the pair
 /// `verify_shplemini` returns, and the pair a recursive proof carries.
 // bb v6.1.0: honk_contract.hpp, verifyShplemini, arePairingPointsDefault to pairing; honk_zk_contract.hpp, verifyShplemini, arePairingPointsDefault to pairing
-pub fn fold_and_check_pairing(
+pub(crate) fn fold_and_check_pairing(
     env: &Env,
     pairing_point_object: &[Fr; PAIRING_POINTS_SIZE],
     p0: &G1Point,
@@ -151,14 +151,26 @@ pub fn fold_and_check_pairing(
 
 #[cfg(test)]
 mod tests {
+    //! Compared with the values bb's own verifier computed for the same proofs.
+    //!
+    //! `recursive` is the one circuit that verifies another proof, so its proofs
+    //! are the ones with pairing points to fold.
+
     use super::*;
     use crate::{
-        hash::hash_to_fr, proof::load_proof, shplemini::verify_shplemini,
-        transcript::generate_transcript, types::Proof, vk::load_vk_from_bytes,
+        hash::hash_to_fr,
+        proof::load_proof,
+        shplemini::verify_shplemini,
+        transcript::generate_transcript,
+        types::{Proof, BN254_FP_MODULUS_BE},
+        vk::load_vk_from_bytes,
     };
-    use ruint::{aliases::U256, uint};
+    use ruint::aliases::U256;
     use soroban_sdk::xdr::ContractCostType;
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour, Reference};
+
+    const FLAVOURS: [FixtureFlavour; 2] = [FixtureFlavour::NonZk, FixtureFlavour::Zk];
+    const RECURSIVE: &str = "recursive";
 
     /// The proof as `load_proof` reads it, and the pair its opening check
     /// ends with. The challenges come from the transcript, not from bb's
@@ -179,7 +191,7 @@ mod tests {
 
     #[test]
     fn every_proof_passes() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FLAVOURS {
             for circuit in circuits() {
                 let env = Env::default();
                 let (proof, p0, p1) = opening(&env, &circuit, flavour);
@@ -195,13 +207,13 @@ mod tests {
     /// From the proof bytes to the pair bb gives to its pairing check.
     #[test]
     fn the_opening_pair_folds_to_bbs_final_pair() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FLAVOURS {
             let env = Env::default();
-            let (proof, p0, p1) = opening(&env, "recursive", flavour);
+            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
             let folded = fold_pairing_points(&env, &proof.pairing_point_object, &p0, &p1).unwrap();
             assert_ne!(folded, (p0, p1), "{flavour:?}");
 
-            let reference = Fixture::load("recursive", flavour).reference;
+            let reference = Fixture::load(RECURSIVE, flavour).reference;
             assert_eq!(
                 folded.0.to_bytes(),
                 reference.point("shplemini.P0"),
@@ -220,9 +232,9 @@ mod tests {
     /// is unchanged and passes alone.
     #[test]
     fn a_carried_pair_that_fails_its_own_check_is_rejected() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FLAVOURS {
             let env = Env::default();
-            let (proof, p0, p1) = opening(&env, "recursive", flavour);
+            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
             assert!(pairing_check(&env, p0.as_bn254(), p1.as_bn254()));
             let carried = &proof.pairing_point_object;
             let mut swapped = carried.clone();
@@ -250,8 +262,8 @@ mod tests {
     /// own, and the default object, which skips the fold, cannot either.
     #[test]
     fn a_failing_opening_pair_is_rejected_with_or_without_a_fold() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            for circuit in ["recursive", "simple_circuit"] {
+        for flavour in FLAVOURS {
+            for circuit in [RECURSIVE, "simple_circuit"] {
                 let env = Env::default();
                 let (proof, p0, p1) = opening(&env, circuit, flavour);
                 let shifted = |p: &G1Point| G1Point(p.0.clone() + G1Point::generator(&env).0);
@@ -272,9 +284,9 @@ mod tests {
 
     #[test]
     fn errors_of_the_fold_are_returned() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FLAVOURS {
             let env = Env::default();
-            let (proof, p0, p1) = opening(&env, "recursive", flavour);
+            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
             let mut too_wide = proof.pairing_point_object.clone();
             too_wide[0] = Fr::from_array(&env, &{
                 let mut limb = [0u8; 32];
@@ -305,7 +317,7 @@ mod tests {
     }
 
     /// BN254 base-field modulus, `Q` in bb's Solidity verifier.
-    const Q: U256 = uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
+    const Q: U256 = U256::from_be_bytes(BN254_FP_MODULUS_BE);
 
     type Object = [Fr; PAIRING_POINTS_SIZE];
 
@@ -394,8 +406,8 @@ mod tests {
     /// bb's, and the folded pair passes the pairing check.
     #[test]
     fn the_fold_of_a_recursive_proof_equals_bbs() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             assert!(!case.reference.flag("shplemini.pairingPointsDefault"));
             assert!(!pairing_points_are_default(&case.object));
 
@@ -425,8 +437,8 @@ mod tests {
     /// one check of them.
     #[test]
     fn both_checks_of_a_recursive_proof_hold_before_the_fold() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             assert!(case.pairing_holds(&case.before_fold()), "{flavour:?}");
             let inner = pairing_points_to_g1(&case.env, &case.object).unwrap();
             assert!(case.pairing_holds(&inner), "{flavour:?}");
@@ -438,9 +450,9 @@ mod tests {
     #[test]
     fn a_proof_without_pairing_points_is_left_as_it_is() {
         let names = circuits();
-        assert!(names.iter().any(|n| n == "recursive"));
-        for name in names.iter().filter(|n| *n != "recursive") {
-            for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        assert!(names.iter().any(|n| n == RECURSIVE));
+        for name in names.iter().filter(|n| *n != RECURSIVE) {
+            for flavour in FLAVOURS {
                 let case = Case::of(name, flavour);
                 assert!(
                     case.reference.flag("shplemini.pairingPointsDefault"),
@@ -477,8 +489,8 @@ mod tests {
     /// no longer belongs to a point on the curve.
     #[test]
     fn a_changed_limb_is_rejected() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             let one = Fr::one(&case.env);
             for i in 0..PAIRING_POINTS_SIZE {
                 let mut object = case.object.clone();
@@ -496,8 +508,8 @@ mod tests {
     /// widths.
     #[test]
     fn a_coordinate_at_or_above_q_is_rejected() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             let (q_lo, q_hi) = split_coordinate(Q);
 
             for point in 0..2 {
@@ -526,7 +538,7 @@ mod tests {
     /// before the limbs are put together.
     #[test]
     fn a_limb_that_is_too_wide_is_rejected() {
-        let case = Case::of("recursive", FixtureFlavour::NonZk);
+        let case = Case::of(RECURSIVE, FixtureFlavour::NonZk);
         for i in 0..PAIRING_POINTS_SIZE {
             let bits = if i % 2 == 0 { 136 } else { 120 };
             let mut object = case.object.clone();
@@ -543,8 +555,8 @@ mod tests {
     /// which has both.
     #[test]
     fn a_single_point_at_infinity_is_rejected() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             for point in 0..2 {
                 let mut object = case.object.clone();
                 for limb in &mut object[4 * point..4 * point + 4] {
@@ -563,8 +575,8 @@ mod tests {
     /// pass every check on the object. The pairing check is what rejects them.
     #[test]
     fn other_valid_points_fail_the_pairing_check() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
-            let case = Case::of("recursive", flavour);
+        for flavour in FLAVOURS {
+            let case = Case::of(RECURSIVE, flavour);
             // The generator (1, 2) in the place of each point in turn.
             for point in 0..2 {
                 let mut object = case.object.clone();
@@ -583,7 +595,7 @@ mod tests {
     /// folded with the separator of another pair.
     #[test]
     fn the_separator_depends_on_every_point() {
-        let case = Case::of("recursive", FixtureFlavour::NonZk);
+        let case = Case::of(RECURSIVE, FixtureFlavour::NonZk);
         let (proof_p0, proof_p1) = pairing_points_to_g1(&case.env, &case.object).unwrap();
         let (p0, p1) = case.before_fold();
         let points = [proof_p0, proof_p1, p0, p1];
@@ -604,7 +616,7 @@ mod tests {
     /// The host adds and multiplies the point at infinity like any other point.
     #[test]
     fn a_pair_at_infinity_folds_to_the_proofs_points() {
-        let case = Case::of("recursive", FixtureFlavour::NonZk);
+        let case = Case::of(RECURSIVE, FixtureFlavour::NonZk);
         let infinity = G1Point::infinity(&case.env);
         let folded = fold_pairing_points(&case.env, &case.object, &infinity, &infinity).unwrap();
         assert_eq!(
@@ -633,7 +645,7 @@ mod tests {
     #[test]
     fn pairing_check_takes_bbs_pair_in_order() {
         let env = Env::default();
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FLAVOURS {
             let reference = Fixture::load("identity", flavour).reference;
             let point = |name| G1Point::try_from_bytes(&env, &reference.point(name)).unwrap();
             let (p0, p1) = (point("shplemini.P0"), point("shplemini.P1"));
