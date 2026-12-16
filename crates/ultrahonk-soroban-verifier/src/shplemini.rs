@@ -724,19 +724,26 @@ mod tests {
     }
 
     #[test]
-    fn negated_masking_commitment_fails_pairing() {
+    fn negated_zk_commitment_fails_pairing() {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::Zk);
-            let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
-            let masking = &mut proof.zk.as_mut().expect("ZK proof").gemini_masking_poly;
-            *masking = G1Point(-&masking.0);
+            let (proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
+            for k in 0..=LIBRA_COMMITMENTS {
+                let mut tampered = proof.clone();
+                let zk = tampered.zk.as_mut().expect("ZK proof");
+                let commitment = match k {
+                    0 => &mut zk.gemini_masking_poly,
+                    _ => &mut zk.libra_commitments[k - 1],
+                };
+                *commitment = G1Point(-&commitment.0);
 
-            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-            assert!(
-                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
-                "{circuit}"
-            );
+                let (p0, p1) = verify_shplemini(&env, &tampered, &vk, &tp).expect(circuit);
+                assert!(
+                    !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                    "{circuit} commitment {k}"
+                );
+            }
         }
     }
 
@@ -751,14 +758,20 @@ mod tests {
             };
             assert_eq!(claim(&proof, &tp), Ok(()), "{circuit}");
 
-            let mut tampered = proof.clone();
-            let zk = tampered.zk.as_mut().expect("ZK proof");
-            zk.libra_poly_evals[0] = &zk.libra_poly_evals[0] + &Fr::one(&env);
-            assert_eq!(
-                claim(&tampered, &tp),
-                Err(VerifyError::ConsistencyCheckFailed),
-                "{circuit} libra_poly_evals[0]"
-            );
+            for k in 0..=LIBRA_EVALUATIONS {
+                let mut tampered = proof.clone();
+                let zk = tampered.zk.as_mut().expect("ZK proof");
+                let value = match k {
+                    LIBRA_EVALUATIONS => &mut zk.libra_evaluation,
+                    _ => &mut zk.libra_poly_evals[k],
+                };
+                *value = &*value + &Fr::one(&env);
+                assert_eq!(
+                    claim(&tampered, &tp),
+                    Err(VerifyError::ConsistencyCheckFailed),
+                    "{circuit} value {k}"
+                );
+            }
 
             let mut tampered = tp.clone();
             tampered.gemini_r = &tp.gemini_r + &Fr::one(&env);
