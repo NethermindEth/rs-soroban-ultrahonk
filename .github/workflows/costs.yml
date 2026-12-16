@@ -82,9 +82,11 @@ jobs:
           {
             cat "${RUNNER_TEMP}/costs.md"
             echo
-            echo '### Full measurement of the PR'
+            echo '### Instructions and memory on the PR'
             echo
-            grep '^|' "${RUNNER_TEMP}/head.log" || true
+            echo '```'
+            grep -E '^(NonZk|Zk) ' "${RUNNER_TEMP}/head.log" || true
+            echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Post the cost comment on the PR

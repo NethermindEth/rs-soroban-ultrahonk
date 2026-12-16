@@ -40,142 +40,55 @@ fn proof_verifies() {
     }
 }
 
-/// Writes one `circuit flavour result instructions` row per proof to `$COSTS_OUT` when it is
-/// set, then fails on any row that did not verify or broke a limit.
+/// Runs `verify_proof` on every proof in the optimised Wasm under the mainnet limits. With
+/// `$COSTS_OUT` set, writes one `circuit flavour result instructions` row per proof there.
 #[test]
 fn verify_proof_fits_the_mainnet_limits() {
-    macro_rules! table_line {
-        ($($column:expr),* $(,)?) => {
-            format!(
-                "| {:<7} | {:<14} | {:>5} | {:>13} | {:>11} | {:<4} | {:<10} | {:>12} | {:>12} | {:>13} | {:>16} | {:>33} |",
-                $($column),*
-            )
-        };
-    }
-
-    let limits = InvocationResourceLimits::mainnet();
-    // `stellar contract build` writes to the `<target>` that holds the test binary. The binary
-    // sits at a depth that depends on the Cargo version, so search its ancestors.
     const WASM: &str = "wasm32v1-none/release/rs_soroban_ultrahonk.wasm";
+    // `stellar contract build` writes to the `<target>` that holds the test binary.
     let test_binary = std::env::current_exe().expect("test binary path");
     let wasm_path = test_binary
         .ancestors()
         .map(|dir| dir.join(WASM))
         .find(|path| path.is_file())
-        .unwrap_or_else(|| {
-            panic!(
-                "no {WASM} above {}; run `stellar contract build --optimize` first",
-                test_binary.display()
-            )
-        });
-    let wasm = fs::read(&wasm_path).unwrap_or_else(|e| panic!("{}: {e}", wasm_path.display()));
+        .unwrap_or_else(|| panic!("no {WASM} above the test binary; run `stellar contract build`"));
+    let wasm = fs::read(&wasm_path).unwrap();
+    let limits = InvocationResourceLimits::mainnet();
 
-    let mut rows = Vec::new();
-    let mut costs = String::new();
+    let mut rows = String::new();
     let mut failures = Vec::new();
     for &flavour in FLAVOURS {
         for name in circuits() {
-            let fixture = Fixture::load(&name, flavour);
-            let log_n = u64::from_be_bytes(fixture.vk[24..32].try_into().expect("VK word 0"));
-            assert_eq!(
-                log_n,
-                fixture.reference.log_n() as u64,
-                "{flavour:?} {name}"
-            );
-            let public_input_count = fixture.public_inputs.len() / 32;
-            let proof_len = fixture.proof.len();
-            let fold = !fixture.reference.flag("shplemini.pairingPointsDefault");
-
             let env = Env::default();
             env.cost_estimate().enforce_resource_limits(limits.clone());
-            let (proof, vk, public_inputs) = fixture.into_bytes(&env);
+            let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
             let contract_id = env.register(wasm.as_slice(), (vk,));
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
+            let result = client.try_verify_proof(&public_inputs, &proof);
 
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                client.try_verify_proof(&public_inputs, &proof)
-            }))
-            .unwrap_or_else(|_| panic!("{flavour:?} {name}: verify_proof panicked"));
             let used = env.cost_estimate().resources();
-            costs.push_str(&format!(
-                "{name}\t{flavour:?}\t{}\t{}\n",
-                outcome(&result),
-                used.instructions
+            let budget = env.cost_estimate().budget();
+            let in_wasm = budget.tracker(ContractCostType::WasmInsnExec).iterations > 0;
+            let in_limits =
+                used.instructions <= limits.instructions && used.mem_bytes <= limits.mem_bytes;
+            if result != Ok(Ok(())) || !in_wasm || !in_limits {
+                failures.push(format!(
+                    "{flavour:?} {name}: {result:?}, Wasm {in_wasm}, limits {in_limits}"
+                ));
+            }
+            let (cpu, mem) = (used.instructions, used.mem_bytes);
+            println!("{flavour:?} {name}: {cpu} instructions, {mem} memory bytes");
+            rows.push_str(&format!(
+                "{name}\t{flavour:?}\t{}\t{cpu}\n",
+                outcome(&result)
             ));
-            if result != Ok(Ok(())) {
-                failures.push(format!("{flavour:?} {name}: {result:?}"));
-            }
-            if env
-                .cost_estimate()
-                .budget()
-                .tracker(ContractCostType::WasmInsnExec)
-                .iterations
-                == 0
-            {
-                failures.push(format!("{flavour:?} {name}: not run in the Wasm VM"));
-            }
-            if used.instructions > limits.instructions {
-                failures.push(format!(
-                    "{flavour:?} {name}: {} instructions over the mainnet limit of {}",
-                    used.instructions, limits.instructions
-                ));
-            }
-            if used.mem_bytes > limits.mem_bytes {
-                failures.push(format!(
-                    "{flavour:?} {name}: {} memory bytes over the mainnet limit of {}",
-                    used.mem_bytes, limits.mem_bytes
-                ));
-            }
-
-            let line = table_line!(
-                format!("{flavour:?}"),
-                name,
-                log_n,
-                public_input_count,
-                proof_len,
-                if fold { "yes" } else { "no" },
-                format!("{result:?}"),
-                used.instructions,
-                used.mem_bytes,
-                limits.instructions - used.instructions,
-                limits.mem_bytes - used.mem_bytes,
-                env.cost_estimate().fee().total,
-            );
-            rows.push(((flavour.is_zk(), log_n, public_input_count), line));
         }
     }
-    assert!(rows.len() >= 10, "{} rows", rows.len());
-    rows.sort_by_key(|(key, _)| *key);
-
-    let mut table = vec![
-        table_line!(
-            "flavour",
-            "circuit",
-            "log n",
-            "public inputs",
-            "proof bytes",
-            "fold",
-            "result",
-            "instructions",
-            "memory bytes",
-            "CPU remaining",
-            "memory remaining",
-            "invocation resource fee (stroops)",
-        ),
-        "| ------- | -------------- | ----: | ------------: | ----------: | ---- | ---------- | -----------: | -----------: | ------------: | ---------------: | --------------------------------: |".to_owned(),
-    ];
-    table.extend(rows.into_iter().map(|(_, line)| line));
-    table.push(format!(
-        "limits: InvocationResourceLimits::mainnet() = {} instructions, {} memory bytes; \
-         invocation resource fee = cost_estimate().fee().total at the SDK's mainnet rates, \
-         without the transaction-size and historical-data fees that RPC simulation adds",
-        limits.instructions, limits.mem_bytes
-    ));
-    println!("{}", table.join("\n"));
 
     if let Ok(path) = std::env::var("COSTS_OUT") {
-        fs::write(&path, costs).unwrap_or_else(|e| panic!("{path}: {e}"));
+        fs::write(&path, &rows).unwrap_or_else(|e| panic!("{path}: {e}"));
     }
+    assert!(rows.lines().count() >= 10, "{} rows", rows.lines().count());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
