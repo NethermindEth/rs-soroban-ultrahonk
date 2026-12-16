@@ -43,6 +43,8 @@ fn verify_proof_fits_the_mainnet_limits() {
     for &flavour in FLAVOURS {
         for name in circuits() {
             let env = Env::default();
+            // A call over a mainnet limit panics with `Error(Budget, ExceededLimit)`, so this
+            // fails the test without a limit check of its own.
             env.cost_estimate()
                 .enforce_resource_limits(InvocationResourceLimits::mainnet());
             let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
@@ -50,7 +52,6 @@ fn verify_proof_fits_the_mainnet_limits() {
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
             let result = client.try_verify_proof(&public_inputs, &proof);
 
-            // A call over a mainnet limit panics, which fails the test.
             let outcome = match &result {
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
