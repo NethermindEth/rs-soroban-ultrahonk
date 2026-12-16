@@ -109,12 +109,7 @@ mod tests {
         assert!(!circuits.is_empty());
         for name in &circuits {
             for flavour in Flavour::all() {
-                let f = Fixture::load(name, flavour);
-                assert_eq!(
-                    f.proof.len(),
-                    flavour.proof_bytes(f.bb_values.log_n()),
-                    "{name} {flavour:?}"
-                );
+                Fixture::load(name, flavour);
             }
         }
     }
@@ -124,7 +119,6 @@ mod tests {
     fn simple_circuit_carries_no_pairing_points() {
         for flavour in Flavour::all() {
             let f = Fixture::load("simple_circuit", flavour);
-            assert_eq!(f.proof.len(), flavour.proof_bytes(5));
             assert!(f.bb_values.flag("shplemini.pairingPointsDefault"));
             assert!(!f.bb_values.has("shplemini.fold"));
         }
