@@ -361,7 +361,8 @@ mod tests {
     use crate::proof::load_proof;
     use crate::test_support::{split_limbs, HarnessExt};
     use crate::types::{
-        ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
+        ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
+        PAIRING_POINTS_SIZE, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
     };
     use ruint::aliases::U256;
     use std::collections::VecDeque;
@@ -931,13 +932,17 @@ mod tests {
             (
                 "the ninth coefficient of the first round",
                 "challenges.sumCheckUChallenges[0]",
-                with(&|p, _| p.sumcheck_univariates[0][8] = &p.sumcheck_univariates[0][8] + &one),
+                with(&|p, _| {
+                    p.sumcheck_univariates[0][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] =
+                        &p.sumcheck_univariates[0][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] + &one
+                }),
             ),
             (
                 "the ninth coefficient of the last round",
                 &last_u,
                 with(&|p, _| {
-                    p.sumcheck_univariates[last][8] = &p.sumcheck_univariates[last][8] + &one
+                    p.sumcheck_univariates[last][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] =
+                        &p.sumcheck_univariates[last][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] + &one
                 }),
             ),
             (
@@ -963,7 +968,10 @@ mod tests {
             (
                 "the last Libra polynomial evaluation",
                 "challenges.shplonkNu",
-                with(&|_, zk| zk.libra_poly_evals[3] = &zk.libra_poly_evals[3] + &one),
+                with(&|_, zk| {
+                    zk.libra_poly_evals[LIBRA_EVALUATIONS - 1] =
+                        &zk.libra_poly_evals[LIBRA_EVALUATIONS - 1] + &one
+                }),
             ),
         ];
         for (what, first, changed) in &changes {

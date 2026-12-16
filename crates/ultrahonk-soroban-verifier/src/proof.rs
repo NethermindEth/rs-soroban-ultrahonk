@@ -389,7 +389,7 @@ mod tests {
     #[test]
     fn a_log_n_outside_1_to_25_is_rejected_at_its_own_length() {
         for flavour in Flavour::all() {
-            for log_n in [0, 26] {
+            for log_n in [0, CONST_PROOF_SIZE_LOG_N + 1] {
                 let proof = vec![0; flavour.proof_bytes(log_n)];
                 assert_eq!(
                     load(&test_env(), flavour, log_n, &proof).unwrap_err(),
@@ -408,8 +408,8 @@ mod tests {
                 1,
                 harness.log_n() - 1,
                 harness.log_n() + 1,
-                25,
-                26,
+                CONST_PROOF_SIZE_LOG_N,
+                CONST_PROOF_SIZE_LOG_N + 1,
                 usize::MAX,
             ] {
                 assert_eq!(
@@ -508,7 +508,7 @@ mod tests {
     #[test]
     fn layout_matches_proof_bytes_at_every_size() {
         for flavour in Flavour::all() {
-            for log_n in 1..=25 {
+            for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 assert_eq!(
                     layout(flavour.into(), log_n).len() * WORD,
                     flavour.proof_bytes(log_n),
@@ -524,7 +524,7 @@ mod tests {
     fn a_proof_of_every_size_is_read_to_its_end() {
         let env = test_env();
         for flavour in Flavour::all() {
-            for log_n in 1..=25 {
+            for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 let zeros = vec![0u8; layout(flavour.into(), log_n).len() * WORD];
                 let proof = load(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
@@ -562,7 +562,7 @@ mod tests {
             let log_n = harness.log_n();
             let proof = harness.load(&harness.fixture.proof).unwrap();
 
-            let coefficients = if flavour == Flavour::Zk { 9 } else { 8 };
+            let coefficients = flavour.batched_relation_partial_length();
             for (i, round) in proof.sumcheck_univariates.iter().enumerate() {
                 let used = if i < log_n { coefficients } else { 0 };
                 assert!(round[used..].iter().all(|c| *c == zero));

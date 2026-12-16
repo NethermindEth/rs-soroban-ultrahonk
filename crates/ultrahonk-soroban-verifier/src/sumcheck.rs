@@ -329,7 +329,7 @@ mod tests {
         assert_eq!(result, Err(VerifyError::SumcheckFailed));
 
         let (zero, one, mut denominators, points) = domain(&env, &ZK_BARY_BYTES);
-        denominators[8] = zero.clone();
+        denominators[ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] = zero.clone();
         let round_univariate: [Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH] =
             array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
 
@@ -351,7 +351,7 @@ mod tests {
         let round_univariate: [Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH] =
             array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
 
-        for u in [&points[0], &points[8]] {
+        for u in [&points[0], &points[ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1]] {
             let result =
                 compute_next_target_sum(&round_univariate, u, &denominators, &points, &one, &zero);
             assert_eq!(result, Err(VerifyError::SumcheckFailed));
@@ -459,7 +459,8 @@ mod tests {
         let env = Env::default();
         let f = Fixture::load_default(FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
-        proof.sumcheck_univariates[0][7] = &proof.sumcheck_univariates[0][7] + &Fr::one(&env);
+        proof.sumcheck_univariates[0][BATCHED_RELATION_PARTIAL_LENGTH - 1] =
+            &proof.sumcheck_univariates[0][BATCHED_RELATION_PARTIAL_LENGTH - 1] + &Fr::one(&env);
 
         let result = verify_sumcheck(&env, &proof, &tp, &vk);
         assert_eq!(result, Err(VerifyError::SumcheckFailed));
@@ -487,10 +488,13 @@ mod tests {
 
             for (log_circuit_size, expected) in [
                 (0, Err(VerifyError::SumcheckFailed)),
-                (26, Err(VerifyError::SumcheckFailed)),
+                (
+                    CONST_PROOF_SIZE_LOG_N as u64 + 1,
+                    Err(VerifyError::SumcheckFailed),
+                ),
                 ((1 << 32) + 5, Err(VerifyError::SumcheckFailed)),
                 (1, Ok(())),
-                (25, Ok(())),
+                (CONST_PROOF_SIZE_LOG_N as u64, Ok(())),
             ] {
                 vk.log_circuit_size = log_circuit_size;
                 let result = verify_sumcheck(&env, &proof, &tp, &vk);
@@ -535,7 +539,8 @@ mod tests {
         let env = Env::default();
         let f = Fixture::load_default(FixtureFlavour::Zk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
-        proof.sumcheck_univariates[0][8] = &proof.sumcheck_univariates[0][8] + &Fr::one(&env);
+        proof.sumcheck_univariates[0][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] =
+            &proof.sumcheck_univariates[0][ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] + &Fr::one(&env);
 
         let result = verify_sumcheck(&env, &proof, &tp, &vk);
         assert_eq!(result, Err(VerifyError::SumcheckFailed));

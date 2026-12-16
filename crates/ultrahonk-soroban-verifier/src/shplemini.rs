@@ -488,10 +488,13 @@ mod tests {
             let (proof, tp, mut vk) = synthetic_inputs(&env, flavour, CONST_PROOF_SIZE_LOG_N);
             for (log_circuit_size, expected) in [
                 (0, Err(VerifyError::ShpleminiFailed)),
-                (26, Err(VerifyError::ShpleminiFailed)),
+                (
+                    CONST_PROOF_SIZE_LOG_N as u64 + 1,
+                    Err(VerifyError::ShpleminiFailed),
+                ),
                 ((1 << 32) + 5, Err(VerifyError::ShpleminiFailed)),
                 (1, Ok(())),
-                (25, Ok(())),
+                (CONST_PROOF_SIZE_LOG_N as u64, Ok(())),
             ] {
                 vk.log_circuit_size = log_circuit_size;
                 let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());
