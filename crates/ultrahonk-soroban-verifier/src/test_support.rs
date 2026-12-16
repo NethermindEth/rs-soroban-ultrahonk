@@ -1,4 +1,4 @@
-//! Inputs shared by the stage unit tests, and the bridge to `ultrahonk-test-utils`.
+//! Helpers shared by the unit tests, and the bridge to `ultrahonk-test-utils`.
 //!
 //! The dev-dependency builds a second copy of this crate, so its `Flavour`
 //! is a different type from `crate::Flavour`.
@@ -13,10 +13,10 @@ use crate::{
         CONST_PROOF_SIZE_LOG_N,
     },
     vk::load_vk_from_bytes,
-    Flavour,
+    Flavour, VerifyError,
 };
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour};
+use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour, Harness};
 
 impl From<FixtureFlavour> for crate::Flavour {
     fn from(flavour: FixtureFlavour) -> Self {
@@ -24,6 +24,33 @@ impl From<FixtureFlavour> for crate::Flavour {
             FixtureFlavour::NonZk => Self::NonZk,
             FixtureFlavour::Zk => Self::Zk,
         }
+    }
+}
+
+impl From<crate::Flavour> for FixtureFlavour {
+    fn from(flavour: crate::Flavour) -> Self {
+        match flavour {
+            crate::Flavour::NonZk => Self::NonZk,
+            crate::Flavour::Zk => Self::Zk,
+        }
+    }
+}
+
+/// Methods of the test-utils [`Harness`] that return types of this test build of the
+/// crate, which test-utils cannot name because it links the normal build.
+pub(crate) trait HarnessExt {
+    /// `proof` as `load_proof` reads it for this circuit's flavour and size.
+    fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError>;
+}
+
+impl HarnessExt for Harness {
+    fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {
+        load_proof(
+            &self.env,
+            self.verifier.flavour().into(),
+            self.log_n(),
+            &self.bytes(proof),
+        )
     }
 }
 
@@ -180,6 +207,7 @@ mod tests {
         ] {
             let fixture = Fixture::load("simple_circuit", fixture_flavour);
             assert_eq!(Flavour::from(fixture_flavour), flavour);
+            assert_eq!(FixtureFlavour::from(flavour), fixture_flavour);
             assert_eq!(
                 flavour.proof_bytes(fixture.reference.log_n()),
                 fixture.proof.len()

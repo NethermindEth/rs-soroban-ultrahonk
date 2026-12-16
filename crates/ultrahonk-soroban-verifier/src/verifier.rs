@@ -75,6 +75,28 @@ pub enum VerifyError {
     ShpleminiFailed,
 }
 
+/// Conversion from the test-utils `VerifyError`, which is a separate type
+/// because the dev-dependency builds its own copy of this crate.
+#[cfg(test)]
+impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
+    fn from(error: ultrahonk_test_utils::VerifyError) -> Self {
+        use ultrahonk_test_utils::VerifyError as FixtureVerifyError;
+        match error {
+            FixtureVerifyError::ProofLength => Self::ProofLength,
+            FixtureVerifyError::PublicInputsLength => Self::PublicInputsLength,
+            FixtureVerifyError::NonCanonicalField => Self::NonCanonicalField,
+            FixtureVerifyError::LimbOutOfRange => Self::LimbOutOfRange,
+            FixtureVerifyError::InvalidPoint => Self::InvalidPoint,
+            FixtureVerifyError::PointAtInfinity => Self::PointAtInfinity,
+            FixtureVerifyError::InvertOfZero => Self::InvertOfZero,
+            FixtureVerifyError::SumcheckFailed => Self::SumcheckFailed,
+            FixtureVerifyError::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
+            FixtureVerifyError::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
+            FixtureVerifyError::ShpleminiFailed => Self::ShpleminiFailed,
+        }
+    }
+}
+
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
 /// verification key.
 ///
