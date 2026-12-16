@@ -361,3 +361,16 @@ pub struct Transcript {
     pub shplonk_nu: Fr,
     pub shplonk_z: Fr,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_utils_constants_match_the_crate() {
+        use ultrahonk_test_utils::{BN254_FP_MODULUS, BN254_FR_MODULUS, WORD};
+        assert_eq!(BN254_FP_MODULUS.to_be_bytes::<32>(), BN254_FP_MODULUS_BE);
+        assert_eq!(BN254_FR_MODULUS.to_be_bytes::<32>(), BN254_FR_MODULUS_BE);
+        assert_eq!(WORD, FIELD_ELEMENT_SIZE);
+    }
+}
