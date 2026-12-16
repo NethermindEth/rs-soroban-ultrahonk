@@ -42,6 +42,14 @@ pub const VK_BYTES: usize = 1888;
 /// Offset of the first point in bb's key, after the three header words.
 pub const VK_FIRST_POINT: usize = 96;
 
+/// Commitments in bb's key.
+pub const VK_POINTS: usize = 28;
+
+/// Offset of commitment `i` in bb's key.
+pub fn vk_point(i: usize) -> usize {
+    VK_FIRST_POINT + 64 * i
+}
+
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.
 pub const BN254_FP_MODULUS: U256 =
     uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);

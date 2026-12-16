@@ -2,7 +2,7 @@ use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 use ultrahonk_test_utils::{
-    circuits, test_env, with_bytes, Fixture, BN254_FP_MODULUS, VK_BYTES, VK_FIRST_POINT,
+    circuits, test_env, vk_point, with_bytes, Fixture, BN254_FP_MODULUS, VK_BYTES, VK_POINTS, WORD,
 };
 
 fn load_err(env: &Env, vk: &[u8]) -> Option<VkLoadError> {
@@ -60,7 +60,7 @@ fn header_high_bytes_are_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
     for w in 0..3 {
-        for (at, byte) in [(32 * w, 0x80), (32 * w + 23, 0x01)] {
+        for (at, byte) in [(WORD * w, 0x80), (WORD * w + 23, 0x01)] {
             assert_eq!(
                 load_err(&env, &with_bytes(&raw, at, &[byte])),
                 Some(VkLoadError::InvalidParameters),
@@ -94,12 +94,8 @@ fn public_input_count_below_8_is_rejected() {
 fn coordinate_at_or_above_p_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..28 {
-        let vk = with_bytes(
-            &raw,
-            VK_FIRST_POINT + 64 * i,
-            &BN254_FP_MODULUS.to_be_bytes::<32>(),
-        );
+    for i in 0..VK_POINTS {
+        let vk = with_bytes(&raw, vk_point(i), &BN254_FP_MODULUS.to_be_bytes::<WORD>());
         assert_eq!(
             load_err(&env, &vk),
             Some(VkLoadError::InvalidPoint),
@@ -107,11 +103,11 @@ fn coordinate_at_or_above_p_is_rejected() {
         );
     }
     for (at, value) in [
-        (VK_FIRST_POINT + 32, BN254_FP_MODULUS),
-        (VK_FIRST_POINT, BN254_FP_MODULUS + BN254_FP_MODULUS),
-        (VK_FIRST_POINT, U256::MAX),
+        (vk_point(0) + WORD, BN254_FP_MODULUS),
+        (vk_point(0), BN254_FP_MODULUS + BN254_FP_MODULUS),
+        (vk_point(0), U256::MAX),
     ] {
-        let vk = with_bytes(&raw, at, &value.to_be_bytes::<32>());
+        let vk = with_bytes(&raw, at, &value.to_be_bytes::<WORD>());
         assert_eq!(
             load_err(&env, &vk),
             Some(VkLoadError::InvalidPoint),
@@ -124,9 +120,9 @@ fn coordinate_at_or_above_p_is_rejected() {
 fn off_curve_point_in_every_slot_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..28 {
+    for i in 0..VK_POINTS {
         let mut vk = raw.clone();
-        vk[VK_FIRST_POINT + 64 * i + 63] ^= 0x01;
+        vk[vk_point(i) + 2 * WORD - 1] ^= 0x01;
         assert_eq!(
             load_err(&env, &vk),
             Some(VkLoadError::InvalidPoint),
