@@ -58,6 +58,7 @@ fn verify_proof_fits_the_mainnet_limits() {
                 used.instructions <= limits.instructions && used.mem_bytes <= limits.mem_bytes;
             let outcome = match result {
                 Ok(Ok(())) => "Ok".to_owned(),
+                Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
             };
             if outcome != "Ok" || !in_wasm || !in_limits {
