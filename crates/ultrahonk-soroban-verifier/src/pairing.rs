@@ -11,7 +11,7 @@
 //! A circuit that verifies no proof has an object of eight zero limbs, and
 //! there is nothing to fold.
 
-use crate::ec::{lhs_g2_affine, rhs_g2_affine};
+use crate::ec::{LHS_G2_BYTES, RHS_G2_BYTES};
 use crate::field::Fr;
 use crate::hash::hash32;
 use crate::proof::pairing_points;
@@ -127,8 +127,8 @@ fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -> bool {
     g1s.push_back(p0.clone());
     g1s.push_back(p1.clone());
     let mut g2s: Vec<Bn254G2Affine> = Vec::new(env);
-    g2s.push_back(rhs_g2_affine(env));
-    g2s.push_back(lhs_g2_affine(env));
+    g2s.push_back(Bn254G2Affine::from_array(env, &RHS_G2_BYTES));
+    g2s.push_back(Bn254G2Affine::from_array(env, &LHS_G2_BYTES));
     env.crypto().bn254().pairing_check(g1s, g2s)
 }
 
