@@ -116,20 +116,8 @@ pub fn fold_pairing_points(
     Ok((fold(p0, &proof_p0), fold(p1, &proof_p1)))
 }
 
-/// Finishes the opening check: folds the proof's pairing points into `p0`
-/// and `p1` with [`fold_pairing_points`], then runs the pairing check on the
-/// folded pair.
-///
-/// `p0` and `p1` are the pair the opening check ends with: the result of its
-/// MSM and the negated KZG quotient commitment. For a recursive proof, the
-/// one pairing check covers both the verifier's own pair and the pair the
-/// proof carries. If either pair fails its own check, the folded pair fails
-/// too, except with negligible probability over the separator.
-///
-/// # Errors
-///
-/// What [`fold_pairing_points`] gives, and [`VerifyError::ShpleminiFailed`]
-/// when the pairing check fails. bb reverts with the same error.
+/// Runs one pairing check that covers both `p0` and `p1`, the pair
+/// `verify_shplemini` returns, and the pair a recursive proof carries.
 // bb v6.1.0: honk_contract.hpp, verifyShplemini, arePairingPointsDefault to pairing; honk_zk_contract.hpp, verifyShplemini, arePairingPointsDefault to pairing
 pub fn fold_and_check_pairing(
     env: &Env,
@@ -205,20 +193,40 @@ mod tests {
     }
 
     #[test]
-    fn every_proof_passes_once_folded() {
+    fn every_proof_passes() {
         for flavour in FLAVOURS {
-            let mut folded = false;
             for circuit in circuits() {
                 let env = test_env();
                 let (proof, p0, p1) = opening(&env, &circuit, flavour);
-                folded |= !pairing_points_are_default(&proof.pairing_point_object);
                 assert_eq!(
                     fold_and_check_pairing(&env, &proof.pairing_point_object, &p0, &p1),
                     Ok(()),
                     "{flavour:?} {circuit}"
                 );
             }
-            assert!(folded, "{flavour:?}: no proof had points to fold");
+        }
+    }
+
+    /// From the proof bytes to the pair bb gives to its pairing check.
+    #[test]
+    fn the_opening_pair_folds_to_bbs_final_pair() {
+        for flavour in FLAVOURS {
+            let env = test_env();
+            let (proof, p0, p1) = opening(&env, RECURSIVE, flavour);
+            let folded = fold_pairing_points(&env, &proof.pairing_point_object, &p0, &p1).unwrap();
+            assert_ne!(folded, (p0, p1), "{flavour:?}");
+
+            let reference = Fixture::load(RECURSIVE, flavour).reference;
+            assert_eq!(
+                folded.0.to_bytes(),
+                reference.point("shplemini.P0"),
+                "{flavour:?} P0"
+            );
+            assert_eq!(
+                folded.1.to_bytes(),
+                reference.point("shplemini.P1"),
+                "{flavour:?} P1"
+            );
         }
     }
 
@@ -272,12 +280,18 @@ mod tests {
             for circuit in [RECURSIVE, "simple_circuit"] {
                 let env = test_env();
                 let (proof, p0, p1) = opening(&env, circuit, flavour);
-                let shifted = G1Point(p1.0 + G1Point::generator(&env).0);
-                assert_eq!(
-                    fold_and_check_pairing(&env, &proof.pairing_point_object, &p0, &shifted),
-                    Err(VerifyError::ShpleminiFailed),
-                    "{flavour:?} {circuit}"
-                );
+                let shifted = |p: &G1Point| G1Point(p.0.clone() + G1Point::generator(&env).0);
+
+                for (name, p0, p1) in [
+                    ("P0 shifted", &shifted(&p0), &p1),
+                    ("P1 shifted", &p0, &shifted(&p1)),
+                ] {
+                    assert_eq!(
+                        fold_and_check_pairing(&env, &proof.pairing_point_object, p0, p1),
+                        Err(VerifyError::ShpleminiFailed),
+                        "{flavour:?} {circuit} {name}"
+                    );
+                }
             }
         }
     }
@@ -293,11 +307,14 @@ mod tests {
                 limb[14] = 1;
                 limb
             });
+            let mut off_curve = proof.pairing_point_object.clone();
+            off_curve[2] = &off_curve[2] + &Fr::one(&env);
             let (q0, _) = pairing_points_to_g1(&env, &proof.pairing_point_object).unwrap();
             let one_at_infinity = object_of(&env, &q0, &G1Point::infinity(&env));
 
             for (name, object, expected) in [
                 ("limb 0 of 137 bits", too_wide, VerifyError::LimbOutOfRange),
+                ("P0' off the curve", off_curve, VerifyError::InvalidPoint),
                 (
                     "P1' at infinity",
                     one_at_infinity,
