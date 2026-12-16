@@ -576,11 +576,37 @@ mod tests {
         )
     }
 
-    /// `check_evals_consistency` with zero Libra values and u_i = 7 for the
-    /// first `log_n` rounds.
-    fn zero_libra_consistency(env: &Env, r: Fr, log_n: usize) -> Result<(), VerifyError> {
-        let u = array::from_fn(|i| Fr::from_u64(env, if i < log_n { 7 } else { 0 }));
-        check_evals_consistency(env, &Fr::zero_array(env), &r, &u, &Fr::zero(env), log_n)
+    /// Libra evaluations 11, 13, 17 and the fourth that solves bb's identity
+    /// for the first `log_n` rounds of `u`, with the Lagrange basis of H
+    /// written as L_i(r) = gⁱ·Z_H(r) / (|H|·(r − gⁱ)).
+    fn solved_libra_evals(
+        env: &Env,
+        r: &Fr,
+        u: &[Fr; CONST_PROOF_SIZE_LOG_N],
+        libra_eval: &Fr,
+        log_n: usize,
+    ) -> [Fr; LIBRA_EVALUATIONS] {
+        let g = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE).inverse();
+        let vanishing = r.pow(SUBGROUP_SIZE as u64) - &Fr::one(env);
+        let scale = &vanishing * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+        let lagrange = |i: usize| {
+            let root = g.pow(i as u64);
+            &root * &scale * &(r - &root).inverse()
+        };
+        let mut challenge_poly = lagrange(0);
+        for (round, u) in u[..log_n].iter().enumerate() {
+            for k in 0..LIBRA_UNIVARIATES_LENGTH {
+                let i = 1 + LIBRA_UNIVARIATES_LENGTH * round + k;
+                challenge_poly = challenge_poly + &(u.pow(k as u64) * &lagrange(i));
+            }
+        }
+
+        let [e0, e1, e2] = [11, 13, 17].map(|x| Fr::from_u64(env, x));
+        let e3 = (&lagrange(0) * &e2
+            + &((r - &g.pow(SUBGROUP_SIZE as u64 - 1)) * &(&e1 - &e2 - &(&e0 * &challenge_poly)))
+            + &(&lagrange(SUBGROUP_SIZE - 1) * &(&e2 - libra_eval)))
+            * &vanishing.inverse();
+        [e0, e1, e2, e3]
     }
 
     #[test]
@@ -651,26 +677,41 @@ mod tests {
             ("g^-1", h),
             ("-1", Fr::minus_one(&env)),
         ] {
+            let zero = Fr::zero_array(&env);
             assert_eq!(
-                zero_libra_consistency(&env, r, 5),
+                check_evals_consistency(&env, &zero, &r, &Fr::zero_array(&env), &zero[0], 5),
                 Err(VerifyError::GeminiChallengeInSubgroup),
                 "r = {name}"
             );
         }
     }
 
-    /// bb accepts r = 0 here: Z_H(0) = −1 and every denominator is −1. The
-    /// opening claim rejects it at the r⁻¹ inversion.
+    /// The check reads u_0 to u_{log n − 1} and no other round. bb accepts
+    /// r = 0 here: Z_H(0) = −1 and every denominator is −1. The opening claim
+    /// rejects it at the r⁻¹ inversion.
     #[test]
-    fn consistency_check_bounds() {
+    fn consistency_reads_exactly_log_n_rounds() {
         let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
         let fr = |x: u64| Fr::from_u64(&env, x);
+        let u: [Fr; CONST_PROOF_SIZE_LOG_N] = array::from_fn(|i| fr(23 + i as u64));
+        let libra_eval = fr(19);
         for (r, log_n) in [(fr(3), 1), (fr(3), CONST_PROOF_SIZE_LOG_N), (fr(0), 5)] {
-            assert_eq!(
-                zero_libra_consistency(&env, r, log_n),
-                Ok(()),
-                "log n {log_n}"
-            );
+            let evals = solved_libra_evals(&env, &r, &u, &libra_eval, log_n);
+            let check = |u: &[Fr; CONST_PROOF_SIZE_LOG_N]| {
+                check_evals_consistency(&env, &evals, &r, u, &libra_eval, log_n)
+            };
+            assert_eq!(check(&u), Ok(()), "log n {log_n}");
+            for round in 0..CONST_PROOF_SIZE_LOG_N {
+                let mut tampered = u.clone();
+                tampered[round] = &u[round] + &fr(1);
+                let expected = if round < log_n {
+                    Err(VerifyError::ConsistencyCheckFailed)
+                } else {
+                    Ok(())
+                };
+                assert_eq!(check(&tampered), expected, "log n {log_n}, u[{round}]");
+            }
         }
     }
 }
