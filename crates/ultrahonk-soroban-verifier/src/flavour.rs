@@ -22,6 +22,11 @@ pub enum Flavour {
 }
 
 impl Flavour {
+    /// Both flavours.
+    pub const fn all() -> [Flavour; 2] {
+        [Flavour::NonZk, Flavour::Zk]
+    }
+
     pub const fn is_zk(self) -> bool {
         matches!(self, Flavour::Zk)
     }
@@ -109,5 +114,42 @@ mod tests {
     fn msm_sizes_match_bb() {
         assert_eq!(Flavour::NonZk.msm_size(5), 43);
         assert_eq!(Flavour::Zk.msm_size(5), 47);
+    }
+}
+
+/// Conversions to and from the test-utils `Flavour`, which is a separate type
+/// because the dev-dependency builds its own copy of this crate.
+#[cfg(test)]
+mod fixture_flavour {
+    use super::Flavour;
+    use ultrahonk_test_utils::Flavour as FixtureFlavour;
+
+    impl From<FixtureFlavour> for Flavour {
+        fn from(flavour: FixtureFlavour) -> Self {
+            match flavour {
+                FixtureFlavour::NonZk => Self::NonZk,
+                FixtureFlavour::Zk => Self::Zk,
+            }
+        }
+    }
+
+    impl From<Flavour> for FixtureFlavour {
+        fn from(flavour: Flavour) -> Self {
+            match flavour {
+                Flavour::NonZk => Self::NonZk,
+                Flavour::Zk => Self::Zk,
+            }
+        }
+    }
+
+    #[test]
+    fn fixture_flavours_convert() {
+        for (fixture_flavour, flavour) in [
+            (FixtureFlavour::NonZk, Flavour::NonZk),
+            (FixtureFlavour::Zk, Flavour::Zk),
+        ] {
+            assert_eq!(Flavour::from(fixture_flavour), flavour);
+            assert_eq!(FixtureFlavour::from(flavour), fixture_flavour);
+        }
     }
 }

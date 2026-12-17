@@ -276,6 +276,26 @@ impl VerificationKey {
     }
 }
 
+#[cfg(test)]
+impl VerificationKey {
+    /// The key in bb's byte layout, the inverse of the vk reader.
+    pub(crate) fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for word in [
+            self.log_circuit_size,
+            self.num_public_inputs,
+            self.pub_inputs_offset,
+        ] {
+            out.extend([0u8; 24]);
+            out.extend(word.to_be_bytes());
+        }
+        for point in &self.commitments {
+            out.extend(point.to_bytes());
+        }
+        out
+    }
+}
+
 /// A parsed UltraHonk proof of either flavour.
 ///
 /// The fields every proof has are at the top level, and those only a ZK proof
@@ -313,6 +333,60 @@ pub struct Proof {
     pub kzg_quotient: G1Point,
     /// The ZK-only part: `Some` for a ZK proof, `None` otherwise.
     pub zk: Option<ZkProof>,
+}
+
+#[cfg(test)]
+impl Proof {
+    /// The proof in bb's byte order for a circuit of `log_n` rounds, the inverse of `load_proof`.
+    pub(crate) fn to_bytes(&self, log_n: usize) -> Vec<u8> {
+        fn frs<'a>(out: &mut Vec<u8>, values: impl IntoIterator<Item = &'a Fr>) {
+            for value in values {
+                out.extend(value.to_bytes());
+            }
+        }
+        fn g1s<'a>(out: &mut Vec<u8>, points: impl IntoIterator<Item = &'a G1Point>) {
+            for point in points {
+                out.extend(point.to_bytes());
+            }
+        }
+
+        let zk = self.zk.as_ref();
+        let coefficients = if zk.is_some() { 9 } else { 8 };
+        let mut out = Vec::new();
+
+        frs(&mut out, &self.pairing_point_object);
+        g1s(&mut out, zk.map(|zk| &zk.gemini_masking_poly));
+        g1s(
+            &mut out,
+            [
+                &self.w1,
+                &self.w2,
+                &self.w3,
+                &self.lookup_read_counts,
+                &self.lookup_read_tags,
+                &self.w4,
+                &self.lookup_inverses,
+                &self.z_perm,
+            ],
+        );
+        g1s(&mut out, zk.map(|zk| &zk.libra_commitments[0]));
+        frs(&mut out, zk.map(|zk| &zk.libra_sum));
+        for round in &self.sumcheck_univariates[..log_n] {
+            frs(&mut out, &round[..coefficients]);
+        }
+        frs(&mut out, zk.map(|zk| &zk.gemini_masking_eval));
+        frs(&mut out, &self.sumcheck_evaluations);
+        frs(&mut out, zk.map(|zk| &zk.libra_evaluation));
+        g1s(
+            &mut out,
+            zk.iter().flat_map(|zk| &zk.libra_commitments[1..]),
+        );
+        g1s(&mut out, &self.gemini_fold_comms[..log_n - 1]);
+        frs(&mut out, &self.gemini_a_evaluations[..log_n]);
+        frs(&mut out, zk.iter().flat_map(|zk| &zk.libra_poly_evals));
+        g1s(&mut out, [&self.shplonk_q, &self.kzg_quotient]);
+        out
+    }
 }
 
 /// The fields a ZK proof carries in addition to those of a non-ZK proof.
@@ -360,4 +434,17 @@ pub struct Transcript {
     pub gemini_r: Fr,
     pub shplonk_nu: Fr,
     pub shplonk_z: Fr,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_utils_constants_match_the_crate() {
+        use ultrahonk_test_utils::{BN254_FP_MODULUS, BN254_FR_MODULUS, WORD};
+        assert_eq!(BN254_FP_MODULUS.to_be_bytes::<32>(), BN254_FP_MODULUS_BE);
+        assert_eq!(BN254_FR_MODULUS.to_be_bytes::<32>(), BN254_FR_MODULUS_BE);
+        assert_eq!(WORD, FIELD_ELEMENT_SIZE);
+    }
 }

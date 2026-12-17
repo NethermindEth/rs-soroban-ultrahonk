@@ -50,17 +50,17 @@
 //! Soroban Wasm builds.
 
 pub mod debug;
-pub mod ec;
+mod ec;
 pub mod field;
 pub mod flavour;
 pub mod hash;
-pub mod pairing;
+mod pairing;
 pub mod proof;
-pub mod public_inputs;
+mod public_inputs;
 mod relations;
 mod shplemini;
 mod sumcheck;
-pub mod transcript;
+mod transcript;
 pub mod types;
 pub mod verifier;
 mod vk;

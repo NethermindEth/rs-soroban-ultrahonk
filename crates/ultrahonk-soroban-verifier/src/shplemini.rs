@@ -425,13 +425,13 @@ mod tests {
 
     #[test]
     fn opening_claim_matches_bb() {
-        for (fixture_flavour, circuit) in [FixtureFlavour::NonZk, FixtureFlavour::Zk]
+        for (fixture_flavour, circuit) in FixtureFlavour::all()
             .into_iter()
             .flat_map(|flavour| circuits().into_iter().map(move |c| (flavour, c)))
         {
             let env = Env::default();
             let f = Fixture::load(&circuit, fixture_flavour);
-            let r = &f.reference;
+            let r = &f.bb_values;
             let log_n = r.log_n();
             let name = format!("{fixture_flavour:?} {circuit}");
             let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
@@ -490,7 +490,7 @@ mod tests {
     #[test]
     fn log_n_out_of_range_is_rejected() {
         let env = Env::default();
-        for flavour in [Flavour::NonZk, Flavour::Zk] {
+        for flavour in Flavour::all() {
             let (proof, tp, mut vk) = synthetic_inputs(&env, flavour, CONST_PROOF_SIZE_LOG_N);
             for (log_circuit_size, expected) in [
                 (0, Err(VerifyError::ShpleminiFailed)),
@@ -592,7 +592,7 @@ mod tests {
             ("z = g·r", fr(3), &g * &fr(3), None),
             ("z = 1", fr(3), fr(1), None),
         ];
-        for flavour in [Flavour::NonZk, Flavour::Zk] {
+        for flavour in Flavour::all() {
             let zk_cases: &[_] = if flavour.is_zk() { &zk_cases } else { &[] };
             for (name, r, z, u) in cases.iter().chain(zk_cases).cloned() {
                 let (proof, mut tp, vk) = synthetic_inputs(&env, flavour, log_n);
@@ -671,12 +671,12 @@ mod tests {
 
     #[test]
     fn pairing_points_match_bb() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FixtureFlavour::all() {
             let mut branches = [false; 2];
             for circuit in circuits() {
                 let env = Env::default();
                 let f = Fixture::load(&circuit, flavour);
-                let r = &f.reference;
+                let r = &f.bb_values;
                 let default = r.flag("shplemini.pairingPointsDefault");
                 branches[usize::from(default)] = true;
                 let (p0_path, p1_path) = if default {
@@ -705,7 +705,7 @@ mod tests {
 
     #[test]
     fn shifted_kzg_quotient_fails_pairing() {
-        for flavour in [FixtureFlavour::NonZk, FixtureFlavour::Zk] {
+        for flavour in FixtureFlavour::all() {
             for circuit in ["simple_circuit", "coverage"] {
                 let env = Env::default();
                 let f = Fixture::load(circuit, flavour);
@@ -789,7 +789,7 @@ mod tests {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::NonZk);
             let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
-            let last = &mut proof.gemini_fold_comms[f.reference.log_n() - 2];
+            let last = &mut proof.gemini_fold_comms[f.bb_values.log_n() - 2];
             *last = G1Point(-&last.0);
 
             let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
@@ -805,7 +805,7 @@ mod tests {
     #[test]
     fn kzg_quotient_at_infinity_gives_p1_at_infinity() {
         let env = Env::default();
-        let f = Fixture::load("simple_circuit", FixtureFlavour::NonZk);
+        let f = Fixture::load_default(FixtureFlavour::NonZk);
         let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::NonZk);
         proof.kzg_quotient = G1Point::infinity(&env);
 
@@ -880,7 +880,7 @@ mod tests {
             let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
             let zk = proof.zk.as_ref().expect("ZK proof");
             assert_eq!(
-                consistency(&env, zk, &tp, f.reference.log_n()),
+                consistency(&env, zk, &tp, f.bb_values.log_n()),
                 Ok(()),
                 "{circuit}"
             );
@@ -893,7 +893,7 @@ mod tests {
         for circuit in circuits() {
             let env = Env::default();
             let f = Fixture::load(&circuit, FixtureFlavour::Zk);
-            let log_n = f.reference.log_n();
+            let log_n = f.bb_values.log_n();
             let (proof, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
             let zk = proof.zk.expect("ZK proof");
             let bump = |x: &Fr| x + &Fr::one(&env);
