@@ -53,3 +53,111 @@ fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
         _ => Err(VkLoadError::InvalidParameters),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Flavour, UltraHonkVerifier};
+    use ultrahonk_test_utils::{
+        circuits, test_env, with_bytes, Fixture, Flavour as FixtureFlavour,
+    };
+
+    const FIRST_POINT: usize = VK_HEADER_WORDS * FIELD_ELEMENT_SIZE;
+
+    fn load(env: &Env, vk: &[u8]) -> Result<VerificationKey, VkLoadError> {
+        UltraHonkVerifier::new(env, Flavour::NonZk, &Bytes::from_slice(env, vk))
+            .map(|v| v.vk().clone())
+    }
+
+    #[test]
+    fn every_fixture_vk_loads() {
+        let env = test_env();
+        for name in circuits() {
+            for flavour in Flavour::all() {
+                let f = Fixture::load(&name, flavour.into());
+                let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk))
+                    .unwrap_or_else(|e| panic!("{name} {flavour:?}: {e:?}"));
+                assert_eq!(v.flavour(), flavour);
+                let vk = v.vk();
+                assert_eq!(
+                    vk.log_circuit_size,
+                    f.bb_values.log_n() as u64,
+                    "{name} {flavour:?}"
+                );
+                // bb's verify: publicInputs.length == publicInputsSize - PAIRING_POINTS_SIZE (8).
+                assert_eq!(
+                    vk.num_public_inputs,
+                    (f.public_inputs.len() / 32 + 8) as u64,
+                    "{name} {flavour:?}"
+                );
+                assert_eq!(vk.pub_inputs_offset, 5, "{name}");
+                assert_eq!(vk.to_bytes(), f.vk, "{name} {flavour:?}: not re-serialised");
+            }
+        }
+    }
+
+    #[test]
+    fn vk_points_match_bb() {
+        let env = test_env();
+        for name in circuits() {
+            let f = Fixture::load(&name, FixtureFlavour::NonZk);
+            let vk = load(&env, &f.vk).unwrap();
+            let commitments = f.bb_values.points("shplemini.commitments");
+            for (i, point) in vk.commitments.iter().enumerate() {
+                assert_eq!(point.to_bytes(), commitments[1 + i], "{name} slot {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn log_n_25_loads() {
+        let env = test_env();
+        let vk = with_bytes(&Fixture::default_vk(), 31, &[25]);
+        assert_eq!(load(&env, &vk).unwrap().log_circuit_size, 25);
+    }
+
+    #[test]
+    fn public_input_count_8_loads() {
+        let env = test_env();
+        let vk = with_bytes(&Fixture::default_vk(), 63, &[8]);
+        assert_eq!(load(&env, &vk).unwrap().num_public_inputs, 8);
+    }
+
+    #[test]
+    fn single_bit_flips_have_exact_outcomes() {
+        let env = test_env();
+        let raw = Fixture::default_vk();
+        for b in 0..VK_BYTES {
+            let mut vk = raw.clone();
+            vk[b] ^= 0x01;
+            let got = load(&env, &vk);
+            match b {
+                31 => assert_eq!(got.as_ref().unwrap().log_circuit_size, 4),
+                56..64 => assert_eq!(
+                    got.as_ref().unwrap().num_public_inputs,
+                    9 ^ (1 << (8 * (63 - b))),
+                    "byte {b}"
+                ),
+                0..FIRST_POINT => assert_eq!(
+                    got.as_ref().err(),
+                    Some(&VkLoadError::InvalidParameters),
+                    "byte {b}"
+                ),
+                _ => assert_eq!(
+                    got.as_ref().err(),
+                    Some(&VkLoadError::InvalidPoint),
+                    "byte {b}"
+                ),
+            }
+            if let Ok(key) = got {
+                assert_eq!(key.to_bytes(), vk, "byte {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn test_utils_vk_constants_match_the_crate() {
+        assert_eq!(ultrahonk_test_utils::VK_BYTES, VK_BYTES);
+        assert_eq!(ultrahonk_test_utils::VK_FIRST_POINT, FIRST_POINT);
+    }
+}

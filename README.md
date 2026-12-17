@@ -26,7 +26,7 @@ cargo install --locked stellar-cli@30.0.1
 Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
 
 ### 3. Noir and Barretenberg
-The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. While the verifier is being upgraded to bb 6.1, its crate still targets bb 0.87 proofs, so its tests do not pass on artifacts built with these pins yet. To run the installer on its own:
+The versions are pinned in [`toolchain`](toolchain), together with the SHA-256 of every release archive. `scripts/install_toolchain.sh` installs each into `~/.cache/ultrahonk-toolchain/` when missing; a `nargo` or `bb` on `PATH` is not used. `build_all.sh` runs it first. To run the installer on its own:
 ```bash
 bash scripts/install_toolchain.sh             # nargo and bb
 bash scripts/install_toolchain.sh env nargo   # install, then print `export NARGO=<path>` (nargo, bb or forge)
@@ -172,6 +172,22 @@ Run all unit and integration tests across the Cargo workspace (including `rs-sor
 ```bash
 cargo test --workspace --all-features --release
 ```
+
+## Moving to a new bb version
+
+1. Pin the new version in [`toolchain`](toolchain) and rebuild the fixtures and their reference
+   values with `circuits/scripts/build_all.sh`.
+2. Compare `honk_contract.hpp` and `honk_zk_contract.hpp` between the two versions. Port each
+   change, constants included, into `crates/ultrahonk-soroban-verifier`: a function goes into
+   the Rust function whose `// bb v6.1.0:` line names it, a constant into `src/types.rs`. Check
+   every row of [`DEVIATIONS.md`](crates/ultrahonk-soroban-verifier/DEVIATIONS.md) again. Then
+   replace both spellings of bb's version, 6.1.0 and 6.1, everywhere `git grep -n '6\.1'` finds
+   them, including the top of `DEVIATIONS.md`, `src/lib.rs`, every `// bb v6.1.0:` line and this
+   step.
+3. The transcript must absorb the same values as bb, in the same order and encoding. A changed
+   order is a soundness bug even when every test passes.
+4. Run `cargo test -p ultrahonk_soroban_verifier --all-features`. The stage tests compare each
+   value with bb's reference values.
 
 ## References
 

@@ -1,38 +1,107 @@
-//! Inputs shared by the stage unit tests, and the bridge to `ultrahonk-test-utils`.
-//!
-//! The dev-dependency builds a second copy of this crate, so its `Flavour`
-//! is a different type from `crate::Flavour`.
+//! Helpers shared by the unit tests, and the bridge to `ultrahonk-test-utils`.
 
 use core::{array, cell::Cell};
 
 use crate::{
     field::Fr,
     proof::load_proof,
+    public_inputs::compute_public_input_delta,
+    transcript::generate_transcript,
     types::{
         G1Point, Proof, RelationParameters, Transcript, VerificationKey, ZkProof,
         CONST_PROOF_SIZE_LOG_N,
     },
     vk::load_vk_from_bytes,
-    Flavour,
+    Flavour, VerifyError,
 };
+use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour};
+use ultrahonk_test_utils::{Fixture, Harness};
 
-impl From<FixtureFlavour> for crate::Flavour {
-    fn from(flavour: FixtureFlavour) -> Self {
-        match flavour {
-            FixtureFlavour::NonZk => Self::NonZk,
-            FixtureFlavour::Zk => Self::Zk,
-        }
+/// A coordinate's low 136-bit limb and high limb, as bb's pairing-point object holds it.
+pub(crate) fn split_limbs(coordinate: U256) -> (U256, U256) {
+    (
+        coordinate & ((U256::ONE << 136) - U256::ONE),
+        coordinate >> 136,
+    )
+}
+
+/// Methods of the test-utils [`Harness`] that return types of this test build of the
+/// crate, which test-utils cannot name because it links the normal build.
+pub(crate) trait HarnessExt {
+    /// The circuit's key as `load_vk_from_bytes` reads it.
+    fn vk(&self) -> VerificationKey;
+
+    /// The key's hash as a field element.
+    fn vk_hash(&self) -> Fr;
+
+    fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript;
+
+    fn transcript(&self) -> Transcript;
+
+    /// `proof` as `load_proof` reads it for this circuit's flavour and size.
+    fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError>;
+
+    /// The circuit's proof as `load_proof` reads it.
+    fn proof(&self) -> Proof;
+
+    fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError>;
+}
+
+impl HarnessExt for Harness {
+    fn vk(&self) -> VerificationKey {
+        load_vk_from_bytes(&self.env, &self.bytes(&self.fixture.vk)).unwrap()
+    }
+
+    fn vk_hash(&self) -> Fr {
+        Fr::from_array(&self.env, &self.verifier.vk_hash().to_bytes())
+    }
+
+    fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
+        generate_transcript(
+            &self.env,
+            proof,
+            &self.bytes(public_inputs),
+            vk_hash,
+            self.log_n(),
+        )
+    }
+
+    fn transcript(&self) -> Transcript {
+        self.transcript_of(&self.proof(), &self.fixture.public_inputs, &self.vk_hash())
+    }
+
+    fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {
+        load_proof(
+            &self.env,
+            self.verifier.flavour().into(),
+            self.log_n(),
+            &self.bytes(proof),
+        )
+    }
+
+    fn proof(&self) -> Proof {
+        self.load(&self.fixture.proof).unwrap()
+    }
+
+    fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError> {
+        compute_public_input_delta(
+            &self.env,
+            &self.bytes(public_inputs),
+            &self.proof().pairing_point_object,
+            beta,
+            gamma,
+            self.vk().pub_inputs_offset,
+        )
     }
 }
 
 /// Inputs where every value the stage reads at `log_n` is zero or the point
 /// at infinity, and every value it must not read (rounds and Gemini
-/// evaluations from `log_n` on, the slots past the flavour's row width, the
-/// masking and Libra polynomial evaluations) is a distinct non-zero filler,
-/// and every fold commitment from `log_n - 1` on is the generator, so reading
-/// one changes the result.
+/// evaluations from `log_n` on, the slots past the flavour's row width, and,
+/// in sumcheck, the masking and Libra polynomial evaluations) is a distinct
+/// non-zero filler, and every fold commitment from `log_n - 1` on is the
+/// generator, so reading one changes the result.
 pub(crate) fn zero_inputs(
     env: &Env,
     flavour: Flavour,
@@ -126,7 +195,7 @@ pub(crate) fn reference_inputs(
     f: &Fixture,
     flavour: Flavour,
 ) -> (Proof, Transcript, VerificationKey) {
-    let r = &f.reference;
+    let r = &f.bb_values;
     let log_n = r.log_n();
     let proof =
         load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
@@ -165,25 +234,4 @@ pub(crate) fn reference_inputs(
     tp.shplonk_nu = fr(&r.word("challenges.shplonkNu"));
     tp.shplonk_z = fr(&r.word("challenges.shplonkZ"));
     (proof, tp, vk)
-}
-
-mod tests {
-    use super::FixtureFlavour;
-    use crate::Flavour;
-    use ultrahonk_test_utils::Fixture;
-
-    #[test]
-    fn fixture_flavours_convert() {
-        for (fixture_flavour, flavour) in [
-            (FixtureFlavour::NonZk, Flavour::NonZk),
-            (FixtureFlavour::Zk, Flavour::Zk),
-        ] {
-            let fixture = Fixture::load("simple_circuit", fixture_flavour);
-            assert_eq!(Flavour::from(fixture_flavour), flavour);
-            assert_eq!(
-                flavour.proof_bytes(fixture.reference.log_n()),
-                fixture.proof.len()
-            );
-        }
-    }
 }
