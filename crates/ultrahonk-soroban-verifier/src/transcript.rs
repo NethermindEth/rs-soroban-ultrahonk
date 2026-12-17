@@ -19,7 +19,6 @@
 use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::hash::hash_to_fr;
-use crate::trace;
 use crate::types::{
     G1Point, Proof, RelationParameters, Transcript, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
     GROUP_ELEMENT_SIZE, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES_ZK,
@@ -310,37 +309,6 @@ pub(crate) fn generate_transcript(
     let gemini_r = generate_gemini_r_challenge(env, proof, &rho, log_n);
     let shplonk_nu = generate_shplonk_nu_challenge(env, proof, &gemini_r, log_n);
     let shplonk_z = generate_shplonk_z_challenge(env, proof, &shplonk_nu);
-
-    trace!("===== TRANSCRIPT PARAMETERS =====");
-    trace!("vk_hash = 0x{}", crate::debug::Hex(&vk_hash.to_bytes()));
-    trace!("eta = 0x{}", crate::debug::Hex(&rel_params.eta.to_bytes()));
-    trace!(
-        "rom_logup_gamma = 0x{}",
-        crate::debug::Hex(&rel_params.rom_logup_gamma.to_bytes())
-    );
-    trace!(
-        "beta = 0x{}",
-        crate::debug::Hex(&rel_params.beta.to_bytes())
-    );
-    trace!(
-        "gamma = 0x{}",
-        crate::debug::Hex(&rel_params.gamma.to_bytes())
-    );
-    #[cfg(all(feature = "trace", feature = "std"))]
-    if let Some(libra_challenge) = &libra_challenge {
-        trace!(
-            "libra_challenge = 0x{}",
-            crate::debug::Hex(&libra_challenge.to_bytes())
-        );
-    }
-    trace!("rho = 0x{}", crate::debug::Hex(&rho.to_bytes()));
-    trace!("gemini_r = 0x{}", crate::debug::Hex(&gemini_r.to_bytes()));
-    trace!(
-        "shplonk_nu = 0x{}",
-        crate::debug::Hex(&shplonk_nu.to_bytes())
-    );
-    trace!("shplonk_z = 0x{}", crate::debug::Hex(&shplonk_z.to_bytes()));
-    trace!("=================================");
 
     Transcript {
         rel_params,
