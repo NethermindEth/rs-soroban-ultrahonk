@@ -38,7 +38,7 @@ fn bb_target(flavour: Flavour) -> &'static str {
 }
 
 /// `BB_VERSION` from `toolchain`, the one place the bb version is pinned.
-fn pinned_bb_version() -> String {
+pub fn pinned_bb_version() -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../toolchain");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.lines()

@@ -435,9 +435,31 @@ mod tests {
 
     #[test]
     fn test_utils_constants_match_the_crate() {
-        use ultrahonk_test_utils::{BN254_FP_MODULUS, BN254_FR_MODULUS, WORD};
-        assert_eq!(BN254_FP_MODULUS.to_be_bytes::<32>(), BN254_FP_MODULUS_BE);
-        assert_eq!(BN254_FR_MODULUS.to_be_bytes::<32>(), BN254_FR_MODULUS_BE);
-        assert_eq!(WORD, FIELD_ELEMENT_SIZE);
+        use ultrahonk_test_utils as tu;
+        assert_eq!(
+            tu::BN254_FP_MODULUS.to_be_bytes::<32>(),
+            BN254_FP_MODULUS_BE
+        );
+        assert_eq!(
+            tu::BN254_FR_MODULUS.to_be_bytes::<32>(),
+            BN254_FR_MODULUS_BE
+        );
+        assert_eq!(tu::WORD, FIELD_ELEMENT_SIZE);
+        assert_eq!(
+            tu::BATCHED_RELATION_PARTIAL_LENGTH,
+            BATCHED_RELATION_PARTIAL_LENGTH
+        );
+        assert_eq!(
+            tu::ZK_BATCHED_RELATION_PARTIAL_LENGTH,
+            ZK_BATCHED_RELATION_PARTIAL_LENGTH
+        );
+        assert_eq!(tu::NUMBER_OF_ENTITIES, NUMBER_OF_ENTITIES);
+        assert_eq!(tu::NUMBER_OF_ENTITIES_ZK, NUMBER_OF_ENTITIES_ZK);
+        assert_eq!(
+            tu::NUMBER_OF_PRECOMPUTED_ENTITIES,
+            NUMBER_OF_PRECOMPUTED_ENTITIES
+        );
+        assert_eq!(tu::PAIRING_POINTS_SIZE, PAIRING_POINTS_SIZE);
+        assert_eq!(tu::LIBRA_EVALUATIONS, LIBRA_EVALUATIONS);
     }
 }

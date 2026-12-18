@@ -287,7 +287,7 @@ mod tests {
     use crate::test_support::{split_limbs, HarnessExt};
     use ruint::aliases::U256;
     use ultrahonk_test_utils::{
-        circuits, layout, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS,
+        circuits, test_env, with_word, word_at, Harness, Layout, Region, Slot, BN254_FP_MODULUS,
         BN254_FR_MODULUS, WORD,
     };
 
@@ -322,7 +322,7 @@ mod tests {
                     "{name} {flavour:?}"
                 );
                 assert_eq!(
-                    layout(flavour.into(), harness.log_n()).len() * WORD,
+                    Layout::new(flavour.into(), harness.log_n()).bytes(),
                     length,
                     "{name} {flavour:?}"
                 );
@@ -342,54 +342,31 @@ mod tests {
 
     #[test]
     fn elements_are_read_from_bbs_positions() {
+        use Region::*;
         let harness = Harness::default(Flavour::NonZk.into());
         let bytes = &harness.fixture.proof;
+        let layout = Layout::new(Flavour::NonZk.into(), harness.log_n());
+        let at = |r: Region, i: usize, n: usize| &bytes[layout.offset(r, i)..][..n * WORD];
         let proof = harness.load(bytes).unwrap();
-        assert_eq!(proof.w1.to_bytes(), bytes[8 * WORD..10 * WORD]);
-        assert_eq!(proof.w4.to_bytes(), bytes[18 * WORD..20 * WORD]);
-        // 8 limbs, 8 points, 5 rounds of 8 coefficients.
-        let evaluations = 8 + 16 + 5 * 8;
-        assert_eq!(
-            proof.sumcheck_evaluations[0].to_bytes(),
-            bytes[evaluations * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.kzg_quotient.to_bytes(),
-            bytes[bytes.len() - 2 * WORD..]
-        );
+        assert_eq!(proof.w1.to_bytes(), at(W1, 0, 2));
+        assert_eq!(proof.w4.to_bytes(), at(W4, 0, 2));
+        assert_eq!(proof.sumcheck_evaluations[0].to_bytes(), at(Evals, 0, 1));
+        assert_eq!(proof.kzg_quotient.to_bytes(), at(Kzg, 0, 2));
 
         let harness = Harness::default(Flavour::Zk.into());
         let bytes = &harness.fixture.proof;
+        let layout = Layout::new(Flavour::Zk.into(), harness.log_n());
+        let at = |r: Region, i: usize, n: usize| &bytes[layout.offset(r, i)..][..n * WORD];
         let proof = harness.load(bytes).unwrap();
         let zk = proof.zk.as_ref().unwrap();
-        assert_eq!(
-            zk.gemini_masking_poly.to_bytes(),
-            bytes[8 * WORD..10 * WORD]
-        );
-        assert_eq!(proof.w1.to_bytes(), bytes[10 * WORD..12 * WORD]);
-        assert_eq!(
-            zk.libra_commitments[0].to_bytes(),
-            bytes[26 * WORD..28 * WORD]
-        );
-        assert_eq!(zk.libra_sum.to_bytes(), bytes[28 * WORD..][..WORD]);
-        // 8 limbs, 10 points, the Libra sum, 5 rounds of 9 coefficients.
-        let masking_eval = 8 + 20 + 1 + 5 * 9;
-        assert_eq!(
-            zk.gemini_masking_eval.to_bytes(),
-            bytes[masking_eval * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.sumcheck_evaluations[0].to_bytes(),
-            bytes[(masking_eval + 1) * WORD..][..WORD]
-        );
-        assert_eq!(
-            zk.libra_evaluation.to_bytes(),
-            bytes[(masking_eval + 42) * WORD..][..WORD]
-        );
-        assert_eq!(
-            proof.kzg_quotient.to_bytes(),
-            bytes[bytes.len() - 2 * WORD..]
-        );
+        assert_eq!(zk.gemini_masking_poly.to_bytes(), at(Mask, 0, 2));
+        assert_eq!(proof.w1.to_bytes(), at(W1, 0, 2));
+        assert_eq!(zk.libra_commitments[0].to_bytes(), at(Libra0, 0, 2));
+        assert_eq!(zk.libra_sum.to_bytes(), at(LibraSum, 0, 1));
+        assert_eq!(zk.gemini_masking_eval.to_bytes(), at(Evals, 0, 1));
+        assert_eq!(proof.sumcheck_evaluations[0].to_bytes(), at(Evals, 1, 1));
+        assert_eq!(zk.libra_evaluation.to_bytes(), at(LibraEval, 0, 1));
+        assert_eq!(proof.kzg_quotient.to_bytes(), at(Kzg, 0, 2));
     }
 
     #[test]
@@ -516,7 +493,7 @@ mod tests {
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
                 assert_eq!(
-                    layout(flavour.into(), log_n).len() * WORD,
+                    Layout::new(flavour.into(), log_n).bytes(),
                     flavour.proof_bytes(log_n),
                     "{flavour:?}, log_n {log_n}"
                 );
@@ -531,7 +508,7 @@ mod tests {
         let env = test_env();
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
-                let zeros = vec![0u8; layout(flavour.into(), log_n).len() * WORD];
+                let zeros = vec![0u8; Layout::new(flavour.into(), log_n).bytes()];
                 let proof = load(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
                 assert!(proof.to_bytes(log_n) == zeros);
