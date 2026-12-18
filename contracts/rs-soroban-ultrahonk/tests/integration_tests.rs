@@ -1,6 +1,7 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_test_utils::{circuits, mutate_byte, truncate, Fixture, Flavour};
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
+use ultrahonk_test_utils::{circuits, Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -8,7 +9,6 @@ fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContr
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn proof_verifies() {
     for name in circuits() {
         let env = Env::default();
@@ -22,7 +22,7 @@ fn proof_verifies() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
+#[ignore = "prints the budget and asserts nothing; run with --ignored --nocapture"]
 fn print_budget_for_deploy_and_verify() {
     let Fixture {
         proof,
@@ -78,7 +78,7 @@ fn constructor_rejects_empty_vk() {
 #[test]
 fn constructor_rejects_truncated_vk() {
     let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let msg = constructor_panic(&truncate(&vk_bytes_raw, vk_bytes_raw.len() - 1));
+    let msg = constructor_panic(&vk_bytes_raw[..vk_bytes_raw.len() - 1]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -98,8 +98,9 @@ fn constructor_rejects_invalid_parameters() {
 
 #[test]
 fn constructor_rejects_invalid_point() {
-    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let msg = constructor_panic(&mutate_byte(&vk_bytes_raw, 1887, 0x01));
+    let mut bad_vk = Fixture::load_default(Flavour::NonZk).vk;
+    bad_vk[1887] ^= 0x01;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #7)"),
         "constructor should fail with VkInvalidPoint (#7), got: {msg}"
@@ -139,7 +140,6 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_bad_proof_length_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -161,15 +161,23 @@ fn verify_proof_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let (proof, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
+    let fixture = Fixture::load_default(Flavour::NonZk);
+    let (proof, vk, public_inputs) = fixture.into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    // Last byte of sumcheck_univariates[0][0].
+    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
+    let mut bad_proof = proof.clone();
+    bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
+    let verifier = UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).unwrap();
+    assert_eq!(
+        verifier.verify(&bad_proof, &public_inputs),
+        Err(VerifyError::SumcheckFailed)
+    );
     let err = env
         .as_contract(&contract_id, || {
             UltraHonkVerifierContract::verify_proof(

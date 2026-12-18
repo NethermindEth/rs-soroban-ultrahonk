@@ -1,20 +1,13 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
-use soroban_sdk::{testutils::Ledger, Bytes, Env};
-use ultrahonk_test_utils::{mutate_byte, truncate, Fixture, Flavour};
-
-fn test_env() -> Env {
-    let env = Env::default();
-    env.ledger().set_protocol_version(28);
-    env.cost_estimate().budget().reset_unlimited();
-    env
-}
+use soroban_sdk::Bytes;
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
+use ultrahonk_test_utils::{test_env, Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
 
 // =========================================================================
 // Happy path
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn identity_proof_verifies() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -51,7 +44,7 @@ fn constructor_rejects_empty_vk() {
 #[test]
 fn constructor_rejects_truncated_vk() {
     let f = Fixture::load("identity", Flavour::NonZk);
-    let msg = constructor_panic(&truncate(&f.vk, f.vk.len() - 1));
+    let msg = constructor_panic(&f.vk[..f.vk.len() - 1]);
     assert!(
         msg.contains("Error(Contract, #1)"),
         "constructor should fail with VkInvalidLength (#1), got: {msg}"
@@ -71,11 +64,9 @@ fn constructor_rejects_invalid_parameters() {
 
 #[test]
 fn constructor_rejects_invalid_point() {
-    let msg = constructor_panic(&mutate_byte(
-        &Fixture::load("identity", Flavour::NonZk).vk,
-        1887,
-        0x01,
-    ));
+    let mut bad_vk = Fixture::load("identity", Flavour::NonZk).vk;
+    bad_vk[1887] ^= 0x01;
+    let msg = constructor_panic(&bad_vk);
     assert!(
         msg.contains("Error(Contract, #7)"),
         "constructor should fail with VkInvalidPoint (#7), got: {msg}"
@@ -113,7 +104,6 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_bad_proof_length_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -131,7 +121,6 @@ fn prove_identity_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -139,7 +128,15 @@ fn prove_identity_with_mutated_proof_fails() {
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
-    let bad_proof = Bytes::from_slice(&env, &mutate_byte(&proof.to_alloc_vec(), 100, 0x01));
+    // Last byte of sumcheck_univariates[0][0].
+    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
+    let mut bad_proof = proof.clone();
+    bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
+    let verifier = UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).unwrap();
+    assert_eq!(
+        verifier.verify(&bad_proof, &pi),
+        Err(VerifyError::SumcheckFailed)
+    );
     let err = env
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())

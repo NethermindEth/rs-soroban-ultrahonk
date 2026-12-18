@@ -1,274 +1,100 @@
 //! Shared test utilities for the UltraHonk workspace.
 //!
-//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`
-//! and helpers for creating negative-test inputs.
+//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`,
+//! [`Harness`] for checking a fixture through the verifier's public API,
+//! [`test_env`], the BN254 moduli, bb's proof- and key-size constants, access to 32-byte words,
+//! and bb's proof [`Layout`].
 //!
-//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
-//! verifier's constants, and the verifier does not depend on this crate.
+//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`], and
+//! the verifier does not depend on this crate.
 //!
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
-//! compile into a second build of the verifier, whose `Flavour` is a separate
-//! type; convert this crate's [`Flavour`] with `.into()` (the verifier's
-//! `test_support` module).
+//! compile into a second build of the verifier, whose `Flavour` and
+//! `VerifyError` are separate types; convert this crate's [`Flavour`] and
+//! [`VerifyError`] with `.into()` (the verifier's `flavour` and
+//! `verifier` modules).
 
-mod reference;
+mod bb_values;
+mod fixture;
+mod harness;
+mod layout;
 
-pub use reference::Reference;
-pub use ultrahonk_soroban_verifier::Flavour;
+use ruint::{aliases::U256, uint};
+use soroban_sdk::{testutils::Ledger, Env};
 
-use soroban_sdk::{Bytes, Env};
-use std::{fs, path::PathBuf};
+pub use bb_values::{pinned_bb_version, BbValues};
+pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
+pub use harness::Harness;
+pub use layout::{Layout, Region, Slot};
+pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
-const DEFAULT_CIRCUIT: &str = "simple_circuit";
+/// Bytes in one word of a proof, a key or the public inputs.
+pub const WORD: usize = 32;
 
-/// BN254 base-field modulus, big-endian: `Q` in bb's Solidity verifier.
-pub const Q: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
-];
+/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
+/// pairing-point limbs and eight commitments come first.
+// bb v6.1.0: honk_contract.hpp, loadProof
+pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
 
-/// One committed proof of a circuit, the inputs it verifies against, and the
-/// values bb's own verifier computes for it.
-pub struct Fixture {
-    pub proof: Vec<u8>,
-    pub vk: Vec<u8>,
-    pub public_inputs: Vec<u8>,
-    /// bb's reference values for `proof`.
-    pub reference: Reference,
+/// Bytes in bb's key: three header words, then 28 points of 64 bytes.
+pub const VK_BYTES: usize = 1888;
+
+/// Offset of the first point in bb's key, after the three header words.
+pub const VK_FIRST_POINT: usize = 96;
+
+/// BN254 base-field modulus `Q` of bb's Solidity verifier.
+pub const BN254_FP_MODULUS: U256 =
+    uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
+
+/// BN254 scalar-field modulus `r`.
+pub const BN254_FR_MODULUS: U256 =
+    uint!(0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001_U256);
+
+/// Words in one sumcheck univariate, non-ZK.
+// bb v6.1.0: honk_contract.hpp, BATCHED_RELATION_PARTIAL_LENGTH
+pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
+/// Words in one sumcheck univariate, ZK.
+// bb v6.1.0: honk_zk_contract.hpp, ZK_BATCHED_RELATION_PARTIAL_LENGTH
+pub const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
+/// Sumcheck evaluations in a non-ZK proof.
+// bb v6.1.0: honk_contract.hpp, NUMBER_OF_ENTITIES
+pub const NUMBER_OF_ENTITIES: usize = 41;
+/// Sumcheck evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, NUMBER_OF_ENTITIES_ZK
+pub const NUMBER_OF_ENTITIES_ZK: usize = 42;
+/// Commitments in a verification key.
+// bb v6.1.0: honk_contract.hpp, WIRE, SIGMA_1 to Q_POSEIDON2_INTERNAL
+pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+/// Limbs in the pairing-point object.
+// bb v6.1.0: honk_contract.hpp, PAIRING_POINTS_SIZE
+pub const PAIRING_POINTS_SIZE: usize = 8;
+/// Libra polynomial evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, LIBRA_EVALUATIONS
+pub const LIBRA_EVALUATIONS: usize = 4;
+
+/// An `Env` at protocol 30 with an unlimited budget.
+pub fn test_env() -> Env {
+    let env = Env::default();
+    env.ledger().set_protocol_version(30);
+    env.cost_estimate().budget().reset_unlimited();
+    env
 }
 
-impl Fixture {
-    /// Loads a circuit's committed fixtures for one proof flavour.
-    ///
-    /// `name` must match a directory under the top-level `circuits/` directory
-    /// (e.g. `"simple_circuit"`, `"fib_chain"`). The key and the public inputs
-    /// are the same for both flavours; the proof and the reference values are
-    /// the ones of `flavour`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if a file is missing, or if the reference values do not belong
-    /// to the proof; see [`Reference`] for what is checked.
-    pub fn load(name: &str, flavour: Flavour) -> Self {
-        let dir = fixtures_dir(name);
-        let read = |file: &str| {
-            fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{}/{file}: {e}", dir.display()))
-        };
-        let stem = file_stem(flavour);
-        let proof = read(&format!("{stem}.proof"));
-        let vk = read("vk");
-        let public_inputs = read("public_inputs");
-        let reference = Reference::parse(
-            name,
-            flavour,
-            &proof,
-            &vk,
-            &public_inputs,
-            &read(&format!("{stem}.reference.json")),
-        );
-        Self {
-            proof,
-            vk,
-            public_inputs,
-            reference,
-        }
-    }
-
-    /// Loads a fixture for tests that need one valid circuit and do not depend on which.
-    pub fn load_default(flavour: Flavour) -> Self {
-        Self::load(DEFAULT_CIRCUIT, flavour)
-    }
-
-    /// Converts the raw byte vectors into Soroban `Bytes` values.
-    pub fn into_bytes(self, env: &Env) -> (Bytes, Bytes, Bytes) {
-        (
-            Bytes::from_slice(env, &self.proof),
-            Bytes::from_slice(env, &self.vk),
-            Bytes::from_slice(env, &self.public_inputs),
-        )
-    }
+/// Word `index` of `bytes`, read big-endian.
+pub fn word_at(bytes: &[u8], index: usize) -> U256 {
+    U256::from_be_slice(&bytes[index * WORD..(index + 1) * WORD])
 }
 
-/// Returns every directory in `circuits/` that holds a circuit, sorted.
-pub fn circuits() -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(circuits_dir())
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| path.join("Nargo.toml").is_file())
-        .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
-        .collect();
-    names.sort();
-    names
-}
-
-fn circuits_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../circuits")
-}
-
-fn fixtures_dir(name: &str) -> PathBuf {
-    circuits_dir().join(name).join("fixtures")
-}
-
-/// The name `build_all.sh` gives the files of a flavour, as in `zk.proof`.
-fn file_stem(flavour: Flavour) -> &'static str {
-    match flavour {
-        Flavour::NonZk => "non_zk",
-        Flavour::Zk => "zk",
-    }
-}
-
-/// Returns a copy of `bytes` with the byte at `offset` XOR'd by `mask`.
-///
-/// Useful for deterministic, single-byte proof/VK/public-input mutations in
-/// negative tests.
-///
-/// # Panics
-///
-/// Panics if `offset >= bytes.len()`.
-pub fn mutate_byte(bytes: &[u8], offset: usize, mask: u8) -> Vec<u8> {
+/// A copy of `bytes` with word `index` set to `word`.
+pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
-    out[offset] ^= mask;
+    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
     out
 }
 
-/// Returns a copy of `bytes` truncated to `len` bytes.
-///
-/// Useful for testing how the verifier handles short/malformed inputs.
-///
-/// # Panics
-///
-/// Panics if `len > bytes.len()`.
-pub fn truncate(bytes: &[u8], len: usize) -> Vec<u8> {
-    bytes[..len].to_vec()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::Value;
-
-    const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
-
-    /// The parts of a fixture before they are checked, so that a test can
-    /// damage one of them first.
-    struct Parts {
-        flavour: Flavour,
-        proof: Vec<u8>,
-        vk: Vec<u8>,
-        public_inputs: Vec<u8>,
-        json: Value,
-    }
-
-    impl Parts {
-        fn of_simple_circuit(flavour: Flavour) -> Self {
-            let f = Fixture::load("simple_circuit", flavour);
-            let path = fixtures_dir("simple_circuit")
-                .join(format!("{}.reference.json", file_stem(flavour)));
-            Self {
-                flavour,
-                proof: f.proof,
-                vk: f.vk,
-                public_inputs: f.public_inputs,
-                json: serde_json::from_slice(&fs::read(path).unwrap()).unwrap(),
-            }
-        }
-
-        fn parse_as(&self, flavour: Flavour) -> Reference {
-            Reference::parse(
-                "simple_circuit",
-                flavour,
-                &self.proof,
-                &self.vk,
-                &self.public_inputs,
-                &serde_json::to_vec(&self.json).unwrap(),
-            )
-        }
-
-        fn parse(&self) -> Reference {
-            self.parse_as(self.flavour)
-        }
-    }
-
-    #[test]
-    fn every_circuit_loads_in_both_flavours() {
-        let circuits = circuits();
-        assert!(!circuits.is_empty());
-        for name in &circuits {
-            for flavour in FLAVOURS {
-                let f = Fixture::load(name, flavour);
-                assert_eq!(
-                    f.proof.len(),
-                    flavour.proof_bytes(f.reference.log_n()),
-                    "{name} {flavour:?}"
-                );
-            }
-        }
-    }
-
-    /// simple_circuit verifies no other proof, so there is nothing to fold.
-    #[test]
-    fn simple_circuit_carries_no_pairing_points() {
-        for flavour in FLAVOURS {
-            let f = Fixture::load("simple_circuit", flavour);
-            assert_eq!(f.proof.len(), flavour.proof_bytes(5));
-            assert!(f.reference.flag("shplemini.pairingPointsDefault"));
-            assert!(!f.reference.has("shplemini.fold"));
-        }
-    }
-
-    /// recursive verifies a simple_circuit proof, so its pairing points need folding.
-    #[test]
-    fn recursive_carries_pairing_points() {
-        for flavour in FLAVOURS {
-            let f = Fixture::load("recursive", flavour);
-            assert!(!f.reference.flag("shplemini.pairingPointsDefault"));
-            assert!(f.reference.has("shplemini.fold"));
-        }
-    }
-
-    #[test]
-    #[should_panic(expected = "reference values were not produced from this proof")]
-    fn reference_rejects_another_proof() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.proof[0] ^= 1;
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "meta.flavour")]
-    fn reference_rejects_another_flavour() {
-        Parts::of_simple_circuit(Flavour::Zk).parse_as(Flavour::NonZk);
-    }
-
-    #[test]
-    #[should_panic(expected = "another bb version")]
-    fn reference_rejects_another_bb_version() {
-        let mut parts = Parts::of_simple_circuit(Flavour::NonZk);
-        parts.json["meta"]["bbVersion"] = "0.87.0".into();
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "no reference value at challenges.eta")]
-    fn reference_rejects_a_missing_value() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.json["challenges"]
-            .as_object_mut()
-            .unwrap()
-            .remove("eta")
-            .unwrap();
-        parts.parse();
-    }
-
-    #[test]
-    #[should_panic(expected = "length of shplemini.foldPosEvaluations")]
-    fn reference_rejects_a_short_array() {
-        let mut parts = Parts::of_simple_circuit(Flavour::Zk);
-        parts.json["shplemini"]["foldPosEvaluations"]
-            .as_array_mut()
-            .unwrap()
-            .pop()
-            .unwrap();
-        parts.parse();
-    }
+/// A copy of `bytes` with `new` written from byte `at`.
+pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[at..at + new.len()].copy_from_slice(new);
+    out
 }

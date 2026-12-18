@@ -215,7 +215,6 @@ fn merkle_frontier_updates_root_matches_reference() {
 
 /// Happy-path withdraw followed by a double-spend attempt confirms the nullifier is enforced.
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn mixer_withdraw_and_double_spend_rejected() {
     let _guard = verify_lock().lock().unwrap();
@@ -287,7 +286,6 @@ fn set_root_overrides_root() {
 
 /// Verifies that tampering with public inputs causes the withdraw to fail and leaves the nullifier unused.
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn withdraw_rejects_invalid_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
@@ -340,7 +338,6 @@ fn withdraw_rejects_invalid_public_inputs() {
 
 /// Verifies that public inputs shorter than 64 bytes are rejected with InvalidPublicInputs.
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn withdraw_rejects_short_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
@@ -374,7 +371,6 @@ fn withdraw_rejects_short_public_inputs() {
 
 /// Verifies that public inputs longer than 64 bytes are rejected with InvalidPublicInputs.
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn withdraw_rejects_long_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
@@ -408,7 +404,6 @@ fn withdraw_rejects_long_public_inputs() {
 
 /// Confirms withdraw fails if the proof root differs from the stored root and does not consume the nullifier.
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn withdraw_rejects_root_mismatch() {
     let _guard = verify_lock().lock().unwrap();
@@ -529,7 +524,6 @@ fn deposit_rejects_duplicate_commitment() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 #[cfg(feature = "testutils")]
 fn deposit_then_withdraw_against_real_root_succeeds() {
     let _guard = verify_lock().lock().unwrap();

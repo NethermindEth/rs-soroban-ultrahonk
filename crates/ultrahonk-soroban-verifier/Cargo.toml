@@ -5,25 +5,21 @@ edition = "2021"
 rust-version = "1.92"
 publish = ["crates-io"]
 license.workspace = true
-description = "UltraHonk proof verifier for Soroban smart contracts using the non-ZK UltraKeccak flavor"
+description = "UltraHonk proof verifier for Soroban smart contracts using the UltraKeccak flavor, with or without zero knowledge"
 repository = "https://github.com/NethermindEth/rs-soroban-ultrahonk"
 readme = "README.md"
 keywords = ["ultrahonk", "noir", "soroban", "stellar", "cryptography"]
 categories = ["cryptography", "no-std"]
-include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/VERIFIER_PROVENANCE.md", "/DEVIATIONS.md"]
+include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/DEVIATIONS.md"]
 
 [package.metadata.docs.rs]
-all-features = true
 targets = ["x86_64-unknown-linux-gnu"]
 
 [dependencies]
 soroban-sdk = { workspace = true }
 
 [dev-dependencies]
+hex = "0.4"
+ruint = { version = "1.21", default-features = false }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 ultrahonk-test-utils = { path = "../test-utils" }
-
-[features]
-default = []
-std = []
-trace = []

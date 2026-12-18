@@ -1,15 +1,10 @@
-#![cfg_attr(not(feature = "std"), no_std)]
+#![cfg_attr(not(test), no_std)]
 
 //! UltraHonk proof verification for Soroban contracts, for the Keccak proofs
 //! of Barretenberg **6.1.0** on BN254, with or without zero knowledge.
 //!
-//! The move from Barretenberg 0.87.0 is not finished. The crate reads bb 6.1
-//! keys and proofs, checks the public inputs and derives the challenges of a
-//! proof. The stages after that are still the 0.87 code and are
-//! switched off until each is ported. Until then
-//! [`UltraHonkVerifier::verify`] accepts nothing. It rejects a proof or
-//! public inputs it cannot read with the error that says why, and
-//! everything else with `NotImplemented`.
+//! [`UltraHonkVerifier::verify`] accepts a bb 6.1 Keccak proof of either
+//! flavour that bb's Solidity verifier accepts.
 //!
 //! # Usage
 //!
@@ -36,8 +31,9 @@
 //!
 //! All `Bytes` arguments must belong to the same `Env`. Verification keys are
 //! 1,888 bytes. A proof's length depends on its flavour and on the circuit
-//! size; see [`Flavour::proof_bytes`]. Public inputs are concatenated
-//! canonical, big-endian 32-byte field elements in circuit order.
+//! size; `verify` rejects any other length with [`VerifyError::ProofLength`].
+//! Public inputs are concatenated canonical, big-endian 32-byte field elements
+//! in circuit order.
 //!
 //! # Security properties
 //!
@@ -46,30 +42,24 @@
 //! not unique identifiers. Applications must choose a trusted verification
 //! key and implement their own authorization and replay protection.
 //!
-//! # Features
+//! # `no_std`
 //!
-//! Default features are empty; the core is `no_std` and never allocates, so
-//! it needs no global allocator and no `alloc` feature on the Soroban SDK.
-//! `std` enables standard-library debug formatting helpers. `trace` emits
-//! diagnostic output only when `std` is also enabled. Use default features for
-//! Soroban Wasm builds.
+//! The crate is `no_std`, never allocates and has no Cargo features, so it
+//! needs no global allocator and no `alloc` feature on the Soroban SDK.
 
-pub mod debug;
-pub mod ec;
-pub mod field;
-pub mod flavour;
-pub mod hash;
-pub mod pairing;
-pub mod proof;
-pub mod public_inputs;
+mod ec;
+mod field;
+mod flavour;
+mod hash;
+mod pairing;
+mod proof;
+mod public_inputs;
 mod relations;
-#[allow(dead_code)] // called by verify, which is not ported yet
 mod shplemini;
-#[allow(dead_code)] // called by verify, which is not ported yet
 mod sumcheck;
-pub mod transcript;
-pub mod types;
-pub mod verifier;
+mod transcript;
+mod types;
+mod verifier;
 mod vk;
 
 #[cfg(test)]
