@@ -23,7 +23,7 @@ if [[ "$PROOF_FLAVOUR" == "zk" ]]; then
 fi
 stellar contract build "${BUILD_ARGS[@]}"
 
-echo -e "${BLUE}3. Deploying the contract ($CONTRACT_FLAVOUR) to $STELLAR_NETWORK_NAME...${NC}"
+echo -e "${BLUE}3. Deploying the contract ($PROOF_FLAVOUR) to $STELLAR_NETWORK_NAME...${NC}"
 DEPLOY_OK=0
 for attempt in $(seq 1 "$STELLAR_DEPLOY_RETRIES"); do
   echo "Deployment attempt $attempt/$STELLAR_DEPLOY_RETRIES..."

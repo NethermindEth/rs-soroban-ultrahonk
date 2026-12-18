@@ -66,9 +66,10 @@ export DATASET_DIR="$ROOT_DIR/circuits/simple_circuit/fixtures"
 #   non_zk (default) - fixtures/non_zk.proof
 #   zk               - fixtures/zk.proof; builds the contract with its zk feature
 export PROOF_FLAVOUR="${PROOF_FLAVOUR:-non_zk}"
+# The constructor takes the flavour as its u32 value: 0 is NonZk, 1 is Zk.
 case "$PROOF_FLAVOUR" in
-  non_zk) export CONTRACT_FLAVOUR="NonZk" ;;
-  zk)     export CONTRACT_FLAVOUR="Zk" ;;
+  non_zk) export CONTRACT_FLAVOUR=0 ;;
+  zk)     export CONTRACT_FLAVOUR=1 ;;
   *)
     echo "PROOF_FLAVOUR must be non_zk or zk, not '$PROOF_FLAVOUR'" >&2
     exit 1

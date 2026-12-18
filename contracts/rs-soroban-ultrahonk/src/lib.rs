@@ -22,15 +22,22 @@ use ultrahonk_soroban_verifier::{self as verifier, UltraHonkVerifier, VerifyErro
 pub struct UltraHonkVerifierContract;
 
 /// The flavour of the proofs an instance accepts, chosen at deployment.
+///
+/// It crosses the contract boundary as a `u32`: 0 for non-ZK, 1 for ZK. An
+/// enum without values would travel as a vector holding a symbol, and reading
+/// and writing that pulls four more host functions into the Wasm. Every
+/// import is paid each time the Wasm is instantiated, so on deployment and on
+/// every `verify_proof` call.
 #[contracttype]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
 pub enum Flavour {
     /// Proofs made with `bb prove -t evm-no-zk`. They do not hide the witness.
-    NonZk,
+    NonZk = 0,
     /// Zero-knowledge proofs, made with `bb prove -t evm`. The constructor
     /// accepts this flavour only when the contract is built with the `zk`
     /// feature.
-    Zk,
+    Zk = 1,
 }
 
 impl From<Flavour> for verifier::Flavour {
