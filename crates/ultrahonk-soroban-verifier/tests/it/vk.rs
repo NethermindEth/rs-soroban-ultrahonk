@@ -2,8 +2,7 @@ use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 use ultrahonk_test_utils::{
-    circuits, test_env, vk, with_bytes, with_word, word_at, Fixture, Slot, BN254_FP_MODULUS as Q,
-    WORD,
+    circuits, test_env, vk, with_bytes, with_word, word_at, Fixture, BN254_FP_MODULUS as Q, WORD,
 };
 
 fn load_err(env: &Env, vk: &[u8]) -> Option<VkLoadError> {
@@ -11,7 +10,7 @@ fn load_err(env: &Env, vk: &[u8]) -> Option<VkLoadError> {
 }
 
 /// Indices of the words of a key that hold `slot`.
-fn key_words(slot: Slot) -> Vec<usize> {
+fn key_words(slot: vk::Slot) -> Vec<usize> {
     let slots = vk::layout();
     (0..slots.len()).filter(|&i| slots[i] == slot).collect()
 }
@@ -24,7 +23,7 @@ fn vk_hash_equals_bb_for_every_fixture() {
             let f = Fixture::load(&name, flavour);
             let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk)).unwrap();
             assert_eq!(
-                v.vk_hash().to_bytes(),
+                v.vk_hash(),
                 f.bb_values.word("meta.vkHash"),
                 "{name} {flavour:?}"
             );
@@ -66,7 +65,7 @@ fn log_n_above_25_is_rejected() {
 fn header_high_bytes_are_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for w in key_words(Slot::Header) {
+    for w in key_words(vk::Slot::Header) {
         for (at, byte) in [(WORD * w, 0x80), (WORD * w + 23, 0x01)] {
             assert_eq!(
                 load_err(&env, &with_bytes(&raw, at, &[byte])),
@@ -101,7 +100,7 @@ fn public_input_count_below_8_is_rejected() {
 fn coordinate_at_or_above_p_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    let xs = key_words(Slot::PointX);
+    let xs = key_words(vk::Slot::PointX);
     assert_eq!(xs.len(), vk::POINTS);
     for &i in &xs {
         assert_eq!(
@@ -123,7 +122,7 @@ fn coordinate_at_or_above_p_is_rejected() {
 fn off_curve_point_in_every_slot_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    let ys = key_words(Slot::PointY);
+    let ys = key_words(vk::Slot::PointY);
     assert_eq!(ys.len(), vk::POINTS);
     for i in ys {
         // With y changed and x kept, the point is off the curve.

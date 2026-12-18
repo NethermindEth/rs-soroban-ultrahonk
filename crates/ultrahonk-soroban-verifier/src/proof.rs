@@ -60,7 +60,7 @@ const HIGH_LIMB_BYTES: usize = 15;
 /// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
 ///   infinity. Eight zero limbs encode the default pair and are accepted.
 // bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
-pub fn load_proof(
+pub(crate) fn load_proof(
     env: &Env,
     flavour: Flavour,
     log_n: usize,
@@ -286,10 +286,9 @@ mod tests {
     use super::*;
     use crate::test_support::{split_limbs, HarnessExt};
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::proof::{self, Element};
     use ultrahonk_test_utils::{
-        circuits, test_env, with_word, word_at, Harness, Slot, BN254_FP_MODULUS, BN254_FR_MODULUS,
-        WORD,
+        circuits, test_env, with_word, word_at, Harness, Layout, Region, Slot, BN254_FP_MODULUS,
+        BN254_FR_MODULUS, WORD,
     };
 
     fn load(env: &Env, flavour: Flavour, log_n: usize, proof: &[u8]) -> Result<Proof, VerifyError> {
@@ -316,9 +315,15 @@ mod tests {
         for name in &names {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
+                let length = harness.fixture.proof.len();
                 assert_eq!(
-                    proof::layout(flavour.into(), harness.log_n()).len() * WORD,
-                    harness.fixture.proof.len(),
+                    flavour.proof_bytes(harness.log_n()),
+                    length,
+                    "{name} {flavour:?}"
+                );
+                assert_eq!(
+                    Layout::new(flavour.into(), harness.log_n()).bytes(),
+                    length,
                     "{name} {flavour:?}"
                 );
 
@@ -335,89 +340,55 @@ mod tests {
         }
     }
 
-    /// The first value of every element is read from the first word `word_of` gives.
     #[test]
     fn elements_are_read_from_bbs_positions() {
+        use Region::*;
         for flavour in Flavour::all() {
             let harness = Harness::default(flavour.into());
             let bytes = &harness.fixture.proof;
+            let layout = harness.layout();
             let p = harness.load(bytes).unwrap();
-            let mut firsts = vec![
-                (
-                    Element::PairingPoints,
-                    p.pairing_point_object[0].to_bytes().to_vec(),
-                ),
-                (Element::W1, p.w1.to_bytes().to_vec()),
-                (Element::W2, p.w2.to_bytes().to_vec()),
-                (Element::W3, p.w3.to_bytes().to_vec()),
-                (
-                    Element::LookupReadCounts,
-                    p.lookup_read_counts.to_bytes().to_vec(),
-                ),
-                (
-                    Element::LookupReadTags,
-                    p.lookup_read_tags.to_bytes().to_vec(),
-                ),
-                (Element::W4, p.w4.to_bytes().to_vec()),
-                (
-                    Element::LookupInverses,
-                    p.lookup_inverses.to_bytes().to_vec(),
-                ),
-                (Element::ZPerm, p.z_perm.to_bytes().to_vec()),
-                (
-                    Element::SumcheckUnivariates,
-                    p.sumcheck_univariates[0][0].to_bytes().to_vec(),
-                ),
-                (
-                    Element::SumcheckEvaluations,
-                    p.sumcheck_evaluations[0].to_bytes().to_vec(),
-                ),
-                (
-                    Element::GeminiFoldComms,
-                    p.gemini_fold_comms[0].to_bytes().to_vec(),
-                ),
-                (
-                    Element::GeminiAEvaluations,
-                    p.gemini_a_evaluations[0].to_bytes().to_vec(),
-                ),
-                (Element::ShplonkQ, p.shplonk_q.to_bytes().to_vec()),
-                (Element::KzgQuotient, p.kzg_quotient.to_bytes().to_vec()),
-            ];
+            let check = |region: Region, word: usize, value: &[u8]| {
+                let start = layout.offset(region, word);
+                assert_eq!(
+                    value,
+                    &bytes[start..start + value.len()],
+                    "{flavour:?} {region:?}"
+                );
+            };
+            check(Pairing, 0, &p.pairing_point_object[0].to_bytes());
+            check(W1, 0, &p.w1.to_bytes());
+            check(W2, 0, &p.w2.to_bytes());
+            check(W3, 0, &p.w3.to_bytes());
+            check(ReadCounts, 0, &p.lookup_read_counts.to_bytes());
+            check(ReadTags, 0, &p.lookup_read_tags.to_bytes());
+            check(W4, 0, &p.w4.to_bytes());
+            check(Inverses, 0, &p.lookup_inverses.to_bytes());
+            check(ZPerm, 0, &p.z_perm.to_bytes());
+            check(Univariates, 0, &p.sumcheck_univariates[0][0].to_bytes());
+            check(
+                Evals,
+                usize::from(flavour.is_zk()),
+                &p.sumcheck_evaluations[0].to_bytes(),
+            );
+            check(Folds, 0, &p.gemini_fold_comms[0].to_bytes());
+            check(GeminiEvals, 0, &p.gemini_a_evaluations[0].to_bytes());
+            check(ShplonkQ, 0, &p.shplonk_q.to_bytes());
+            check(Kzg, 0, &p.kzg_quotient.to_bytes());
             if let Some(zk) = &p.zk {
-                firsts.extend([
-                    (
-                        Element::GeminiMaskingPoly,
-                        zk.gemini_masking_poly.to_bytes().to_vec(),
-                    ),
-                    (Element::LibraSum, zk.libra_sum.to_bytes().to_vec()),
-                    (
-                        Element::GeminiMaskingEval,
-                        zk.gemini_masking_eval.to_bytes().to_vec(),
-                    ),
-                    (
-                        Element::LibraEvaluation,
-                        zk.libra_evaluation.to_bytes().to_vec(),
-                    ),
-                    (
-                        Element::LibraPolyEvals,
-                        zk.libra_poly_evals[0].to_bytes().to_vec(),
-                    ),
-                ]);
-                for (i, commitment) in zk.libra_commitments.iter().enumerate() {
-                    firsts.push((Element::LibraCommitment(i), commitment.to_bytes().to_vec()));
+                check(Mask, 0, &zk.gemini_masking_poly.to_bytes());
+                check(LibraSum, 0, &zk.libra_sum.to_bytes());
+                check(Evals, 0, &zk.gemini_masking_eval.to_bytes());
+                check(LibraEval, 0, &zk.libra_evaluation.to_bytes());
+                check(LibraPolyEvals, 0, &zk.libra_poly_evals[0].to_bytes());
+                for (region, commitment) in [Libra0, Libra1, Libra2]
+                    .into_iter()
+                    .zip(&zk.libra_commitments)
+                {
+                    check(region, 0, &commitment.to_bytes());
                 }
             }
-            for (element, first) in firsts {
-                assert_eq!(
-                    first,
-                    bytes[harness.word_of(element) * WORD..][..first.len()],
-                    "{flavour:?} {element:?}"
-                );
-            }
-            assert_eq!(
-                harness.word_of(Element::KzgQuotient) + 2,
-                bytes.len() / WORD
-            );
+            assert_eq!(layout.offset(Kzg, 0) + 2 * WORD, bytes.len());
         }
     }
 
@@ -545,7 +516,7 @@ mod tests {
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
                 assert_eq!(
-                    proof::layout(flavour.into(), log_n).len() * WORD,
+                    Layout::new(flavour.into(), log_n).bytes(),
                     flavour.proof_bytes(log_n),
                     "{flavour:?}, log_n {log_n}"
                 );
@@ -560,7 +531,7 @@ mod tests {
         let env = test_env();
         for flavour in Flavour::all() {
             for log_n in 1..=25 {
-                let zeros = vec![0u8; proof::layout(flavour.into(), log_n).len() * WORD];
+                let zeros = vec![0u8; Layout::new(flavour.into(), log_n).bytes()];
                 let proof = load(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
                 assert!(proof.to_bytes(log_n) == zeros);

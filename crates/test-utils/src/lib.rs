@@ -2,13 +2,11 @@
 //!
 //! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`,
 //! [`Harness`] for checking a fixture through the verifier's public API,
-//! [`test_env`], the BN254 moduli, and access to 32-byte words.
+//! [`test_env`], the BN254 moduli, bb's proof- and key-size constants, access to 32-byte words,
+//! and bb's proof [`Layout`].
 //!
-//! [`proof`] and [`vk`] give bb's layout of a proof and of a key: the [`Slot`] of every word,
-//! and the offsets of their elements.
-//!
-//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
-//! verifier's constants, and the verifier does not depend on this crate.
+//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`], and
+//! the verifier does not depend on this crate.
 //!
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
 //! compile into a second build of the verifier, whose `Flavour` and
@@ -19,34 +17,20 @@
 mod bb_values;
 mod fixture;
 mod harness;
-pub mod proof;
+mod layout;
 pub mod vk;
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
 
-pub use bb_values::BbValues;
+pub use bb_values::{pinned_bb_version, BbValues};
 pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
+pub use layout::{Layout, Region, Slot};
 pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.
 pub const WORD: usize = 32;
-
-/// What one 32-byte word of a proof or key holds.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Slot {
-    /// A header word of a key: log size, public-input count or public-input offset. Key only.
-    Header,
-    /// A limb of the pairing-point object that must be below 2^136. Proof only.
-    LowLimb,
-    /// A limb of the pairing-point object that must be below 2^120. Proof only.
-    HighLimb,
-    /// A scalar-field value. Proof only.
-    Scalar,
-    PointX,
-    PointY,
-}
 
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.
 pub const BN254_FP_MODULUS: U256 =
@@ -56,10 +40,32 @@ pub const BN254_FP_MODULUS: U256 =
 pub const BN254_FR_MODULUS: U256 =
     uint!(0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001_U256);
 
-/// An `Env` at protocol 28 with an unlimited budget.
+/// Words in one sumcheck univariate, non-ZK.
+// bb v6.1.0: honk_contract.hpp, BATCHED_RELATION_PARTIAL_LENGTH
+pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
+/// Words in one sumcheck univariate, ZK.
+// bb v6.1.0: honk_zk_contract.hpp, ZK_BATCHED_RELATION_PARTIAL_LENGTH
+pub const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
+/// Sumcheck evaluations in a non-ZK proof.
+// bb v6.1.0: honk_contract.hpp, NUMBER_OF_ENTITIES
+pub const NUMBER_OF_ENTITIES: usize = 41;
+/// Sumcheck evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, NUMBER_OF_ENTITIES_ZK
+pub const NUMBER_OF_ENTITIES_ZK: usize = 42;
+/// Commitments in a verification key.
+// bb v6.1.0: honk_contract.hpp, WIRE, SIGMA_1 to Q_POSEIDON2_INTERNAL
+pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+/// Limbs in the pairing-point object.
+// bb v6.1.0: honk_contract.hpp, PAIRING_POINTS_SIZE
+pub const PAIRING_POINTS_SIZE: usize = 8;
+/// Libra polynomial evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, LIBRA_EVALUATIONS
+pub const LIBRA_EVALUATIONS: usize = 4;
+
+/// An `Env` at protocol 30 with an unlimited budget.
 pub fn test_env() -> Env {
     let env = Env::default();
-    env.ledger().set_protocol_version(28);
+    env.ledger().set_protocol_version(30);
     env.cost_estimate().budget().reset_unlimited();
     env
 }
