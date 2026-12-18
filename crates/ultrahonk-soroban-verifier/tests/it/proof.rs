@@ -4,15 +4,8 @@
 use ruint::aliases::U256;
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{
-    with_word, word_at, Harness, Layout, Slot, BN254_FP_MODULUS as Q, BN254_FR_MODULUS as R, WORD,
+    with_word, word_at, Harness, Slot, BN254_FP_MODULUS as Q, BN254_FR_MODULUS as R, WORD,
 };
-
-/// Indices of the words of `harness`'s proof that hold `slot`.
-fn slot_words(harness: &Harness, slot: Slot) -> Vec<usize> {
-    let layout = Layout::new(harness.verifier.flavour(), harness.log_n());
-    let slots = layout.slots().into_iter().enumerate();
-    slots.filter(|&(_, s)| s == slot).map(|(i, _)| i).collect()
-}
 
 #[test]
 fn a_proof_of_another_length_is_rejected() {
@@ -66,7 +59,7 @@ fn a_proof_of_the_other_flavour_is_rejected() {
 fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
     for flavour in Flavour::all() {
         let harness = Harness::default(flavour);
-        let scalars = slot_words(&harness, Slot::Scalar);
+        let scalars = harness.slot_words(Slot::Scalar);
         assert_eq!(scalars.len(), if flavour == Flavour::Zk { 98 } else { 86 });
 
         for i in scalars {
@@ -87,8 +80,8 @@ fn a_scalar_at_or_above_r_is_rejected_in_every_slot() {
 fn an_invalid_point_is_rejected_in_every_slot() {
     for flavour in Flavour::all() {
         let harness = Harness::default(flavour);
-        let xs = slot_words(&harness, Slot::PointX);
-        let ys = slot_words(&harness, Slot::PointY);
+        let xs = harness.slot_words(Slot::PointX);
+        let ys = harness.slot_words(Slot::PointY);
         assert_eq!(xs.len(), if flavour == Flavour::Zk { 18 } else { 14 });
         assert_eq!(ys.len(), xs.len());
 
@@ -120,7 +113,7 @@ fn a_pairing_point_limb_is_held_to_its_width() {
 
         let limbs = [(Slot::LowLimb, 136), (Slot::HighLimb, 120)];
         for (slot, bits) in limbs {
-            let words = slot_words(&harness, slot);
+            let words = harness.slot_words(slot);
             assert_eq!(words.len(), 4);
             for i in words {
                 assert!(i < 8);

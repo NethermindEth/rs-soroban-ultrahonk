@@ -9,9 +9,10 @@
 //! the verifier does not depend on this crate.
 //!
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
-//! compile into a second build of the verifier, whose `Flavour` is a separate
-//! type; convert this crate's [`Flavour`] with `.into()` (the verifier's
-//! `flavour` module).
+//! compile into a second build of the verifier, whose `Flavour` and
+//! `VerifyError` are separate types; convert this crate's [`Flavour`] and
+//! [`VerifyError`] with `.into()` (the verifier's `flavour` and
+//! `verifier` modules).
 
 mod bb_values;
 mod fixture;
@@ -22,13 +23,18 @@ use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
 
 pub use bb_values::{pinned_bb_version, BbValues};
-pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT};
+pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
 pub use harness::Harness;
 pub use layout::{Layout, Region, Slot};
-pub use ultrahonk_soroban_verifier::Flavour;
+pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.
 pub const WORD: usize = 32;
+
+/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
+/// pairing-point limbs and eight commitments come first.
+// bb v6.1.0: honk_contract.hpp, loadProof
+pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
 
 /// Bytes in bb's key: three header words, then 28 points of 64 bytes.
 pub const VK_BYTES: usize = 1888;
@@ -83,5 +89,12 @@ pub fn word_at(bytes: &[u8], index: usize) -> U256 {
 pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
+    out
+}
+
+/// A copy of `bytes` with `new` written from byte `at`.
+pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[at..at + new.len()].copy_from_slice(new);
     out
 }

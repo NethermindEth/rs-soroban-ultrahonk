@@ -1,6 +1,6 @@
 //! [`Harness`]: a circuit's fixture with a verifier built from its key.
 
-use crate::{test_env, Fixture, Flavour, DEFAULT_CIRCUIT};
+use crate::{test_env, Fixture, Flavour, Layout, Slot, DEFAULT_CIRCUIT};
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 
@@ -35,22 +35,30 @@ impl Harness {
         self.fixture.bb_values.log_n()
     }
 
+    /// Indices of the words of the proof that hold `slot`.
+    pub fn slot_words(&self, slot: Slot) -> Vec<usize> {
+        let slots = Layout::new(self.verifier.flavour(), self.log_n()).slots();
+        (0..slots.len()).filter(|&i| slots[i] == slot).collect()
+    }
+
     /// `bytes` as `Bytes` in the harness's `Env`.
     pub fn bytes(&self, bytes: &[u8]) -> Bytes {
         Bytes::from_slice(&self.env, bytes)
     }
 
+    /// `verify`'s result for `proof` with `public_inputs`.
+    pub fn verify(&self, proof: &[u8], public_inputs: &[u8]) -> Result<(), VerifyError> {
+        self.verifier
+            .verify(&self.bytes(proof), &self.bytes(public_inputs))
+    }
+
     /// The error `verify` gives for `proof` with the circuit's public inputs.
     pub fn verify_proof(&self, proof: &[u8]) -> VerifyError {
-        self.verifier
-            .verify(&self.bytes(proof), &self.bytes(&self.fixture.public_inputs))
-            .unwrap_err()
+        self.verify(proof, &self.fixture.public_inputs).unwrap_err()
     }
 
     /// The error `verify` gives for the circuit's proof with `public_inputs`.
     pub fn verify_inputs(&self, public_inputs: &[u8]) -> VerifyError {
-        self.verifier
-            .verify(&self.bytes(&self.fixture.proof), &self.bytes(public_inputs))
-            .unwrap_err()
+        self.verify(&self.fixture.proof, public_inputs).unwrap_err()
     }
 }

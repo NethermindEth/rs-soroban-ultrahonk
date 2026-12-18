@@ -12,7 +12,7 @@ use crate::{
         CONST_PROOF_SIZE_LOG_N,
     },
     vk::load_vk_from_bytes,
-    Flavour, UltraHonkVerifier, VerifyError,
+    Flavour, VerifyError,
 };
 use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
@@ -26,10 +26,11 @@ pub(crate) fn split_limbs(coordinate: U256) -> (U256, U256) {
     )
 }
 
-/// Unit-test access to a [`Harness`] through this build of the crate.
+/// Methods of the test-utils [`Harness`] that return types of this test build of the
+/// crate, which test-utils cannot name because it links the normal build.
 pub(crate) trait HarnessExt {
-    /// A verifier of this build, from the harness's key and flavour.
-    fn unit_verifier(&self) -> UltraHonkVerifier;
+    /// The circuit's key as `load_vk_from_bytes` reads it.
+    fn vk(&self) -> VerificationKey;
 
     /// The key's hash as a field element.
     fn vk_hash(&self) -> Fr;
@@ -44,24 +45,16 @@ pub(crate) trait HarnessExt {
     /// The circuit's proof as `load_proof` reads it.
     fn proof(&self) -> Proof;
 
-    /// The error this build's `verify` gives for `proof` with the circuit's public inputs.
-    fn unit_verify_proof(&self, proof: &[u8]) -> VerifyError;
-
     fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError>;
 }
 
 impl HarnessExt for Harness {
-    fn unit_verifier(&self) -> UltraHonkVerifier {
-        UltraHonkVerifier::new(
-            &self.env,
-            self.verifier.flavour().into(),
-            &self.bytes(&self.fixture.vk),
-        )
-        .unwrap()
+    fn vk(&self) -> VerificationKey {
+        load_vk_from_bytes(&self.env, &self.bytes(&self.fixture.vk)).unwrap()
     }
 
     fn vk_hash(&self) -> Fr {
-        Fr::from_array(&self.env, &self.unit_verifier().vk_hash())
+        Fr::from_array(&self.env, &self.verifier.vk_hash())
     }
 
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
@@ -91,12 +84,6 @@ impl HarnessExt for Harness {
         self.load(&self.fixture.proof).unwrap()
     }
 
-    fn unit_verify_proof(&self, proof: &[u8]) -> VerifyError {
-        self.unit_verifier()
-            .verify(&self.bytes(proof), &self.bytes(&self.fixture.public_inputs))
-            .unwrap_err()
-    }
-
     fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError> {
         compute_public_input_delta(
             &self.env,
@@ -104,17 +91,17 @@ impl HarnessExt for Harness {
             &self.proof().pairing_point_object,
             beta,
             gamma,
-            self.unit_verifier().vk().pub_inputs_offset,
+            self.vk().pub_inputs_offset,
         )
     }
 }
 
 /// Inputs where every value the stage reads at `log_n` is zero or the point
 /// at infinity, and every value it must not read (rounds and Gemini
-/// evaluations from `log_n` on, the slots past the flavour's row width, the
-/// masking and Libra polynomial evaluations) is a distinct non-zero filler,
-/// and every fold commitment from `log_n - 1` on is the generator, so reading
-/// one changes the result.
+/// evaluations from `log_n` on, the slots past the flavour's row width, and,
+/// in sumcheck, the masking and Libra polynomial evaluations) is a distinct
+/// non-zero filler, and every fold commitment from `log_n - 1` on is the
+/// generator, so reading one changes the result.
 pub(crate) fn zero_inputs(
     env: &Env,
     flavour: Flavour,
@@ -247,30 +234,4 @@ pub(crate) fn reference_inputs(
     tp.shplonk_nu = fr(&r.word("challenges.shplonkNu"));
     tp.shplonk_z = fr(&r.word("challenges.shplonkZ"));
     (proof, tp, vk)
-}
-
-#[test]
-fn constants_match_types() {
-    use crate::types;
-    use ultrahonk_test_utils as tu;
-    let be = U256::from_be_bytes;
-    assert_eq!(tu::BN254_FR_MODULUS, be(types::BN254_FR_MODULUS_BE));
-    assert_eq!(tu::BN254_FP_MODULUS, be(types::BN254_FP_MODULUS_BE));
-    assert_eq!(tu::WORD, types::FIELD_ELEMENT_SIZE);
-    assert_eq!(
-        tu::BATCHED_RELATION_PARTIAL_LENGTH,
-        types::BATCHED_RELATION_PARTIAL_LENGTH
-    );
-    assert_eq!(
-        tu::ZK_BATCHED_RELATION_PARTIAL_LENGTH,
-        types::ZK_BATCHED_RELATION_PARTIAL_LENGTH
-    );
-    assert_eq!(tu::NUMBER_OF_ENTITIES, types::NUMBER_OF_ENTITIES);
-    assert_eq!(tu::NUMBER_OF_ENTITIES_ZK, types::NUMBER_OF_ENTITIES_ZK);
-    assert_eq!(
-        tu::NUMBER_OF_PRECOMPUTED_ENTITIES,
-        types::NUMBER_OF_PRECOMPUTED_ENTITIES
-    );
-    assert_eq!(tu::PAIRING_POINTS_SIZE, types::PAIRING_POINTS_SIZE);
-    assert_eq!(tu::LIBRA_EVALUATIONS, types::LIBRA_EVALUATIONS);
 }

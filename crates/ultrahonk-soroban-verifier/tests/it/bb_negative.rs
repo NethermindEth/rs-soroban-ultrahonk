@@ -194,29 +194,9 @@ fn parse_cases_are_rejected() {
         for flavour in Flavour::all() {
             let harness = Harness::of(&name, flavour);
             for (case, mutant) in mutants(&harness.fixture, flavour) {
-                let got = harness.verifier.verify(
-                    &harness.bytes(&mutant.proof),
-                    &harness.bytes(&mutant.public_inputs),
-                );
+                let got = harness.verify(&mutant.proof, &mutant.public_inputs);
                 assert_eq!(got, Err(case.err), "{name} {flavour:?} {}", case.bb_test);
             }
-        }
-    }
-}
-
-/// Checks that every fixture verifies unmutated, so each rejection above comes from its mutation.
-#[test]
-#[ignore = "needs #69 and #74: verify returns NotImplemented after the transcript"]
-fn fixtures_verify() {
-    for name in circuits() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(&name, flavour);
-            let fixture = &harness.fixture;
-            let got = harness.verifier.verify(
-                &harness.bytes(&fixture.proof),
-                &harness.bytes(&fixture.public_inputs),
-            );
-            assert_eq!(got, Ok(()), "{name} {flavour:?}");
         }
     }
 }

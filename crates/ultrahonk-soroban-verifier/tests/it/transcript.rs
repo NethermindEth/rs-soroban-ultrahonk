@@ -4,11 +4,6 @@ use soroban_sdk::xdr::ContractCostType;
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{circuits, Harness};
 
-/// `verify` derives the challenges of both flavours. Its result does not
-/// show that yet, because the stages after the transcript are not ported and
-/// it ends in `NotImplemented` either way. The number of Keccak hashes it
-/// makes does: `10 + log_n` for a non-ZK proof, and one more, for the Libra
-/// challenge, for a ZK proof.
 #[test]
 fn verify_makes_the_hashes_of_the_transcript() {
     for name in circuits() {
@@ -23,12 +18,20 @@ fn verify_makes_the_hashes_of_the_transcript() {
                     .iterations
             };
             let log_n = harness.log_n() as u64;
-            let expected = 10 + log_n + u64::from(flavour == Flavour::Zk);
+            let expected = 10
+                + log_n
+                + u64::from(flavour == Flavour::Zk)
+                + u64::from(
+                    !harness
+                        .fixture
+                        .bb_values
+                        .flag("shplemini.pairingPointsDefault"),
+                );
 
             let before = hashes();
             assert_eq!(
-                harness.verify_inputs(&harness.fixture.public_inputs),
-                VerifyError::NotImplemented,
+                harness.verify(&harness.fixture.proof, &harness.fixture.public_inputs),
+                Ok(()),
                 "{name} {flavour:?}"
             );
             assert_eq!(hashes() - before, expected, "{name} {flavour:?}");

@@ -34,8 +34,8 @@ fn verify_rejects_public_inputs_of_another_count() {
             );
         }
         assert_eq!(
-            harness.verify_inputs(inputs),
-            VerifyError::NotImplemented,
+            harness.verify(&harness.fixture.proof, inputs),
+            Ok(()),
             "{name}"
         );
     }

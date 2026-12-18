@@ -9,6 +9,9 @@ use std::{fs, path::PathBuf};
 /// fold.
 pub const DEFAULT_CIRCUIT: &str = "simple_circuit";
 
+/// The only circuit whose proof carries pairing points to fold.
+pub const RECURSIVE_CIRCUIT: &str = "recursive";
+
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
 pub struct Fixture {
@@ -59,6 +62,11 @@ impl Fixture {
     /// Loads the fixture of [`DEFAULT_CIRCUIT`].
     pub fn load_default(flavour: Flavour) -> Self {
         Self::load(DEFAULT_CIRCUIT, flavour)
+    }
+
+    /// The key of [`DEFAULT_CIRCUIT`], from its non-ZK fixture.
+    pub fn default_vk() -> Vec<u8> {
+        Self::load_default(Flavour::NonZk).vk
     }
 
     /// Converts the raw byte vectors into Soroban `Bytes` values.
@@ -129,7 +137,7 @@ mod tests {
     #[test]
     fn recursive_carries_pairing_points() {
         for flavour in Flavour::all() {
-            let f = Fixture::load("recursive", flavour);
+            let f = Fixture::load(RECURSIVE_CIRCUIT, flavour);
             assert!(!f.bb_values.flag("shplemini.pairingPointsDefault"));
             assert!(f.bb_values.has("shplemini.fold"));
         }

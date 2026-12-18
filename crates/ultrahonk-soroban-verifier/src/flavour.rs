@@ -51,7 +51,6 @@ impl Flavour {
     }
 
     /// Unshifted commitments in the batch opening.
-    #[expect(dead_code)] // called by the ZK opening claim, which is not ported yet
     pub(crate) const fn number_unshifted(self) -> usize {
         match self {
             Flavour::NonZk => NUMBER_UNSHIFTED,

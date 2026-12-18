@@ -15,7 +15,8 @@
 //! - it has the shape of its flavour: every value a stage test reads is
 //!   present.
 //!
-//! The verifier's own tests check the proof, alpha, subrelation and MSM sizes.
+//! The verifier's own tests check the proof, alpha, subrelation, MSM and Libra
+//! opening sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -26,12 +27,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
 use ultrahonk_soroban_verifier::Flavour;
-
-/// Openings of the Libra polynomials that the ZK opening check batches.
-///
-/// BB: `NUM_SMALL_IPA_OPENING_CLAIMS` in `honk_zk_contract.hpp`. The verifier
-/// crate has no constant for it yet.
-const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
 
 /// The name bb uses for the verifier target of a flavour, which is what
 /// `meta.flavour` records.
@@ -153,8 +148,9 @@ impl BbValues {
         self.point("shplemini.P1");
         self.flag("shplemini.pairingPointsDefault");
         if zk {
-            len("shplemini.denominators", NUM_SMALL_IPA_OPENING_CLAIMS);
-            len("shplemini.batchingScalars", NUM_SMALL_IPA_OPENING_CLAIMS);
+            // Present; the shplemini.rs tests check the counts.
+            self.words("shplemini.denominators");
+            self.words("shplemini.batchingScalars");
             for name in [
                 "vanishingPolyEval",
                 "challengePolyEval",

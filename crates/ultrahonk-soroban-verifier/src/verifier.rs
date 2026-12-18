@@ -1,16 +1,12 @@
 //! The verifier's entry point and its error types.
-//!
-//! The crate is being moved from Barretenberg 0.87.0 to 6.1.0 one stage at a
-//! time. [`UltraHonkVerifier::verify`] runs the stages that are ported and
-//! then fails with `NotImplemented` instead of running 0.87 code on a 6.1
-//! proof. So far it reads the proof, checks the public inputs and derives the
-//! challenges and the public-input delta. The verifier accepts nothing in
-//! the meantime.
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
+use crate::pairing::fold_and_check_pairing;
 use crate::proof::load_proof;
 use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
+use crate::shplemini::verify_shplemini;
+use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
 use crate::types::VerificationKey;
 use crate::vk;
@@ -77,9 +73,28 @@ pub enum VerifyError {
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed,
-    /// A stage the proof has to pass is not ported to bb 6.1 yet. This
-    /// variant goes away when every stage is.
-    NotImplemented,
+}
+
+/// Conversion from the test-utils `VerifyError`, which is a separate type
+/// because the dev-dependency builds its own copy of this crate.
+#[cfg(test)]
+impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
+    fn from(error: ultrahonk_test_utils::VerifyError) -> Self {
+        use ultrahonk_test_utils::VerifyError as FixtureVerifyError;
+        match error {
+            FixtureVerifyError::ProofLength => Self::ProofLength,
+            FixtureVerifyError::PublicInputsLength => Self::PublicInputsLength,
+            FixtureVerifyError::NonCanonicalField => Self::NonCanonicalField,
+            FixtureVerifyError::LimbOutOfRange => Self::LimbOutOfRange,
+            FixtureVerifyError::InvalidPoint => Self::InvalidPoint,
+            FixtureVerifyError::PointAtInfinity => Self::PointAtInfinity,
+            FixtureVerifyError::InvertOfZero => Self::InvertOfZero,
+            FixtureVerifyError::SumcheckFailed => Self::SumcheckFailed,
+            FixtureVerifyError::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
+            FixtureVerifyError::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
+            FixtureVerifyError::ShpleminiFailed => Self::ShpleminiFailed,
+        }
+    }
 }
 
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
@@ -152,11 +167,13 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// A proof that cannot be read is rejected with the error
-    /// `load_proof` gives, and public inputs that do not fit the key with
-    /// the error `check_public_inputs` gives. Everything else is rejected
-    /// with [`VerifyError::NotImplemented`] until the stages that check the
-    /// proof are ported.
+    /// Returns the error of the first check that fails, in bb's order: the
+    /// errors of `load_proof` and `check_public_inputs`,
+    /// [`VerifyError::InvertOfZero`] for the public-input delta,
+    /// [`VerifyError::SumcheckFailed`], then for a ZK proof
+    /// [`VerifyError::GeminiChallengeInSubgroup`] or
+    /// [`VerifyError::ConsistencyCheckFailed`], and
+    /// [`VerifyError::ShpleminiFailed`].
     // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
@@ -180,9 +197,230 @@ impl UltraHonkVerifier {
             self.vk.pub_inputs_offset,
         )?;
 
-        // Sumcheck is the next stage to be ported and takes the transcript
-        // from here.
-        let _transcript = transcript;
-        Err(VerifyError::NotImplemented)
+        verify_sumcheck(env, &proof, &transcript, &self.vk)?;
+        let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
+        fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! `verify` on proofs with one element changed: each is rejected with the
+    //! error of the check that catches the change. Each changed proof is first
+    //! read back with [`load_proof`], so the reader cannot be what rejects it.
+    //!
+    //! The positions of the elements are written from bb's `loadProof`
+    //! (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`), not taken
+    //! from the parser.
+
+    use super::*;
+    use crate::test_support::HarnessExt;
+    use crate::types::G1Point;
+    use ultrahonk_test_utils::{with_bytes, Harness, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT, WORD};
+
+    /// The proof elements the tests change.
+    #[derive(Clone, Copy, Debug)]
+    enum Element {
+        GeminiMasking,
+        W1,
+        FirstUnivariate,
+        LastEvaluation,
+        LastFold,
+        FirstLibraPolyEval,
+        KzgQuotient,
+    }
+
+    /// The index of an element's first word in `harness`'s proof. A point is
+    /// two words, `x` then `y`.
+    fn word(harness: &Harness, element: Element) -> usize {
+        use Element::*;
+        let l = harness.log_n();
+        match (harness.verifier.flavour().into(), element) {
+            (Flavour::NonZk, W1) => 8,
+            (Flavour::NonZk, FirstUnivariate) => 24,
+            (Flavour::NonZk, LastEvaluation) => 64 + 8 * l,
+            (Flavour::NonZk, LastFold) => 61 + 10 * l,
+            (Flavour::NonZk, KzgQuotient) => 65 + 11 * l,
+            (Flavour::NonZk, GeminiMasking | FirstLibraPolyEval) => {
+                panic!("a non-ZK proof has no {element:?}")
+            }
+            (Flavour::Zk, GeminiMasking) => 8,
+            (Flavour::Zk, W1) => 10,
+            (Flavour::Zk, FirstUnivariate) => 29,
+            (Flavour::Zk, LastEvaluation) => 70 + 9 * l,
+            (Flavour::Zk, LastFold) => 72 + 11 * l,
+            (Flavour::Zk, FirstLibraPolyEval) => 74 + 12 * l,
+            (Flavour::Zk, KzgQuotient) => 80 + 12 * l,
+        }
+    }
+
+    fn negated(_: &Env, point: G1Point) -> G1Point {
+        G1Point(-point.0)
+    }
+
+    fn plus_generator(env: &Env, point: G1Point) -> G1Point {
+        G1Point(point.0 + G1Point::generator(env).0)
+    }
+
+    fn at_infinity(env: &Env, _: G1Point) -> G1Point {
+        G1Point::infinity(env)
+    }
+
+    /// The circuit's proof with the scalar at `element` increased by one, and
+    /// the new scalar.
+    fn plus_one(harness: &Harness, element: Element) -> (Vec<u8>, Fr) {
+        let (env, proof) = (&harness.env, &harness.fixture.proof);
+        let at = word(harness, element);
+        let old = proof[at * WORD..][..WORD].try_into().unwrap();
+        let new = Fr::from_array(env, old) + Fr::one(env);
+        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
+    }
+
+    /// The circuit's proof with the point at `element` replaced by `change` of
+    /// it, and the new point.
+    fn with_point(
+        harness: &Harness,
+        element: Element,
+        change: fn(&Env, G1Point) -> G1Point,
+    ) -> (Vec<u8>, G1Point) {
+        let (env, proof) = (&harness.env, &harness.fixture.proof);
+        let at = word(harness, element);
+        let old = proof[at * WORD..][..2 * WORD].try_into().unwrap();
+        let new = change(env, G1Point::try_from_bytes(env, old).unwrap());
+        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
+    }
+
+    /// The error `verify` gives for `proof` with the circuit's public inputs.
+    fn rejection(harness: &Harness, proof: &[u8]) -> VerifyError {
+        harness.verify_proof(proof).into()
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol, testRevertSumcheckFailedRoundCheck
+    #[test]
+    fn a_changed_round_univariate_fails_sumcheck() {
+        for name in ["simple_circuit", "coverage"] {
+            for flavour in Flavour::all() {
+                let harness = Harness::of(name, flavour.into());
+                let (bad, value) = plus_one(&harness, Element::FirstUnivariate);
+                assert_eq!(
+                    harness.load(&bad).unwrap().sumcheck_univariates[0][0],
+                    value
+                );
+                assert_eq!(
+                    rejection(&harness, &bad),
+                    VerifyError::SumcheckFailed,
+                    "{name} {flavour:?}"
+                );
+            }
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol, testRevertSumcheckFailedFinalCheck
+    #[test]
+    fn a_changed_sumcheck_evaluation_fails_the_final_check() {
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
+            let (bad, value) = plus_one(&harness, Element::LastEvaluation);
+            let proof = harness.load(&bad).unwrap();
+            assert_eq!(proof.sumcheck_evaluations.last(), Some(&value));
+            assert_eq!(
+                rejection(&harness, &bad),
+                VerifyError::SumcheckFailed,
+                "{flavour:?}"
+            );
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol,
+    // testRevertSumcheckFailedWitnessCommitment; NegativeTestBaseZK.sol, test_GeminiMaskingPoly_Negated
+    #[test]
+    fn a_negated_witness_commitment_fails_sumcheck() {
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
+            let (bad, point) = with_point(&harness, Element::W1, negated);
+            assert_eq!(harness.load(&bad).unwrap().w1, point);
+            assert_eq!(
+                rejection(&harness, &bad),
+                VerifyError::SumcheckFailed,
+                "{flavour:?}"
+            );
+        }
+
+        let harness = Harness::default(Flavour::Zk.into());
+        let (bad, point) = with_point(&harness, Element::GeminiMasking, negated);
+        let zk = harness.load(&bad).unwrap().zk.unwrap();
+        assert_eq!(zk.gemini_masking_poly, point);
+        assert_eq!(rejection(&harness, &bad), VerifyError::SumcheckFailed);
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol, testRevertShpleminiFailedGeminiFoldComm;
+    // NegativeTestBaseZK.sol, testRevertConsistencyCheckFailedGeminiFoldComm
+    #[test]
+    fn a_negated_fold_commitment_fails_the_opening() {
+        for (flavour, expected) in [
+            (Flavour::NonZk, VerifyError::ShpleminiFailed),
+            (Flavour::Zk, VerifyError::ConsistencyCheckFailed),
+        ] {
+            let harness = Harness::default(flavour.into());
+            let (bad, point) = with_point(&harness, Element::LastFold, negated);
+            let proof = harness.load(&bad).unwrap();
+            assert_eq!(proof.gemini_fold_comms[harness.log_n() - 2], point);
+            assert_eq!(rejection(&harness, &bad), expected, "{flavour:?}");
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBase.sol and NegativeTestBaseZK.sol, testRevertShpleminiFailedPairing
+    #[test]
+    fn a_shifted_kzg_quotient_fails_the_pairing() {
+        for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
+            for flavour in Flavour::all() {
+                let harness = Harness::of(name, flavour.into());
+                let (bad, point) = with_point(&harness, Element::KzgQuotient, plus_generator);
+                assert_eq!(harness.load(&bad).unwrap().kzg_quotient, point);
+                assert_eq!(
+                    rejection(&harness, &bad),
+                    VerifyError::ShpleminiFailed,
+                    "{name} {flavour:?}"
+                );
+            }
+        }
+    }
+
+    // bb v6.1.0: NegativeTestBaseZK.sol, testRevertConsistencyCheckFailedFinalCheck
+    #[test]
+    fn a_changed_libra_evaluation_fails_the_consistency_check() {
+        let harness = Harness::default(Flavour::Zk.into());
+        let (bad, value) = plus_one(&harness, Element::FirstLibraPolyEval);
+        let zk = harness.load(&bad).unwrap().zk.unwrap();
+        assert_eq!(zk.libra_poly_evals[0], value);
+        assert_eq!(
+            rejection(&harness, &bad),
+            VerifyError::ConsistencyCheckFailed
+        );
+    }
+
+    #[test]
+    fn points_at_infinity_are_rejected_without_a_trap() {
+        for flavour in Flavour::all() {
+            for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
+                let harness = Harness::of(name, flavour.into());
+                let (bad, point) = with_point(&harness, Element::KzgQuotient, at_infinity);
+                assert_eq!(harness.load(&bad).unwrap().kzg_quotient, point);
+                assert_eq!(
+                    rejection(&harness, &bad),
+                    VerifyError::ShpleminiFailed,
+                    "{name} {flavour:?}"
+                );
+            }
+
+            let harness = Harness::default(flavour.into());
+            let (bad, point) = with_point(&harness, Element::W1, at_infinity);
+            assert_eq!(harness.load(&bad).unwrap().w1, point);
+            assert_eq!(
+                rejection(&harness, &bad),
+                VerifyError::SumcheckFailed,
+                "{flavour:?}"
+            );
+        }
     }
 }

@@ -221,7 +221,7 @@ mod tests {
             assert_eq!(
                 check_public_inputs(
                     &harness.bytes(&harness.fixture.public_inputs),
-                    harness.unit_verifier().vk()
+                    &harness.vk()
                 ),
                 Ok(()),
                 "{name}"
@@ -240,7 +240,7 @@ mod tests {
                 BN254_FR_MODULUS - U256::ONE,
             );
             assert_eq!(
-                check_public_inputs(&harness.bytes(&largest), harness.unit_verifier().vk()),
+                check_public_inputs(&harness.bytes(&largest), &harness.vk()),
                 Ok(()),
                 "input {i}"
             );
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
         let harness = Harness::default(Flavour::NonZk.into());
-        let mut vk = harness.unit_verifier().vk().clone();
+        let mut vk = harness.vk();
         vk.num_public_inputs = 8;
 
         assert_eq!(check_public_inputs(&harness.bytes(&[]), &vk), Ok(()));
@@ -276,7 +276,7 @@ mod tests {
     fn a_zero_denominator_is_rejected() {
         let harness = Harness::default(Flavour::NonZk.into());
         let env = &harness.env;
-        assert_eq!(harness.unit_verifier().vk().pub_inputs_offset, 5);
+        assert_eq!(harness.vk().pub_inputs_offset, 5);
         let beta = Fr::one(env);
         let gamma = Fr::from_u64(env, 6);
         let zero_input = [0u8; WORD];
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn public_input_counts_below_eight_are_rejected() {
         let harness = Harness::default(Flavour::NonZk.into());
-        let mut vk = harness.unit_verifier().vk().clone();
+        let mut vk = harness.vk();
         for count in [0, 7] {
             vk.num_public_inputs = count;
             assert_eq!(

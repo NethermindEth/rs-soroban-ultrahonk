@@ -58,39 +58,15 @@ fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
 mod tests {
     use super::*;
     use crate::{Flavour, UltraHonkVerifier};
-    use ultrahonk_test_utils::{circuits, test_env, Fixture, Flavour as FixtureFlavour};
+    use ultrahonk_test_utils::{
+        circuits, test_env, with_bytes, Fixture, Flavour as FixtureFlavour,
+    };
 
     const FIRST_POINT: usize = VK_HEADER_WORDS * FIELD_ELEMENT_SIZE;
 
     fn load(env: &Env, vk: &[u8]) -> Result<VerificationKey, VkLoadError> {
         UltraHonkVerifier::new(env, Flavour::NonZk, &Bytes::from_slice(env, vk))
             .map(|v| v.vk().clone())
-    }
-
-    fn reserialise(vk: &VerificationKey) -> Vec<u8> {
-        let mut out = Vec::with_capacity(VK_BYTES);
-        for word in [
-            vk.log_circuit_size,
-            vk.num_public_inputs,
-            vk.pub_inputs_offset,
-        ] {
-            out.extend([0u8; 24]);
-            out.extend(word.to_be_bytes());
-        }
-        for point in &vk.commitments {
-            out.extend(point.to_bytes());
-        }
-        out
-    }
-
-    fn default_vk() -> Vec<u8> {
-        Fixture::load_default(FixtureFlavour::NonZk).vk
-    }
-
-    fn with(vk: &[u8], at: usize, bytes: &[u8]) -> Vec<u8> {
-        let mut out = vk.to_vec();
-        out[at..at + bytes.len()].copy_from_slice(bytes);
-        out
     }
 
     #[test]
@@ -115,11 +91,7 @@ mod tests {
                     "{name} {flavour:?}"
                 );
                 assert_eq!(vk.pub_inputs_offset, 5, "{name}");
-                assert_eq!(
-                    reserialise(vk),
-                    f.vk,
-                    "{name} {flavour:?}: not re-serialised"
-                );
+                assert_eq!(vk.to_bytes(), f.vk, "{name} {flavour:?}: not re-serialised");
             }
         }
     }
@@ -140,21 +112,21 @@ mod tests {
     #[test]
     fn log_n_25_loads() {
         let env = test_env();
-        let vk = with(&default_vk(), 31, &[25]);
+        let vk = with_bytes(&Fixture::default_vk(), 31, &[25]);
         assert_eq!(load(&env, &vk).unwrap().log_circuit_size, 25);
     }
 
     #[test]
     fn public_input_count_8_loads() {
         let env = test_env();
-        let vk = with(&default_vk(), 63, &[8]);
+        let vk = with_bytes(&Fixture::default_vk(), 63, &[8]);
         assert_eq!(load(&env, &vk).unwrap().num_public_inputs, 8);
     }
 
     #[test]
     fn single_bit_flips_have_exact_outcomes() {
         let env = test_env();
-        let raw = default_vk();
+        let raw = Fixture::default_vk();
         for b in 0..VK_BYTES {
             let mut vk = raw.clone();
             vk[b] ^= 0x01;
@@ -178,7 +150,7 @@ mod tests {
                 ),
             }
             if let Ok(key) = got {
-                assert_eq!(reserialise(&key), vk, "byte {b}");
+                assert_eq!(key.to_bytes(), vk, "byte {b}");
             }
         }
     }

@@ -1,13 +1,13 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::Bytes;
-use ultrahonk_test_utils::{test_env, Fixture, Flavour};
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
+use ultrahonk_test_utils::{test_env, Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
 
 // =========================================================================
 // Happy path
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn identity_proof_verifies() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -104,7 +104,6 @@ fn constructor_rejects_double_initialization() {
 // =========================================================================
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_bad_proof_length_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -122,7 +121,6 @@ fn prove_identity_with_bad_proof_length_fails() {
 }
 
 #[test]
-#[ignore = "needs the bb 6.1 verifier (#69)"]
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
@@ -130,8 +128,15 @@ fn prove_identity_with_mutated_proof_fails() {
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
+    // Last byte of sumcheck_univariates[0][0].
+    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
     let mut bad_proof = proof.clone();
-    bad_proof.set(100, proof.get(100).unwrap() ^ 0x01);
+    bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
+    let verifier = UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).unwrap();
+    assert_eq!(
+        verifier.verify(&bad_proof, &pi),
+        Err(VerifyError::SumcheckFailed)
+    );
     let err = env
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())

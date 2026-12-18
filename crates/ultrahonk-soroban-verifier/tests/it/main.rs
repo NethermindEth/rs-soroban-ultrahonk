@@ -8,4 +8,5 @@ mod bb_negative;
 mod proof;
 mod public_inputs;
 mod transcript;
+mod verify;
 mod vk;

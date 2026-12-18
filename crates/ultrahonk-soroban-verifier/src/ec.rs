@@ -1,7 +1,7 @@
 use crate::field::Fr;
 use crate::types::G1Point;
 use soroban_sdk::{
-    crypto::bn254::{Bn254Fr, Bn254G1Affine, Bn254G2Affine},
+    crypto::bn254::{Bn254Fr, Bn254G1Affine},
     Env, Vec,
 };
 
@@ -11,7 +11,7 @@ use soroban_sdk::{
 ///
 /// The four 32-byte limbs are the canonical Ethereum BN254 precompile
 /// encoding: x₁, x₀, y₁, y₀ (each big-endian).
-const RHS_G2_BYTES: [u8; 128] = [
+pub(crate) const RHS_G2_BYTES: [u8; 128] = [
     0x19, 0x8e, 0x93, 0x93, 0x92, 0x0d, 0x48, 0x3a, 0x72, 0x60, 0xbf, 0xb7, 0x31, 0xfb, 0x5d, 0x25,
     0xf1, 0xaa, 0x49, 0x33, 0x35, 0xa9, 0xe7, 0x12, 0x97, 0xe4, 0x85, 0xb7, 0xae, 0xf3, 0x12, 0xc2,
     0x18, 0x00, 0xde, 0xef, 0x12, 0x1f, 0x1e, 0x76, 0x42, 0x6a, 0x00, 0x66, 0x5e, 0x5c, 0x44, 0x79,
@@ -31,7 +31,7 @@ const RHS_G2_BYTES: [u8; 128] = [
 /// un-negated.
 ///
 /// bb v6.1.0: honk_contract.hpp, pairing
-const LHS_G2_BYTES: [u8; 128] = [
+pub(crate) const LHS_G2_BYTES: [u8; 128] = [
     0x26, 0x0e, 0x01, 0xb2, 0x51, 0xf6, 0xf1, 0xc7, 0xe7, 0xff, 0x4e, 0x58, 0x07, 0x91, 0xde, 0xe8,
     0xea, 0x51, 0xd8, 0x7a, 0x35, 0x8e, 0x03, 0x8b, 0x4e, 0xfe, 0x30, 0xfa, 0xc0, 0x93, 0x83, 0xc1,
     0x01, 0x18, 0xc4, 0xd5, 0xb8, 0x37, 0xbc, 0xc2, 0xbc, 0x89, 0xb5, 0xb3, 0x98, 0xb5, 0x97, 0x4e,
@@ -81,25 +81,11 @@ pub(crate) fn g1_msm(
     Ok(env.crypto().bn254().g1_msm(vp, vs))
 }
 
-/// Pairing product check e(P0, rhs_g2) * e(P1, lhs_g2) == 1
-///
-/// bb v6.1.0: honk_contract.hpp, pairing
-#[inline(always)]
-pub(crate) fn pairing_check(env: &Env, p0: &Bn254G1Affine, p1: &Bn254G1Affine) -> bool {
-    let mut g1s: Vec<Bn254G1Affine> = Vec::new(env);
-    g1s.push_back(p0.clone());
-    g1s.push_back(p1.clone());
-    let mut g2s: Vec<Bn254G2Affine> = Vec::new(env);
-    g2s.push_back(Bn254G2Affine::from_array(env, &RHS_G2_BYTES));
-    g2s.push_back(Bn254G2Affine::from_array(env, &LHS_G2_BYTES));
-    env.crypto().bn254().pairing_check(g1s, g2s)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use ruint::aliases::U256;
-    use ultrahonk_test_utils::{Fixture, Flavour as FixtureFlavour, BN254_FP_MODULUS};
+    use ultrahonk_test_utils::BN254_FP_MODULUS;
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -164,40 +150,5 @@ mod tests {
         let one = Fr::one(&env);
         let result = g1_msm(&env, &[g.clone(), g], &[one.clone(), one.clone(), one]);
         assert!(matches!(result, Err("msm len mismatch")));
-    }
-
-    #[test]
-    fn pairing_check_on_identity_is_true() {
-        let env = Env::default();
-        let o = G1Point::infinity(&env);
-        assert!(pairing_check(&env, o.as_bn254(), o.as_bn254()));
-    }
-
-    #[test]
-    fn pairing_check_on_generator_pair_is_false() {
-        let env = Env::default();
-        let g = G1Point::generator(&env);
-        assert!(!pairing_check(&env, g.as_bn254(), g.as_bn254()));
-    }
-
-    /// bb's (P0, P1) passes and (P1, P0) does not, so the two G1 inputs and the two
-    /// G2 points are each paired in bb's order. The identity and generator pairs
-    /// above cannot show this: they give the same result in either order.
-    #[test]
-    fn pairing_check_takes_bbs_pair_in_order() {
-        let env = Env::default();
-        for flavour in FixtureFlavour::all() {
-            let bb_values = Fixture::load("identity", flavour).bb_values;
-            let point = |name| G1Point::try_from_bytes(&env, &bb_values.point(name)).unwrap();
-            let (p0, p1) = (point("shplemini.P0"), point("shplemini.P1"));
-            assert!(
-                pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
-                "{flavour:?}"
-            );
-            assert!(
-                !pairing_check(&env, p1.as_bn254(), p0.as_bn254()),
-                "{flavour:?}"
-            );
-        }
     }
 }
