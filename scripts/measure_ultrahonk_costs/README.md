@@ -7,7 +7,7 @@ TypeScript utility that simulates UltraHonk contract methods via Soroban RPC and
 - Node.js and npm (`npm install` inside this directory)
 - Running Soroban network (local Quickstart/Futurenet)
 - Deployed UltraHonk contract
-- Dataset containing `proof`, `public_inputs`
+- Dataset containing `public_inputs` and the proof of the deployed flavour (`non_zk.proof` or `zk.proof`)
 
 ## Usage
 
@@ -28,6 +28,6 @@ Options:
 - `--rpc-url` – Soroban RPC endpoint (default `http://localhost:8000/soroban/rpc`)
 - `--network-passphrase` – network passphrase (default Standalone)
 - `--dataset` – dataset directory (default `../../circuits/simple_circuit/fixtures`)
+- `--flavour` – `non_zk` (default) or `zk`; picks `non_zk.proof` or `zk.proof` from the dataset
 
-The script simulates `verify_proof` using the dataset’s `public_inputs` and `proof` files.
-Make sure the contract was deployed with a VK via the constructor first.
+The script simulates `verify_proof` using the dataset’s `public_inputs` and the proof `--flavour` selects. A contract accepts only the flavour it was deployed with, so pass the same one here.

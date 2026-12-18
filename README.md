@@ -1,6 +1,6 @@
 # rs-soroban-ultrahonk
 
-Soroban contract wrapper around the Noir(UltraHonk) verifier. The VK is set at deploy time; proofs are verified with `public_inputs` and `proof`.
+Soroban contract wrapper around the Noir(UltraHonk) verifier. The VK and the proof flavour are set at deploy time; proofs are verified with `public_inputs` and `proof`.
 
 ## Acknowledgements
 
@@ -64,18 +64,26 @@ just start
 *Optional: pass extra args to `stellar container start`, e.g. `just start --limits unlimited`*
 
 ### 2. Deploy the Contract
-This will automatically fund your `alice` test account, compile the Noir circuits, build the Soroban contract, and deploy it to the localnet:
+This funds your `alice` test account, builds the Soroban contract, and deploys it to the localnet with the committed key of `simple_circuit`:
 ```bash
 just deploy
 ```
 *(The generated `CONTRACT_ID` is saved locally to `.contract_id`)*
 
 ### 3. Verify a Proof
-To simulate the verifier on-chain using the proofs generated in the previous step (these are **non-ZK** UltraHonk proofs — see the verifier crate README):
+To send `simple_circuit`'s committed proof to the deployed contract:
 ```bash
 just verify
 ```
 *This automatically reads from `.contract_id` and executes `verify_proof` against your deployed contract. You can also pass a contract ID explicitly: `just verify <CONTRACT_ID>`*
+
+### Choose the proof flavour
+An instance accepts either non-ZK or ZK proofs, and the choice is fixed at deployment. `PROOF_FLAVOUR` sets it for the scripts. The default, `non_zk`, deploys a non-ZK instance and sends it `non_zk.proof`. To use ZK proofs, set it for both steps:
+```bash
+PROOF_FLAVOUR=zk just deploy
+PROOF_FLAVOUR=zk just verify
+```
+`zk` also builds the contract with its `zk` Cargo feature. Without that feature, the constructor rejects the ZK flavour with `ZkNotEnabled`.
 
 ### Stop the Network
 When you're done, tear down the container:
@@ -139,7 +147,7 @@ See [`circuits/README.md`](circuits/README.md) for the circuit layout, rebuild c
 
 ### Use the JS helper script
 
-Expects a dataset folder with `public_inputs`, `proof` (the VK is already on-chain from deploy):
+Expects a dataset folder with `public_inputs` and the proofs (the VK is already on-chain from deploy). It sends `non_zk.proof`; add `--flavour zk` for a contract deployed with the ZK flavour:
 
 ```bash
 cd scripts/invoke_ultrahonk
@@ -152,12 +160,12 @@ npx ts-node invoke_ultrahonk.ts invoke \
   --send yes
 ```
 
-## VK policy (important)
+## VK and flavour policy (important)
 
 This contract does not enforce access control:
-- `__constructor` stores the VK once at deploy time (immutable after first set).
-- `verify_proof` always uses the stored VK set at deploy.
-- Anyone can deploy an instance with any VK, so check `vk_bytes()` against the VK you expect before you trust an instance.
+- `__constructor` stores the VK and the proof flavour once at deploy time (immutable after first set).
+- `verify_proof` always uses the stored VK and flavour. A proof of the other flavour has a different length and fails with `ProofParseError`.
+- Anyone can deploy an instance with any VK and either flavour, so check both `vk_bytes()` and `flavour()` before you trust an instance. Both flavours of a circuit share one key, so the VK alone does not tell you whether the instance accepts ZK proofs.
 
 ## Tests
 

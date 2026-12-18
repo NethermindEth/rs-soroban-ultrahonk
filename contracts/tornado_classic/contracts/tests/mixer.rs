@@ -19,7 +19,7 @@ use std::{
 #[cfg(feature = "wasm-cost")]
 use soroban_sdk::{IntoVal, InvokeError, Symbol, Val};
 
-use rs_soroban_ultrahonk::UltraHonkVerifierContract;
+use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use tornado_classic_contracts::mixer::{MixerContract, MixerError};
 
 const TREE_DEPTH_TEST: u32 = 20;
@@ -93,7 +93,10 @@ fn frontier_root_from_leaves(env: &Env, leaves: &[[u8; 32]], depth: u32) -> [u8;
 }
 
 fn register_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
-    env.register(UltraHonkVerifierContract, (vk_bytes.clone(),))
+    env.register(
+        UltraHonkVerifierContract,
+        (vk_bytes.clone(), Flavour::NonZk),
+    )
 }
 fn register_mixer(env: &Env, verifier: Address) -> Address {
     env.register(MixerContract, (verifier,))
@@ -160,7 +163,7 @@ fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> V
 #[cfg(feature = "wasm-cost")]
 fn register_wasm_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
     let wasm = ensure_release_wasm("rs_soroban_ultrahonk.wasm", "rs-soroban-ultrahonk", &[]);
-    env.register(wasm.as_slice(), (vk_bytes.clone(),))
+    env.register(wasm.as_slice(), (vk_bytes.clone(), Flavour::NonZk))
 }
 
 #[cfg(feature = "wasm-cost")]

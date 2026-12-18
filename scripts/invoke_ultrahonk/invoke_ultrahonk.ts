@@ -53,7 +53,8 @@ function getPublicInputFields(artifacts: PackedArtifacts): number {
 function loadArtifacts(
   dataset: string | null,
   publicInputs: string | null,
-  proof: string | null
+  proof: string | null,
+  flavour: string
 ): PackedArtifacts {
   let datasetDir = dataset ?? DEFAULT_DATASET_DIR;
   if (!path.isAbsolute(datasetDir)) {
@@ -61,7 +62,7 @@ function loadArtifacts(
   }
 
   const publicInputsPath = publicInputs ?? path.join(datasetDir, 'public_inputs');
-  const proofPath = proof ?? path.join(datasetDir, 'non_zk.proof');
+  const proofPath = proof ?? path.join(datasetDir, `${flavour}.proof`);
 
   const resolvedPublicInputs = path.resolve(publicInputsPath);
   const resolvedProof = path.resolve(proofPath);
@@ -180,7 +181,7 @@ function printSummary(artifacts: PackedArtifacts): void {
 
 async function commandPrepare(args: any): Promise<number> {
   try {
-    const artifacts = loadArtifacts(args.dataset, args.public_inputs, args.proof);
+    const artifacts = loadArtifacts(args.dataset, args.public_inputs, args.proof, args.flavour);
     printSummary(artifacts);
 
     return 0;
@@ -192,7 +193,7 @@ async function commandPrepare(args: any): Promise<number> {
 
 async function commandInvoke(args: any): Promise<number> {
   try {
-    const artifacts = loadArtifacts(args.dataset, args.public_inputs, args.proof);
+    const artifacts = loadArtifacts(args.dataset, args.public_inputs, args.proof, args.flavour);
     printSummary(artifacts);
 
     const baseCmd: string[] = [
@@ -256,7 +257,7 @@ function buildParser(): ArgumentParser {
   const addArtifactArgs = (p: ArgumentParser): void => {
     p.add_argument('--dataset', {
       type: 'str',
-      help: `Directory containing public_inputs and non_zk.proof. Defaults to ${DEFAULT_DATASET_DIR}`,
+      help: `Directory containing public_inputs, non_zk.proof and zk.proof. Defaults to ${DEFAULT_DATASET_DIR}`,
       default: null,
     });
     p.add_argument('--public-inputs', {
@@ -268,6 +269,11 @@ function buildParser(): ArgumentParser {
       type: 'str',
       help: 'Override proof path.',
       default: null,
+    });
+    p.add_argument('--flavour', {
+      default: 'non_zk',
+      choices: ['non_zk', 'zk'],
+      help: 'Proof to take from the dataset; must match the flavour the contract was deployed with (default: non_zk).',
     });
   };
 

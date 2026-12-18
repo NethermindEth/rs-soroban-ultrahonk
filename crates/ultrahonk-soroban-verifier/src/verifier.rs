@@ -260,8 +260,9 @@ mod tests {
         for name in ["simple_circuit", "coverage"] {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
-                let (bad, value) =
-                    plus_one(&harness, harness.layout().offset(Region::Univariates, 0));
+                let bad = harness.proof_with_changed_first_univariate();
+                let original = harness.proof();
+                let value = &original.sumcheck_univariates[0][0] + &Fr::one(&harness.env);
                 assert_eq!(
                     harness.load(&bad).unwrap().sumcheck_univariates[0][0],
                     value

@@ -62,6 +62,20 @@ export CONTRACT_WASM="$ROOT_DIR/target/wasm32v1-none/release/rs_soroban_ultrahon
 export CONTRACT_ID_FILE="$ROOT_DIR/.contract_id"
 export DATASET_DIR="$ROOT_DIR/circuits/simple_circuit/fixtures"
 
+# Proof flavour the verifier contract is deployed with and checked against:
+#   non_zk (default) - fixtures/non_zk.proof
+#   zk               - fixtures/zk.proof; builds the contract with its zk feature
+export PROOF_FLAVOUR="${PROOF_FLAVOUR:-non_zk}"
+# The constructor takes the flavour as its u32 value: 0 is NonZk, 1 is Zk.
+case "$PROOF_FLAVOUR" in
+  non_zk) export CONTRACT_FLAVOUR=0 ;;
+  zk)     export CONTRACT_FLAVOUR=1 ;;
+  *)
+    echo "PROOF_FLAVOUR must be non_zk or zk, not '$PROOF_FLAVOUR'" >&2
+    exit 1
+    ;;
+esac
+
 # Colors for output
 export RED='\033[0;31m'
 export GREEN='\033[0;32m'

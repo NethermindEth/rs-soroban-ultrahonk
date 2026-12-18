@@ -29,6 +29,12 @@ concurrency:
 jobs:
   localnet-e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavour: [non_zk, zk]
+    env:
+      PROOF_FLAVOUR: ${{ matrix.flavour }}
 
     steps:
       - name: Checkout repository

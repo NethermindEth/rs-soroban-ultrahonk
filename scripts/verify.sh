@@ -17,7 +17,7 @@ else
 fi
 
 PUBLIC_INPUTS="$DATASET_DIR/public_inputs"
-PROOF="$DATASET_DIR/non_zk.proof"
+PROOF="$DATASET_DIR/$PROOF_FLAVOUR.proof"
 
 if [ ! -f "$PUBLIC_INPUTS" ] || [ ! -f "$PROOF" ]; then
   echo -e "${RED}Error: Verification artifacts not found at $PUBLIC_INPUTS or $PROOF${NC}"
@@ -73,6 +73,7 @@ if [[ "$MEASURE_COSTS" == "1" ]]; then
     --contract-id "$CONTRACT_ID" \
     --source-secret "$SOURCE_SECRET" \
     --dataset "$DATASET_DIR" \
+    --flavour "$PROOF_FLAVOUR" \
     --rpc-url "$STELLAR_RPC_URL" \
     --network-passphrase "$STELLAR_NETWORK_PASSPHRASE" \
     "${SUBMIT_ARG[@]}"

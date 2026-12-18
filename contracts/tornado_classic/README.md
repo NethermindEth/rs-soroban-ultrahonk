@@ -37,7 +37,7 @@ Key checks:
 - Invalid proofs or double spends fail; root overrides are only exposed in test builds.
 
 Quick Usage Notes
-- Deploy `MixerContract` with the verifier contract address in the constructor.
+- Deploy `UltraHonkVerifierContract` with the tornado VK and the `NonZk` flavour, then `MixerContract` with the verifier contract address in the constructor.
 - Normal deposits keep the root up to date automatically.
 - Ensure the public inputs match the Poseidon2 tree built off committed leaves.
 - This repo is instructional. Production deployments still require token custody design and careful security review.
