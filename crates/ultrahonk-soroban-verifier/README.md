@@ -1,12 +1,13 @@
 # UltraHonk Soroban Verifier
 
-> **Supported flavor: `UltraKeccakFlavor` — non-ZK, non-recursive.**
-> This verifier implements Barretenberg's *non-zero-knowledge* Keccak-transcript
-> flavor. It provides **no witness-hiding guarantee**: a proof carries
-> witness-dependent protocol messages, and on-chain wrappers accept the full
-> proof as public transaction input. Do not use it for privacy-sensitive
-> circuits, and do not treat a private circuit input as secret merely because it
-> is not a public input. `UltraZKFlavor` is not implemented.
+> **Supported flavors: `UltraKeccakFlavor` (non-ZK) and `UltraKeccakZKFlavor`
+> (ZK).** Proofs of circuits that verify other proofs are accepted too: their
+> pairing points are folded into the final pairing check.
+> Only a ZK proof hides the witness. A non-ZK proof carries witness-dependent
+> protocol messages, and on-chain wrappers accept the full proof as public
+> transaction input. Do not use non-ZK proofs for privacy-sensitive circuits,
+> and do not treat a private circuit input as secret merely because it is not a
+> public input.
 >
 > A successful verification also does **not** bind the proof to the transaction
 > submitter and provides no replay protection; see the contract READMEs.
@@ -15,15 +16,16 @@
 > deploy; never take it from a caller. A proof only shows that the circuit behind
 > the given key accepts the public inputs.
 >
-> **Proof bytes are not a unique identifier.** Canonical encodings are now enforced
-> at parse time (see [verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md) §4.3), but an active prover can still
-> vary the fixed-slot padding, so distinct byte strings can verify for one statement.
-> Do not key deduplication, replay protection or nullifiers on raw proof bytes.
+> **Proof bytes are not a unique identifier.** A prover can make more than one
+> valid proof for the same statement. Do not key deduplication, replay protection
+> or nullifiers on raw proof bytes.
 
 Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
 contracts using `soroban-sdk` 28.x. Compatible proof tooling is **Nargo
-1.0.0-beta.9 + Barretenberg 0.87.0**, using the Keccak oracle. Contracts built
-with this SDK require Stellar protocol **28 or newer**.
+1.0.0 + Barretenberg 6.1.0**, using the Keccak oracle. Contracts built
+with this SDK require Stellar protocol **28 or newer**. It does not verify proofs
+of the Mega (Goblin) or rollup (IPA) flavors, or proofs that use the Poseidon2
+transcript.
 
 ## Installation
 
@@ -74,9 +76,8 @@ Shplemini batch openings with BN254 host operations. The application must select
 a trusted verification key and enforce its own authorization and replay policy.
 
 See the [contract wrapper](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/contracts/rs-soroban-ultrahonk)
-for a complete integration and the
-[verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md)
-for the supported proof format.
+for a complete integration and [`DEVIATIONS.md`](./DEVIATIONS.md) for every
+place where the verifier differs from Barretenberg.
 
 ## Building and testing from the repository
 
@@ -98,7 +99,7 @@ The workspace tests need the private helper crate and the circuit fixtures. Run
 them from a repository checkout, not from the downloaded crates.io archive:
 
 ```bash
-# Requires Nargo 1.0.0-beta.9 and Barretenberg 0.87.0.
+# Requires Nargo 1.0.0 and Barretenberg 6.1.0.
 ./circuits/scripts/build_all.sh simple_circuit fib_chain small_circuit lookup_heavy range_heavy many_pubs
 cargo test -p ultrahonk_soroban_verifier --locked
 cargo test -p ultrahonk_soroban_verifier --locked --all-features

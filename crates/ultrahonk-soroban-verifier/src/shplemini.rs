@@ -19,6 +19,7 @@ use soroban_sdk::Env;
 
 const MAX_MSM_SIZE: usize = Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N);
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
+// bb v6.1.0: honk_zk_contract.hpp, SUBGROUP_GENERATOR and SUBGROUP_GENERATOR_INVERSE
 const SUBGROUP_GENERATOR: [u8; 32] = [
     0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
     0x61, 0x79, 0x42, 0x54, 0x67, 0x50, 0xf2, 0x30, 0xc8, 0x93, 0x61, 0x91, 0x74, 0xa5, 0x7a, 0x76,
@@ -370,15 +371,12 @@ pub fn verify_shplemini(
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use super::*;
     use crate::{
-        ec::pairing_check,
+        pairing::fold_and_check_pairing,
         test_support::{reference_inputs, zero_inputs},
         types::ZkProof,
     };
-    use std::{format, vec::Vec};
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
@@ -692,8 +690,9 @@ mod tests {
                     .unwrap_or_else(|e| panic!("{flavour:?} {circuit}: {e:?}"));
                 assert_eq!(p0.to_bytes(), r.point(p0_path), "{flavour:?} {circuit} P0");
                 assert_eq!(p1.to_bytes(), r.point(p1_path), "{flavour:?} {circuit} P1");
-                assert!(
-                    pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Ok(()),
                     "{flavour:?} {circuit} pairing"
                 );
             }
@@ -714,8 +713,9 @@ mod tests {
                 proof.kzg_quotient = G1Point(proof.kzg_quotient.0 + G1Point::generator(&env).0);
 
                 let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-                assert!(
-                    !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Err(VerifyError::ShpleminiFailed),
                     "{flavour:?} {circuit}"
                 );
             }
@@ -723,19 +723,27 @@ mod tests {
     }
 
     #[test]
-    fn negated_masking_commitment_fails_pairing() {
+    fn negated_zk_commitment_fails_pairing() {
         for circuit in ["simple_circuit", "coverage"] {
             let env = Env::default();
             let f = Fixture::load(circuit, FixtureFlavour::Zk);
-            let (mut proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
-            let masking = &mut proof.zk.as_mut().expect("ZK proof").gemini_masking_poly;
-            *masking = G1Point(-&masking.0);
+            let (proof, tp, vk) = reference_inputs(&env, &f, Flavour::Zk);
+            for k in 0..=LIBRA_COMMITMENTS {
+                let mut tampered = proof.clone();
+                let zk = tampered.zk.as_mut().expect("ZK proof");
+                let commitment = match k {
+                    0 => &mut zk.gemini_masking_poly,
+                    _ => &mut zk.libra_commitments[k - 1],
+                };
+                *commitment = G1Point(-&commitment.0);
 
-            let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-            assert!(
-                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
-                "{circuit}"
-            );
+                let (p0, p1) = verify_shplemini(&env, &tampered, &vk, &tp).expect(circuit);
+                assert_eq!(
+                    fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                    Err(VerifyError::ShpleminiFailed),
+                    "{circuit} commitment {k}"
+                );
+            }
         }
     }
 
@@ -750,14 +758,20 @@ mod tests {
             };
             assert_eq!(claim(&proof, &tp), Ok(()), "{circuit}");
 
-            let mut tampered = proof.clone();
-            let zk = tampered.zk.as_mut().expect("ZK proof");
-            zk.libra_poly_evals[0] = &zk.libra_poly_evals[0] + &Fr::one(&env);
-            assert_eq!(
-                claim(&tampered, &tp),
-                Err(VerifyError::ConsistencyCheckFailed),
-                "{circuit} libra_poly_evals[0]"
-            );
+            for k in 0..=LIBRA_EVALUATIONS {
+                let mut tampered = proof.clone();
+                let zk = tampered.zk.as_mut().expect("ZK proof");
+                let value = match k {
+                    LIBRA_EVALUATIONS => &mut zk.libra_evaluation,
+                    _ => &mut zk.libra_poly_evals[k],
+                };
+                *value = &*value + &Fr::one(&env);
+                assert_eq!(
+                    claim(&tampered, &tp),
+                    Err(VerifyError::ConsistencyCheckFailed),
+                    "{circuit} value {k}"
+                );
+            }
 
             let mut tampered = tp.clone();
             tampered.gemini_r = &tp.gemini_r + &Fr::one(&env);
@@ -779,8 +793,9 @@ mod tests {
             *last = G1Point(-&last.0);
 
             let (p0, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect(circuit);
-            assert!(
-                !pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
+            assert_eq!(
+                fold_and_check_pairing(&env, &Fr::zero_array(&env), &p0, &p1),
+                Err(VerifyError::ShpleminiFailed),
                 "{circuit}: with r fixed the pairing fails; in a full verify r changes \
                  too, and the result is still ShpleminiFailed"
             );
@@ -814,11 +829,37 @@ mod tests {
         )
     }
 
-    /// `check_evals_consistency` with zero Libra values and u_i = 7 for the
-    /// first `log_n` rounds.
-    fn zero_libra_consistency(env: &Env, r: Fr, log_n: usize) -> Result<(), VerifyError> {
-        let u = array::from_fn(|i| Fr::from_u64(env, if i < log_n { 7 } else { 0 }));
-        check_evals_consistency(env, &Fr::zero_array(env), &r, &u, &Fr::zero(env), log_n)
+    /// Libra evaluations 11, 13, 17 and the fourth that solves bb's identity
+    /// for the first `log_n` rounds of `u`, with the Lagrange basis of H
+    /// written as L_i(r) = gⁱ·Z_H(r) / (|H|·(r − gⁱ)).
+    fn solved_libra_evals(
+        env: &Env,
+        r: &Fr,
+        u: &[Fr; CONST_PROOF_SIZE_LOG_N],
+        libra_eval: &Fr,
+        log_n: usize,
+    ) -> [Fr; LIBRA_EVALUATIONS] {
+        let g = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE).inverse();
+        let vanishing = r.pow(SUBGROUP_SIZE as u64) - &Fr::one(env);
+        let scale = &vanishing * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+        let lagrange = |i: usize| {
+            let root = g.pow(i as u64);
+            &root * &scale * &(r - &root).inverse()
+        };
+        let mut challenge_poly = lagrange(0);
+        for (round, u) in u[..log_n].iter().enumerate() {
+            for k in 0..LIBRA_UNIVARIATES_LENGTH {
+                let i = 1 + LIBRA_UNIVARIATES_LENGTH * round + k;
+                challenge_poly = challenge_poly + &(u.pow(k as u64) * &lagrange(i));
+            }
+        }
+
+        let [e0, e1, e2] = [11, 13, 17].map(|x| Fr::from_u64(env, x));
+        let e3 = (&lagrange(0) * &e2
+            + &((r - &g.pow(SUBGROUP_SIZE as u64 - 1)) * &(&e1 - &e2 - &(&e0 * &challenge_poly)))
+            + &(&lagrange(SUBGROUP_SIZE - 1) * &(&e2 - libra_eval)))
+            * &vanishing.inverse();
+        [e0, e1, e2, e3]
     }
 
     #[test]
@@ -891,26 +932,41 @@ mod tests {
             ("g^-1", h),
             ("-1", Fr::minus_one(&env)),
         ] {
+            let zero = Fr::zero_array(&env);
             assert_eq!(
-                zero_libra_consistency(&env, r, 5),
+                check_evals_consistency(&env, &zero, &r, &Fr::zero_array(&env), &zero[0], 5),
                 Err(VerifyError::GeminiChallengeInSubgroup),
                 "r = {name}"
             );
         }
     }
 
-    /// bb accepts r = 0 here: Z_H(0) = −1 and every denominator is −1. The
-    /// opening claim rejects it at the r⁻¹ inversion.
+    /// The check reads u_0 to u_{log n − 1} and no other round. bb accepts
+    /// r = 0 here: Z_H(0) = −1 and every denominator is −1. The opening claim
+    /// rejects it at the r⁻¹ inversion.
     #[test]
-    fn consistency_check_bounds() {
+    fn consistency_reads_exactly_log_n_rounds() {
         let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
         let fr = |x: u64| Fr::from_u64(&env, x);
+        let u: [Fr; CONST_PROOF_SIZE_LOG_N] = array::from_fn(|i| fr(23 + i as u64));
+        let libra_eval = fr(19);
         for (r, log_n) in [(fr(3), 1), (fr(3), CONST_PROOF_SIZE_LOG_N), (fr(0), 5)] {
-            assert_eq!(
-                zero_libra_consistency(&env, r, log_n),
-                Ok(()),
-                "log n {log_n}"
-            );
+            let evals = solved_libra_evals(&env, &r, &u, &libra_eval, log_n);
+            let check = |u: &[Fr; CONST_PROOF_SIZE_LOG_N]| {
+                check_evals_consistency(&env, &evals, &r, u, &libra_eval, log_n)
+            };
+            assert_eq!(check(&u), Ok(()), "log n {log_n}");
+            for round in 0..CONST_PROOF_SIZE_LOG_N {
+                let mut tampered = u.clone();
+                tampered[round] = &u[round] + &fr(1);
+                let expected = if round < log_n {
+                    Err(VerifyError::ConsistencyCheckFailed)
+                } else {
+                    Ok(())
+                };
+                assert_eq!(check(&tampered), expected, "log n {log_n}, u[{round}]");
+            }
         }
     }
 }

@@ -5,6 +5,7 @@
 //! pairing check. The first test here compares the values one by one, in the
 //! order they are derived, and names the first that differs.
 
+use ruint::{aliases::U256, uint};
 use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{testutils::Ledger, Bytes, Env};
 use ultrahonk_soroban_verifier::field::Fr;
@@ -21,24 +22,8 @@ use ultrahonk_test_utils::{circuits, Fixture, Reference};
 const WORD: usize = 32;
 const FLAVOURS: [Flavour; 2] = [Flavour::NonZk, Flavour::Zk];
 
-/// BN254 scalar-field modulus, `r`.
-const R: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
-];
-
-/// `a + b` for big-endian 256-bit integers. Panics if the sum does not fit.
-fn add_be_words(a: [u8; 32], b: [u8; 32]) -> [u8; 32] {
-    let mut out = [0u8; 32];
-    let mut carry = 0u16;
-    for i in (0..32).rev() {
-        let sum = a[i] as u16 + b[i] as u16 + carry;
-        out[i] = sum as u8;
-        carry = sum >> 8;
-    }
-    assert_eq!(carry, 0);
-    out
-}
+/// BN254 scalar-field modulus `r`.
+const R: U256 = uint!(0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001_U256);
 
 fn test_env() -> Env {
     let env = Env::default();
@@ -183,22 +168,27 @@ fn assert_same_challenges(context: &str, ours: &Challenges, rederived: &Challeng
     }
 }
 
-fn word_at(bytes: &[u8], index: usize) -> [u8; 32] {
-    bytes[index * WORD..(index + 1) * WORD].try_into().unwrap()
+fn word_at(bytes: &[u8], index: usize) -> U256 {
+    U256::from_be_slice(&bytes[index * WORD..(index + 1) * WORD])
 }
 
-fn with_word(bytes: &[u8], index: usize, word: [u8; 32]) -> Vec<u8> {
+fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
-    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word);
+    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
     out
 }
 
-fn split_limbs(coordinate: &[u8; WORD]) -> ([u8; WORD], [u8; WORD]) {
-    let mut lo = [0u8; WORD];
-    let mut hi = [0u8; WORD];
-    lo[15..].copy_from_slice(&coordinate[15..]);
-    hi[17..].copy_from_slice(&coordinate[..15]);
-    (lo, hi)
+/// A G1 point's `x` and `y`.
+fn coordinates(point: &[u8; 64]) -> [U256; 2] {
+    [word_at(point, 0), word_at(point, 1)]
+}
+
+/// A coordinate's low 136-bit limb and high limb, as bb's pairing-point object holds it.
+fn split_limbs(coordinate: U256) -> (U256, U256) {
+    (
+        coordinate & ((U256::ONE << 136) - U256::ONE),
+        coordinate >> 136,
+    )
 }
 
 /// Builds a proof of either flavour whose every word is non-zero and
@@ -231,16 +221,10 @@ impl<'a> SyntheticProof<'a> {
                 .bn254()
                 .g1_mul(generator.as_bn254(), &scalar.0)
                 .to_array();
-            let x: [u8; WORD] = point[..WORD].try_into().unwrap();
-            let y: [u8; WORD] = point[WORD..].try_into().unwrap();
-            let limbs = [split_limbs(&x), split_limbs(&y)];
-            if [x, y]
-                .iter()
-                .all(|coordinate| coordinate.iter().any(|&b| b != 0))
-                && limbs
-                    .iter()
-                    .all(|(lo, hi)| lo.iter().any(|&b| b != 0) && hi.iter().any(|&b| b != 0))
-            {
+            if coordinates(&point).iter().all(|&coordinate| {
+                let (lo, hi) = split_limbs(coordinate);
+                lo != U256::ZERO && hi != U256::ZERO
+            }) {
                 return point;
             }
         }
@@ -248,12 +232,10 @@ impl<'a> SyntheticProof<'a> {
 
     fn pairing_point(&mut self) {
         let point = self.next_point_bytes();
-        let x: [u8; WORD] = point[..WORD].try_into().unwrap();
-        let y: [u8; WORD] = point[WORD..].try_into().unwrap();
-        for coordinate in [x, y] {
-            let (lo, hi) = split_limbs(&coordinate);
-            self.bytes.extend_from_slice(&lo);
-            self.bytes.extend_from_slice(&hi);
+        for coordinate in coordinates(&point) {
+            let (lo, hi) = split_limbs(coordinate);
+            self.bytes.extend(lo.to_be_bytes::<WORD>());
+            self.bytes.extend(hi.to_be_bytes::<WORD>());
         }
     }
 
@@ -759,7 +741,7 @@ fn verify_rejects_a_public_input_at_or_above_r() {
     let case = Case::of("many_pubs", Flavour::NonZk);
     let inputs = &case.public_inputs;
     for i in 0..inputs.len() / WORD {
-        for word in [add_be_words(word_at(inputs, i), R), R, [0xff; 32]] {
+        for word in [word_at(inputs, i) + R, R, U256::MAX] {
             assert_eq!(
                 case.verify(&with_word(inputs, i, word)),
                 VerifyError::NonCanonicalField,
@@ -789,10 +771,8 @@ fn check_public_inputs_accepts_what_the_key_expects() {
 #[test]
 fn the_largest_canonical_public_input_is_accepted() {
     let case = Case::of("many_pubs", Flavour::NonZk);
-    let mut r_minus_one = R;
-    r_minus_one[31] -= 1;
     for i in 0..case.public_inputs.len() / WORD {
-        let largest = with_word(&case.public_inputs, i, r_minus_one);
+        let largest = with_word(&case.public_inputs, i, R - U256::ONE);
         assert_eq!(
             check_public_inputs(&case.bytes(&largest), case.verifier.vk()),
             Ok(()),

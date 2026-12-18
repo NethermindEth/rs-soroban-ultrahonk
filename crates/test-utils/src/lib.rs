@@ -17,8 +17,7 @@ pub use fixture::{circuits, Fixture};
 pub use reference::Reference;
 pub use ultrahonk_soroban_verifier::Flavour;
 
-/// BN254 base-field modulus, big-endian: `Q` in bb's Solidity verifier.
-pub const Q: [u8; 32] = [
-    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
-    0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
-];
+/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
+/// pairing-point limbs and eight commitments come first.
+// bb v6.1.0: honk_contract.hpp, loadProof
+pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;

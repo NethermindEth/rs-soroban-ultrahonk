@@ -10,7 +10,7 @@ repository = "https://github.com/NethermindEth/rs-soroban-ultrahonk"
 readme = "README.md"
 keywords = ["ultrahonk", "noir", "soroban", "stellar", "cryptography"]
 categories = ["cryptography", "no-std"]
-include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/VERIFIER_PROVENANCE.md", "/DEVIATIONS.md"]
+include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APACHE", "/DEVIATIONS.md"]
 
 [package.metadata.docs.rs]
 all-features = true
@@ -20,6 +20,7 @@ targets = ["x86_64-unknown-linux-gnu"]
 soroban-sdk = { workspace = true }
 
 [dev-dependencies]
+ruint = { version = "1.21", default-features = false }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 ultrahonk-test-utils = { path = "../test-utils" }
 

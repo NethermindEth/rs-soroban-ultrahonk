@@ -1,6 +1,5 @@
 use soroban_sdk::Env;
-use ultrahonk_soroban_verifier::{ec, field::Fr, types::G1Point, Flavour};
-use ultrahonk_test_utils::Fixture;
+use ultrahonk_soroban_verifier::{ec, field::Fr, types::G1Point};
 
 /// bb v6.1.0: honk_contract.hpp, pairing, "Fixed G2 point" words.
 const BB_RHS_G2_WORDS: [[u8; 32]; 4] = [
@@ -152,39 +151,4 @@ fn g1_msm_rejects_length_mismatch() {
     let one = Fr::one(&env);
     let result = ec::g1_msm(&env, &[g.clone(), g], &[one.clone(), one.clone(), one]);
     assert!(matches!(result, Err("msm len mismatch")));
-}
-
-#[test]
-fn pairing_check_on_identity_is_true() {
-    let env = Env::default();
-    let o = G1Point::infinity(&env);
-    assert!(ec::pairing_check(&env, o.as_bn254(), o.as_bn254()));
-}
-
-#[test]
-fn pairing_check_on_generator_pair_is_false() {
-    let env = Env::default();
-    let g = G1Point::generator(&env);
-    assert!(!ec::pairing_check(&env, g.as_bn254(), g.as_bn254()));
-}
-
-/// bb's (P0, P1) passes and (P1, P0) does not, so the two G1 inputs and the two
-/// G2 points are each paired in bb's order. The identity and generator pairs
-/// above cannot show this: they give the same result in either order.
-#[test]
-fn pairing_check_takes_bbs_pair_in_order() {
-    let env = Env::default();
-    for flavour in [Flavour::NonZk, Flavour::Zk] {
-        let reference = Fixture::load("identity", flavour).reference;
-        let point = |name| G1Point::try_from_bytes(&env, &reference.point(name)).unwrap();
-        let (p0, p1) = (point("shplemini.P0"), point("shplemini.P1"));
-        assert!(
-            ec::pairing_check(&env, p0.as_bn254(), p1.as_bn254()),
-            "{flavour:?}"
-        );
-        assert!(
-            !ec::pairing_check(&env, p1.as_bn254(), p0.as_bn254()),
-            "{flavour:?}"
-        );
-    }
 }
