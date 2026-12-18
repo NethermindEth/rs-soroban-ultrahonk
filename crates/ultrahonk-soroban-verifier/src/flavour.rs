@@ -17,7 +17,9 @@ use crate::types::{
 /// [`Flavour::Zk`] proofs (`UltraKeccakZKFlavor`).
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Flavour {
+    /// Proofs that do not hide the witness.
     NonZk,
+    /// Proofs that hide the witness.
     Zk,
 }
 
@@ -27,12 +29,13 @@ impl Flavour {
         [Flavour::NonZk, Flavour::Zk]
     }
 
+    /// Whether proofs of this flavour hide the witness.
     pub const fn is_zk(self) -> bool {
         matches!(self, Flavour::Zk)
     }
 
     /// Coefficients in one sumcheck round univariate.
-    pub const fn batched_relation_partial_length(self) -> usize {
+    pub(crate) const fn batched_relation_partial_length(self) -> usize {
         match self {
             Flavour::NonZk => BATCHED_RELATION_PARTIAL_LENGTH,
             Flavour::Zk => ZK_BATCHED_RELATION_PARTIAL_LENGTH,
@@ -40,7 +43,7 @@ impl Flavour {
     }
 
     /// Sumcheck evaluations in the proof.
-    pub const fn number_of_entities(self) -> usize {
+    pub(crate) const fn number_of_entities(self) -> usize {
         match self {
             Flavour::NonZk => NUMBER_OF_ENTITIES,
             Flavour::Zk => NUMBER_OF_ENTITIES_ZK,
@@ -48,7 +51,7 @@ impl Flavour {
     }
 
     /// Unshifted commitments in the batch opening.
-    pub const fn number_unshifted(self) -> usize {
+    pub(crate) const fn number_unshifted(self) -> usize {
         match self {
             Flavour::NonZk => NUMBER_UNSHIFTED,
             Flavour::Zk => NUMBER_UNSHIFTED_ZK,
@@ -60,7 +63,7 @@ impl Flavour {
     ///
     /// BB: `calculateProofSize` in `honk_contract.hpp` and
     /// `honk_zk_contract.hpp`.
-    pub const fn proof_fields(self, log_n: usize) -> usize {
+    pub(crate) const fn proof_fields(self, log_n: usize) -> usize {
         let fold_comms = log_n.saturating_sub(1);
         let common = PAIRING_POINTS_SIZE
             + NUMBER_OF_WITNESS_ENTITIES * 2
@@ -79,7 +82,7 @@ impl Flavour {
     }
 
     /// Length of a proof in bytes, for a circuit with `log_n` sumcheck rounds.
-    pub const fn proof_bytes(self, log_n: usize) -> usize {
+    pub(crate) const fn proof_bytes(self, log_n: usize) -> usize {
         self.proof_fields(log_n) * FIELD_ELEMENT_SIZE
     }
 
@@ -88,7 +91,7 @@ impl Flavour {
     ///
     /// BB: the length of `scalars` in `verifyShplemini` (`honk_contract.hpp`)
     /// and `$MSMSize` (`honk_zk_contract.hpp`).
-    pub const fn msm_size(self, log_n: usize) -> usize {
+    pub(crate) const fn msm_size(self, log_n: usize) -> usize {
         match self {
             Flavour::NonZk => NUMBER_UNSHIFTED + log_n + 2,
             Flavour::Zk => NUMBER_UNSHIFTED_ZK + log_n + LIBRA_COMMITMENTS + 2,

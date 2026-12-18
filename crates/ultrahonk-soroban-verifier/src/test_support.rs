@@ -54,7 +54,7 @@ impl HarnessExt for Harness {
     }
 
     fn vk_hash(&self) -> Fr {
-        Fr::from_array(&self.env, &self.verifier.vk_hash().to_bytes())
+        Fr::from_array(&self.env, &self.verifier.vk_hash())
     }
 
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {

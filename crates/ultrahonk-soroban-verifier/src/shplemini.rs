@@ -379,6 +379,29 @@ mod tests {
     };
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
+    /// bb's MSM has `msm_size` scalars, each with the commitment it
+    /// multiplies, for every circuit and flavour.
+    #[test]
+    fn bbs_msm_has_msm_size_terms() {
+        for circuit in circuits() {
+            for flavour in Flavour::all() {
+                let bb_values = Fixture::load(&circuit, flavour.into()).bb_values;
+                let msm_size = flavour.msm_size(bb_values.log_n());
+                let name = format!("{circuit} {flavour:?}");
+                assert_eq!(
+                    bb_values.words("shplemini.scalars").len(),
+                    msm_size,
+                    "{name}"
+                );
+                assert_eq!(
+                    bb_values.points("shplemini.commitments").len(),
+                    msm_size,
+                    "{name}"
+                );
+            }
+        }
+    }
+
     /// `zero_inputs` with r = 3, z = 5 and u_i = 7 for the first `log_n`
     /// rounds, so that no denominator is zero, and zero Libra polynomial
     /// evaluations, so that the consistency check holds.
@@ -467,6 +490,12 @@ mod tests {
             );
             if fixture_flavour == FixtureFlavour::Zk {
                 let s = r.words("shplemini.batchingScalars");
+                assert_eq!(s.len(), NUM_SMALL_IPA_OPENING_CLAIMS, "{name}");
+                assert_eq!(
+                    r.words("shplemini.denominators").len(),
+                    NUM_SMALL_IPA_OPENING_CLAIMS,
+                    "{name}"
+                );
                 let s: Vec<Fr> = s.iter().map(fr).collect();
                 assert_eq!(claim.scalars[37 + log_n], s[0], "{name} [G]");
                 assert_eq!(
