@@ -169,10 +169,10 @@ pub fn verify_sumcheck(
     tp: &Transcript,
     vk: &VerificationKey,
 ) -> Result<(), VerifyError> {
-    if !(1..=CONST_PROOF_SIZE_LOG_N as u64).contains(&vk.log_circuit_size) {
+    let log_n = usize::try_from(vk.log_circuit_size).map_err(|_| VerifyError::SumcheckFailed)?;
+    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
         return Err(VerifyError::SumcheckFailed);
     }
-    let log_n = vk.log_circuit_size as usize;
     let zk = match (&proof.zk, &tp.libra_challenge) {
         (None, None) => None,
         (Some(zk), Some(libra_challenge)) => Some((zk, libra_challenge)),

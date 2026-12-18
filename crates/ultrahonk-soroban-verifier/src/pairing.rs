@@ -169,52 +169,51 @@ mod tests {
         circuits, Fixture, Harness, BN254_FP_MODULUS, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT,
     };
 
-    type PairingObject = [Fr; PAIRING_POINTS_SIZE];
-
-    /// The proof's pairing-point object as `load_proof` reads it.
-    fn pairing_object_of(harness: &Harness) -> PairingObject {
-        harness.proof().pairing_point_object
+    /// A proof's pairing-point object, and the pairs bb had before and after the fold.
+    struct BbFold {
+        harness: Harness,
+        object: [Fr; PAIRING_POINTS_SIZE],
+        before: (G1Point, G1Point),
+        after: (G1Point, G1Point),
     }
 
-    /// A point bb wrote down, by its name under `shplemini`.
-    fn bb_shplemini_point(harness: &Harness, name: &str) -> G1Point {
-        let bytes = harness
-            .fixture
-            .bb_values
-            .point(&format!("shplemini.{name}"));
-        G1Point::try_from_bytes(&harness.env, &bytes).unwrap()
-    }
+    impl BbFold {
+        fn of(circuit: &str, flavour: Flavour) -> Self {
+            let harness = Harness::of(circuit, flavour.into());
+            let values = &harness.fixture.bb_values;
+            let point = |name: &str| {
+                let bytes = values.point(&format!("shplemini.{name}"));
+                G1Point::try_from_bytes(&harness.env, &bytes).unwrap()
+            };
+            let after = (point("P0"), point("P1"));
+            let before = if values.flag("shplemini.pairingPointsDefault") {
+                after.clone()
+            } else {
+                (point("fold.P0BeforeFold"), point("fold.P1BeforeFold"))
+            };
+            let object = harness.proof().pairing_point_object;
+            Self {
+                harness,
+                object,
+                before,
+                after,
+            }
+        }
 
-    /// The pair bb's opening check ended with, before any fold.
-    fn before_fold(harness: &Harness) -> (G1Point, G1Point) {
-        if harness
-            .fixture
-            .bb_values
-            .flag("shplemini.pairingPointsDefault")
-        {
-            (
-                bb_shplemini_point(harness, "P0"),
-                bb_shplemini_point(harness, "P1"),
-            )
-        } else {
-            (
-                bb_shplemini_point(harness, "fold.P0BeforeFold"),
-                bb_shplemini_point(harness, "fold.P1BeforeFold"),
-            )
+        /// `object` folded into the pair bb's opening check ended with.
+        fn fold(
+            &self,
+            object: &[Fr; PAIRING_POINTS_SIZE],
+        ) -> Result<(G1Point, G1Point), VerifyError> {
+            fold_pairing_points(&self.harness.env, object, &self.before.0, &self.before.1)
         }
     }
 
-    /// `object` folded into the pair bb's opening check ended with.
-    fn fold(harness: &Harness, object: &PairingObject) -> Result<(G1Point, G1Point), VerifyError> {
-        let (p0, p1) = before_fold(harness);
-        fold_pairing_points(&harness.env, object, &p0, &p1)
-    }
-
-    /// The proof's object with one limb replaced by a small number.
-    fn with_limb(harness: &Harness, index: usize, value: u64) -> PairingObject {
-        let mut object = pairing_object_of(harness);
-        object[index] = Fr::from_u64(&harness.env, value);
-        object
+    /// The recursive circuit's fold in every flavour.
+    fn recursive_cases() -> impl Iterator<Item = BbFold> {
+        Flavour::all()
+            .into_iter()
+            .map(|flavour| BbFold::of(RECURSIVE_CIRCUIT, flavour))
     }
 
     fn pairing_holds(env: &Env, (p0, p1): &(G1Point, G1Point)) -> bool {
@@ -260,22 +259,14 @@ mod tests {
     /// From the proof bytes to the pair bb gives to its pairing check.
     #[test]
     fn the_opening_pair_folds_to_bbs_final_pair() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            let (proof, p0, p1) = opening(&harness);
+        for case in recursive_cases() {
+            let flavour = case.harness.verifier.flavour();
+            let (proof, p0, p1) = opening(&case.harness);
             let folded =
-                fold_pairing_points(&harness.env, &proof.pairing_point_object, &p0, &p1).unwrap();
+                fold_pairing_points(&case.harness.env, &proof.pairing_point_object, &p0, &p1)
+                    .unwrap();
             assert_ne!(folded, (p0, p1), "{flavour:?}");
-            assert_eq!(
-                folded.0,
-                bb_shplemini_point(&harness, "P0"),
-                "{flavour:?} P0"
-            );
-            assert_eq!(
-                folded.1,
-                bb_shplemini_point(&harness, "P1"),
-                "{flavour:?} P1"
-            );
+            assert_eq!(folded, case.after, "{flavour:?}");
         }
     }
 
@@ -284,12 +275,12 @@ mod tests {
     /// is unchanged and passes alone.
     #[test]
     fn a_carried_pair_that_fails_its_own_check_is_rejected() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            let env = &harness.env;
-            let (proof, p0, p1) = opening(&harness);
-            assert!(pairing_holds(env, &(p0.clone(), p1.clone())));
-            let carried = &proof.pairing_point_object;
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
+            let (_, p0, p1) = opening(&case.harness);
+            assert!(pairing_holds(env, &(p0.clone(), p1.clone())), "{flavour:?}");
+            let carried = &case.object;
             let mut swapped = carried.clone();
             swapped.rotate_left(4);
             let mut p0_twice = carried.clone();
@@ -338,15 +329,15 @@ mod tests {
 
     #[test]
     fn errors_of_the_fold_are_returned() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            let env = &harness.env;
-            let (proof, p0, p1) = opening(&harness);
-            let mut too_wide = proof.pairing_point_object.clone();
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
+            let (_, p0, p1) = opening(&case.harness);
+            let mut too_wide = case.object.clone();
             too_wide[0] = fr(env, U256::ONE << 136);
-            let mut off_curve = proof.pairing_point_object.clone();
+            let mut off_curve = case.object.clone();
             off_curve[2] = &off_curve[2] + &Fr::one(env);
-            let mut one_at_infinity = proof.pairing_point_object.clone();
+            let mut one_at_infinity = case.object.clone();
             one_at_infinity[4..].fill(Fr::zero(env));
 
             for (name, object, expected) in [
@@ -371,48 +362,31 @@ mod tests {
     /// bb's, and the folded pair passes the pairing check.
     #[test]
     fn the_fold_of_a_recursive_proof_equals_bbs() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            assert!(!harness
-                .fixture
-                .bb_values
-                .flag("shplemini.pairingPointsDefault"));
-            assert!(!pairing_points_are_default(&pairing_object_of(&harness)));
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let values = &case.harness.fixture.bb_values;
+            let flavour = case.harness.verifier.flavour();
+            let bb_point = |name: &str| G1Point::try_from_bytes(env, &values.point(name)).unwrap();
+            assert!(!values.flag("shplemini.pairingPointsDefault"));
+            assert!(!pairing_points_are_default(&case.object));
 
-            let (proof_p0, proof_p1) =
-                pairing_points_to_g1(&harness.env, &pairing_object_of(&harness)).unwrap();
-            assert_eq!(
-                proof_p0,
-                bb_shplemini_point(&harness, "fold.P0Other"),
-                "{flavour:?}"
-            );
-            assert_eq!(
-                proof_p1,
-                bb_shplemini_point(&harness, "fold.P1Other"),
-                "{flavour:?}"
-            );
+            let (proof_p0, proof_p1) = pairing_points_to_g1(env, &case.object).unwrap();
+            assert_eq!(proof_p0, bb_point("shplemini.fold.P0Other"), "{flavour:?}");
+            assert_eq!(proof_p1, bb_point("shplemini.fold.P1Other"), "{flavour:?}");
 
-            let (p0, p1) = before_fold(&harness);
-            let separator = recursion_separator(&harness.env, &proof_p0, &proof_p1, &p0, &p1);
+            let (p0, p1) = &case.before;
+            let separator = recursion_separator(env, &proof_p0, &proof_p1, p0, p1);
             assert_eq!(
                 hex::encode(separator.to_bytes()),
-                hex::encode(
-                    harness
-                        .fixture
-                        .bb_values
-                        .word("shplemini.fold.recursionSeparator")
-                ),
+                hex::encode(values.word("shplemini.fold.recursionSeparator")),
                 "{flavour:?}"
             );
 
-            let object = pairing_object_of(&harness);
-
-            let before = hashes(&harness.env);
-            let folded = fold(&harness, &object).unwrap();
-            assert_eq!(hashes(&harness.env) - before, 1, "{flavour:?}");
-            assert_eq!(folded.0, bb_shplemini_point(&harness, "P0"), "{flavour:?}");
-            assert_eq!(folded.1, bb_shplemini_point(&harness, "P1"), "{flavour:?}");
-            assert!(pairing_holds(&harness.env, &folded), "{flavour:?}");
+            let before = hashes(env);
+            let folded = case.fold(&case.object).unwrap();
+            assert_eq!(hashes(env) - before, 1, "{flavour:?}");
+            assert_eq!(folded, case.after, "{flavour:?}");
+            assert!(pairing_holds(env, &folded), "{flavour:?}");
         }
     }
 
@@ -421,14 +395,12 @@ mod tests {
     /// one check of them.
     #[test]
     fn both_checks_of_a_recursive_proof_hold_before_the_fold() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            assert!(
-                pairing_holds(&harness.env, &before_fold(&harness)),
-                "{flavour:?}"
-            );
-            let inner = pairing_points_to_g1(&harness.env, &pairing_object_of(&harness)).unwrap();
-            assert!(pairing_holds(&harness.env, &inner), "{flavour:?}");
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
+            assert!(pairing_holds(env, &case.before), "{flavour:?}");
+            let inner = pairing_points_to_g1(env, &case.object).unwrap();
+            assert!(pairing_holds(env, &inner), "{flavour:?}");
         }
     }
 
@@ -440,29 +412,22 @@ mod tests {
         assert!(names.iter().any(|n| n == RECURSIVE_CIRCUIT));
         for name in names.iter().filter(|n| *n != RECURSIVE_CIRCUIT) {
             for flavour in Flavour::all() {
-                let harness = Harness::of(name, flavour.into());
+                let case = BbFold::of(name, flavour);
+                let env = &case.harness.env;
                 assert!(
-                    harness
+                    case.harness
                         .fixture
                         .bb_values
                         .flag("shplemini.pairingPointsDefault"),
                     "{name}"
                 );
-                let object = pairing_object_of(&harness);
-                assert!(pairing_points_are_default(&object), "{name}");
+                assert!(pairing_points_are_default(&case.object), "{name}");
 
-                let before = hashes(&harness.env);
-                let folded = fold(&harness, &object).unwrap();
-                assert_eq!(hashes(&harness.env) - before, 0, "{name} {flavour:?}");
-                assert_eq!(
-                    folded,
-                    (
-                        bb_shplemini_point(&harness, "P0"),
-                        bb_shplemini_point(&harness, "P1")
-                    ),
-                    "{name} {flavour:?}"
-                );
-                assert!(pairing_holds(&harness.env, &folded), "{name} {flavour:?}");
+                let before = hashes(env);
+                let folded = case.fold(&case.object).unwrap();
+                assert_eq!(hashes(env) - before, 0, "{name} {flavour:?}");
+                assert_eq!(folded, case.after, "{name} {flavour:?}");
+                assert!(pairing_holds(env, &folded), "{name} {flavour:?}");
             }
         }
     }
@@ -472,10 +437,9 @@ mod tests {
     fn one_nonzero_limb_makes_the_object_not_the_default() {
         let harness = Harness::default(Flavour::NonZk.into());
         for i in 0..PAIRING_POINTS_SIZE {
-            assert!(
-                !pairing_points_are_default(&with_limb(&harness, i, 1)),
-                "limb {i}"
-            );
+            let mut object = harness.proof().pairing_point_object;
+            object[i] = Fr::from_u64(&harness.env, 1);
+            assert!(!pairing_points_are_default(&object), "limb {i}");
         }
     }
 
@@ -483,14 +447,14 @@ mod tests {
     /// no longer belongs to a point on the curve.
     #[test]
     fn a_changed_limb_is_rejected() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
-            let one = Fr::one(&harness.env);
+        for case in recursive_cases() {
+            let flavour = case.harness.verifier.flavour();
+            let one = Fr::one(&case.harness.env);
             for i in 0..PAIRING_POINTS_SIZE {
-                let mut object = pairing_object_of(&harness);
+                let mut object = case.object.clone();
                 object[i] = &object[i] + &one;
                 assert_eq!(
-                    fold(&harness, &object),
+                    case.fold(&object),
                     Err(VerifyError::InvalidPoint),
                     "{flavour:?}, limb {i}"
                 );
@@ -502,8 +466,9 @@ mod tests {
     /// widths.
     #[test]
     fn a_coordinate_at_or_above_q_is_rejected() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
             let (q_lo, q_hi) = split_limbs(BN254_FP_MODULUS);
 
             for point in 0..2 {
@@ -513,12 +478,12 @@ mod tests {
                         split_limbs(BN254_FP_MODULUS + U256::ONE),
                         (q_lo, q_hi + U256::ONE),
                     ] {
-                        let mut object = pairing_object_of(&harness);
+                        let mut object = case.object.clone();
                         let base = 4 * point + 2 * coordinate;
-                        object[base] = fr(&harness.env, lo);
-                        object[base + 1] = fr(&harness.env, hi);
+                        object[base] = fr(env, lo);
+                        object[base + 1] = fr(env, hi);
                         assert_eq!(
-                            fold(&harness, &object),
+                            case.fold(&object),
                             Err(VerifyError::InvalidPoint),
                             "{flavour:?}, point {point}, coordinate {coordinate}"
                         );
@@ -532,15 +497,15 @@ mod tests {
     /// which has both.
     #[test]
     fn a_single_point_at_infinity_is_rejected() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
+        for case in recursive_cases() {
+            let flavour = case.harness.verifier.flavour();
             for point in 0..2 {
-                let mut object = pairing_object_of(&harness);
+                let mut object = case.object.clone();
                 for limb in &mut object[4 * point..4 * point + 4] {
-                    *limb = Fr::zero(&harness.env);
+                    *limb = Fr::zero(&case.harness.env);
                 }
                 assert_eq!(
-                    fold(&harness, &object),
+                    case.fold(&object),
                     Err(VerifyError::PointAtInfinity),
                     "{flavour:?}, point {point}"
                 );
@@ -552,29 +517,19 @@ mod tests {
     /// pass every check on the object. The pairing check is what rejects them.
     #[test]
     fn other_valid_points_fail_the_pairing_check() {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
             // The generator (1, 2) in the place of each point in turn.
             for point in 0..2 {
-                let mut object = pairing_object_of(&harness);
+                let mut object = case.object.clone();
                 for (limb, value) in object[4 * point..].iter_mut().zip([1, 0, 2, 0]) {
-                    *limb = Fr::from_u64(&harness.env, value);
+                    *limb = Fr::from_u64(env, value);
                 }
-                let folded = fold(&harness, &object).unwrap();
-                assert_ne!(
-                    folded.0,
-                    bb_shplemini_point(&harness, "P0"),
-                    "{flavour:?}, point {point}"
-                );
-                assert_ne!(
-                    folded.1,
-                    bb_shplemini_point(&harness, "P1"),
-                    "{flavour:?}, point {point}"
-                );
-                assert!(
-                    !pairing_holds(&harness.env, &folded),
-                    "{flavour:?}, point {point}"
-                );
+                let folded = case.fold(&object).unwrap();
+                assert_ne!(folded.0, case.after.0, "{flavour:?}, point {point}");
+                assert_ne!(folded.1, case.after.1, "{flavour:?}, point {point}");
+                assert!(!pairing_holds(env, &folded), "{flavour:?}, point {point}");
             }
         }
     }
@@ -583,17 +538,16 @@ mod tests {
     /// folded with the separator of another pair.
     #[test]
     fn the_separator_depends_on_every_point() {
-        let harness = Harness::of(RECURSIVE_CIRCUIT, Flavour::NonZk.into());
-        let (proof_p0, proof_p1) =
-            pairing_points_to_g1(&harness.env, &pairing_object_of(&harness)).unwrap();
-        let (p0, p1) = before_fold(&harness);
+        let case = BbFold::of(RECURSIVE_CIRCUIT, Flavour::NonZk);
+        let env = &case.harness.env;
+        let (proof_p0, proof_p1) = pairing_points_to_g1(env, &case.object).unwrap();
+        let (p0, p1) = case.before.clone();
         let points = [proof_p0, proof_p1, p0, p1];
-        let separator =
-            |p: &[G1Point; 4]| recursion_separator(&harness.env, &p[0], &p[1], &p[2], &p[3]);
+        let separator = |p: &[G1Point; 4]| recursion_separator(env, &p[0], &p[1], &p[2], &p[3]);
         let original = separator(&points);
         for i in 0..4 {
             let mut changed = points.clone();
-            changed[i] = G1Point::generator(&harness.env);
+            changed[i] = G1Point::generator(env);
             assert_ne!(separator(&changed), original, "point {i}");
             // The order matters as well.
             let mut swapped = points.clone();
@@ -605,19 +559,11 @@ mod tests {
     /// The host adds and multiplies the point at infinity like any other point.
     #[test]
     fn a_pair_at_infinity_folds_to_the_proofs_points() {
-        let harness = Harness::of(RECURSIVE_CIRCUIT, Flavour::NonZk.into());
-        let infinity = G1Point::infinity(&harness.env);
-        let folded = fold_pairing_points(
-            &harness.env,
-            &pairing_object_of(&harness),
-            &infinity,
-            &infinity,
-        )
-        .unwrap();
-        assert_eq!(
-            folded,
-            pairing_points_to_g1(&harness.env, &pairing_object_of(&harness)).unwrap()
-        );
+        let case = BbFold::of(RECURSIVE_CIRCUIT, Flavour::NonZk);
+        let env = &case.harness.env;
+        let infinity = G1Point::infinity(env);
+        let folded = fold_pairing_points(env, &case.object, &infinity, &infinity).unwrap();
+        assert_eq!(folded, pairing_points_to_g1(env, &case.object).unwrap());
     }
 
     #[test]

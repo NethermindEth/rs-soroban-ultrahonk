@@ -35,9 +35,14 @@ impl Harness {
         self.fixture.bb_values.log_n()
     }
 
+    /// Layout of the fixture proof.
+    pub fn layout(&self) -> Layout {
+        Layout::new(self.verifier.flavour(), self.log_n())
+    }
+
     /// Indices of the words of the proof that hold `slot`.
     pub fn slot_words(&self, slot: Slot) -> Vec<usize> {
-        let slots = Layout::new(self.verifier.flavour(), self.log_n()).slots();
+        let slots = self.layout().slots();
         (0..slots.len()).filter(|&i| slots[i] == slot).collect()
     }
 

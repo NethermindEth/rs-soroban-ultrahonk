@@ -18,6 +18,7 @@ mod bb_values;
 mod fixture;
 mod harness;
 mod layout;
+pub mod vk;
 
 use ruint::{aliases::U256, uint};
 use soroban_sdk::{testutils::Ledger, Env};
@@ -30,17 +31,6 @@ pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 
 /// Bytes in one word of a proof, a key or the public inputs.
 pub const WORD: usize = 32;
-
-/// Byte offset of `sumcheck_univariates[0][0]` in a non-ZK proof: eight
-/// pairing-point limbs and eight commitments come first.
-// bb v6.1.0: honk_contract.hpp, loadProof
-pub const NON_ZK_FIRST_SUMCHECK_BYTE: usize = 24 * 32;
-
-/// Bytes in bb's key: three header words, then 28 points of 64 bytes.
-pub const VK_BYTES: usize = 1888;
-
-/// Offset of the first point in bb's key, after the three header words.
-pub const VK_FIRST_POINT: usize = 96;
 
 /// BN254 base-field modulus `Q` of bb's Solidity verifier.
 pub const BN254_FP_MODULUS: U256 =

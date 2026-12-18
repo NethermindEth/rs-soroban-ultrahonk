@@ -1,7 +1,7 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
 use soroban_sdk::Bytes;
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{test_env, Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
+use ultrahonk_test_utils::{test_env, Fixture, Flavour, Layout, Region, WORD};
 
 // =========================================================================
 // Happy path
@@ -124,12 +124,13 @@ fn prove_identity_with_bad_proof_length_fails() {
 fn prove_identity_with_mutated_proof_fails() {
     let env = test_env();
     let f = Fixture::load("identity", Flavour::NonZk);
+    let layout = Layout::new(Flavour::NonZk, f.bb_values.log_n());
     let (proof, vk, pi) = f.into_bytes(&env);
 
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
     // Last byte of sumcheck_univariates[0][0].
-    let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
+    let byte = (layout.offset(Region::Univariates, 0) + WORD - 1) as u32;
     let mut bad_proof = proof.clone();
     bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
     let verifier = UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).unwrap();

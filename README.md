@@ -166,6 +166,8 @@ This contract does not enforce access control:
 > just build-circuits
 > ```
 > This also installs the pinned `forge`; see Foundry above.
+>
+> The `rs-soroban-ultrahonk` integration tests build the contract with `stellar contract build`, so the Stellar CLI must be on `PATH`.
 
 Run all unit and integration tests across the Cargo workspace (including `rs-soroban-ultrahonk` and `tornado_classic`):
 

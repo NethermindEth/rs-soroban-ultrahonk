@@ -343,30 +343,53 @@ mod tests {
     #[test]
     fn elements_are_read_from_bbs_positions() {
         use Region::*;
-        let harness = Harness::default(Flavour::NonZk.into());
-        let bytes = &harness.fixture.proof;
-        let layout = Layout::new(Flavour::NonZk.into(), harness.log_n());
-        let at = |r: Region, i: usize, n: usize| &bytes[layout.offset(r, i)..][..n * WORD];
-        let proof = harness.load(bytes).unwrap();
-        assert_eq!(proof.w1.to_bytes(), at(W1, 0, 2));
-        assert_eq!(proof.w4.to_bytes(), at(W4, 0, 2));
-        assert_eq!(proof.sumcheck_evaluations[0].to_bytes(), at(Evals, 0, 1));
-        assert_eq!(proof.kzg_quotient.to_bytes(), at(Kzg, 0, 2));
-
-        let harness = Harness::default(Flavour::Zk.into());
-        let bytes = &harness.fixture.proof;
-        let layout = Layout::new(Flavour::Zk.into(), harness.log_n());
-        let at = |r: Region, i: usize, n: usize| &bytes[layout.offset(r, i)..][..n * WORD];
-        let proof = harness.load(bytes).unwrap();
-        let zk = proof.zk.as_ref().unwrap();
-        assert_eq!(zk.gemini_masking_poly.to_bytes(), at(Mask, 0, 2));
-        assert_eq!(proof.w1.to_bytes(), at(W1, 0, 2));
-        assert_eq!(zk.libra_commitments[0].to_bytes(), at(Libra0, 0, 2));
-        assert_eq!(zk.libra_sum.to_bytes(), at(LibraSum, 0, 1));
-        assert_eq!(zk.gemini_masking_eval.to_bytes(), at(Evals, 0, 1));
-        assert_eq!(proof.sumcheck_evaluations[0].to_bytes(), at(Evals, 1, 1));
-        assert_eq!(zk.libra_evaluation.to_bytes(), at(LibraEval, 0, 1));
-        assert_eq!(proof.kzg_quotient.to_bytes(), at(Kzg, 0, 2));
+        for flavour in Flavour::all() {
+            let harness = Harness::default(flavour.into());
+            let bytes = &harness.fixture.proof;
+            let layout = harness.layout();
+            let p = harness.load(bytes).unwrap();
+            let check = |region: Region, word: usize, value: &[u8]| {
+                let start = layout.offset(region, word);
+                assert_eq!(
+                    value,
+                    &bytes[start..start + value.len()],
+                    "{flavour:?} {region:?}"
+                );
+            };
+            check(Pairing, 0, &p.pairing_point_object[0].to_bytes());
+            check(W1, 0, &p.w1.to_bytes());
+            check(W2, 0, &p.w2.to_bytes());
+            check(W3, 0, &p.w3.to_bytes());
+            check(ReadCounts, 0, &p.lookup_read_counts.to_bytes());
+            check(ReadTags, 0, &p.lookup_read_tags.to_bytes());
+            check(W4, 0, &p.w4.to_bytes());
+            check(Inverses, 0, &p.lookup_inverses.to_bytes());
+            check(ZPerm, 0, &p.z_perm.to_bytes());
+            check(Univariates, 0, &p.sumcheck_univariates[0][0].to_bytes());
+            check(
+                Evals,
+                usize::from(flavour.is_zk()),
+                &p.sumcheck_evaluations[0].to_bytes(),
+            );
+            check(Folds, 0, &p.gemini_fold_comms[0].to_bytes());
+            check(GeminiEvals, 0, &p.gemini_a_evaluations[0].to_bytes());
+            check(ShplonkQ, 0, &p.shplonk_q.to_bytes());
+            check(Kzg, 0, &p.kzg_quotient.to_bytes());
+            if let Some(zk) = &p.zk {
+                check(Mask, 0, &zk.gemini_masking_poly.to_bytes());
+                check(LibraSum, 0, &zk.libra_sum.to_bytes());
+                check(Evals, 0, &zk.gemini_masking_eval.to_bytes());
+                check(LibraEval, 0, &zk.libra_evaluation.to_bytes());
+                check(LibraPolyEvals, 0, &zk.libra_poly_evals[0].to_bytes());
+                for (region, commitment) in [Libra0, Libra1, Libra2]
+                    .into_iter()
+                    .zip(&zk.libra_commitments)
+                {
+                    check(region, 0, &commitment.to_bytes());
+                }
+            }
+            assert_eq!(layout.offset(Kzg, 0) + 2 * WORD, bytes.len());
+        }
     }
 
     #[test]

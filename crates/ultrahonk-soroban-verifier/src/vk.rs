@@ -156,8 +156,11 @@ mod tests {
     }
 
     #[test]
-    fn test_utils_vk_constants_match_the_crate() {
-        assert_eq!(ultrahonk_test_utils::VK_BYTES, VK_BYTES);
-        assert_eq!(ultrahonk_test_utils::VK_FIRST_POINT, FIRST_POINT);
+    fn test_utils_vk_layout_matches_the_crate() {
+        use ultrahonk_test_utils::vk;
+        assert_eq!(vk::BYTES, VK_BYTES);
+        assert_eq!(vk::FIRST_POINT, FIRST_POINT);
+        assert_eq!(vk::POINTS, NUMBER_OF_PRECOMPUTED_ENTITIES);
+        assert_eq!(vk::layout().len() * FIELD_ELEMENT_SIZE, VK_BYTES);
     }
 }

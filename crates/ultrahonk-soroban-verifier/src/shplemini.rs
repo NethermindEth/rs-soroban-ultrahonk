@@ -147,10 +147,10 @@ pub fn batch_opening_claim(
     vk: &VerificationKey,
     tp: &Transcript,
 ) -> Result<BatchOpeningClaim, VerifyError> {
-    if !(1..=CONST_PROOF_SIZE_LOG_N as u64).contains(&vk.log_circuit_size) {
+    let log_n = usize::try_from(vk.log_circuit_size).map_err(|_| VerifyError::ShpleminiFailed)?;
+    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
         return Err(VerifyError::ShpleminiFailed);
     }
-    let log_n = vk.log_circuit_size as usize;
     let zk = proof.zk.as_ref();
     let (flavour, masking) = match zk {
         None => (Flavour::NonZk, 0),

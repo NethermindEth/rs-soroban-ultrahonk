@@ -208,51 +208,12 @@ mod tests {
     //! `verify` on proofs with one element changed: each is rejected with the
     //! error of the check that catches the change. Each changed proof is first
     //! read back with [`load_proof`], so the reader cannot be what rejects it.
-    //!
-    //! The positions of the elements are written from bb's `loadProof`
-    //! (v6.1.0, `honk_contract.hpp` and `honk_zk_contract.hpp`), not taken
-    //! from the parser.
 
     use super::*;
     use crate::test_support::HarnessExt;
     use crate::types::G1Point;
+    use ultrahonk_test_utils::Region;
     use ultrahonk_test_utils::{with_bytes, Harness, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT, WORD};
-
-    /// The proof elements the tests change.
-    #[derive(Clone, Copy, Debug)]
-    enum Element {
-        GeminiMasking,
-        W1,
-        FirstUnivariate,
-        LastEvaluation,
-        LastFold,
-        FirstLibraPolyEval,
-        KzgQuotient,
-    }
-
-    /// The index of an element's first word in `harness`'s proof. A point is
-    /// two words, `x` then `y`.
-    fn word(harness: &Harness, element: Element) -> usize {
-        use Element::*;
-        let l = harness.log_n();
-        match (harness.verifier.flavour().into(), element) {
-            (Flavour::NonZk, W1) => 8,
-            (Flavour::NonZk, FirstUnivariate) => 24,
-            (Flavour::NonZk, LastEvaluation) => 64 + 8 * l,
-            (Flavour::NonZk, LastFold) => 61 + 10 * l,
-            (Flavour::NonZk, KzgQuotient) => 65 + 11 * l,
-            (Flavour::NonZk, GeminiMasking | FirstLibraPolyEval) => {
-                panic!("a non-ZK proof has no {element:?}")
-            }
-            (Flavour::Zk, GeminiMasking) => 8,
-            (Flavour::Zk, W1) => 10,
-            (Flavour::Zk, FirstUnivariate) => 29,
-            (Flavour::Zk, LastEvaluation) => 70 + 9 * l,
-            (Flavour::Zk, LastFold) => 72 + 11 * l,
-            (Flavour::Zk, FirstLibraPolyEval) => 74 + 12 * l,
-            (Flavour::Zk, KzgQuotient) => 80 + 12 * l,
-        }
-    }
 
     fn negated(_: &Env, point: G1Point) -> G1Point {
         G1Point(-point.0)
@@ -266,28 +227,26 @@ mod tests {
         G1Point::infinity(env)
     }
 
-    /// The circuit's proof with the scalar at `element` increased by one, and
+    /// The circuit's proof with the scalar at byte `at` increased by one, and
     /// the new scalar.
-    fn plus_one(harness: &Harness, element: Element) -> (Vec<u8>, Fr) {
+    fn plus_one(harness: &Harness, at: usize) -> (Vec<u8>, Fr) {
         let (env, proof) = (&harness.env, &harness.fixture.proof);
-        let at = word(harness, element);
-        let old = proof[at * WORD..][..WORD].try_into().unwrap();
+        let old = proof[at..][..WORD].try_into().unwrap();
         let new = Fr::from_array(env, old) + Fr::one(env);
-        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
+        (with_bytes(proof, at, &new.to_bytes()), new)
     }
 
-    /// The circuit's proof with the point at `element` replaced by `change` of
-    /// it, and the new point.
+    /// The circuit's proof with the point at byte `at` replaced by `change`
+    /// of it, and the new point.
     fn with_point(
         harness: &Harness,
-        element: Element,
+        at: usize,
         change: fn(&Env, G1Point) -> G1Point,
     ) -> (Vec<u8>, G1Point) {
         let (env, proof) = (&harness.env, &harness.fixture.proof);
-        let at = word(harness, element);
-        let old = proof[at * WORD..][..2 * WORD].try_into().unwrap();
+        let old = proof[at..][..2 * WORD].try_into().unwrap();
         let new = change(env, G1Point::try_from_bytes(env, old).unwrap());
-        (with_bytes(proof, at * WORD, &new.to_bytes()), new)
+        (with_bytes(proof, at, &new.to_bytes()), new)
     }
 
     /// The error `verify` gives for `proof` with the circuit's public inputs.
@@ -301,7 +260,8 @@ mod tests {
         for name in ["simple_circuit", "coverage"] {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
-                let (bad, value) = plus_one(&harness, Element::FirstUnivariate);
+                let (bad, value) =
+                    plus_one(&harness, harness.layout().offset(Region::Univariates, 0));
                 assert_eq!(
                     harness.load(&bad).unwrap().sumcheck_univariates[0][0],
                     value
@@ -320,7 +280,9 @@ mod tests {
     fn a_changed_sumcheck_evaluation_fails_the_final_check() {
         for flavour in Flavour::all() {
             let harness = Harness::default(flavour.into());
-            let (bad, value) = plus_one(&harness, Element::LastEvaluation);
+            let layout = harness.layout();
+            let last_evaluation = layout.offset(Region::Evals, layout.words(Region::Evals) - 1);
+            let (bad, value) = plus_one(&harness, last_evaluation);
             let proof = harness.load(&bad).unwrap();
             assert_eq!(proof.sumcheck_evaluations.last(), Some(&value));
             assert_eq!(
@@ -337,7 +299,8 @@ mod tests {
     fn a_negated_witness_commitment_fails_sumcheck() {
         for flavour in Flavour::all() {
             let harness = Harness::default(flavour.into());
-            let (bad, point) = with_point(&harness, Element::W1, negated);
+            let (bad, point) =
+                with_point(&harness, harness.layout().offset(Region::W1, 0), negated);
             assert_eq!(harness.load(&bad).unwrap().w1, point);
             assert_eq!(
                 rejection(&harness, &bad),
@@ -347,7 +310,7 @@ mod tests {
         }
 
         let harness = Harness::default(Flavour::Zk.into());
-        let (bad, point) = with_point(&harness, Element::GeminiMasking, negated);
+        let (bad, point) = with_point(&harness, harness.layout().offset(Region::Mask, 0), negated);
         let zk = harness.load(&bad).unwrap().zk.unwrap();
         assert_eq!(zk.gemini_masking_poly, point);
         assert_eq!(rejection(&harness, &bad), VerifyError::SumcheckFailed);
@@ -362,7 +325,10 @@ mod tests {
             (Flavour::Zk, VerifyError::ConsistencyCheckFailed),
         ] {
             let harness = Harness::default(flavour.into());
-            let (bad, point) = with_point(&harness, Element::LastFold, negated);
+            // Fold commitment `log_n - 2`, the last; each takes two words.
+            let layout = harness.layout();
+            let last_fold = layout.offset(Region::Folds, layout.words(Region::Folds) - 2);
+            let (bad, point) = with_point(&harness, last_fold, negated);
             let proof = harness.load(&bad).unwrap();
             assert_eq!(proof.gemini_fold_comms[harness.log_n() - 2], point);
             assert_eq!(rejection(&harness, &bad), expected, "{flavour:?}");
@@ -375,7 +341,11 @@ mod tests {
         for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());
-                let (bad, point) = with_point(&harness, Element::KzgQuotient, plus_generator);
+                let (bad, point) = with_point(
+                    &harness,
+                    harness.layout().offset(Region::Kzg, 0),
+                    plus_generator,
+                );
                 assert_eq!(harness.load(&bad).unwrap().kzg_quotient, point);
                 assert_eq!(
                     rejection(&harness, &bad),
@@ -390,7 +360,7 @@ mod tests {
     #[test]
     fn a_changed_libra_evaluation_fails_the_consistency_check() {
         let harness = Harness::default(Flavour::Zk.into());
-        let (bad, value) = plus_one(&harness, Element::FirstLibraPolyEval);
+        let (bad, value) = plus_one(&harness, harness.layout().offset(Region::LibraPolyEvals, 0));
         let zk = harness.load(&bad).unwrap().zk.unwrap();
         assert_eq!(zk.libra_poly_evals[0], value);
         assert_eq!(
@@ -404,7 +374,11 @@ mod tests {
         for flavour in Flavour::all() {
             for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
                 let harness = Harness::of(name, flavour.into());
-                let (bad, point) = with_point(&harness, Element::KzgQuotient, at_infinity);
+                let (bad, point) = with_point(
+                    &harness,
+                    harness.layout().offset(Region::Kzg, 0),
+                    at_infinity,
+                );
                 assert_eq!(harness.load(&bad).unwrap().kzg_quotient, point);
                 assert_eq!(
                     rejection(&harness, &bad),
@@ -414,7 +388,11 @@ mod tests {
             }
 
             let harness = Harness::default(flavour.into());
-            let (bad, point) = with_point(&harness, Element::W1, at_infinity);
+            let (bad, point) = with_point(
+                &harness,
+                harness.layout().offset(Region::W1, 0),
+                at_infinity,
+            );
             assert_eq!(harness.load(&bad).unwrap().w1, point);
             assert_eq!(
                 rejection(&harness, &bad),
