@@ -179,5 +179,8 @@ jobs:
       - name: Test verifier contract with the ZK flavour
         run: cargo test -p rs-soroban-ultrahonk --locked --features zk
 
+      - name: Test tornado contracts with testutils
+        run: cargo test -p tornado_classic_contracts --locked --features testutils
+
       - name: Run integration tests
         run: RUST_TEST_THREADS=1 cargo test -p rs-soroban-ultrahonk --test integration_tests -- --nocapture

@@ -81,7 +81,7 @@ Verifies that **someone** knows a preimage for the given public hash.
 └─────────────────┘     └──────────────────────┘     └─────────────────┘
 ```
 
-The contract itself is ~24KB WASM. Verification costs ~81M CPU instructions on Soroban Protocol 26.
+The contract itself is ~24KB WASM.
 
 ## End-to-End Flow
 

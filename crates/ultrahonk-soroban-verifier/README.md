@@ -21,9 +21,9 @@
 > or nullifiers on raw proof bytes.
 
 Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
-contracts using `soroban-sdk` 28.x. Compatible proof tooling is the Nargo and
+contracts using `soroban-sdk` 30.x. Compatible proof tooling is the Nargo and
 Barretenberg release pinned in the repository's `toolchain` file, using the
-Keccak oracle. Contracts built with this SDK require Stellar protocol **28 or newer**. It does not verify proofs
+Keccak oracle. Contracts built with this SDK require Stellar protocol **30 or newer**. It does not verify proofs
 of the Mega (Goblin) or rollup (IPA) flavors, or proofs that use the Poseidon2
 transcript.
 
@@ -75,16 +75,16 @@ The verifier re-derives the Fiat–Shamir transcript, checks sumcheck, then chec
 Shplemini batch openings with BN254 host operations. The application must select
 a trusted verification key and enforce its own authorization and replay policy.
 
-See the [contract wrapper](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/contracts/rs-soroban-ultrahonk)
+See the [contract wrapper](../../contracts/rs-soroban-ultrahonk)
 for a complete integration and [`DEVIATIONS.md`](./DEVIATIONS.md) for every
 place where the verifier differs from Barretenberg.
 
 ## Building and testing from the repository
 
 The minimum supported Rust version (MSRV) is **1.92.0**, declared as
-`rust-version = "1.92"` in the manifest. CI checks the extracted crate with
-default and all features on Rust 1.92.0 and builds the Soroban contract that
-embeds it for `wasm32v1-none`. These checks use the committed dependency lockfile;
+`rust-version = "1.92"` in the manifest. CI checks the extracted crate on
+Rust 1.92.0 and builds the Soroban contract that embeds it for
+`wasm32v1-none`. These checks use the committed dependency lockfile;
 dependency updates must continue to pass them. The other CI jobs use stable Rust.
 
 Install the `wasm32v1-none` target and Stellar CLI 30.0.1, then build the example
@@ -101,7 +101,6 @@ them from a repository checkout, not from the downloaded crates.io archive:
 ```bash
 ./circuits/scripts/build_all.sh simple_circuit fib_chain small_circuit lookup_heavy range_heavy many_pubs
 cargo test -p ultrahonk_soroban_verifier --locked
-cargo test -p ultrahonk_soroban_verifier --locked --all-features
 ```
 
 Fixtures are committed under `circuits/<name>/fixtures/` and are not distributed
@@ -121,14 +120,14 @@ onwards and are included in this release. Later commits also contain SDK
 upgrades, so the audited revision is not the release revision.
 
 The full report is committed in the repository:
-[OpenZeppelin UltraHonk Verifier Audit (PDF)](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf).
+[OpenZeppelin UltraHonk Verifier Audit (PDF)](../../audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf).
 Its checksum is recorded in
-[`audits/README.md`](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/README.md).
+[`audits/README.md`](../../audits/README.md).
 
 ## Publishing
 
 Maintainers should follow the repository's
-[publishing guide](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/PUBLISHING.md).
+[publishing guide](../../PUBLISHING.md).
 
 ## References
 
@@ -139,8 +138,8 @@ Maintainers should follow the repository's
 ## License
 
 Licensed under either
-[MIT](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-MIT)
-or [Apache License 2.0](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-APACHE),
+[MIT](./LICENSE-MIT)
+or [Apache License 2.0](./LICENSE-APACHE),
 at your option (`MIT OR Apache-2.0`). Both license texts are included in the
 crate archive. Retain the existing copyright notices in `LICENSE-MIT` when
 redistributing the code. Dependencies retain their own licenses and notice
