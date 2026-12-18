@@ -1,7 +1,16 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
+use soroban_sdk::testutils::cost_estimate::{
+    InvocationResourceLimits, NetworkInvocationResourceLimits,
+};
+use soroban_sdk::xdr::ContractCostType;
 use soroban_sdk::{Bytes, Env};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, Fixture, Flavour, Layout, Region, WORD};
+
+const FLAVOURS: &[Flavour] = &[Flavour::NonZk];
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
@@ -22,34 +31,110 @@ fn proof_verifies() {
 }
 
 #[test]
-#[ignore = "prints the budget and asserts nothing; run with --ignored --nocapture"]
-fn print_budget_for_deploy_and_verify() {
-    let Fixture {
-        proof,
-        vk,
-        public_inputs,
-        ..
-    } = Fixture::load_default(Flavour::NonZk);
+fn verify_proof_fits_the_mainnet_limits() {
+    macro_rules! table_line {
+        ($($column:expr),* $(,)?) => {
+            format!(
+                "| {:<7} | {:<14} | {:>5} | {:>13} | {:>11} | {:<4} | {:<10} | {:>12} | {:>12} | {:>13} | {:>16} | {:>33} |",
+                $($column),*
+            )
+        };
+    }
 
-    let env = Env::default();
+    let limits = InvocationResourceLimits::mainnet();
+    // Build the contract under test, so the rows never measure a stale or unoptimised Wasm.
+    let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("rs-soroban-ultrahonk");
+    let status = Command::new("stellar")
+        .args([
+            "contract",
+            "build",
+            "--optimize",
+            "--package",
+            "rs-soroban-ultrahonk",
+        ])
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .status()
+        .expect("run the stellar CLI");
+    assert!(status.success(), "stellar contract build failed");
+    let wasm = fs::read(out_dir.join("rs_soroban_ultrahonk.wasm")).expect("built Wasm");
 
-    // Measure deploy budget usage.
-    env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes = Bytes::from_slice(&env, &vk);
-    let client = register_client(&env, &vk_bytes);
+    let mut rows = Vec::new();
+    for &flavour in FLAVOURS {
+        for name in circuits() {
+            let fixture = Fixture::load(&name, flavour);
+            let log_n = fixture.bb_values.log_n();
+            let public_input_count = fixture.public_inputs.len() / WORD;
+            let proof_len = fixture.proof.len();
+            let fold = !fixture.bb_values.flag("shplemini.pairingPointsDefault");
 
-    println!("=== Deploy budget usage ===");
-    env.cost_estimate().budget().print();
+            let env = Env::default();
+            env.cost_estimate().enforce_resource_limits(limits.clone());
+            let (proof, vk, public_inputs) = fixture.into_bytes(&env);
+            let contract_id = env.register(wasm.as_slice(), (vk,));
+            let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
 
-    // Prepare proof inputs
-    let proof_bytes: Bytes = Bytes::from_slice(&env, &proof);
-    let public_inputs: Bytes = Bytes::from_slice(&env, &public_inputs);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                client.try_verify_proof(&public_inputs, &proof)
+            }))
+            .unwrap_or_else(|_| panic!("{flavour:?} {name}: verify_proof panicked"));
+            assert_eq!(result, Ok(Ok(())), "{flavour:?} {name}");
+            assert!(
+                env.cost_estimate()
+                    .budget()
+                    .tracker(ContractCostType::WasmInsnExec)
+                    .iterations
+                    > 0,
+                "{flavour:?} {name}: not run in the Wasm VM"
+            );
+            let used = env.cost_estimate().resources();
 
-    // Measure verify_proof invocation budget usage in isolation.
-    env.cost_estimate().budget().reset_unlimited();
-    client.verify_proof(&public_inputs, &proof_bytes);
-    println!("=== verify_proof budget usage ===");
-    env.cost_estimate().budget().print();
+            let line = table_line!(
+                format!("{flavour:?}"),
+                name,
+                log_n,
+                public_input_count,
+                proof_len,
+                if fold { "yes" } else { "no" },
+                format!("{result:?}"),
+                used.instructions,
+                used.mem_bytes,
+                limits.instructions - used.instructions,
+                limits.mem_bytes - used.mem_bytes,
+                env.cost_estimate().fee().total,
+            );
+            rows.push(((flavour.is_zk(), log_n, public_input_count), line));
+        }
+    }
+    assert!(!rows.is_empty());
+    rows.sort_by_key(|(key, _)| *key);
+
+    let mut table = vec![
+        table_line!(
+            "flavour",
+            "circuit",
+            "log n",
+            "public inputs",
+            "proof bytes",
+            "fold",
+            "result",
+            "instructions",
+            "memory bytes",
+            "CPU remaining",
+            "memory remaining",
+            "invocation resource fee (stroops)",
+        ),
+        "| ------- | -------------- | ----: | ------------: | ----------: | ---- | ---------- | -----------: | -----------: | ------------: | ---------------: | --------------------------------: |".to_owned(),
+    ];
+    table.extend(rows.into_iter().map(|(_, line)| line));
+    table.push(format!(
+        "limits: InvocationResourceLimits::mainnet() = {} instructions, {} memory bytes; \
+         invocation resource fee = cost_estimate().fee().total at the SDK's mainnet rates, \
+         without the transaction-size and historical-data fees that RPC simulation adds",
+        limits.instructions, limits.mem_bytes
+    ));
+    println!("{}", table.join("\n"));
 }
 
 // =========================================================================
