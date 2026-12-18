@@ -1,4 +1,4 @@
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(not(test), no_std)]
 
 //! UltraHonk proof verification for Soroban contracts, for the Keccak proofs
 //! of Barretenberg **6.1.0** on BN254, with or without zero knowledge.
@@ -42,15 +42,11 @@
 //! not unique identifiers. Applications must choose a trusted verification
 //! key and implement their own authorization and replay protection.
 //!
-//! # Features
+//! # `no_std`
 //!
-//! Default features are empty; the core is `no_std` and never allocates, so
-//! it needs no global allocator and no `alloc` feature on the Soroban SDK.
-//! `std` enables standard-library debug formatting helpers. `trace` emits
-//! diagnostic output only when `std` is also enabled. Use default features for
-//! Soroban Wasm builds.
+//! The crate is `no_std`, never allocates and has no Cargo features, so it
+//! needs no global allocator and no `alloc` feature on the Soroban SDK.
 
-pub mod debug;
 mod ec;
 mod field;
 mod flavour;
