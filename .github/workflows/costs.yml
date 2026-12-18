@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - 'crates/ultrahonk-soroban-verifier/src/**'
+      - 'crates/ultrahonk-soroban-verifier/Cargo.toml'
       - 'crates/test-utils/**'
       - 'contracts/rs-soroban-ultrahonk/**'
+      - 'circuits/*/Nargo.toml'
       - 'circuits/*/fixtures/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
@@ -47,32 +49,63 @@ jobs:
       - name: Cache cargo directories
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      # The test fails on a proof that does not verify; the comment still reports it.
       - name: Measure the PR
+        id: head
         run: |
-          stellar contract build --package rs-soroban-ultrahonk --optimize
-          COSTS_OUT="${GITHUB_WORKSPACE}/head.tsv" cargo test -p rs-soroban-ultrahonk --locked \
-            --test integration_tests verify_proof_costs -- --exact --ignored --nocapture || true
+          export COSTS_OUT="$RUNNER_TEMP/head.tsv"
+          cargo test -p rs-soroban-ultrahonk --locked \
+            --test integration_tests verify_proof_costs -- --exact --ignored --nocapture
+          test -s "$COSTS_OUT"
 
       - name: Measure the base branch
+        id: base
+        if: ${{ !cancelled() && steps.head.outcome != 'skipped' }}
         run: |
-          git worktree add ../base "${{ github.event.pull_request.base.sha }}"
-          cd ../base
-          if grep -q "fn verify_proof_costs" contracts/rs-soroban-ultrahonk/tests/integration_tests.rs; then
-            stellar contract build --package rs-soroban-ultrahonk --optimize
-            COSTS_OUT="${GITHUB_WORKSPACE}/base.tsv" cargo test -p rs-soroban-ultrahonk --locked \
-              --test integration_tests verify_proof_costs -- --exact --ignored || true
+          git worktree add --detach "$RUNNER_TEMP/base" "${{ github.event.pull_request.base.sha }}"
+          cd "$RUNNER_TEMP/base"
+          tests=contracts/rs-soroban-ultrahonk/tests/integration_tests.rs
+          if grep -q "fn verify_proof_costs" "$tests"; then
+            export COSTS_OUT="$RUNNER_TEMP/base.tsv"
+            cargo test -p rs-soroban-ultrahonk --locked \
+              --test integration_tests verify_proof_costs -- --exact --ignored
+            test -s "$COSTS_OUT"
+          else
+            # Only a missing test is an expected first run. Propagate grep errors.
+            test "$?" -eq 1
           fi
 
-      # Red, without blocking the merge, on a failed proof or a rise above 5%.
+      # A failed proof still produces rows. Report them without clearing the failed step.
       - name: Write the cost comment
+        if: ${{ !cancelled() && steps.head.outcome != 'skipped' }}
+        env:
+          HEAD_RESULT: ${{ steps.head.outcome }}
+          BASE_RESULT: ${{ steps.base.outcome }}
         run: |
-          python3 .github/scripts/cost_comment.py head.tsv $(ls base.tsv 2>/dev/null) > costs.md || rc=$?
-          cat costs.md >> "${GITHUB_STEP_SUMMARY}"
+          args=("$RUNNER_TEMP/head.tsv")
+          if [[ -s "$RUNNER_TEMP/base.tsv" ]]; then
+            args+=("$RUNNER_TEMP/base.tsv")
+          fi
+          if [[ "$HEAD_RESULT" != success ]]; then args+=(--head-failed); fi
+          if [[ "$BASE_RESULT" != success ]]; then args+=(--base-failed); fi
+          python3 .github/scripts/cost_comment.py "${args[@]}" > "$RUNNER_TEMP/costs.md" || rc=$?
+          cat "$RUNNER_TEMP/costs.md" >> "$GITHUB_STEP_SUMMARY"
           exit "${rc:-0}"
 
       - name: Post the cost comment on the PR
-        if: ${{ !cancelled() && hashFiles('head.tsv') != '' }}
+        if: ${{ !cancelled() && steps.head.outcome != 'skipped' }}
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file costs.md --edit-last --create-if-none
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          report="$RUNNER_TEMP/costs.md"
+          test -s "$report"
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          id=$(gh api --paginate "$comments?per_page=100" | jq -sr '
+            first(.[][] | select(.user.login == "github-actions[bot]" and
+              (.body | startswith("<!-- verify-proof-costs -->"))) | .id) // empty')
+          if [[ -n "$id" ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$report"
+          else
+            gh api --silent --method POST "$comments" -F "body=@$report"
+          fi

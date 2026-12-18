@@ -1,11 +1,12 @@
 """Renders the contract cost comment of a PR.
 
-Usage: cost_comment.py <head.tsv> [<base.tsv>]
+Usage: cost_comment.py <head.tsv> [<base.tsv>] [--head-failed] [--base-failed]
 Each line: circuit, flavour, result, deploy instructions, verify instructions, tab-separated.
-Prints the comment on stdout. Exits 1 when a proof fails or a cost rises more than LIMIT_PCT.
+Prints the comment on stdout. Exits 1 for a failed or incomplete measurement or a cost rise above LIMIT_PCT.
 """
 
-import sys
+import argparse
+from pathlib import Path
 
 MARKER = "<!-- verify-proof-costs -->"
 LIMIT_PCT = 5.0
@@ -18,6 +19,8 @@ def load(path):
     with open(path) as f:
         for line in f:
             circuit, flavour, result, deploy, verify = line.rstrip("\n").split("\t")
+            if (circuit, flavour) in rows:
+                raise ValueError(f"Duplicate measurement for {circuit} {flavour}")
             rows[circuit, flavour] = (result, int(deploy), int(verify))
     return rows
 
@@ -65,15 +68,37 @@ def table(keys, head, base, delta):
 
 
 def main():
-    head = load(sys.argv[1])
-    base = load(sys.argv[2]) if len(sys.argv) > 2 else None
-    failed = [k for k, row in head.items() if row[0] != "Ok"]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("head", type=Path)
+    parser.add_argument("base", nargs="?", type=Path)
+    parser.add_argument("--head-failed", action="store_true")
+    parser.add_argument("--base-failed", action="store_true")
+    args = parser.parse_args()
+
+    head = load(args.head) if args.head.exists() else {}
+    base = load(args.base) if args.base and args.base.exists() else {}
+    head_failed = args.head_failed or not head
+    base_failed = args.base_failed or (args.base is not None and not base)
     lines = [MARKER]
-    if base is None:
-        lines += ["### Contract cost: no baseline on the base branch", ""]
+    if head_failed:
+        lines += ["**PR measurement failed.** Check the Costs log.", ""]
+    if base_failed:
+        lines += ["**Base measurement failed.** Check the Costs log.", ""]
+    if not head:
+        print("\n".join(lines))
+        return 1
+
+    failed = [k for k, row in head.items() if row[0] != "Ok"]
+    if not base:
+        title = "baseline unavailable" if base_failed else "no baseline on the base branch"
+        lines += [f"### Contract cost: {title}", ""]
         lines += table(head, head, {}, {})
         print("\n".join(lines))
-        return 1 if failed else 0
+        return 1 if failed or head_failed or base_failed else 0
+
+    missing = sorted(base.keys() - head.keys())
+    if missing:
+        lines += ["**Missing PR measurements:** " + ", ".join(map(label, missing)), ""]
 
     delta = changes(head, base)
     changed = sorted({key for key, _ in delta})
@@ -98,7 +123,8 @@ def main():
     lines += ["<details><summary>All proofs</summary>", ""]
     lines += table(head, head, base, delta) + ["", "</details>"]
     print("\n".join(lines))
-    return 1 if failed or over else 0
+    return 1 if failed or over or missing or head_failed or base_failed else 0
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    raise SystemExit(main())
