@@ -13,12 +13,10 @@
 //!   SHA-256 in `meta`;
 //! - it was produced by the bb version pinned in `toolchain`;
 //! - it has the shape of its flavour: every value a stage test reads is
-//!   present, and the arrays have the lengths the verifier's own constants
-//!   give them.
+//!   present.
 //!
-//! The last check works in both directions. It rejects a damaged file, and it
-//! fails when a constant in `ultrahonk_soroban_verifier` disagrees with what
-//! bb produced.
+//! The verifier's own tests check the proof, alpha, subrelation, MSM and Libra
+//! opening sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
@@ -28,10 +26,7 @@
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{fs, path::PathBuf};
-use ultrahonk_soroban_verifier::{
-    types::{NUMBER_OF_ALPHAS, NUMBER_OF_SUBRELATIONS, NUM_SMALL_IPA_OPENING_CLAIMS},
-    Flavour,
-};
+use ultrahonk_soroban_verifier::Flavour;
 
 /// The name bb uses for the verifier target of a flavour, which is what
 /// `meta.flavour` records.
@@ -95,18 +90,16 @@ impl BbValues {
                 "reference values were not produced from this {name}"
             );
         }
-        bb_values.check_shape(flavour, proof.len());
+        bb_values.check_shape(flavour);
         bb_values
     }
 
-    fn check_shape(&self, flavour: Flavour, proof_len: usize) {
+    fn check_shape(&self, flavour: Flavour) {
         let zk = flavour.is_zk();
         let log_n = self.log_n();
         let len = |path: &str, expected: usize| {
             assert_eq!(self.array(path).len(), expected, "length of {path}");
         };
-
-        assert_eq!(proof_len, flavour.proof_bytes(log_n), "length of the proof");
 
         for name in [
             "eta",
@@ -120,17 +113,16 @@ impl BbValues {
         ] {
             self.word(&format!("challenges.{name}"));
         }
-        assert_eq!(self.words("challenges.alphas").len(), NUMBER_OF_ALPHAS);
+        // Present; the relations.rs tests check the count.
+        self.words("challenges.alphas");
         assert_eq!(self.words("challenges.gateChallenges").len(), log_n);
         assert_eq!(self.words("challenges.sumCheckUChallenges").len(), log_n);
         assert_eq!(self.has("challenges.libraChallenge"), zk);
         self.word("publicInputsDelta");
 
         self.word("sumcheck.powPartialEvaluation");
-        assert_eq!(
-            self.words("sumcheck.subrelations").len(),
-            NUMBER_OF_SUBRELATIONS
-        );
+        // Present; the relations.rs tests check the count.
+        self.words("sumcheck.subrelations");
         // One target per round, and the one the relation sum is compared with.
         let round_targets = self.words("sumcheck.roundTargets");
         assert_eq!(round_targets.len(), log_n + 1);
@@ -152,16 +144,13 @@ impl BbValues {
         ] {
             self.word(&format!("shplemini.{name}"));
         }
-        let msm_size = flavour.msm_size(log_n);
-        assert_eq!(self.words("shplemini.scalars").len(), msm_size);
-        // Every scalar of the MSM has the commitment it multiplies.
-        assert_eq!(self.points("shplemini.commitments").len(), msm_size);
         self.point("shplemini.P0");
         self.point("shplemini.P1");
         self.flag("shplemini.pairingPointsDefault");
         if zk {
-            len("shplemini.denominators", NUM_SMALL_IPA_OPENING_CLAIMS);
-            len("shplemini.batchingScalars", NUM_SMALL_IPA_OPENING_CLAIMS);
+            // Present; the shplemini.rs tests check the counts.
+            self.words("shplemini.denominators");
+            self.words("shplemini.batchingScalars");
             for name in [
                 "vanishingPolyEval",
                 "challengePolyEval",

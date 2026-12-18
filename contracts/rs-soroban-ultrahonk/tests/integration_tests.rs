@@ -1,6 +1,6 @@
 use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_soroban_verifier::proof::load_proof;
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, Fixture, Flavour, NON_ZK_FIRST_SUMCHECK_BYTE};
 
 fn register_client<'a>(env: &'a Env, vk_bytes: &Bytes) -> UltraHonkVerifierContractClient<'a> {
@@ -165,7 +165,6 @@ fn verify_proof_with_mutated_proof_fails() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let fixture = Fixture::load_default(Flavour::NonZk);
-    let log_n = fixture.bb_values.log_n();
     let (proof, vk, public_inputs) = fixture.into_bytes(&env);
 
     let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(),));
@@ -174,7 +173,11 @@ fn verify_proof_with_mutated_proof_fails() {
     let byte = NON_ZK_FIRST_SUMCHECK_BYTE as u32 + 31;
     let mut bad_proof = proof.clone();
     bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
-    load_proof(&env, Flavour::NonZk, log_n, &bad_proof).expect("the mutated proof parses");
+    let verifier = UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).unwrap();
+    assert_eq!(
+        verifier.verify(&bad_proof, &public_inputs),
+        Err(VerifyError::SumcheckFailed)
+    );
     let err = env
         .as_contract(&contract_id, || {
             UltraHonkVerifierContract::verify_proof(

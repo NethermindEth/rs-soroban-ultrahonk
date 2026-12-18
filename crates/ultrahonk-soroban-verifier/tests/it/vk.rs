@@ -17,7 +17,7 @@ fn vk_hash_equals_bb_for_every_fixture() {
             let f = Fixture::load(&name, flavour);
             let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk)).unwrap();
             assert_eq!(
-                v.vk_hash().to_bytes(),
+                v.vk_hash(),
                 f.bb_values.word("meta.vkHash"),
                 "{name} {flavour:?}"
             );

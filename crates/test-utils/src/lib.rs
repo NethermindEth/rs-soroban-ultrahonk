@@ -5,8 +5,8 @@
 //! [`test_env`], the BN254 moduli, access to 32-byte words and bb's proof
 //! [`layout`].
 //!
-//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`] and the
-//! verifier's constants, and the verifier does not depend on this crate.
+//! This crate depends on `ultrahonk_soroban_verifier` for [`Flavour`], and
+//! the verifier does not depend on this crate.
 //!
 //! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
 //! compile into a second build of the verifier, whose `Flavour` and

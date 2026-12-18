@@ -31,8 +31,9 @@
 //!
 //! All `Bytes` arguments must belong to the same `Env`. Verification keys are
 //! 1,888 bytes. A proof's length depends on its flavour and on the circuit
-//! size; see [`Flavour::proof_bytes`]. Public inputs are concatenated
-//! canonical, big-endian 32-byte field elements in circuit order.
+//! size; `verify` rejects any other length with [`VerifyError::ProofLength`].
+//! Public inputs are concatenated canonical, big-endian 32-byte field elements
+//! in circuit order.
 //!
 //! # Security properties
 //!
@@ -47,18 +48,18 @@
 //! needs no global allocator and no `alloc` feature on the Soroban SDK.
 
 mod ec;
-pub mod field;
-pub mod flavour;
-pub mod hash;
+mod field;
+mod flavour;
+mod hash;
 mod pairing;
-pub mod proof;
+mod proof;
 mod public_inputs;
 mod relations;
 mod shplemini;
 mod sumcheck;
 mod transcript;
-pub mod types;
-pub mod verifier;
+mod types;
+mod verifier;
 mod vk;
 
 #[cfg(test)]
