@@ -2,7 +2,8 @@ use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 use ultrahonk_test_utils::{
-    circuits, test_env, with_bytes, Fixture, BN254_FP_MODULUS, VK_BYTES, VK_FIRST_POINT,
+    circuits, test_env, with_bytes, Fixture, BN254_FP_MODULUS, NUMBER_OF_PRECOMPUTED_ENTITIES,
+    VK_BYTES, VK_FIRST_POINT,
 };
 
 fn load_err(env: &Env, vk: &[u8]) -> Option<VkLoadError> {
@@ -17,7 +18,7 @@ fn vk_hash_equals_bb_for_every_fixture() {
             let f = Fixture::load(&name, flavour);
             let v = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &f.vk)).unwrap();
             assert_eq!(
-                v.vk_hash().to_bytes(),
+                v.vk_hash(),
                 f.bb_values.word("meta.vkHash"),
                 "{name} {flavour:?}"
             );
@@ -94,7 +95,7 @@ fn public_input_count_below_8_is_rejected() {
 fn coordinate_at_or_above_p_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..28 {
+    for i in 0..NUMBER_OF_PRECOMPUTED_ENTITIES {
         let vk = with_bytes(
             &raw,
             VK_FIRST_POINT + 64 * i,
@@ -124,7 +125,7 @@ fn coordinate_at_or_above_p_is_rejected() {
 fn off_curve_point_in_every_slot_is_rejected() {
     let env = test_env();
     let raw = Fixture::default_vk();
-    for i in 0..28 {
+    for i in 0..NUMBER_OF_PRECOMPUTED_ENTITIES {
         let mut vk = raw.clone();
         vk[VK_FIRST_POINT + 64 * i + 63] ^= 0x01;
         assert_eq!(

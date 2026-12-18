@@ -501,7 +501,7 @@ fn scale_and_batch_subrelations(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
-pub fn accumulate_relation_evaluations(
+pub(crate) fn accumulate_relation_evaluations(
     env: &Env,
     purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
@@ -590,6 +590,7 @@ mod tests {
 
     fn alphas(env: &Env, bb_values: &BbValues) -> [Fr; NUMBER_OF_ALPHAS] {
         let words = bb_values.words("challenges.alphas");
+        assert_eq!(words.len(), NUMBER_OF_ALPHAS);
         core::array::from_fn(|i| Fr::from_array(env, &words[i]))
     }
 
@@ -640,6 +641,7 @@ mod tests {
                 let (p, rp, pow) = inputs(&env, &fixture, flavour.into());
                 let actual = slots(&env, &p, &rp, &pow);
                 let expected = fixture.bb_values.words("sumcheck.subrelations");
+                assert_eq!(expected.len(), NUMBER_OF_SUBRELATIONS);
                 for k in 0..NUMBER_OF_SUBRELATIONS {
                     assert_eq!(
                         actual[k].to_bytes(),

@@ -243,17 +243,6 @@ pub fn verify_sumcheck(
     if grand_honk_relation_sum == round_target {
         Ok(())
     } else {
-        crate::trace!("===== SUMCHECK FINAL CHECK FAILED =====");
-        crate::trace!(
-            "grand_relation = 0x{}",
-            crate::debug::Hex(&grand_honk_relation_sum.to_bytes())
-        );
-        crate::trace!("target = 0x{}", crate::debug::Hex(&round_target.to_bytes()));
-        crate::trace!(
-            "difference = 0x{}",
-            crate::debug::Hex(&(grand_honk_relation_sum - round_target).to_bytes())
-        );
-        crate::trace!("======================================");
         Err(VerifyError::SumcheckFailed)
     }
 }
