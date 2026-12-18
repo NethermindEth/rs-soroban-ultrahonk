@@ -6,8 +6,10 @@ on:
     paths:
       - 'toolchain'
       - 'scripts/install_toolchain.sh'
+      - 'circuits/*/Nargo.toml'
+      - 'circuits/*/fixtures/**'
       - 'crates/test-utils/**'
-      - 'crates/ultrahonk-soroban-verifier/tests/bb_negative.rs'
+      - 'crates/ultrahonk-soroban-verifier/tests/it/bb_negative.rs'
       - '.github/workflows/bb-negative.yml'
 
 permissions:
@@ -48,4 +50,6 @@ jobs:
           dirname "${BB}" >> "${GITHUB_PATH}"
 
       - name: Run bb on every negative case
-        run: cargo test -p ultrahonk_soroban_verifier --locked --test bb_negative -- --ignored bb_rejects_every_case
+        run: >-
+          cargo test -p ultrahonk_soroban_verifier --locked --test it
+          bb_negative::bb_rejects_every_case -- --ignored --exact
