@@ -87,7 +87,7 @@ mod tests {
                 // bb's verify: publicInputs.length == publicInputsSize - PAIRING_POINTS_SIZE (8).
                 assert_eq!(
                     vk.num_public_inputs,
-                    (f.public_inputs.len() / 32 + 8) as u64,
+                    (f.public_inputs.len() / FIELD_ELEMENT_SIZE + PAIRING_POINTS_SIZE) as u64,
                     "{name} {flavour:?}"
                 );
                 assert_eq!(vk.pub_inputs_offset, 5, "{name}");

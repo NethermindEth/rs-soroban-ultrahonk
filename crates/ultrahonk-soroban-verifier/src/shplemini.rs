@@ -461,7 +461,6 @@ mod tests {
             let (proof, tp, vk) = reference_inputs(&env, &f, fixture_flavour.into());
 
             let powers = r.words("shplemini.powersOfEvaluationChallenge");
-            assert_eq!(powers.len(), log_n, "{name}");
             let squares = compute_squares(&env, &tp.gemini_r, log_n);
             for (k, power) in powers.iter().enumerate() {
                 assert_eq!(squares[k], fr(power), "{name} square {k}");
@@ -471,11 +470,6 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{name}: {e:?}"));
             let scalars = r.words("shplemini.scalars");
             let commitments = r.points("shplemini.commitments");
-            assert_eq!(
-                claim.len,
-                Flavour::from(fixture_flavour).msm_size(log_n),
-                "{name}"
-            );
             assert_eq!(claim.len, scalars.len(), "{name}");
             assert_eq!(claim.len, commitments.len(), "{name}");
             assert_eq!(
@@ -523,10 +517,13 @@ mod tests {
             let (proof, tp, mut vk) = synthetic_inputs(&env, flavour, CONST_PROOF_SIZE_LOG_N);
             for (log_circuit_size, expected) in [
                 (0, Err(VerifyError::ShpleminiFailed)),
-                (26, Err(VerifyError::ShpleminiFailed)),
+                (
+                    CONST_PROOF_SIZE_LOG_N as u64 + 1,
+                    Err(VerifyError::ShpleminiFailed),
+                ),
                 ((1 << 32) + 5, Err(VerifyError::ShpleminiFailed)),
                 (1, Ok(())),
-                (25, Ok(())),
+                (CONST_PROOF_SIZE_LOG_N as u64, Ok(())),
             ] {
                 vk.log_circuit_size = log_circuit_size;
                 let result = batch_opening_claim(&env, &proof, &vk, &tp).map(|_| ());

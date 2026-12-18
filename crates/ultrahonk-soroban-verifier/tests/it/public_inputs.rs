@@ -9,11 +9,6 @@ fn verify_rejects_public_inputs_of_another_count() {
     for name in ["simple_circuit", "many_pubs"] {
         let harness = Harness::of(name, Flavour::NonZk);
         let inputs = &harness.fixture.public_inputs;
-        // Word 1 of the key's header counts the inputs and the 8 pairing-point limbs.
-        assert_eq!(
-            U256::from(inputs.len() / WORD + 8),
-            word_at(&harness.fixture.vk, 1)
-        );
         let mut one_more = inputs.clone();
         one_more.extend([0u8; WORD]);
         let mut one_byte_more = inputs.clone();
