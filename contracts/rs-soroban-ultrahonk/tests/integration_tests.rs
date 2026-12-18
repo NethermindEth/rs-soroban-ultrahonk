@@ -9,8 +9,7 @@ use soroban_sdk::{Bytes, Env};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
-use ultrahonk_test_utils::{circuits, Fixture, Flavour, Layout, Region, WORD};
+use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WORD};
 
 const FLAVOURS: &[Flavour] = &[
     Flavour::NonZk,
@@ -25,19 +24,6 @@ fn register_client<'a>(
 ) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(), flavour));
     UltraHonkVerifierContractClient::new(env, &contract_id)
-}
-
-#[test]
-fn proof_verifies() {
-    for name in circuits() {
-        let env = Env::default();
-        env.cost_estimate().budget().reset_unlimited();
-        let (proof, vk, public_inputs) = Fixture::load(&name, Flavour::NonZk).into_bytes(&env);
-        let client = register_client(&env, &vk, ContractFlavour::NonZk);
-        if let Err(e) = client.try_verify_proof(&public_inputs, &proof) {
-            panic!("{name}: {e:?}");
-        }
-    }
 }
 
 #[test]
@@ -228,24 +214,16 @@ fn constructor_stores_every_fixture_vk() {
 fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
-    let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let vk = Bytes::from_slice(&env, &vk_bytes_raw);
-
-    let contract_id = env.register(
-        UltraHonkVerifierContract,
-        (vk.clone(), ContractFlavour::NonZk),
-    );
+    let (_, vk, _) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
+    let client = register_client(&env, &vk, ContractFlavour::NonZk);
 
     let err = env
-        .as_contract(&contract_id, || {
-            UltraHonkVerifierContract::__constructor(
-                env.clone(),
-                vk.clone(),
-                ContractFlavour::NonZk,
-            )
+        .as_contract(&client.address, || {
+            UltraHonkVerifierContract::__constructor(env.clone(), vk, ContractFlavour::Zk)
         })
         .expect_err("expected AlreadyInitialized");
-    assert_eq!(err as u32, Error::AlreadyInitialized as u32);
+    assert_eq!(err, Error::AlreadyInitialized);
+    assert_eq!(client.flavour(), ContractFlavour::NonZk);
 }
 
 #[cfg(not(feature = "zk"))]
@@ -275,19 +253,16 @@ fn assert_flavour_is_enforced(deployed: ContractFlavour, accepted: Flavour, reje
         let client = register_client(&env, &vk, deployed);
         assert_eq!(client.flavour(), deployed, "{name}");
 
-        // The second round runs after calls that could have changed the state.
-        for _ in 0..2 {
-            assert_eq!(
-                client.try_verify_proof(&public_inputs, &bad),
-                Err(Ok(Error::ProofParseError)),
-                "{name}: {rejected:?} proof"
-            );
-            assert_eq!(
-                client.try_verify_proof(&public_inputs, &good),
-                Ok(Ok(())),
-                "{name}: {accepted:?} proof"
-            );
-        }
+        assert_eq!(
+            client.try_verify_proof(&public_inputs, &bad),
+            Err(Ok(Error::ProofParseError)),
+            "{name}: {rejected:?} proof"
+        );
+        assert_eq!(
+            client.try_verify_proof(&public_inputs, &good),
+            Ok(Ok(())),
+            "{name}: {accepted:?} proof"
+        );
         assert_eq!(client.flavour(), deployed, "{name}");
         assert_eq!(client.vk_bytes(), vk, "{name}");
     }
@@ -302,24 +277,6 @@ fn non_zk_instance_rejects_zk_proofs() {
 #[test]
 fn zk_instance_rejects_non_zk_proofs() {
     assert_flavour_is_enforced(ContractFlavour::Zk, Flavour::Zk, Flavour::NonZk);
-}
-
-/// A second constructor call cannot switch a deployed instance to the other
-/// flavour.
-#[test]
-fn constructor_cannot_change_the_flavour() {
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-    let (_, vk, _) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
-    let client = register_client(&env, &vk, ContractFlavour::NonZk);
-
-    let err = env
-        .as_contract(&client.address, || {
-            UltraHonkVerifierContract::__constructor(env.clone(), vk, ContractFlavour::Zk)
-        })
-        .expect_err("expected AlreadyInitialized");
-    assert_eq!(err, Error::AlreadyInitialized);
-    assert_eq!(client.flavour(), ContractFlavour::NonZk);
 }
 
 // =========================================================================
@@ -352,24 +309,18 @@ fn verify_proof_with_bad_proof_length_fails() {
 
 /// A mutation in the first sumcheck word must reach the sumcheck verifier.
 fn assert_mutated_proof_fails(deployed: ContractFlavour, flavour: Flavour) {
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-    let fixture = Fixture::load_default(flavour);
-    let layout = Layout::new(flavour, fixture.bb_values.log_n());
-    let (proof, vk, public_inputs) = fixture.into_bytes(&env);
-    let client = register_client(&env, &vk, deployed);
-
-    // Last byte of sumcheck_univariates[0][0].
-    let byte = (layout.offset(Region::Univariates, 0) + WORD - 1) as u32;
-    let mut bad_proof = proof.clone();
-    bad_proof.set(byte, proof.get(byte).unwrap() ^ 0x01);
-    let verifier = UltraHonkVerifier::new(&env, flavour, &vk).unwrap();
+    let harness = Harness::default(flavour);
+    let bad_proof = harness.proof_with_changed_first_univariate();
     assert_eq!(
-        verifier.verify(&bad_proof, &public_inputs),
-        Err(VerifyError::SumcheckFailed)
+        harness.verify_proof(&bad_proof),
+        VerifyError::SumcheckFailed
     );
+
+    let vk = harness.bytes(&harness.fixture.vk);
+    let public_inputs = harness.bytes(&harness.fixture.public_inputs);
+    let client = register_client(&harness.env, &vk, deployed);
     assert_eq!(
-        client.try_verify_proof(&public_inputs, &bad_proof),
+        client.try_verify_proof(&public_inputs, &harness.bytes(&bad_proof)),
         Err(Ok(Error::VerificationFailed))
     );
 }

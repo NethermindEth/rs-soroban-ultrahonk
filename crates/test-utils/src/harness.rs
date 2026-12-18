@@ -1,6 +1,10 @@
 //! [`Harness`]: a circuit's fixture with a verifier built from its key.
 
-use crate::{test_env, Fixture, Flavour, Layout, Slot, DEFAULT_CIRCUIT};
+use crate::{
+    test_env, with_word, word_at, Fixture, Flavour, Layout, Region, Slot, BN254_FR_MODULUS,
+    DEFAULT_CIRCUIT, WORD,
+};
+use ruint::aliases::U256;
 use soroban_sdk::{Bytes, Env};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 
@@ -38,6 +42,13 @@ impl Harness {
     /// Layout of the fixture proof.
     pub fn layout(&self) -> Layout {
         Layout::new(self.verifier.flavour(), self.log_n())
+    }
+
+    /// A copy of the proof with `sumcheck_univariates[0][0]` increased by one.
+    pub fn proof_with_changed_first_univariate(&self) -> Vec<u8> {
+        let index = self.layout().offset(Region::Univariates, 0) / WORD;
+        let value = word_at(&self.fixture.proof, index).add_mod(U256::ONE, BN254_FR_MODULUS);
+        with_word(&self.fixture.proof, index, value)
     }
 
     /// Indices of the words of the proof that hold `slot`.
