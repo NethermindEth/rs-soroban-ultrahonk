@@ -75,7 +75,7 @@ The verifier re-derives the Fiat–Shamir transcript, checks sumcheck, then chec
 Shplemini batch openings with BN254 host operations. The application must select
 a trusted verification key and enforce its own authorization and replay policy.
 
-See the [contract wrapper](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/contracts/rs-soroban-ultrahonk)
+See the [contract wrapper](../../contracts/rs-soroban-ultrahonk)
 for a complete integration and [`DEVIATIONS.md`](./DEVIATIONS.md) for every
 place where the verifier differs from Barretenberg.
 
@@ -120,14 +120,14 @@ onwards and are included in this release. Later commits also contain SDK
 upgrades, so the audited revision is not the release revision.
 
 The full report is committed in the repository:
-[OpenZeppelin UltraHonk Verifier Audit (PDF)](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf).
+[OpenZeppelin UltraHonk Verifier Audit (PDF)](../../audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf).
 Its checksum is recorded in
-[`audits/README.md`](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/README.md).
+[`audits/README.md`](../../audits/README.md).
 
 ## Publishing
 
 Maintainers should follow the repository's
-[publishing guide](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/PUBLISHING.md).
+[publishing guide](../../PUBLISHING.md).
 
 ## References
 
@@ -138,8 +138,8 @@ Maintainers should follow the repository's
 ## License
 
 Licensed under either
-[MIT](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-MIT)
-or [Apache License 2.0](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-APACHE),
+[MIT](./LICENSE-MIT)
+or [Apache License 2.0](./LICENSE-APACHE),
 at your option (`MIT OR Apache-2.0`). Both license texts are included in the
 crate archive. Retain the existing copyright notices in `LICENSE-MIT` when
 redistributing the code. Dependencies retain their own licenses and notice
