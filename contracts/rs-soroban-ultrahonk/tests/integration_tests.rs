@@ -9,12 +9,13 @@ use soroban_sdk::{Bytes, Env};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::LazyLock;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WORD};
 
-const FLAVOURS: &[Flavour] = &[
-    Flavour::NonZk,
+const FLAVOURS: &[(Flavour, ContractFlavour)] = &[
+    (Flavour::NonZk, ContractFlavour::NonZk),
     #[cfg(feature = "zk")]
-    Flavour::Zk,
+    (Flavour::Zk, ContractFlavour::Zk),
 ];
 
 fn register_client<'a>(
@@ -26,18 +27,7 @@ fn register_client<'a>(
     UltraHonkVerifierContractClient::new(env, &contract_id)
 }
 
-#[test]
-fn verify_proof_fits_the_mainnet_limits() {
-    macro_rules! table_line {
-        ($($column:expr),* $(,)?) => {
-            format!(
-                "| {:<7} | {:<14} | {:>5} | {:>13} | {:>11} | {:<4} | {:<10} | {:>12} | {:>12} | {:>13} | {:>16} | {:>33} |",
-                $($column),*
-            )
-        };
-    }
-
-    let limits = InvocationResourceLimits::mainnet();
+static WASM: LazyLock<Vec<u8>> = LazyLock::new(|| {
     // Build the contract under test, so the rows never measure a stale or unoptimised Wasm.
     let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("rs-soroban-ultrahonk");
     let mut build = Command::new("stellar");
@@ -58,14 +48,23 @@ fn verify_proof_fits_the_mainnet_limits() {
         .status()
         .expect("run the stellar CLI");
     assert!(status.success(), "stellar contract build failed");
-    let wasm = fs::read(out_dir.join("rs_soroban_ultrahonk.wasm")).expect("built Wasm");
+    fs::read(out_dir.join("rs_soroban_ultrahonk.wasm")).expect("built Wasm")
+});
 
-    let mut rows = Vec::new();
-    for &flavour in FLAVOURS {
-        let deployed = match flavour {
-            Flavour::NonZk => ContractFlavour::NonZk,
-            Flavour::Zk => ContractFlavour::Zk,
+#[test]
+fn verify_proof_fits_the_mainnet_limits() {
+    macro_rules! table_line {
+        ($($column:expr),* $(,)?) => {
+            format!(
+                "| {:<7} | {:<14} | {:>5} | {:>13} | {:>11} | {:<4} | {:<10} | {:>12} | {:>12} | {:>13} | {:>16} | {:>33} |",
+                $($column),*
+            )
         };
+    }
+
+    let limits = InvocationResourceLimits::mainnet();
+    let mut rows = Vec::new();
+    for &(flavour, deployed) in FLAVOURS {
         for name in circuits() {
             let fixture = Fixture::load(&name, flavour);
             let log_n = fixture.bb_values.log_n();
@@ -76,7 +75,7 @@ fn verify_proof_fits_the_mainnet_limits() {
             let env = Env::default();
             env.cost_estimate().enforce_resource_limits(limits.clone());
             let (proof, vk, public_inputs) = fixture.into_bytes(&env);
-            let contract_id = env.register(wasm.as_slice(), (vk, deployed));
+            let contract_id = env.register(WASM.as_slice(), (vk, deployed));
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
 
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -139,6 +138,50 @@ fn verify_proof_fits_the_mainnet_limits() {
         limits.instructions, limits.mem_bytes
     ));
     println!("{}", table.join("\n"));
+}
+
+/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, with
+/// limits off. With `$COSTS_OUT` set, writes one `circuit flavour result deploy verify` row
+/// of instructions per proof there.
+#[test]
+#[ignore = "cost measurement; the Costs job runs it"]
+fn verify_proof_costs() {
+    let mut rows = String::new();
+    let mut failures = Vec::new();
+    for &(flavour, deployed) in FLAVOURS {
+        for name in circuits() {
+            let env = Env::default();
+            env.cost_estimate().disable_resource_limits();
+            let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
+            let contract_id = env.register(WASM.as_slice(), (vk, deployed));
+            let deploy = env.cost_estimate().resources();
+            let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
+            let result = client.try_verify_proof(&public_inputs, &proof);
+            let verify = env.cost_estimate().resources();
+
+            let outcome = match &result {
+                Ok(Ok(())) => "Ok".to_owned(),
+                Err(Ok(e)) => format!("{e:?}"),
+                other => format!("{other:?}"),
+            };
+            if outcome != "Ok" {
+                failures.push(format!("{flavour:?} {name}: {outcome}"));
+            }
+            let (d, v) = (deploy.instructions, verify.instructions);
+            println!(
+                "{flavour:?} {name}: deploy {d} instructions, {} memory bytes; \
+                 verify {v} instructions, {} memory bytes",
+                deploy.mem_bytes, verify.mem_bytes
+            );
+            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\n"));
+        }
+    }
+
+    if let Ok(path) = std::env::var("COSTS_OUT") {
+        fs::write(&path, &rows).unwrap_or_else(|e| panic!("{path}: {e}"));
+    }
+    assert!(rows.lines().count() >= 10, "{} rows", rows.lines().count());
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 // =========================================================================

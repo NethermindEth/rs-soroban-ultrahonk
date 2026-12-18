@@ -255,7 +255,7 @@ mod tests {
     fn a_circuit_without_public_inputs_takes_an_empty_buffer() {
         let harness = Harness::default(Flavour::NonZk.into());
         let mut vk = harness.vk();
-        vk.num_public_inputs = 8;
+        vk.num_public_inputs = PAIRING_POINTS_SIZE as u64;
 
         assert_eq!(check_public_inputs(&harness.bytes(&[]), &vk), Ok(()));
         assert_eq!(

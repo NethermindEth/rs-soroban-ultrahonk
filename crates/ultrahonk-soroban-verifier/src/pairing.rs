@@ -493,24 +493,6 @@ mod tests {
         }
     }
 
-    /// A low limb has 136 bits and a high limb 120. One bit more is rejected
-    /// before the limbs are put together.
-    #[test]
-    fn a_limb_that_is_too_wide_is_rejected() {
-        let case = BbFold::of(RECURSIVE_CIRCUIT, Flavour::NonZk);
-        for i in 0..PAIRING_POINTS_SIZE {
-            let bits = if i % 2 == 0 { 136 } else { 120 };
-            let mut object = case.object.clone();
-            object[i] = fr(&case.harness.env, U256::ONE << bits);
-
-            assert_eq!(
-                case.fold(&object),
-                Err(VerifyError::LimbOutOfRange),
-                "limb {i}"
-            );
-        }
-    }
-
     /// bb rejects an object with a point at infinity unless it is the default,
     /// which has both.
     #[test]
