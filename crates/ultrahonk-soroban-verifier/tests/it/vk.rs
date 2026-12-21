@@ -134,3 +134,14 @@ fn off_curve_point_in_every_slot_is_rejected() {
         );
     }
 }
+
+#[test]
+fn key_with_every_commitment_at_infinity_is_rejected() {
+    let env = test_env();
+    let mut vk = Fixture::default_vk();
+    vk[vk::FIRST_POINT..].fill(0);
+    for flavour in Flavour::all() {
+        let got = UltraHonkVerifier::new(&env, flavour, &Bytes::from_slice(&env, &vk)).err();
+        assert_eq!(got, Some(VkLoadError::InvalidPoint), "{flavour:?}");
+    }
+}

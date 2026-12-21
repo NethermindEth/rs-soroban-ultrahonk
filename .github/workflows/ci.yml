@@ -14,6 +14,27 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  clippy:
+    name: Lints (clippy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+
+      - name: Cache cargo directories
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run clippy with default features
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run clippy with all features
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
   shear:
     name: Unused dependencies (cargo-shear)
     runs-on: ubuntu-latest
