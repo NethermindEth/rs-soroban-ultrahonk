@@ -1,5 +1,3 @@
-//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini
-
 use core::array;
 
 use crate::{
@@ -29,7 +27,7 @@ const SUBGROUP_GENERATOR_INVERSE: [u8; 32] = [
     0xa5, 0x4c, 0xf8, 0xc6, 0x87, 0x12, 0x84, 0x8a, 0x69, 0x2c, 0x55, 0x3d, 0x03, 0x29, 0xf5, 0xd6,
 ];
 
-pub struct BatchOpeningClaim {
+pub(crate) struct BatchOpeningClaim {
     commitments: [G1Point; MAX_MSM_SIZE],
     scalars: [Fr; MAX_MSM_SIZE],
     len: usize,
@@ -141,7 +139,7 @@ fn check_evals_consistency(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini, up to the batchMul call
-pub fn batch_opening_claim(
+pub(crate) fn batch_opening_claim(
     env: &Env,
     proof: &Proof,
     vk: &VerificationKey,
@@ -350,7 +348,7 @@ pub fn batch_opening_claim(
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini,
 // the batchMul call and negateInplace
-pub fn verify_shplemini(
+pub(crate) fn verify_shplemini(
     env: &Env,
     proof: &Proof,
     vk: &VerificationKey,
@@ -836,7 +834,7 @@ mod tests {
         proof.kzg_quotient = G1Point::infinity(&env);
 
         let (_, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect("kzg = O");
-        assert_eq!(p1.to_bytes(), [0; 64]);
+        assert_eq!(p1, G1Point::infinity(&env));
     }
 
     fn consistency(

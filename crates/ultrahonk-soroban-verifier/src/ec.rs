@@ -42,9 +42,6 @@ pub(crate) const LHS_G2_BYTES: [u8; 128] = [
     0x11, 0xe6, 0xdd, 0x3f, 0x96, 0xe6, 0xce, 0xa2, 0x85, 0x4a, 0x87, 0xd4, 0xda, 0xcc, 0x5e, 0x55,
 ];
 
-/// Uncompressed G1 point at infinity (64 zero bytes), Ethereum order x||y.
-const G1_INFINITY_AFFINE_BYTES: [u8; 64] = [0u8; 64];
-
 /// Multi-scalar multiplication on G1: ∑ sᵢ·Cᵢ
 ///
 /// Thin shim over the host-native `Bn254::g1_msm` which dispatches to a
@@ -76,7 +73,7 @@ pub(crate) fn g1_msm(
         vs.push_back(s.0.clone());
     }
     if vp.is_empty() {
-        return Ok(Bn254G1Affine::from_array(env, &G1_INFINITY_AFFINE_BYTES));
+        return Ok(G1Point::infinity(env).0);
     }
     Ok(env.crypto().bn254().g1_msm(vp, vs))
 }
@@ -84,8 +81,6 @@ pub(crate) fn g1_msm(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ruint::aliases::U256;
-    use ultrahonk_test_utils::BN254_FP_MODULUS;
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -102,18 +97,6 @@ mod tests {
             srs[0..64],
             "SRS G2 element must not share the generator's x-coordinate; if it did, it \
              could plausibly be +/-[1]_2 and the LHS_G2_BYTES label would be defensible"
-        );
-
-        // Explicitly: the SRS element is not the generator's negation.
-        let word = U256::from_be_slice;
-        let neg_y1 = BN254_FP_MODULUS - word(&gen[64..96]);
-        let neg_y0 = BN254_FP_MODULUS - word(&gen[96..128]);
-        let is_negated_generator = gen[0..64] == srs[0..64]
-            && word(&srs[64..96]) == neg_y1
-            && word(&srs[96..128]) == neg_y0;
-        assert!(
-            !is_negated_generator,
-            "LHS_G2_BYTES must be the SRS element [x]_2, not the negated generator -[1]_2"
         );
     }
 

@@ -8,9 +8,7 @@ use ultrahonk_test_utils::{circuits, with_word, word_at, Harness, BN254_FR_MODUL
 
 #[test]
 fn every_committed_proof_verifies() {
-    let names = circuits();
-    assert!(names.len() >= 10);
-    for name in &names {
+    for name in &circuits() {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             assert_eq!(

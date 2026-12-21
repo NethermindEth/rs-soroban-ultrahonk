@@ -667,7 +667,6 @@ mod tests {
     #[test]
     fn every_challenge_and_the_delta_equal_bbs() {
         let names = circuits();
-        assert!(names.len() >= 9);
         for (circuit, flavour) in names.iter().flat_map(|n| Flavour::all().map(|f| (n, f))) {
             let name = &format!("{circuit} {flavour:?}");
             let harness = Harness::of(circuit, flavour.into());

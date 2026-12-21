@@ -77,6 +77,16 @@ ensure() {
   echo "• ${tool} ${found} (${TOOL_BIN})" >&2
 }
 
+# Nargo pins git dependencies only by tag; fails if poseidon's tag has moved.
+check_poseidon() {
+  local url="https://github.com/noir-lang/poseidon" tag found
+  tag="$(sed -n 's/^poseidon *=.*tag *= *"\([^"]*\)".*/\1/p' \
+    "${REPO_ROOT}"/circuits/*/Nargo.toml | sort -u)"
+  found="$(git ls-remote "${url}" "${tag}" | cut -f1)" || die "git ls-remote ${url} failed"
+  [[ "${found}" == "${POSEIDON_COMMIT}" ]] \
+    || die "poseidon tag '${tag}' is at '${found}', not '${POSEIDON_COMMIT}'"
+}
+
 mode=install
 if [[ "${1:-}" == env ]]; then
   mode="env"; shift
@@ -91,6 +101,7 @@ done
 exports=""
 for tool in "$@"; do
   ensure "${tool}"
+  if [[ "${tool}" == nargo ]]; then check_poseidon; fi
   name="$(tr '[:lower:]' '[:upper:]' <<<"${tool}")"
   exports+="$(printf 'export %s=%q\n' "${name}" "${TOOL_BIN}")"$'\n'
 done

@@ -43,10 +43,14 @@ pub(crate) const PAIRING_POINTS_SIZE: usize = 8;
 pub(crate) const LIBRA_COMMITMENTS: usize = 3;
 /// Evaluations of the Libra polynomials in a ZK proof.
 pub(crate) const LIBRA_EVALUATIONS: usize = 4;
+// bb v6.1.0: honk_zk_contract.hpp, SUBGROUP_SIZE
 pub(crate) const SUBGROUP_SIZE: usize = 256;
+// bb v6.1.0: honk_zk_contract.hpp, LIBRA_UNIVARIATES_LENGTH
 pub(crate) const LIBRA_UNIVARIATES_LENGTH: usize = 9;
 /// Openings of the Libra polynomials that the ZK opening check batches.
+// bb v6.1.0: honk_zk_contract.hpp, NUM_SMALL_IPA_OPENING_CLAIMS
 pub(crate) const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+// bb v6.1.0: honk_zk_contract.hpp, SMALL_IPA_BOUNDARY_OPENING_IDX
 pub(crate) const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
 /// Added to the public-input offset in the numerator of the public-input
 /// delta.
@@ -205,11 +209,7 @@ impl G1Point {
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The point at infinity is encoded as 64 zero bytes and is on the curve.
-        if bytes == [0u8; 64] {
-            return Ok(pt);
-        }
-        // 2) Only now is the host curve check safe to call.
+        // 2) Only now is the host curve check safe to call. It accepts infinity.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
             return Err(PointError::NotOnCurve);
         }
@@ -235,9 +235,10 @@ impl G1Point {
         self.0.to_array()
     }
 
+    /// bb and the host both encode infinity as `(0, 0)`.
     #[inline(always)]
     pub(crate) fn infinity(env: &Env) -> Self {
-        G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
+        G1Point(Bn254G1Affine::from_array(env, &[0; GROUP_ELEMENT_SIZE]))
     }
 
     pub(crate) fn generator(env: &Env) -> Self {
@@ -461,5 +462,18 @@ mod tests {
         );
         assert_eq!(tu::PAIRING_POINTS_SIZE, PAIRING_POINTS_SIZE);
         assert_eq!(tu::LIBRA_EVALUATIONS, LIBRA_EVALUATIONS);
+    }
+
+    #[test]
+    fn infinity_matches_the_host() {
+        let env = Env::default();
+        let bn254 = env.crypto().bn254();
+        let g = G1Point::generator(&env).0;
+        let infinity = G1Point::infinity(&env);
+
+        assert_eq!(bn254.g1_add(&g, &infinity.0), g);
+        assert_eq!(bn254.g1_add(&g, &-&g), infinity.0);
+        let decoded = G1Point::try_from_bytes(&env, &infinity.to_bytes()).unwrap();
+        assert_eq!(decoded, infinity);
     }
 }
