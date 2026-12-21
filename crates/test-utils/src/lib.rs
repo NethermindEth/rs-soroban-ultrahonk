@@ -71,11 +71,19 @@ pub fn test_env() -> Env {
 }
 
 /// Word `index` of `bytes`, read big-endian.
+///
+/// # Panics
+///
+/// Panics if the slice has no complete word at this index.
 pub fn word_at(bytes: &[u8], index: usize) -> U256 {
     U256::from_be_slice(&bytes[index * WORD..(index + 1) * WORD])
 }
 
 /// A copy of `bytes` with word `index` set to `word`.
+///
+/// # Panics
+///
+/// Panics if the slice has no complete word at this index.
 pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
@@ -83,6 +91,10 @@ pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
 }
 
 /// A copy of `bytes` with `new` written from byte `at`.
+///
+/// # Panics
+///
+/// Panics if the replacement extends beyond the end of the slice.
 pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
     out[at..at + new.len()].copy_from_slice(new);

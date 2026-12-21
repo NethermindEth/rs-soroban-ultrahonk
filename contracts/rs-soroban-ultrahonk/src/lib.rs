@@ -1,4 +1,10 @@
 #![no_std]
+
+//! Verify UltraHonk proofs against a key and flavour fixed at deployment.
+//! Check both [`UltraHonkVerifierContract::vk_bytes`] and
+//! [`UltraHonkVerifierContract::flavour`] before trusting an instance.
+//! A successful call neither identifies the submitter nor prevents replay.
+
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Bytes,
     Env, Symbol,
@@ -50,11 +56,13 @@ impl From<Flavour> for verifier::Flavour {
     }
 }
 
+/// Contract state and deployment errors. Key parsing and proof verification
+/// use [`VkLoadError`] and [`VerifyError`] respectively.
 #[contracterror]
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-    /// No VK and flavour have been stored in contract instance storage.
+    /// The requested key or flavour is missing from instance storage.
     VkNotSet = 1,
     /// Constructor has already been called; VK and flavour are immutable.
     AlreadyInitialized = 2,
@@ -72,9 +80,18 @@ impl UltraHonkVerifierContract {
         symbol_short!("flavour")
     }
 
-    /// Initialize the on-chain VK and proof flavour once at deploy time.
-    /// Validates the VK bytes by parsing them before storage so that empty or
-    /// malformed VKs are rejected at deployment time.
+    /// Validate the verification key and store it with the selected flavour.
+    /// Both flavours use the same key for a circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VkLoadError`] if the verifier cannot load `vk_bytes`.
+    ///
+    /// # Panics
+    ///
+    /// Raises [`Error::AlreadyInitialized`] if a key is already stored or
+    /// [`Error::ZkNotEnabled`] if a build without the `zk` feature receives
+    /// [`Flavour::Zk`].
     pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
             panic_with_error!(&env, Error::AlreadyInitialized);
@@ -89,6 +106,10 @@ impl UltraHonkVerifierContract {
     }
 
     /// Return the stored verification key bytes for auditability.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::VkNotSet`] if the key is missing.
     pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
         env.storage()
             .instance()
@@ -97,6 +118,10 @@ impl UltraHonkVerifierContract {
     }
 
     /// Return the flavour of the proofs this instance accepts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::VkNotSet`] if the flavour is missing.
     pub fn flavour(env: Env) -> Result<Flavour, Error> {
         env.storage()
             .instance()
@@ -104,12 +129,20 @@ impl UltraHonkVerifierContract {
             .ok_or(Error::VkNotSet)
     }
 
-    /// Verify an UltraHonk proof of the stored flavour using the stored VK.
-    /// A proof of the other flavour fails with `ProofLength`.
+    /// Verify `proof_bytes` against the stored key and flavour. Supply the
+    /// public inputs in circuit order as concatenated 32-byte big-endian
+    /// field elements. The proof already contains the pairing points.
     ///
-    /// Panics with `VkNotSet` or a `VkLoadError` if the stored VK or flavour is
-    /// missing or invalid. A typed client gets these as
-    /// `Err(Err(InvokeError::Contract(code)))`.
+    /// # Errors
+    ///
+    /// Returns [`VerifyError`] if verification fails. A proof of the other
+    /// flavour for this circuit returns [`VerifyError::ProofLength`].
+    ///
+    /// # Panics
+    ///
+    /// Raises [`Error::VkNotSet`] if the key or flavour is missing or
+    /// [`VkLoadError`] if the key cannot be reloaded. A typed client's
+    /// `try_verify_proof` reports these as `Err(Err(InvokeError::Contract(code)))`.
     pub fn verify_proof(
         env: Env,
         public_inputs: Bytes,

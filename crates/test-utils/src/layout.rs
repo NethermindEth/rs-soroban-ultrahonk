@@ -16,35 +16,45 @@ pub enum Region {
     Pairing,
     /// ZK only: the Gemini masking commitment.
     Mask,
+    /// Commitment to the first witness wire.
     W1,
+    /// Commitment to the second witness wire.
     W2,
+    /// Commitment to the third witness wire.
     W3,
+    /// Commitment to the lookup read counts.
     ReadCounts,
+    /// Commitment to the lookup read tags.
     ReadTags,
+    /// Commitment to the fourth witness wire.
     W4,
+    /// Commitment to the lookup inverses.
     Inverses,
+    /// Commitment to the permutation grand product.
     ZPerm,
-    /// ZK only.
+    /// First Libra commitment, before the sumcheck rounds. ZK only.
     Libra0,
-    /// ZK only.
+    /// Libra sum used to form the initial sumcheck target. ZK only.
     LibraSum,
     /// Sumcheck univariates, `log_n` rounds.
     Univariates,
     /// Sumcheck evaluations. On ZK, word 0 is the Gemini masking evaluation.
     Evals,
-    /// ZK only.
+    /// Libra evaluation used in the final sumcheck target. ZK only.
     LibraEval,
-    /// ZK only.
+    /// Second Libra commitment, after the Libra evaluation. ZK only.
     Libra1,
-    /// ZK only.
+    /// Third Libra commitment, before the Gemini fold commitments. ZK only.
     Libra2,
     /// Gemini fold commitments, `log_n - 1` points.
     Folds,
     /// Gemini evaluations, `log_n` words.
     GeminiEvals,
-    /// ZK only.
+    /// Four Libra polynomial evaluations used in the consistency check. ZK only.
     LibraPolyEvals,
+    /// Shplonk quotient commitment.
     ShplonkQ,
+    /// KZG quotient commitment.
     Kzg,
 }
 
@@ -55,7 +65,8 @@ impl Region {
     // bb v6.1.0: honk_contract.hpp, WIRE
     pub const WIRES: [Region; 8] = [W1, W2, W3, W4, ZPerm, Inverses, ReadCounts, ReadTags];
 
-    /// Returns true if the region holds G1 points.
+    /// Return true for points stored as consecutive x and y coordinates.
+    /// [`Region::Pairing`] uses limbs instead and returns false.
     pub fn is_point(self) -> bool {
         matches!(
             self,
@@ -95,7 +106,9 @@ pub enum Slot {
     HighLimb,
     /// A field element below `r`.
     Scalar,
+    /// The x-coordinate of a G1 point.
     PointX,
+    /// The y-coordinate of a G1 point.
     PointY,
 }
 
