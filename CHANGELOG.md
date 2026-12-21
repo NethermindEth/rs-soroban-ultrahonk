@@ -1,0 +1,44 @@
+# Changelog
+
+## 0.2.0-rc.1 (unreleased)
+
+The verifier now targets Noir 1.0.0 and Barretenberg 6.1.0. Existing
+integrations need new keys, proofs and contract deployments. See the
+[0.1 to 0.2 migration guide](MIGRATION.md) for the API and error changes.
+
+### Proofs and verification
+
+- Added zero-knowledge Keccak proofs (`UltraKeccakZKFlavor`) alongside
+  non-ZK proofs (`UltraKeccakFlavor`). Only the ZK flavour hides the witness.
+- Added recursive verification for both flavours. The verifier folds the
+  pairing points carried by the proof into the final pairing check. A
+  non-default accumulator is now checked instead of rejected outright.
+- Updated the key format to 1,888 bytes. The loader accepts commitments at
+  infinity for unused selectors and tables while rejecting them for sigma,
+  ID and Lagrange commitments. Proof lengths vary by circuit size and flavour.
+
+### Library and contracts
+
+- Moved to Soroban SDK 30. Contracts require Stellar protocol 30 or newer.
+- Added a flavour argument to `UltraHonkVerifier::new` and to the verifier
+  contract's constructor. The contract stores the flavour alongside the key.
+- Replaced the fixed proof-size constants and public implementation modules
+  with a smaller API. Removed `get_vk()` and the `std` and `trace` features.
+- The verifier and identity contracts now return the library's
+  `VkLoadError` and `VerifyError` directly. Contract error codes have changed.
+
+The [OpenZeppelin audit](audits/README.md) covered the 0.1 code. It predates
+the bb 6.1 port, ZK verification and the recursive pairing-point fold.
+[DEVIATIONS.md](crates/ultrahonk-soroban-verifier/DEVIATIONS.md) records
+differences from the bb 6.1 Solidity verifier.
+
+## [0.1.1](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/ultrahonk_soroban_verifier-v0.1.1) (2026-12-08)
+
+This patch targets Barretenberg 0.87.0 and supports only non-recursive,
+non-ZK Keccak proofs.
+
+- Fixed a verification gap in 0.1.0. The verifier could accept an outer
+  proof without checking the pairing-point accumulator for the nested
+  proof. Version 0.1.1 rejects any non-default accumulator with
+  `VerifyError::InvalidInput`.
+- Rejected G1 points at infinity in verification keys and proof commitments.

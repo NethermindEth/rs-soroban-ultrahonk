@@ -1,168 +1,197 @@
-# Publishing the UltraHonk verifier
+# Releasing the UltraHonk verifier
 
-This guide publishes only **`ultrahonk_soroban_verifier`**, initially version
-**`0.1.0`**, to crates.io. The three contract packages and `ultrahonk-test-utils`
-are private workspace packages (`publish = false`). They do not need to be
-published first. The verifier's only runtime dependency is `soroban-sdk` from
-crates.io.
+Only `ultrahonk_soroban_verifier` goes to crates.io. The three contracts and
+`ultrahonk-test-utils` are private workspace packages. A Git tag and a registry
+upload are separate release decisions. For a tag-only release, skip the upload
+and registry checks and tag the commit that passed the release checks.
 
-Run these commands from the repository root. The preparation and CI checks below
-do not upload a crate. Only the command in **Publish** uploads it.
+Run the commands below from the repository root in the same Bash session.
+The testnet check submits transactions. Only the command under **Upload to
+crates.io** publishes the crate.
 
-## 1. Check the release identity and publishing access
+## Prepare the release commit
 
-- Confirm the `name` and `version` in
-  `crates/ultrahonk-soroban-verifier/Cargo.toml` are the intended release.
-- Obtain coworkers' approval to publish under `ultrahonk_soroban_verifier`.
-  Registry availability alone does not establish that approval.
-- Confirm the committed OpenZeppelin audit report in `audits/` matches the
-  checksum in `audits/README.md`, and that both README audit sections link to it.
-- Check [the crate page](https://crates.io/crates/ultrahonk_soroban_verifier).
-  For a first release the name must be available; for a later release your
-  account must be an owner and the version must not already exist. Hyphens and
-  underscores are treated as equivalent for name uniqueness.
-- Confirm your existing crates.io account has a verified email address and a
-  token that permits publishing this crate (including creation for the first
-  release). Configure it interactively if Cargo is not already authenticated:
+Update the version in the [verifier manifest](crates/ultrahonk-soroban-verifier/Cargo.toml)
+and refresh `Cargo.lock`. Check the [changelog](CHANGELOG.md), [migration
+guide](MIGRATION.md) and both READMEs against the release. Date the changelog
+entry and check that the crate's installation example selects the intended
+version, including any prerelease suffix.
 
-  ```bash
-  cargo login --registry crates-io
-  ```
+For the 0.2 line, check the [toolchain pins](toolchain) for Noir 1.0.0 and
+Barretenberg 6.1.0. The release supports `UltraKeccakFlavor` and
+`UltraKeccakZKFlavor`, including recursive proofs. Check that both READMEs
+distinguish these changes from the [OpenZeppelin audit](audits/README.md)
+of the 0.1 code. Verify the report checksum using the audit record.
 
-  Keep the token out of the repository and command history. The preparation
-  commands do not require you to share it.
-- Review both license texts and retained copyright notices, README, repository URL,
-  feature descriptions, and explicit non-ZK proof-flavor limitations.
-
-## 2. Run release checks
-
-The crate's declared minimum supported Rust version is **1.92.0**. CI builds
-the extracted package with default and all features and its Soroban contract
-integration on that version, using the committed dependency lockfile. Confirm
-the MSRV job passes for the release commit, including after dependency updates.
-Use Rust 1.92.0 or newer, Stellar CLI 30.0.1, and the Nargo and Barretenberg
-versions pinned in `toolchain` for the checks below.
-The Noir tools and Foundry's `forge` are required to rebuild the fixtures, not
-for package consumers; `scripts/install_toolchain.sh` installs the pinned
-versions.
-The workspace tests CI job builds the fixtures and Wasm. The MSRV job packages the
-crate with both feature configurations, and the API docs job builds the documentation.
+Have the release changes reviewed and committed before the final checks.
+Start with a clean checkout. Use the manifest to derive the archive name
+and tag so the commands work for a prerelease as well as a stable version.
 
 ```bash
-rustup target add wasm32v1-none
+crate=ultrahonk_soroban_verifier
+metadata=$(cargo metadata --locked --format-version 1 --no-deps)
+version=$(jq -er --arg name "$crate" '.packages[] | select(.name == $name) | .version' <<< "$metadata")
+target=$(jq -er '.target_directory' <<< "$metadata")
+archive="$target/package/$crate-$version.crate"
+tag="$crate-v$version"
+revision=$(git rev-parse HEAD)
+git status --short
+printf 'Release %s at %s\n' "$tag" "$revision"
+git tag --list "$tag"
+```
+
+Confirm the version matches the planned release. Stop if the working tree
+has changes or the tag already exists. If the commit changes, repeat the
+checks on the new revision.
+
+## Check the release
+
+Use the [local setup](README.md) with Stellar CLI 30.0.1, `jq` and
+cargo-deny 0.20.2. Install cargo-deny with
+`cargo install cargo-deny --version 0.20.2 --locked`. The circuit build
+installs the pinned Nargo, bb and Foundry tools.
+
+Check [CI](.github/workflows/ci.yml) on the release commit, including the
+Rust 1.92.0 minimum version job. It packages the verifier, compiles its tests
+and builds the wrapper for `wasm32v1-none`. Review dependency policy changes
+against `deny.toml`, including version-specific license exceptions.
+
+```bash
 cargo fmt --all -- --check
-cargo deny --locked --all-features check licenses
+cargo deny --locked --all-features check
 ./circuits/scripts/build_all.sh
-git status --porcelain -- 'circuits/*/fixtures/*'   # must print nothing
-cargo test -p ultrahonk_soroban_verifier --locked
-cargo test -p ultrahonk_soroban_verifier --locked --all-features
-stellar contract build --package rs-soroban-ultrahonk
-RUSTDOCFLAGS="-D warnings" cargo doc \
-  -p ultrahonk_soroban_verifier --locked --all-features --no-deps
+git status --porcelain -- 'circuits/*/fixtures/*' circuits/recursive/Prover.toml
+cargo test --workspace --locked
+cargo test -p "$crate" --locked --all-features
+cargo test -p rs-soroban-ultrahonk --locked --features zk
+cargo test -p tornado_classic_contracts --locked --features testutils
+RUSTDOCFLAGS="-D warnings" cargo doc -p "$crate" --locked --all-features --no-deps
 ```
 
-Inspect the documentation and usage example. The repository test suite uses
-`ultrahonk-test-utils` and generated circuit files outside the library directory.
-Those are intentionally not registry dependencies or distributed fixtures;
-run the full tests from the checkout. `ultrahonk-test-utils` depends on the
-library, and the library does not depend on it. If a verifier test brings it
-back as a development dependency, it has to stay versionless and path-only, so
-that Cargo drops it when it normalizes the package manifest.
-
-Review and commit the release changes through the normal project workflow.
-The final release checks should run on the exact commit being released, with
-`git status --short` showing no changes. Generated, ignored build files are fine.
-Do not bypass failures with `--no-verify`.
-
-## 3. Inspect and dry-run the package
+The fixture check should print nothing. Investigate any change before
+proceeding. Check both [localnet runs](.github/workflows/e2e.yml) for the
+release revision. The [bb comparison](.github/workflows/bb-negative.yml)
+runs on pull requests only. If the release commit differs from the tested
+commit, repeat the comparison with the pinned bb in a subshell.
 
 ```bash
-cargo package -p ultrahonk_soroban_verifier --locked --list
-cargo publish -p ultrahonk_soroban_verifier \
-  --registry crates-io --locked --dry-run
-cargo publish -p ultrahonk_soroban_verifier \
-  --registry crates-io --locked --dry-run --all-features
+(
+  set -eo pipefail
+  tool_env=$(bash scripts/install_toolchain.sh env bb)
+  eval "$tool_env"
+  export PATH="$(dirname "$BB"):$PATH"
+  log=$(mktemp)
+  trap 'rm -f "$log"' EXIT
+  cargo test -p "$crate" --locked --test it \
+    bb_negative::bb_rejects_every_case -- --ignored --exact | tee "$log"
+  grep -q '^test result: ok\. 1 passed;' "$log"
+)
 ```
 
-During review of uncommitted changes, `--allow-dirty` can be added to the dry-run
-commands only. Omit it for the final release.
+Cargo can exit successfully when the filter matches no tests. The final
+check requires the test summary to report exactly one pass.
 
-Cargo writes `target/package/ultrahonk_soroban_verifier-0.1.0.crate` and verifies
-that its extracted source builds. Inspect its contents:
+The library has no Cargo features. The `zk` feature belongs to the wrapper,
+so packaging the library with `--all-features` alone does not exercise a ZK
+deployment. Build both wrapper configurations.
 
 ```bash
-tar -tzf target/package/ultrahonk_soroban_verifier-0.1.0.crate
-tar -xOf target/package/ultrahonk_soroban_verifier-0.1.0.crate \
-  ultrahonk_soroban_verifier-0.1.0/Cargo.toml
+stellar contract build --package rs-soroban-ultrahonk --locked
+stellar contract build --package rs-soroban-ultrahonk --locked --features zk
 ```
 
-Confirm the archive includes the source, README, `LICENSE-MIT`, `LICENSE-APACHE`,
-and `DEVIATIONS.md`, and contains no generated proofs, credentials, build output,
-or unrelated contracts. Check that the normalized manifest has a crates.io
-version for `soroban-sdk` and no dependency on the private test helper. Its
-compressed size must fit crates.io's default 10 MiB limit.
+### Measure on testnet
 
-The workspace uses `MIT OR Apache-2.0`. Install cargo-deny 0.20.2 with
-`cargo install cargo-deny --version 0.20.2 --locked` for the license check.
-`deny.toml` allows MIT and Apache-2.0 generally and has version-specific
-exceptions for BSD-3-Clause, Apache-2.0 WITH LLVM-exception, and Unicode-3.0.
-Review those exceptions when updating dependencies. They permit use of the
-dependencies under their original terms; they do not relicense them. When
-distributing compiled artifacts or bundled dependency sources, retain the
-applicable third-party license texts, copyright notices, and NOTICE files.
-Run `cargo deny --locked --all-features check` for advisories, bans, and sources
-as well; a successful license check alone does not clear advisory findings.
-
-Both dry runs must succeed. They validate local packaging and compilation;
-the registry still checks account permissions and release availability at
-upload time. Recheck the name/version immediately before publishing.
-
-## 4. Publish — run manually when ready
-
-This is the actual upload command. It is deliberately absent from CI:
+Use a dedicated test account. The measurement script reads the source
+account secret. Each run deploys a contract, submits a proof and sends a
+second verification transaction to measure the actual fee. Record the
+revision, flavour, CPU instructions, memory and fee for each run.
 
 ```bash
-cargo publish -p ultrahonk_soroban_verifier --registry crates-io --locked
+PROOF_FLAVOUR=non_zk MEASURE_COSTS=1 MEASURE_SUBMIT=1 just testnet
+PROOF_FLAVOUR=zk MEASURE_COSTS=1 MEASURE_SUBMIT=1 just testnet
 ```
 
-Never remove `--dry-run` from an automated preparation command to test it. A
-published version cannot be overwritten; corrections require a new version.
+## Inspect the package
 
-## 5. Confirm the release and ownership
+```bash
+cargo package -p "$crate" --locked
+cargo package -p "$crate" --locked --all-features
+tar -tzf "$archive"
+tar -xOf "$archive" "$crate-$version/Cargo.toml"
+git status --short
+```
 
-1. Confirm `0.1.0` appears on the crate page and that
-   [docs.rs](https://docs.rs/ultrahonk_soroban_verifier/0.1.0) builds successfully.
-2. In a fresh consumer project, add
-   `ultrahonk_soroban_verifier = "0.1.0"` and compatible `soroban-sdk = "30.0.0"`
-   dependencies, then run `cargo check`. For a Soroban contract, build it with
-   Stellar CLI 30.0.1 and the `wasm32v1-none` target.
-3. Inspect the owners:
+Both builds should verify the extracted package. Check the source, README,
+`LICENSE-MIT`, `LICENSE-APACHE`, retained copyright notices and `DEVIATIONS.md`.
+Exclude credentials, generated proofs, build output and unrelated contracts.
+Keep applicable third-party notices when distributing bundled dependencies.
 
-   ```bash
-   cargo owner --list ultrahonk_soroban_verifier --registry crates-io
-   ```
+The [verifier manifest](crates/ultrahonk-soroban-verifier/Cargo.toml)
+uses `ultrahonk-test-utils` as a path-only development dependency. The
+normalized manifest in the archive should omit it and list `soroban-sdk`
+with a registry version. Run the tests from the checkout because they need
+the private helper and committed fixtures.
 
-   If the project should be owned by a GitHub team, a current individual owner
-   who belongs to that team can add it. Replace `TEAM_SLUG` with the actual
-   authorized team; repository ownership does not automatically grant registry
-   ownership:
+## Prepare a registry upload
 
-   ```bash
-   cargo owner --add github:NethermindEth:TEAM_SLUG \
-     ultrahonk_soroban_verifier --registry crates-io
-   ```
+For a tag-only release, go directly to [Tag the checked commit](#tag-the-checked-commit).
 
-4. Tag the exact published commit and push the tag after publication succeeds:
+Confirm the team approved publication, your account owns the
+[crate](https://crates.io/crates/ultrahonk_soroban_verifier) and the version
+is unused. Check your verified email and token permissions. If needed, run
+`cargo login --registry crates-io` interactively. Keep tokens out of the
+repository and shell history.
 
-   ```bash
-   git tag -a ultrahonk_soroban_verifier-v0.1.0 -m "Release ultrahonk_soroban_verifier 0.1.0"
-   git push origin ultrahonk_soroban_verifier-v0.1.0
-   ```
+```bash
+cargo publish -p "$crate" --registry crates-io --locked --dry-run
+cargo publish -p "$crate" --registry crates-io --locked --dry-run --all-features
+```
 
-For subsequent releases, update the package version and version-specific usage
-instructions, repeat these checks, and use a new tag. If a released version is
-broken, publish a fixed version and consider yanking the broken version; a yank
-prevents new resolutions from selecting it but does not remove existing copies.
+Both dry runs must succeed. They do not establish upload permissions.
+Recheck the package name, version and revision before uploading. A published
+version cannot be overwritten.
+
+## Upload to crates.io
+
+Run this manually only for an approved registry release, from the clean
+checkout at `$revision`.
+
+```bash
+cargo publish -p "$crate" --registry crates-io --locked
+```
+
+Confirm the version on crates.io and inspect the corresponding
+[docs.rs build](https://docs.rs/ultrahonk_soroban_verifier/versions).
+In a fresh consumer project, depend on the exact published version
+(`=$version`, substituting the value of `$version`) and Soroban SDK 30. Run `cargo check` and build a consumer contract for `wasm32v1-none`.
+
+```bash
+cargo owner --list "$crate" --registry crates-io
+```
+
+Repository ownership does not grant registry ownership. If the team needs
+access, an authorized individual owner on that team can add it with
+`cargo owner --add github:NethermindEth:TEAM_SLUG "$crate" --registry crates-io`
+after replacing `TEAM_SLUG` with the approved team.
+
+## Tag the checked commit
+
+For a registry release, wait for the upload to succeed. For a tag-only
+release, use the same reviewed revision and version from the package checks.
+Confirm the tag is unused on the remote and tag the recorded commit explicitly.
+
+```bash
+git ls-remote --tags origin "refs/tags/$tag"
+```
+
+A successful lookup with no output means the tag is available. Once the
+release is approved, create and push that tag.
+
+```bash
+git tag -a "$tag" "$revision" -m "Release $crate $version"
+git push origin "refs/tags/$tag"
+```
 
 ## Official references
 
