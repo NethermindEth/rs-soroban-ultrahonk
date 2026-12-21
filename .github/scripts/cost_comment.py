@@ -2,7 +2,8 @@
 
 Usage: cost_comment.py <head.tsv> [<base.tsv>] [--head-failed] [--base-failed]
 Each line: circuit, flavour, result, deploy instructions, verify instructions, tab-separated.
-Prints the comment on stdout. Exits 1 for a failed or incomplete measurement or a cost rise above LIMIT_PCT.
+Prints the comment on stdout: one table row per circuit, ZK costs in extra columns.
+Exits 1 for a failed or incomplete measurement or a cost rise above LIMIT_PCT.
 """
 
 import argparse
@@ -51,19 +52,33 @@ def changes(head, base):
     return out
 
 
+def proof_cells(key, head, base, delta):
+    if key not in head:
+        return ["–", "–"]
+    result, *costs = head[key]
+    if result != "Ok":
+        old = base.get(key)
+        return [millions(costs[0]), f"{old[0] if old else '?'} → {result}"]
+    cells = [millions(cost) for cost in costs]
+    for i in range(len(costs)):
+        if (key, i) in delta:
+            cells[i] += f" ({signed(delta[key, i])})"
+    return cells
+
+
 def table(keys, head, base, delta):
-    lines = ["| Proof | Deploy (Δ) | Verify (Δ) |", "|---|--:|--:|"]
-    for key in sorted(keys, key=lambda k: head[k][2]):
-        result, *costs = head[key]
-        if result != "Ok":
-            old = base.get(key)
-            cells = [millions(costs[0]), f"{old[0] if old else '?'} → {result}"]
-        else:
-            cells = [millions(cost) for cost in costs]
-            for i in range(len(costs)):
-                if (key, i) in delta:
-                    cells[i] += f" ({signed(delta[key, i])})"
-        lines.append(f"| {label(key)} | {' | '.join(cells)} |")
+    """One row per circuit of `keys`; ZK columns appear when any head proof is ZK."""
+    flavours = ("NonZk", "Zk") if any(f == "Zk" for _, f in head) else ("NonZk",)
+    zk = len(flavours) - 1
+    lines = ["| Circuit | Deploy (Δ) | Verify (Δ) |" + " ZK deploy (Δ) | ZK verify (Δ) |" * zk]
+    lines.append("|---|--:|--:|" + "--:|--:|" * zk)
+
+    def verify_cost(circuit):
+        return (head.get((circuit, "NonZk")) or head[circuit, "Zk"])[2]
+
+    for circuit in sorted({c for c, _ in keys}, key=lambda c: (verify_cost(c), c)):
+        cells = [x for f in flavours for x in proof_cells((circuit, f), head, base, delta)]
+        lines.append(f"| {circuit} | {' | '.join(cells)} |")
     return lines
 
 

@@ -43,10 +43,14 @@ pub(crate) const PAIRING_POINTS_SIZE: usize = 8;
 pub(crate) const LIBRA_COMMITMENTS: usize = 3;
 /// Evaluations of the Libra polynomials in a ZK proof.
 pub(crate) const LIBRA_EVALUATIONS: usize = 4;
+// bb v6.1.0: honk_zk_contract.hpp, SUBGROUP_SIZE
 pub(crate) const SUBGROUP_SIZE: usize = 256;
+// bb v6.1.0: honk_zk_contract.hpp, LIBRA_UNIVARIATES_LENGTH
 pub(crate) const LIBRA_UNIVARIATES_LENGTH: usize = 9;
 /// Openings of the Libra polynomials that the ZK opening check batches.
+// bb v6.1.0: honk_zk_contract.hpp, NUM_SMALL_IPA_OPENING_CLAIMS
 pub(crate) const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+// bb v6.1.0: honk_zk_contract.hpp, SMALL_IPA_BOUNDARY_OPENING_IDX
 pub(crate) const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
 /// Added to the public-input offset in the numerator of the public-input
 /// delta.

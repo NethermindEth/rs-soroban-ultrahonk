@@ -55,6 +55,8 @@ export STELLAR_SOURCE_ACCOUNT="${STELLAR_SOURCE_ACCOUNT:-alice}"
 
 # Container Configuration
 export STELLAR_CONTAINER_NAME="${STELLAR_CONTAINER_NAME:-stellar-local}"
+# stellar/quickstart tag. A fixed build, because the floating `future` tag can change and break E2E.
+export STELLAR_IMAGE_TAG="${STELLAR_IMAGE_TAG:-v697-b1725.1-future}"
 
 # Paths
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
