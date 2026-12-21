@@ -74,7 +74,7 @@ jobs:
         run: cargo deny --locked --all-features check
 
   msrv:
-    name: Minimum supported Rust (1.92.0)
+    name: Minimum supported Rust (MSRV)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -102,8 +102,8 @@ jobs:
       - name: Build verifier contract Wasm on Rust 1.92.0
         run: stellar contract build --package rs-soroban-ultrahonk --locked
 
-  package:
-    name: Verify crates.io package (no upload)
+  docs:
+    name: API docs (cargo doc)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -114,21 +114,13 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
 
-      - name: Inspect package contents
-        run: cargo package -p ultrahonk_soroban_verifier --locked --list
-
-      - name: Dry-run publication with default features
-        run: cargo publish -p ultrahonk_soroban_verifier --registry crates-io --locked --dry-run
-
-      - name: Dry-run publication with all features
-        run: cargo publish -p ultrahonk_soroban_verifier --registry crates-io --locked --dry-run --all-features
-
       - name: Build API documentation
         run: cargo doc -p ultrahonk_soroban_verifier --locked --all-features --no-deps
         env:
           RUSTDOCFLAGS: -D warnings
 
   test:
+    name: Tests (workspace)
     runs-on: ubuntu-latest
 
     steps:

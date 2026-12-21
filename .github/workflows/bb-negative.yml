@@ -13,7 +13,7 @@ env:
 
 jobs:
   bb-negative:
-    name: bb rejects every negative case
+    name: Negative cases (bb)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

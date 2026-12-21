@@ -45,8 +45,8 @@ versions pinned in `toolchain` for the checks below.
 The Noir tools and Foundry's `forge` are required to rebuild the fixtures, not
 for package consumers; `scripts/install_toolchain.sh` installs the pinned
 versions.
-The regular CI job builds the fixtures and Wasm; the package CI job checks both
-feature configurations and documentation without publishing.
+The workspace tests CI job builds the fixtures and Wasm. The MSRV job packages the
+crate with both feature configurations, and the API docs job builds the documentation.
 
 ```bash
 rustup target add wasm32v1-none

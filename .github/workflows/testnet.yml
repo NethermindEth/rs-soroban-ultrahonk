@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   testnet-e2e:
+    name: Testnet E2E (nightly)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
