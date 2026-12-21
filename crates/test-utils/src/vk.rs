@@ -6,8 +6,11 @@ use crate::WORD;
 /// The kind of word at a verification key offset.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slot {
+    /// One of the three header words (log circuit size, public input count, offset).
     Header,
+    /// The x-coordinate of a key commitment.
     PointX,
+    /// The y-coordinate of a key commitment.
     PointY,
 }
 

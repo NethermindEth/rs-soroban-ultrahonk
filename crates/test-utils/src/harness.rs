@@ -10,13 +10,20 @@ use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 
 /// A circuit's proof of one flavour, with a verifier built from its key.
 pub struct Harness {
+    /// Soroban environment shared by the verifier and the test inputs.
     pub env: Env,
+    /// Committed proof, key, public inputs and reference values for this test.
     pub fixture: Fixture,
+    /// Verifier bound to the key and flavour selected when the harness was built.
     pub verifier: UltraHonkVerifier,
 }
 
 impl Harness {
-    /// Loads `name`'s fixture of `flavour` and builds a verifier from its key.
+    /// Load the named circuit's fixture and build a verifier for `flavour`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if [`Fixture::load`] fails or the verifier rejects the key.
     pub fn of(name: &str, flavour: Flavour) -> Self {
         let env = test_env();
         let fixture = Fixture::load(name, flavour);
@@ -62,18 +69,30 @@ impl Harness {
         Bytes::from_slice(&self.env, bytes)
     }
 
-    /// `verify`'s result for `proof` with `public_inputs`.
+    /// Verify the supplied proof and public inputs with the harness's key and flavour.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`VerifyError`] from [`UltraHonkVerifier::verify`].
     pub fn verify(&self, proof: &[u8], public_inputs: &[u8]) -> Result<(), VerifyError> {
         self.verifier
             .verify(&self.bytes(proof), &self.bytes(public_inputs))
     }
 
-    /// The error `verify` gives for `proof` with the circuit's public inputs.
+    /// Return the error from checking the supplied proof with the fixture's public inputs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if verification succeeds. Use [`Self::verify`] to handle either outcome.
     pub fn verify_proof(&self, proof: &[u8]) -> VerifyError {
         self.verify(proof, &self.fixture.public_inputs).unwrap_err()
     }
 
-    /// The error `verify` gives for the circuit's proof with `public_inputs`.
+    /// Return the error from checking the fixture's proof with the supplied public inputs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if verification succeeds. Use [`Self::verify`] to handle either outcome.
     pub fn verify_inputs(&self, public_inputs: &[u8]) -> VerifyError {
         self.verify(&self.fixture.proof, public_inputs).unwrap_err()
     }

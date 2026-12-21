@@ -15,8 +15,11 @@ pub const RECURSIVE_CIRCUIT: &str = "recursive";
 /// One committed proof of a circuit, the inputs it verifies against, and the
 /// values bb's own verifier computes for it.
 pub struct Fixture {
+    /// Binary proof for the selected flavour.
     pub proof: Vec<u8>,
+    /// Binary verification key shared by both flavours of this circuit.
     pub vk: Vec<u8>,
+    /// Circuit inputs in order, each encoded as a 32-byte big-endian field element.
     pub public_inputs: Vec<u8>,
     /// bb's reference values for `proof`.
     pub bb_values: BbValues,
@@ -69,7 +72,8 @@ impl Fixture {
         Self::load_default(Flavour::NonZk).vk
     }
 
-    /// Converts the raw byte vectors into Soroban `Bytes` values.
+    /// Consume the fixture and return `(proof, vk, public_inputs)` as
+    /// Soroban byte strings in `env`.
     pub fn into_bytes(self, env: &Env) -> (Bytes, Bytes, Bytes) {
         (
             Bytes::from_slice(env, &self.proof),
