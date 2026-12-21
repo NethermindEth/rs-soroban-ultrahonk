@@ -23,30 +23,7 @@ pub enum Error {
     /// No VK has been stored in contract instance storage.
     VkNotSet = 1,
     /// Constructor has already been called; VK is immutable.
-    AlreadyInitialized = 6,
-    /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, a point that is not on the BN254 curve, or a sigma, ID or
-    /// Lagrange commitment at infinity.
-    VkInvalidPoint = 7,
-}
-
-impl From<VkLoadError> for Error {
-    fn from(e: VkLoadError) -> Self {
-        match e {
-            VkLoadError::InvalidLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        }
-    }
-}
-
-impl From<VerifyError> for Error {
-    fn from(e: VerifyError) -> Self {
-        match e {
-            VerifyError::ProofLength => Error::ProofParseError,
-            _ => Error::VerificationFailed,
-        }
-    }
+    AlreadyInitialized = 2,
 }
 
 #[contractimpl]

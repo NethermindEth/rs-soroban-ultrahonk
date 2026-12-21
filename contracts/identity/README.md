@@ -29,10 +29,10 @@ fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError>
 Stores the UltraHonk verification key in contract instance storage. This VK is tied to the specific Noir circuit and must be generated with the same `bb` version used to produce proofs. The key is parsed and validated here, and is immutable once set.
 
 **Errors:**
-- `AlreadyInitialized` — the constructor has already run; the VK is immutable
-- `VkInvalidLength` — VK byte slice does not match the expected exact length
-- `VkInvalidParameters` — VK header contains out-of-range structural parameters
-- `VkInvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
+- `AlreadyInitialized` — the constructor has already run; the VK is immutable (raised as a panic)
+- `VkLoadError::InvalidLength` — VK byte slice does not match the expected exact length
+- `VkLoadError::InvalidParameters` — VK header contains out-of-range structural parameters
+- `VkLoadError::InvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
   base field modulus, a point that is not on the BN254 curve, or a sigma, ID or
   Lagrange commitment at infinity
 

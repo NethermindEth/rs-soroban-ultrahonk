@@ -29,7 +29,7 @@ pub enum VkLoadError {
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
     /// is not on the BN254 curve, or a sigma, ID or Lagrange commitment is at
     /// infinity.
-    InvalidPoint,
+    InvalidPoint = 9103,
 }
 
 /// Why a proof was rejected.
