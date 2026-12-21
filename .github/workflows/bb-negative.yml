@@ -3,14 +3,6 @@ name: bb negative cases
 on:
   pull_request:
     branches: [main, develop]
-    paths:
-      - 'toolchain'
-      - 'scripts/install_toolchain.sh'
-      - 'circuits/*/Nargo.toml'
-      - 'circuits/*/fixtures/**'
-      - 'crates/test-utils/**'
-      - 'crates/ultrahonk-soroban-verifier/tests/it/bb_negative.rs'
-      - '.github/workflows/bb-negative.yml'
 
 permissions:
   contents: read
@@ -50,6 +42,9 @@ jobs:
           dirname "${BB}" >> "${GITHUB_PATH}"
 
       - name: Run bb on every negative case
-        run: >-
-          cargo test -p ultrahonk_soroban_verifier --locked --test it
-          bb_negative::bb_rejects_every_case -- --ignored --exact
+        shell: bash
+        # cargo exits 0 when the name matches no test, so the summary line is checked too.
+        run: |
+          cargo test -p ultrahonk_soroban_verifier --locked --test it \
+            bb_negative::bb_rejects_every_case -- --ignored --exact | tee "$RUNNER_TEMP/bb.log"
+          grep -q '^test result: ok. 1 passed' "$RUNNER_TEMP/bb.log"
