@@ -27,8 +27,11 @@ jobs:
         id: inputs
         run: |
           if git diff --quiet HEAD^1 HEAD -- \
-            toolchain scripts/install_toolchain.sh Cargo.lock \
+            toolchain scripts/install_toolchain.sh Cargo.toml Cargo.lock \
             'circuits/*/Nargo.toml' 'circuits/*/fixtures/*' crates/test-utils \
+            crates/ultrahonk-soroban-verifier/Cargo.toml \
+            crates/ultrahonk-soroban-verifier/src/flavour.rs \
+            crates/ultrahonk-soroban-verifier/tests/it/main.rs \
             crates/ultrahonk-soroban-verifier/tests/it/bb_negative.rs \
             .github/workflows/bb-negative.yml
           then changed=false; else changed=true; fi
@@ -62,6 +65,9 @@ jobs:
 
       - name: Run bb on every negative case
         if: steps.inputs.outputs.changed == 'true'
-        run: >-
-          cargo test -p ultrahonk_soroban_verifier --locked --test it
-          bb_negative::bb_rejects_every_case -- --ignored --exact
+        shell: bash
+        # cargo exits 0 when the name matches no test, so the summary line is checked too.
+        run: |
+          cargo test -p ultrahonk_soroban_verifier --locked --test it \
+            bb_negative::bb_rejects_every_case -- --ignored --exact | tee "$RUNNER_TEMP/bb.log"
+          grep -q '^test result: ok. 1 passed' "$RUNNER_TEMP/bb.log"
