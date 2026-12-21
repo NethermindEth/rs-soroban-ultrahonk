@@ -834,7 +834,7 @@ mod tests {
         proof.kzg_quotient = G1Point::infinity(&env);
 
         let (_, p1) = verify_shplemini(&env, &proof, &vk, &tp).expect("kzg = O");
-        assert_eq!(p1.to_bytes(), [0; 64]);
+        assert_eq!(p1, G1Point::infinity(&env));
     }
 
     fn consistency(

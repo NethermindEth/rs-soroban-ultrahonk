@@ -209,11 +209,7 @@ impl G1Point {
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The point at infinity is encoded as 64 zero bytes and is on the curve.
-        if bytes == [0u8; 64] {
-            return Ok(pt);
-        }
-        // 2) Only now is the host curve check safe to call.
+        // 2) Only now is the host curve check safe to call. It accepts infinity.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
             return Err(PointError::NotOnCurve);
         }
@@ -239,9 +235,10 @@ impl G1Point {
         self.0.to_array()
     }
 
+    /// bb and the host both encode infinity as `(0, 0)`.
     #[inline(always)]
     pub(crate) fn infinity(env: &Env) -> Self {
-        G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
+        G1Point(Bn254G1Affine::from_array(env, &[0; GROUP_ELEMENT_SIZE]))
     }
 
     pub(crate) fn generator(env: &Env) -> Self {
@@ -465,5 +462,18 @@ mod tests {
         );
         assert_eq!(tu::PAIRING_POINTS_SIZE, PAIRING_POINTS_SIZE);
         assert_eq!(tu::LIBRA_EVALUATIONS, LIBRA_EVALUATIONS);
+    }
+
+    #[test]
+    fn infinity_matches_the_host() {
+        let env = Env::default();
+        let bn254 = env.crypto().bn254();
+        let g = G1Point::generator(&env).0;
+        let infinity = G1Point::infinity(&env);
+
+        assert_eq!(bn254.g1_add(&g, &infinity.0), g);
+        assert_eq!(bn254.g1_add(&g, &-&g), infinity.0);
+        let decoded = G1Point::try_from_bytes(&env, &infinity.to_bytes()).unwrap();
+        assert_eq!(decoded, infinity);
     }
 }
