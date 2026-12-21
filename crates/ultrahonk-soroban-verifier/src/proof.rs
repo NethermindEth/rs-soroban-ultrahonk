@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn every_proof_parses_and_reserialises_to_the_same_bytes() {
         let names = circuits();
-        assert!(names.len() >= 9);
+        assert_eq!(names.len(), 10);
         for name in &names {
             for flavour in Flavour::all() {
                 let harness = Harness::of(name, flavour.into());

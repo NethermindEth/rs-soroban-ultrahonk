@@ -1,5 +1,3 @@
-//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, RelationsLib (31 subrelations)
-
 use crate::field::Fr;
 use crate::types::{
     RelationParameters, Wire, NUMBER_OF_ALPHAS, NUMBER_OF_ENTITIES, NUMBER_OF_SUBRELATIONS,

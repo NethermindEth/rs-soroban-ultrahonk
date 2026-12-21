@@ -1,5 +1,3 @@
-//! bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifySumcheck
-
 use core::array;
 
 use crate::{
@@ -13,6 +11,7 @@ use crate::{
 };
 use soroban_sdk::Env;
 
+// bb v6.1.0: honk_contract.hpp, computeNextTargetSum
 const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
     [
         0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
@@ -56,6 +55,7 @@ const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
     ],
 ];
 
+// bb v6.1.0: honk_zk_contract.hpp, computeNextTargetSum
 const ZK_BARY_BYTES: [[u8; 32]; ZK_BATCHED_RELATION_PARTIAL_LENGTH] = [
     [
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -163,7 +163,7 @@ fn partially_evaluate_pow(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifySumcheck
-pub fn verify_sumcheck(
+pub(crate) fn verify_sumcheck(
     env: &Env,
     proof: &Proof,
     tp: &Transcript,
