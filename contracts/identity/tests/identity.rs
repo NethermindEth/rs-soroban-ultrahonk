@@ -36,8 +36,8 @@ fn constructor_panic(vk: &[u8]) -> String {
 fn constructor_rejects_empty_vk() {
     let msg = constructor_panic(&[]);
     assert!(
-        msg.contains("Error(Contract, #101)"),
-        "constructor should fail with InvalidLength (#101), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -46,8 +46,8 @@ fn constructor_rejects_truncated_vk() {
     let f = Fixture::load("identity", Flavour::NonZk);
     let msg = constructor_panic(&f.vk[..f.vk.len() - 1]);
     assert!(
-        msg.contains("Error(Contract, #101)"),
-        "constructor should fail with InvalidLength (#101), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -57,8 +57,8 @@ fn constructor_rejects_invalid_parameters() {
     bad_vk[31] = 26;
     let msg = constructor_panic(&bad_vk);
     assert!(
-        msg.contains("Error(Contract, #102)"),
-        "constructor should fail with InvalidParameters (#102), got: {msg}"
+        msg.contains("Error(Contract, #9102)"),
+        "constructor should fail with InvalidParameters (#9102), got: {msg}"
     );
 }
 
@@ -68,8 +68,8 @@ fn constructor_rejects_invalid_point() {
     bad_vk[1887] ^= 0x01;
     let msg = constructor_panic(&bad_vk);
     assert!(
-        msg.contains("Error(Contract, #103)"),
-        "constructor should fail with InvalidPoint (#103), got: {msg}"
+        msg.contains("Error(Contract, #9103)"),
+        "constructor should fail with InvalidPoint (#9103), got: {msg}"
     );
 }
 
@@ -115,7 +115,7 @@ fn prove_identity_with_bad_proof_length_fails() {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
         })
         .expect_err("expected ProofLength");
-    assert_eq!(err as u32, 201);
+    assert_eq!(err as u32, 9201);
 }
 
 /// Errors outside `prove_identity`'s return type still reach the caller with their own codes.
@@ -132,7 +132,7 @@ fn prove_identity_reports_a_bad_stored_key() {
     });
     assert_eq!(
         client.try_prove_identity(&pi, &proof),
-        Err(Err(InvokeError::Contract(101)))
+        Err(Err(InvokeError::Contract(9101)))
     );
     env.as_contract(&contract_id, || env.storage().instance().remove(&key));
     assert_eq!(
@@ -164,5 +164,5 @@ fn prove_identity_with_mutated_proof_fails() {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
         })
         .expect_err("expected SumcheckFailed");
-    assert_eq!(err as u32, 208);
+    assert_eq!(err as u32, 9208);
 }

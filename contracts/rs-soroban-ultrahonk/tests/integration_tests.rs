@@ -202,8 +202,8 @@ fn constructor_panic(vk: &[u8], flavour: ContractFlavour) -> String {
 fn constructor_rejects_empty_vk() {
     let msg = constructor_panic(&[], ContractFlavour::NonZk);
     assert!(
-        msg.contains("Error(Contract, #101)"),
-        "constructor should fail with InvalidLength (#101), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -215,8 +215,8 @@ fn constructor_rejects_truncated_vk() {
         ContractFlavour::NonZk,
     );
     assert!(
-        msg.contains("Error(Contract, #101)"),
-        "constructor should fail with InvalidLength (#101), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -226,8 +226,8 @@ fn constructor_rejects_invalid_parameters() {
     bad_vk[31] = 26;
     let msg = constructor_panic(&bad_vk, ContractFlavour::NonZk);
     assert!(
-        msg.contains("Error(Contract, #102)"),
-        "constructor should fail with InvalidParameters (#102), got: {msg}"
+        msg.contains("Error(Contract, #9102)"),
+        "constructor should fail with InvalidParameters (#9102), got: {msg}"
     );
 }
 
@@ -237,8 +237,8 @@ fn constructor_rejects_invalid_point() {
     bad_vk[1887] ^= 0x01;
     let msg = constructor_panic(&bad_vk, ContractFlavour::NonZk);
     assert!(
-        msg.contains("Error(Contract, #103)"),
-        "constructor should fail with InvalidPoint (#103), got: {msg}"
+        msg.contains("Error(Contract, #9103)"),
+        "constructor should fail with InvalidPoint (#9103), got: {msg}"
     );
 }
 
@@ -345,7 +345,7 @@ fn verify_proof_with_bad_proof_length_fails() {
             )
         })
         .expect_err("expected ProofLength");
-    assert_eq!(err as u32, 201);
+    assert_eq!(err as u32, 9201);
 }
 
 /// Errors outside `verify_proof`'s return type still reach the caller with their own codes.
@@ -371,7 +371,7 @@ fn verify_proof_reports_a_bad_stored_state() {
     };
 
     set_vk(&Bytes::new(&env));
-    assert_code(101);
+    assert_code(9101);
     set_vk(&vk);
     remove(symbol_short!("flavour"));
     assert_code(1);

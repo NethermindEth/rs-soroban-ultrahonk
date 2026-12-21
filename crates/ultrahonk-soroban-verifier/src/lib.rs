@@ -36,8 +36,8 @@
 //! in circuit order.
 //!
 //! [`VkLoadError`] and [`VerifyError`] are `#[contracterror]` enums, so a
-//! contract can return them directly. Their codes are fixed: 101 to 103 and 201
-//! to 211. Keep the contract's own codes clear of these.
+//! contract can return them directly. Their codes are fixed: 9101 to 9103 and
+//! 9201 to 9211. Keep the contract's own codes clear of these.
 //!
 //! # Security properties
 //!

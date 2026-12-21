@@ -22,12 +22,12 @@ use soroban_sdk::{contracterror, Bytes, Env};
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VkLoadError {
     /// The byte length is not that of a bb 6.1 key (1,888 bytes).
-    InvalidLength = 101,
+    InvalidLength = 9101,
     /// The header holds out-of-range or inconsistent values.
-    InvalidParameters = 102,
+    InvalidParameters = 9102,
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
     /// is not on the BN254 curve.
-    InvalidPoint = 103,
+    InvalidPoint = 9103,
 }
 
 /// Why a proof was rejected.
@@ -43,42 +43,42 @@ pub enum VerifyError {
     /// The proof's byte length is not the one its flavour and the key's
     /// `log_circuit_size` give.
     // bb v6.1.0: honk_contract.hpp, Errors.ProofLengthWrongWithLogN
-    ProofLength = 201,
+    ProofLength = 9201,
     /// The public inputs are not a whole number of 32-byte words, or their
     /// count differs from the key's.
     // bb v6.1.0: honk_contract.hpp, Errors.PublicInputsLengthWrong
-    PublicInputsLength = 202,
+    PublicInputsLength = 9202,
     /// A field element in the proof or the public inputs is at or above the
     /// scalar-field modulus.
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeFieldOrder
-    NonCanonicalField = 203,
+    NonCanonicalField = 9203,
     /// A limb of the pairing-point object is wider than 136 bits (low limb)
     /// or 120 bits (high limb).
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeLimbMax
-    LimbOutOfRange = 204,
+    LimbOutOfRange = 9204,
     /// A G1 point in the proof has a coordinate at or above the base-field
     /// modulus, or is not on the curve.
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeGroupOrder
-    InvalidPoint = 205,
+    InvalidPoint = 9205,
     /// The point at infinity appears where bb rejects it.
     // bb v6.1.0: honk_contract.hpp, Errors.PointAtInfinity
-    PointAtInfinity = 206,
+    PointAtInfinity = 9206,
     /// A value that has to be inverted is zero. This is the denominator of
     /// the public-input delta.
     // bb v6.1.0: honk_contract.hpp, Errors.InvertOfZero
-    InvertOfZero = 207,
+    InvertOfZero = 9207,
     /// A sumcheck round or the final relation check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.SumcheckFailed
-    SumcheckFailed = 208,
+    SumcheckFailed = 9208,
     /// ZK only: the Gemini challenge lies in the Libra subgroup.
     // bb v6.1.0: honk_zk_contract.hpp, Errors.GeminiChallengeInSubgroup
-    GeminiChallengeInSubgroup = 209,
+    GeminiChallengeInSubgroup = 9209,
     /// ZK only: the Libra evaluations are inconsistent.
     // bb v6.1.0: honk_zk_contract.hpp, Errors.ConsistencyCheckFailed
-    ConsistencyCheckFailed = 210,
+    ConsistencyCheckFailed = 9210,
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
-    ShpleminiFailed = 211,
+    ShpleminiFailed = 9211,
 }
 
 /// Conversion from the test-utils `VerifyError`, which is a separate type
