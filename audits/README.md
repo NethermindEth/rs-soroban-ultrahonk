@@ -1,5 +1,15 @@
 # Audits
 
+## OpenZeppelin review of the 0.1 verifier
+
+The report covers the files listed on pages 4–5 at `661db07`. These include
+the verifier, the verifier and identity contracts, and selected Noir circuits.
+The Tornado circuit was in scope. The mixer contract, test utilities, tests
+and scripts were outside it.
+
+The Barretenberg 6.1 port, ZK verification and the recursive pairing-point
+fold came after this review. The findings below apply to the audited revision.
+
 | Field | Value |
 | --- | --- |
 | Report | [OpenZeppelin UltraHonk Verifier Audit](2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf) |
