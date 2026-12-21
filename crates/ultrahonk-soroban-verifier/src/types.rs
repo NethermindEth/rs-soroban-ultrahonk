@@ -54,6 +54,9 @@ pub(crate) const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
 
 pub(crate) const FIELD_ELEMENT_SIZE: usize = 32;
 pub(crate) const GROUP_ELEMENT_SIZE: usize = 64;
+/// The G1 point at infinity as bb and the Soroban host encode it: `(0, 0)`, which is not a
+/// solution of the curve equation.
+pub(crate) const POINT_AT_INFINITY: [u8; GROUP_ELEMENT_SIZE] = [0; GROUP_ELEMENT_SIZE];
 
 /// Position of every polynomial in bb's entity order.
 ///
@@ -205,8 +208,8 @@ impl G1Point {
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The point at infinity is encoded as 64 zero bytes and is on the curve.
-        if bytes == [0u8; 64] {
+        // The host accepts infinity as on the curve, so skip the metered call.
+        if bytes == POINT_AT_INFINITY {
             return Ok(pt);
         }
         // 2) Only now is the host curve check safe to call.
@@ -237,7 +240,7 @@ impl G1Point {
 
     #[inline(always)]
     pub(crate) fn infinity(env: &Env) -> Self {
-        G1Point(Bn254G1Affine::from_array(env, &[0u8; 64]))
+        G1Point(Bn254G1Affine::from_array(env, &POINT_AT_INFINITY))
     }
 
     pub(crate) fn generator(env: &Env) -> Self {

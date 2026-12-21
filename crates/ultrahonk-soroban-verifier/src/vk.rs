@@ -62,6 +62,7 @@ fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::POINT_AT_INFINITY;
     use crate::{Flavour, UltraHonkVerifier};
     use ultrahonk_test_utils::{
         circuits, test_env, with_bytes, Fixture, Flavour as FixtureFlavour,
@@ -167,7 +168,7 @@ mod tests {
         let raw = Fixture::load("coverage", FixtureFlavour::NonZk).vk;
         for slot in 0..NUMBER_OF_PRECOMPUTED_ENTITIES {
             let at = FIRST_POINT + slot * GROUP_ELEMENT_SIZE;
-            let vk = with_bytes(&raw, at, &[0; GROUP_ELEMENT_SIZE]);
+            let vk = with_bytes(&raw, at, &POINT_AT_INFINITY);
             assert_ne!(vk, raw, "slot {slot}");
             let expected = (slot < Wire::QLookup.index()).then_some(VkLoadError::InvalidPoint);
             assert_eq!(load(&env, &vk).err(), expected, "slot {slot}");
