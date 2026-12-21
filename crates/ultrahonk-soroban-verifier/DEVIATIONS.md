@@ -8,6 +8,12 @@ holds the behaviour in place.
 
 A difference that is not listed here is a bug.
 
+## Reading the verification key
+
+| Where | bb 6.1 | This crate | Why the result is the same | Test |
+| --- | --- | --- | --- | --- |
+| Commitments at infinity | The key is a constant in the generated contract, and `verify` does not check its points. With all 28 commitments at infinity, it accepts an all-zero proof for any public inputs. bb's native verifier rejects that proof. | The key loader rejects a key with a sigma, ID or Lagrange commitment (`Wire::Sigma1` to `Wire::LagrangeLast`) at infinity, with `VkLoadError::InvalidPoint`. The other 18 commitments may be at infinity. | It is the same for every key bb generates. The sigma, ID and Lagrange polynomials are never zero, so their commitments are not at infinity. bb does commit to an unused selector or table as infinity, and such a key still loads. | `only_selectors_and_tables_may_be_at_infinity` and `every_fixture_vk_loads` in `src/vk.rs`, plus `key_with_every_commitment_at_infinity_is_rejected` in `tests/it/vk.rs` |
+
 ## Reading the proof
 
 | Where | bb 6.1 | This crate | Why the result is the same | Test |
