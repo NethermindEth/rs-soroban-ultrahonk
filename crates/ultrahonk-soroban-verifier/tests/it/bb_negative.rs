@@ -80,7 +80,7 @@ struct Case {
 }
 
 /// A case for both flavours.
-const fn case(bb_test: &'static str, err: VerifyError, mutate: fn(&mut Input)) -> Case {
+const fn all_cases(bb_test: &'static str, err: VerifyError, mutate: fn(&mut Input)) -> Case {
     Case {
         bb_test,
         flavours: const { &Flavour::all() },
@@ -99,103 +99,115 @@ const fn zk_case(bb_test: &'static str, err: VerifyError, mutate: fn(&mut Input)
     }
 }
 
+/// A case for the non-ZK flavour only.
+const fn nonzk_case(bb_test: &'static str, err: VerifyError, mutate: fn(&mut Input)) -> Case {
+    Case {
+        bb_test,
+        flavours: &[NonZk],
+        err,
+        mutate,
+    }
+}
+
 // bb v6.1.0: NegativeTestBase.sol; NegativeTestBaseZK.sol
 #[rustfmt::skip]
 const CASES: &[Case] = &[
-    case("test_InvalidProofLength(0)", ProofLength, |i| i.proof = vec![]),
-    case("test_InvalidProofLength(-32)", ProofLength, |i| i.proof = vec![0; i.proof.len() - WORD]),
-    case("test_InvalidProofLength(+32)", ProofLength, |i| i.proof = vec![0; i.proof.len() + WORD]),
-    case("test_InvalidProofLength(x2)", ProofLength, |i| i.proof = vec![0; 2 * i.proof.len()]),
-    case("test_InvalidProofLength(-1 byte)", ProofLength, |i| _ = i.proof.pop()),
-    case("test_InvalidProofLength(+1 byte)", ProofLength, |i| i.proof.push(0)),
-    case("test_InvalidProofLength(31 bytes)", ProofLength, |i| i.proof = vec![0; 31]),
-    case("test_InvalidPublicInputsLength(0)", PublicInputsLength, |i| i.public_inputs = vec![]),
-    case("test_InvalidPublicInputsLength(+1)", PublicInputsLength,
+    all_cases("test_InvalidProofLength(0)", ProofLength, |i| i.proof = vec![]),
+    all_cases("test_InvalidProofLength(-32)", ProofLength,
+        |i| i.proof = vec![0; i.proof.len() - WORD]),
+    all_cases("test_InvalidProofLength(+32)", ProofLength,
+        |i| i.proof = vec![0; i.proof.len() + WORD]),
+    all_cases("test_InvalidProofLength(x2)", ProofLength, |i| i.proof = vec![0; 2 * i.proof.len()]),
+    all_cases("test_InvalidProofLength(-1 byte)", ProofLength, |i| _ = i.proof.pop()),
+    all_cases("test_InvalidProofLength(+1 byte)", ProofLength, |i| i.proof.push(0)),
+    all_cases("test_InvalidProofLength(31 bytes)", ProofLength, |i| i.proof = vec![0; 31]),
+    all_cases("test_InvalidPublicInputsLength(0)", PublicInputsLength,
+        |i| i.public_inputs = vec![]),
+    all_cases("test_InvalidPublicInputsLength(+1)", PublicInputsLength,
         |i| i.public_inputs = vec![0; i.public_inputs.len() + WORD]),
-    case("test_InvalidPublicInputsLength(x2)", PublicInputsLength,
+    all_cases("test_InvalidPublicInputsLength(x2)", PublicInputsLength,
         |i| i.public_inputs = vec![0; 2 * i.public_inputs.len()]),
     // Ours: bb takes `bytes32[]`, so it cannot send a partial word.
-    case("test_InvalidPublicInputsLength(+1 byte)", PublicInputsLength,
+    all_cases("test_InvalidPublicInputsLength(+1 byte)", PublicInputsLength,
         |i| i.public_inputs.push(0)),
-    case("test_InvalidPublicInputsLength(31 bytes)", PublicInputsLength,
+    all_cases("test_InvalidPublicInputsLength(31 bytes)", PublicInputsLength,
         |i| i.public_inputs = vec![0; 31]),
     // Ours: InvalidPoint at parse, and on ZK too; bb tests non-ZK only and fails later,
     // with ShpleminiFailed, SumcheckFailed or a precompile revert.
-    case("test_OffCurve_KzgQuotient", InvalidPoint, |i| i.add(Kzg, 1, 7)),
-    case("test_OffCurve_WL", InvalidPoint, |i| i.add(W1, 1, 7)),
-    case("test_OffCurve_ShplonkQ", InvalidPoint, |i| i.add(ShplonkQ, 1, 7)),
-    case("test_OffCurve_GeminiFoldComm", InvalidPoint,
+    all_cases("test_OffCurve_KzgQuotient", InvalidPoint, |i| i.add(Kzg, 1, 7)),
+    all_cases("test_OffCurve_WL", InvalidPoint, |i| i.add(W1, 1, 7)),
+    all_cases("test_OffCurve_ShplonkQ", InvalidPoint, |i| i.add(ShplonkQ, 1, 7)),
+    all_cases("test_OffCurve_GeminiFoldComm", InvalidPoint,
         |i| i.add(Folds, i.layout.words(Folds) - 1, 7)),
-    case("test_QPlusOne_WL", InvalidPoint, |i| i.point(W1, BN254_FP_MODULUS + ONE, TWO)),
-    case("test_QPlusOne_WR", InvalidPoint, |i| i.point(W2, BN254_FP_MODULUS + ONE, TWO)),
-    case("test_QPlusOne_WO", InvalidPoint, |i| i.point(W3, BN254_FP_MODULUS + ONE, TWO)),
-    case("test_QPlusOne_KzgQuotient", InvalidPoint,
+    all_cases("test_QPlusOne_WL", InvalidPoint, |i| i.point(W1, BN254_FP_MODULUS + ONE, TWO)),
+    all_cases("test_QPlusOne_WR", InvalidPoint, |i| i.point(W2, BN254_FP_MODULUS + ONE, TWO)),
+    all_cases("test_QPlusOne_WO", InvalidPoint, |i| i.point(W3, BN254_FP_MODULUS + ONE, TWO)),
+    all_cases("test_QPlusOne_KzgQuotient", InvalidPoint,
         |i| i.point(Kzg, BN254_FP_MODULUS + ONE, TWO)),
     zk_case("test_QPlusOne_GeminiMaskingPoly", InvalidPoint,
         |i| i.point(Mask, BN254_FP_MODULUS + ONE, TWO)),
-    case("test_TwoQ_WL", InvalidPoint,
+    all_cases("test_TwoQ_WL", InvalidPoint,
         |i| i.point(W1, BN254_FP_MODULUS + BN254_FP_MODULUS, TWO)),
-    case("test_ExactQ_WL", InvalidPoint, |i| i.point(W1, BN254_FP_MODULUS, TWO)),
-    case("test_YCoordinateExactQ", InvalidPoint, |i| i.set(W1, 1, BN254_FP_MODULUS)),
-    case("test_MaxUint256Coordinate", InvalidPoint, |i| i.point(W1, MAX, TWO)),
+    all_cases("test_ExactQ_WL", InvalidPoint, |i| i.point(W1, BN254_FP_MODULUS, TWO)),
+    all_cases("test_YCoordinateExactQ", InvalidPoint, |i| i.set(W1, 1, BN254_FP_MODULUS)),
+    all_cases("test_MaxUint256Coordinate", InvalidPoint, |i| i.point(W1, MAX, TWO)),
     zk_case("test_failedCoordinateGeQ", InvalidPoint, |i| {
         let at = i.layout.offset(Kzg, 1);
         i.proof[at] ^= 0xff;
     }),
-    case("test_PairingLimbOverflow_Limb0Bit136", LimbOutOfRange,
+    all_cases("test_PairingLimbOverflow_Limb0Bit136", LimbOutOfRange,
         |i| i.set(Pairing, 0, ONE << 136)),
-    case("test_PairingLimbOverflow_MaxUint256", LimbOutOfRange, |i| i.set(Pairing, 0, MAX)),
-    case("test_PairingLimbOverlap", LimbOutOfRange,
+    all_cases("test_PairingLimbOverflow_MaxUint256", LimbOutOfRange, |i| i.set(Pairing, 0, MAX)),
+    all_cases("test_PairingLimbOverlap", LimbOutOfRange,
         |i| i.set(Pairing, 0, i.get(Pairing, 0) | ONE << 136)),
-    case("test_PairingLimbs_AllOverflowing", LimbOutOfRange,
+    all_cases("test_PairingLimbs_AllOverflowing", LimbOutOfRange,
         |i| i.set_words(Pairing, 0..PAIRING_POINTS_SIZE, ONE << 136)),
-    case("test_PairingHiLimbOverflow_Bit120", LimbOutOfRange, |i| i.set(Pairing, 1, ONE << 120)),
-    case("test_PairingHiLimbOverflow_Max136", LimbOutOfRange,
+    all_cases("test_PairingHiLimbOverflow_Bit120", LimbOutOfRange,
+        |i| i.set(Pairing, 1, ONE << 120)),
+    all_cases("test_PairingHiLimbOverflow_Max136", LimbOutOfRange,
         |i| i.set(Pairing, 3, (ONE << 136) - ONE)),
-    case("test_PairingHiLimbOverflow_AllHiLimbs", LimbOutOfRange,
+    all_cases("test_PairingHiLimbOverflow_AllHiLimbs", LimbOutOfRange,
         |i| i.set_words(Pairing, [1, 3, 5, 7], ONE << 120)),
-    case("test_PairingLimbs_AllQPlusOne", LimbOutOfRange,
+    all_cases("test_PairingLimbs_AllQPlusOne", LimbOutOfRange,
         |i| i.set_words(Pairing, 0..PAIRING_POINTS_SIZE, BN254_FP_MODULUS + ONE)),
     // Ours: InvalidPoint at parse, from the joined pairing point; bb fails later with
     // SumcheckFailed.
-    case("test_InvalidPairingPoints", InvalidPoint,
+    all_cases("test_InvalidPairingPoints", InvalidPoint,
         |i| i.set_words(Pairing, 0..PAIRING_POINTS_SIZE, ONE)),
-    case("test_PairingLimbTruncation_HiLimb", InvalidPoint, |i| i.set(Pairing, 1, ONE << 52)),
-    case("test_PairingLoLimbMaxValid", InvalidPoint, |i| i.set(Pairing, 0, (ONE << 136) - ONE)),
-    case("test_PairingReconstructedCoordGeQ", InvalidPoint, |i| {
+    all_cases("test_PairingLimbTruncation_HiLimb", InvalidPoint, |i| i.set(Pairing, 1, ONE << 52)),
+    all_cases("test_PairingLoLimbMaxValid", InvalidPoint,
+        |i| i.set(Pairing, 0, (ONE << 136) - ONE)),
+    all_cases("test_PairingReconstructedCoordGeQ", InvalidPoint, |i| {
         i.set(Pairing, 0, U256::ZERO);
         i.set(Pairing, 1, (BN254_FP_MODULUS >> 136) + ONE);
     }),
-    case("test_PairingReconstructedCoordJustAboveQ", InvalidPoint, |i| {
+    all_cases("test_PairingReconstructedCoordJustAboveQ", InvalidPoint, |i| {
         let hi = BN254_FP_MODULUS >> 136;
         i.set(Pairing, 0, BN254_FP_MODULUS - (hi << 136) + ONE);
         i.set(Pairing, 1, hi);
     }),
     // bb tests non-ZK only; honk_zk_contract.hpp, generateEtaChallenge has the same check.
-    case("test_PublicInputGreaterThanP", NonCanonicalField, |i| {
+    all_cases("test_PublicInputGreaterThanP", NonCanonicalField, |i| {
         let above_r = (BN254_FR_MODULUS + ONE).to_be_bytes::<WORD>();
         i.public_inputs[..WORD].copy_from_slice(&above_r);
     }),
-    case("test_EvaluationGreaterThanP", NonCanonicalField,
+    all_cases("test_EvaluationGreaterThanP", NonCanonicalField,
         |i| i.set(Evals, 0, BN254_FR_MODULUS + ONE)),
-    case("test_SumcheckUnivariateGreaterThanP", NonCanonicalField,
+    all_cases("test_SumcheckUnivariateGreaterThanP", NonCanonicalField,
         |i| i.set(Univariates, 0, BN254_FR_MODULUS + ONE)),
-    case("testRevertSumcheckFailedRoundCheck", SumcheckFailed, |i| i.add(Univariates, 0, 1)),
+    all_cases("testRevertSumcheckFailedRoundCheck", SumcheckFailed, |i| i.add(Univariates, 0, 1)),
     // Ours: on ZK too; bb tests non-ZK only.
-    case("testRevertSumcheckFailedFinalCheck", SumcheckFailed,
+    all_cases("testRevertSumcheckFailedFinalCheck", SumcheckFailed,
         |i| i.add(Evals, i.layout.words(Evals) - 1, 1)),
-    case("testRevertSumcheckFailedWitnessCommitment", SumcheckFailed, |i| i.negate(W1, 1)),
+    all_cases("testRevertSumcheckFailedWitnessCommitment", SumcheckFailed, |i| i.negate(W1, 1)),
     zk_case("test_GeminiMaskingPoly_Negated", SumcheckFailed, |i| i.negate(Mask, 1)),
-    Case {
-        flavours: &[NonZk],
-        ..case("testRevertShpleminiFailedGeminiFoldComm", ShpleminiFailed,
-            |i| i.negate(Folds, i.layout.words(Folds) - 1))
-    },
+    nonzk_case("testRevertShpleminiFailedGeminiFoldComm", ShpleminiFailed,
+        |i| i.negate(Folds, i.layout.words(Folds) - 1)),
     zk_case("testRevertConsistencyCheckFailedGeminiFoldComm", ConsistencyCheckFailed,
         |i| i.negate(Folds, i.layout.words(Folds) - 1)),
     zk_case("testRevertConsistencyCheckFailedFinalCheck", ConsistencyCheckFailed,
         |i| i.add(LibraPolyEvals, 0, 1)),
-    case("testRevertShpleminiFailedPairing", ShpleminiFailed, |i| i.add_generator(Kzg)),
+    all_cases("testRevertShpleminiFailedPairing", ShpleminiFailed, |i| i.add_generator(Kzg)),
 ];
 
 /// Each case that applies to `flavour`, applied to `fixture`.
