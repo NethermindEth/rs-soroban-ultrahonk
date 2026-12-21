@@ -57,7 +57,11 @@ pub enum Error {
     /// No VK and flavour have been stored in contract instance storage.
     VkNotSet = 1,
     /// Constructor has already been called; VK and flavour are immutable.
-    AlreadyInitialized = 2,
+    AlreadyInitialized = 6,
+    /// A VK G1 commitment was malformed: a coordinate at or above the base field
+    /// modulus, a point that is not on the BN254 curve, or a sigma, ID or
+    /// Lagrange commitment at infinity.
+    VkInvalidPoint = 7,
     /// The ZK flavour was requested from a build without the `zk` feature.
     ZkNotEnabled = 3,
 }
