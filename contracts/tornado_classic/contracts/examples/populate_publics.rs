@@ -122,9 +122,7 @@ fn main() {
     let mut secret = BigUint::from(0u32);
     let mut siblings: Vec<BigUint> = Vec::new();
     let mut bits: Vec<u8> = Vec::new();
-    let base_content: String;
-
-    if generate || empty_tree {
+    let base_content = if generate || empty_tree {
         let mut rng = Lcg::new(seed);
         nullifier = BigUint::from(rng.next_u64());
         secret = BigUint::from(rng.next_u64());
@@ -150,7 +148,7 @@ fn main() {
         base.push_str(&format_list("path_bits", &bit_strings));
         base.push_str("\n# Public values are now outputs of the circuit (root, nullifier_hash).\n");
         base.push_str("# They no longer need to be provided here.\n");
-        base_content = base;
+        base
     } else {
         let filtered: String = content
             .lines()
@@ -217,8 +215,8 @@ fn main() {
             i += 1;
         }
 
-        base_content = filtered;
-    }
+        filtered
+    };
 
     assert_eq!(siblings.len(), bits.len(), "siblings/bits length mismatch");
     if generate || empty_tree {

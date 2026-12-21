@@ -1,5 +1,5 @@
 use crate::types::{
-    G1Point, VerificationKey, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE,
+    G1Point, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE,
     NUMBER_OF_PRECOMPUTED_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::verifier::VkLoadError;
@@ -37,6 +37,11 @@ pub(crate) fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<Verificatio
         .zip(points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0)
     {
         *commitment = G1Point::try_from_bytes(env, point).map_err(|_| VkLoadError::InvalidPoint)?;
+    }
+    // An all-zero key accepts an all-zero proof for any public inputs. bb never puts these
+    // commitments at infinity, only those of unused selectors and tables, so the rest may be.
+    if commitments[Wire::Sigma1.index()..=Wire::LagrangeLast.index()].contains(&infinity) {
+        return Err(VkLoadError::InvalidPoint);
     }
 
     Ok(VerificationKey {
@@ -152,6 +157,20 @@ mod tests {
             if let Ok(key) = got {
                 assert_eq!(key.to_bytes(), vk, "byte {b}");
             }
+        }
+    }
+
+    #[test]
+    fn only_selectors_and_tables_may_be_at_infinity() {
+        let env = test_env();
+        // No commitment of this key is at infinity.
+        let raw = Fixture::load("coverage", FixtureFlavour::NonZk).vk;
+        for slot in 0..NUMBER_OF_PRECOMPUTED_ENTITIES {
+            let at = FIRST_POINT + slot * GROUP_ELEMENT_SIZE;
+            let vk = with_bytes(&raw, at, &[0; GROUP_ELEMENT_SIZE]);
+            assert_ne!(vk, raw, "slot {slot}");
+            let expected = (slot < Wire::QLookup.index()).then_some(VkLoadError::InvalidPoint);
+            assert_eq!(load(&env, &vk).err(), expected, "slot {slot}");
         }
     }
 
