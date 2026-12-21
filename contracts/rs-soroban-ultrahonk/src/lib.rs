@@ -1,6 +1,7 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Bytes, Env, Symbol,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Bytes,
+    Env, Symbol,
 };
 use ultrahonk_soroban_verifier::{self as verifier, UltraHonkVerifier, VerifyError, VkLoadError};
 
@@ -49,47 +50,17 @@ impl From<Flavour> for verifier::Flavour {
     }
 }
 
+// The codes 1 to 4 and 7 are retired: do not reuse them.
 #[contracterror]
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-    /// VK byte slice does not match the expected exact length.
-    VkInvalidLength = 1,
-    /// VK header contains out-of-range structural parameters.
-    VkInvalidParameters = 2,
-    /// Proof byte slice does not match the expected exact length. A proof of
-    /// the flavour this instance was not deployed with fails this way.
-    ProofParseError = 3,
-    /// Cryptographic verification failed.
-    VerificationFailed = 4,
     /// No VK and flavour have been stored in contract instance storage.
     VkNotSet = 5,
     /// Constructor has already been called; VK and flavour are immutable.
     AlreadyInitialized = 6,
-    /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, or a point that is not on the BN254 curve.
-    VkInvalidPoint = 7,
     /// The ZK flavour was requested from a build without the `zk` feature.
     ZkNotEnabled = 8,
-}
-
-impl From<VkLoadError> for Error {
-    fn from(e: VkLoadError) -> Self {
-        match e {
-            VkLoadError::InvalidLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        }
-    }
-}
-
-impl From<VerifyError> for Error {
-    fn from(e: VerifyError) -> Self {
-        match e {
-            VerifyError::ProofLength => Error::ProofParseError,
-            _ => Error::VerificationFailed,
-        }
-    }
 }
 
 #[contractimpl]
@@ -105,12 +76,12 @@ impl UltraHonkVerifierContract {
     /// Initialize the on-chain VK and proof flavour once at deploy time.
     /// Validates the VK bytes by parsing them before storage so that empty or
     /// malformed VKs are rejected at deployment time.
-    pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), Error> {
+    pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
-            return Err(Error::AlreadyInitialized);
+            panic_with_error!(&env, Error::AlreadyInitialized);
         }
         if flavour == Flavour::Zk && !cfg!(feature = "zk") {
-            return Err(Error::ZkNotEnabled);
+            panic_with_error!(&env, Error::ZkNotEnabled);
         }
         let _ = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)?;
         env.storage().instance().set(&Self::key_vk(), &vk_bytes);
@@ -135,14 +106,21 @@ impl UltraHonkVerifierContract {
     }
 
     /// Verify an UltraHonk proof of the stored flavour using the stored VK.
-    pub fn verify_proof(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error> {
-        let vk_bytes = Self::vk_bytes(env.clone())?;
-        let flavour = Self::flavour(env.clone())?;
-        // Deserialize verification key bytes
-        let verifier = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)?;
-
-        // Verify
-        verifier.verify(&proof_bytes, &public_inputs)?;
-        Ok(())
+    /// A proof of the other flavour fails with `ProofLength`.
+    ///
+    /// Panics with `VkNotSet` or a `VkLoadError` if the stored VK or flavour is
+    /// missing or invalid. A typed client gets these as
+    /// `Err(Err(InvokeError::Contract(code)))`.
+    pub fn verify_proof(
+        env: Env,
+        public_inputs: Bytes,
+        proof_bytes: Bytes,
+    ) -> Result<(), VerifyError> {
+        // A function returns one error type, so errors of the stored state are raised as panics.
+        let vk_bytes = Self::vk_bytes(env.clone()).unwrap_or_else(|e| panic_with_error!(&env, e));
+        let flavour = Self::flavour(env.clone()).unwrap_or_else(|e| panic_with_error!(&env, e));
+        let verifier = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)
+            .unwrap_or_else(|e| panic_with_error!(&env, e));
+        verifier.verify(&proof_bytes, &public_inputs)
     }
 }

@@ -35,6 +35,10 @@
 //! Public inputs are concatenated canonical, big-endian 32-byte field elements
 //! in circuit order.
 //!
+//! [`VkLoadError`] and [`VerifyError`] are `#[contracterror]` enums, so a
+//! contract can return them directly. Their codes are fixed: 101 to 103 and 201
+//! to 211. Keep the contract's own codes clear of these.
+//!
 //! # Security properties
 //!
 //! Only [`Flavour::Zk`] proofs hide the witness. Verification does not

@@ -10,21 +10,24 @@ use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
 use crate::types::VerificationKey;
 use crate::vk;
-use soroban_sdk::{Bytes, Env};
+use soroban_sdk::{contracterror, Bytes, Env};
 
 /// Why a verification key could not be loaded from bytes.
 ///
 /// The key is public data, so the variants only need to tell the deployer
 /// what kind of mistake was made.
+// Contracts expose these numbers to clients: never renumber or reuse one, here or in `VerifyError`.
+#[contracterror]
+#[repr(u32)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VkLoadError {
     /// The byte length is not that of a bb 6.1 key (1,888 bytes).
-    InvalidLength,
+    InvalidLength = 101,
     /// The header holds out-of-range or inconsistent values.
-    InvalidParameters,
+    InvalidParameters = 102,
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
     /// is not on the BN254 curve.
-    InvalidPoint,
+    InvalidPoint = 103,
 }
 
 /// Why a proof was rejected.
@@ -32,47 +35,50 @@ pub enum VkLoadError {
 /// The variants up to [`Self::PointAtInfinity`] report malformed input and
 /// the ones after it report a failed check. Each of bb's Solidity errors that
 /// can be reached from a proof has a counterpart here, named in its comment.
+// Contracts expose these numbers to clients: never renumber or reuse one, here or in `VkLoadError`.
+#[contracterror]
+#[repr(u32)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VerifyError {
     /// The proof's byte length is not the one its flavour and the key's
     /// `log_circuit_size` give.
     // bb v6.1.0: honk_contract.hpp, Errors.ProofLengthWrongWithLogN
-    ProofLength,
+    ProofLength = 201,
     /// The public inputs are not a whole number of 32-byte words, or their
     /// count differs from the key's.
     // bb v6.1.0: honk_contract.hpp, Errors.PublicInputsLengthWrong
-    PublicInputsLength,
+    PublicInputsLength = 202,
     /// A field element in the proof or the public inputs is at or above the
     /// scalar-field modulus.
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeFieldOrder
-    NonCanonicalField,
+    NonCanonicalField = 203,
     /// A limb of the pairing-point object is wider than 136 bits (low limb)
     /// or 120 bits (high limb).
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeLimbMax
-    LimbOutOfRange,
+    LimbOutOfRange = 204,
     /// A G1 point in the proof has a coordinate at or above the base-field
     /// modulus, or is not on the curve.
     // bb v6.1.0: honk_contract.hpp, Errors.ValueGeGroupOrder
-    InvalidPoint,
+    InvalidPoint = 205,
     /// The point at infinity appears where bb rejects it.
     // bb v6.1.0: honk_contract.hpp, Errors.PointAtInfinity
-    PointAtInfinity,
+    PointAtInfinity = 206,
     /// A value that has to be inverted is zero. This is the denominator of
     /// the public-input delta.
     // bb v6.1.0: honk_contract.hpp, Errors.InvertOfZero
-    InvertOfZero,
+    InvertOfZero = 207,
     /// A sumcheck round or the final relation check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.SumcheckFailed
-    SumcheckFailed,
+    SumcheckFailed = 208,
     /// ZK only: the Gemini challenge lies in the Libra subgroup.
     // bb v6.1.0: honk_zk_contract.hpp, Errors.GeminiChallengeInSubgroup
-    GeminiChallengeInSubgroup,
+    GeminiChallengeInSubgroup = 209,
     /// ZK only: the Libra evaluations are inconsistent.
     // bb v6.1.0: honk_zk_contract.hpp, Errors.ConsistencyCheckFailed
-    ConsistencyCheckFailed,
+    ConsistencyCheckFailed = 210,
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
-    ShpleminiFailed,
+    ShpleminiFailed = 211,
 }
 
 /// Conversion from the test-utils `VerifyError`, which is a separate type
