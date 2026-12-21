@@ -1,13 +1,14 @@
-//! bb v6.1.0's parse-stage negative tests, as mutations of the fixtures.
+//! bb v6.1.0's negative tests, as mutations of the fixtures.
 
 use ruint::{aliases::U256, uint};
+use soroban_sdk::crypto::bn254::Bn254G1Affine;
 use std::{fs, path::Path, process::Command};
 use ultrahonk_soroban_verifier::{Flavour, VerifyError};
 use ultrahonk_test_utils::{
-    circuits, pinned_bb_version, Fixture, Harness, Layout, Region, BN254_FP_MODULUS,
+    circuits, pinned_bb_version, test_env, Fixture, Harness, Layout, Region, BN254_FP_MODULUS,
     BN254_FR_MODULUS, PAIRING_POINTS_SIZE, WORD,
 };
-use Flavour::Zk;
+use Flavour::{NonZk, Zk};
 use Region::*;
 use VerifyError::*;
 
@@ -49,6 +50,22 @@ impl Input {
     /// Adds `v` to word `i` of region `r`, modulo 2^256.
     fn add(&mut self, r: Region, i: usize, v: u64) {
         self.set(r, i, self.get(r, i) + U256::from(v));
+    }
+
+    /// Negates the point whose y is word `y` of region `r`; it must not be at infinity.
+    fn negate(&mut self, r: Region, y: usize) {
+        self.set(r, y, BN254_FP_MODULUS - self.get(r, y));
+    }
+
+    /// Adds the generator (1, 2) to the point at word 0 of region `r`.
+    fn add_generator(&mut self, r: Region) {
+        let env = test_env();
+        let at = self.layout.offset(r, 0);
+        let bytes: &mut [u8; 2 * WORD] = (&mut self.proof[at..][..2 * WORD]).try_into().unwrap();
+        let mut generator = [0; 2 * WORD];
+        (generator[WORD - 1], generator[2 * WORD - 1]) = (1, 2);
+        let point = |b| Bn254G1Affine::from_array(&env, b);
+        *bytes = (point(&*bytes) + point(&generator)).to_array();
     }
 }
 
@@ -163,6 +180,22 @@ const CASES: &[Case] = &[
         |i| i.set(Evals, 0, BN254_FR_MODULUS + ONE)),
     case("test_SumcheckUnivariateGreaterThanP", NonCanonicalField,
         |i| i.set(Univariates, 0, BN254_FR_MODULUS + ONE)),
+    case("testRevertSumcheckFailedRoundCheck", SumcheckFailed, |i| i.add(Univariates, 0, 1)),
+    // Ours: on ZK too; bb tests non-ZK only.
+    case("testRevertSumcheckFailedFinalCheck", SumcheckFailed,
+        |i| i.add(Evals, i.layout.words(Evals) - 1, 1)),
+    case("testRevertSumcheckFailedWitnessCommitment", SumcheckFailed, |i| i.negate(W1, 1)),
+    zk_case("test_GeminiMaskingPoly_Negated", SumcheckFailed, |i| i.negate(Mask, 1)),
+    Case {
+        flavours: &[NonZk],
+        ..case("testRevertShpleminiFailedGeminiFoldComm", ShpleminiFailed,
+            |i| i.negate(Folds, i.layout.words(Folds) - 1))
+    },
+    zk_case("testRevertConsistencyCheckFailedGeminiFoldComm", ConsistencyCheckFailed,
+        |i| i.negate(Folds, i.layout.words(Folds) - 1)),
+    zk_case("testRevertConsistencyCheckFailedFinalCheck", ConsistencyCheckFailed,
+        |i| i.add(LibraPolyEvals, 0, 1)),
+    case("testRevertShpleminiFailedPairing", ShpleminiFailed, |i| i.add_generator(Kzg)),
 ];
 
 /// Each case that applies to `flavour`, applied to `fixture`.
@@ -189,7 +222,7 @@ fn mutants(fixture: &Fixture, flavour: Flavour) -> Vec<(&'static Case, Input)> {
 }
 
 #[test]
-fn parse_cases_are_rejected() {
+fn every_case_is_rejected() {
     for name in circuits() {
         for flavour in Flavour::all() {
             let harness = Harness::of(&name, flavour);
