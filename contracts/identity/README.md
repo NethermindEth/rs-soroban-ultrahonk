@@ -23,23 +23,23 @@ fn main(preimage: Field, hash: pub Field) {
 ### Constructor
 
 ```rust
-fn __constructor(env: Env, vk_bytes: Bytes)
+fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError>
 ```
 
 Stores the UltraHonk verification key in contract instance storage. This VK is tied to the specific Noir circuit and must be generated with the same `bb` version used to produce proofs. The key is parsed and validated here, and is immutable once set.
 
 **Errors:**
-- `AlreadyInitialized` — the constructor has already run; the VK is immutable
-- `VkInvalidLength` — VK byte slice does not match the expected exact length
-- `VkInvalidParameters` — VK header contains out-of-range structural parameters
-- `VkInvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
+- `AlreadyInitialized` — the constructor has already run; the VK is immutable (raised as a panic)
+- `VkLoadError::InvalidLength` — VK byte slice does not match the expected exact length
+- `VkLoadError::InvalidParameters` — VK header contains out-of-range structural parameters
+- `VkLoadError::InvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
   base field modulus, a point that is not on the BN254 curve, or a sigma, ID or
   Lagrange commitment at infinity
 
 ### Methods
 
 ```rust
-fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error>
+fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), VerifyError>
 ```
 
 Verifies that **someone** knows a preimage for the given public hash.
@@ -53,11 +53,12 @@ Verifies that **someone** knows a preimage for the given public hash.
 > contract-issued nonce consumed on success); neither is implemented here.
 
 **Errors:**
+- `VerifyError` — the proof was rejected; the variant names the check that failed
 - `VkNotSet` — contract was not initialized with a VK
-- `VkInvalidLength`, `VkInvalidParameters`, `VkInvalidPoint` — the stored VK failed
-  to parse; see the constructor above
-- `ProofParseError` — proof length does not match `PROOF_BYTES` (14,592)
-- `VerificationFailed` — proof is invalid for the given public inputs
+- `VkLoadError` — the stored VK failed to parse; see the constructor above
+
+The last two are raised as panics: a typed client gets
+`Err(Err(InvokeError::Contract(code)))`, not `Err(Ok(_))`.
 
 ## Trust Model
 
@@ -82,7 +83,7 @@ Verifies that **someone** knows a preimage for the given public hash.
 └─────────────────┘     └──────────────────────┘     └─────────────────┘
 ```
 
-The contract itself is ~24KB WASM.
+The contract itself is ~27KB WASM.
 
 ## End-to-End Flow
 

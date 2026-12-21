@@ -1,5 +1,7 @@
 #![no_std]
-use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Bytes, Env, Symbol};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, panic_with_error, symbol_short, Bytes, Env, Symbol,
+};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// Identity verification contract.
@@ -18,41 +20,10 @@ pub struct IdentityContract;
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Error {
-    /// VK byte slice does not match the expected exact length.
-    VkInvalidLength = 1,
-    /// VK header contains out-of-range structural parameters.
-    VkInvalidParameters = 2,
-    /// Proof byte slice does not match the expected exact length.
-    ProofParseError = 3,
-    /// Cryptographic verification failed.
-    VerificationFailed = 4,
     /// No VK has been stored in contract instance storage.
-    VkNotSet = 5,
+    VkNotSet = 1,
     /// Constructor has already been called; VK is immutable.
-    AlreadyInitialized = 6,
-    /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, a point that is not on the BN254 curve, or a sigma, ID or
-    /// Lagrange commitment at infinity.
-    VkInvalidPoint = 7,
-}
-
-impl From<VkLoadError> for Error {
-    fn from(e: VkLoadError) -> Self {
-        match e {
-            VkLoadError::InvalidLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        }
-    }
-}
-
-impl From<VerifyError> for Error {
-    fn from(e: VerifyError) -> Self {
-        match e {
-            VerifyError::ProofLength => Error::ProofParseError,
-            _ => Error::VerificationFailed,
-        }
-    }
+    AlreadyInitialized = 2,
 }
 
 #[contractimpl]
@@ -64,9 +35,9 @@ impl IdentityContract {
         symbol_short!("vk")
     }
 
-    pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), Error> {
+    pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
-            return Err(Error::AlreadyInitialized);
+            panic_with_error!(&env, Error::AlreadyInitialized);
         }
         // Validate VK bytes by attempting to parse them before storing.
         // This rejects empty, truncated, or structurally invalid VKs at deploy time.
@@ -83,17 +54,15 @@ impl IdentityContract {
             .ok_or(Error::VkNotSet)
     }
 
-    pub fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error> {
-        let vk_bytes: Bytes = env
-            .storage()
-            .instance()
-            .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)?;
-
-        let verifier = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes)?;
-
-        verifier.verify(&proof_bytes, &public_inputs)?;
-
-        Ok(())
+    pub fn prove_identity(
+        env: Env,
+        public_inputs: Bytes,
+        proof_bytes: Bytes,
+    ) -> Result<(), VerifyError> {
+        // A function returns one error type, so errors of the stored key are raised as panics.
+        let vk_bytes = Self::vk_bytes(env.clone()).unwrap_or_else(|e| panic_with_error!(&env, e));
+        let verifier = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes)
+            .unwrap_or_else(|e| panic_with_error!(&env, e));
+        verifier.verify(&proof_bytes, &public_inputs)
     }
 }

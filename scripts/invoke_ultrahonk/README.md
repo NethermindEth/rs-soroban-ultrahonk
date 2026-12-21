@@ -66,7 +66,7 @@ npx ts-node invoke_ultrahonk.ts invoke \
   --send yes
 ```
 
-Note: the constructor sets the VK and the proof flavour at deployment. `verify_proof` rejects a proof of the other flavour with `ProofParseError`.
+Note: the constructor sets the VK and the proof flavour at deployment. `verify_proof` rejects a proof of the other flavour with `ProofLength`.
 
 ## Output
 

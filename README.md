@@ -164,7 +164,7 @@ npx ts-node invoke_ultrahonk.ts invoke \
 
 This contract does not enforce access control:
 - `__constructor` stores the VK and the proof flavour once at deploy time (immutable after first set).
-- `verify_proof` always uses the stored VK and flavour. A proof of the other flavour has a different length and fails with `ProofParseError`.
+- `verify_proof` always uses the stored VK and flavour. A proof of the other flavour has a different length and fails with `ProofLength`.
 - Anyone can deploy an instance with any VK and either flavour, so check both `vk_bytes()` and `flavour()` before you trust an instance. Both flavours of a circuit share one key, so the VK alone does not tell you whether the instance accepts ZK proofs.
 
 ## Tests

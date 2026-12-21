@@ -1,5 +1,5 @@
 use identity::{Error, IdentityContract, IdentityContractClient};
-use soroban_sdk::Bytes;
+use soroban_sdk::{symbol_short, Bytes, InvokeError};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{test_env, Fixture, Flavour, Layout, Region, WORD};
 
@@ -36,8 +36,8 @@ fn constructor_panic(vk: &[u8]) -> String {
 fn constructor_rejects_empty_vk() {
     let msg = constructor_panic(&[]);
     assert!(
-        msg.contains("Error(Contract, #1)"),
-        "constructor should fail with VkInvalidLength (#1), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -46,8 +46,8 @@ fn constructor_rejects_truncated_vk() {
     let f = Fixture::load("identity", Flavour::NonZk);
     let msg = constructor_panic(&f.vk[..f.vk.len() - 1]);
     assert!(
-        msg.contains("Error(Contract, #1)"),
-        "constructor should fail with VkInvalidLength (#1), got: {msg}"
+        msg.contains("Error(Contract, #9101)"),
+        "constructor should fail with InvalidLength (#9101), got: {msg}"
     );
 }
 
@@ -57,8 +57,8 @@ fn constructor_rejects_invalid_parameters() {
     bad_vk[31] = 26;
     let msg = constructor_panic(&bad_vk);
     assert!(
-        msg.contains("Error(Contract, #2)"),
-        "constructor should fail with VkInvalidParameters (#2), got: {msg}"
+        msg.contains("Error(Contract, #9102)"),
+        "constructor should fail with InvalidParameters (#9102), got: {msg}"
     );
 }
 
@@ -68,8 +68,8 @@ fn constructor_rejects_invalid_point() {
     bad_vk[1887] ^= 0x01;
     let msg = constructor_panic(&bad_vk);
     assert!(
-        msg.contains("Error(Contract, #7)"),
-        "constructor should fail with VkInvalidPoint (#7), got: {msg}"
+        msg.contains("Error(Contract, #9103)"),
+        "constructor should fail with InvalidPoint (#9103), got: {msg}"
     );
 }
 
@@ -91,12 +91,10 @@ fn constructor_rejects_double_initialization() {
     let contract_id = env.register(IdentityContract, (vk.clone(),));
 
     // Attempt to call constructor again directly.
-    let err = env
-        .as_contract(&contract_id, || {
-            IdentityContract::__constructor(env.clone(), vk.clone())
-        })
-        .expect_err("expected AlreadyInitialized");
-    assert_eq!(err as u32, Error::AlreadyInitialized as u32);
+    let result = env.try_as_contract(&contract_id, || {
+        IdentityContract::__constructor(env.clone(), vk.clone())
+    });
+    assert_eq!(result, Err(Ok(Error::AlreadyInitialized)));
 }
 
 // =========================================================================
@@ -116,8 +114,31 @@ fn prove_identity_with_bad_proof_length_fails() {
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
         })
-        .expect_err("expected ProofParseError");
-    assert_eq!(err as u32, Error::ProofParseError as u32);
+        .expect_err("expected ProofLength");
+    assert_eq!(err as u32, 9201);
+}
+
+/// Errors outside `prove_identity`'s return type still reach the caller with their own codes.
+#[test]
+fn prove_identity_reports_a_bad_stored_key() {
+    let env = test_env();
+    let (proof, vk, pi) = Fixture::load("identity", Flavour::NonZk).into_bytes(&env);
+    let contract_id = env.register(IdentityContract, (vk,));
+    let client = IdentityContractClient::new(&env, &contract_id);
+    let key = symbol_short!("vk");
+
+    env.as_contract(&contract_id, || {
+        env.storage().instance().set(&key, &Bytes::new(&env))
+    });
+    assert_eq!(
+        client.try_prove_identity(&pi, &proof),
+        Err(Err(InvokeError::Contract(9101)))
+    );
+    env.as_contract(&contract_id, || env.storage().instance().remove(&key));
+    assert_eq!(
+        client.try_prove_identity(&pi, &proof),
+        Err(Err(InvokeError::Contract(1)))
+    );
 }
 
 #[test]
@@ -142,6 +163,6 @@ fn prove_identity_with_mutated_proof_fails() {
         .as_contract(&contract_id, || {
             IdentityContract::prove_identity(env.clone(), pi.clone(), bad_proof.clone())
         })
-        .expect_err("expected VerificationFailed");
-    assert_eq!(err as u32, Error::VerificationFailed as u32);
+        .expect_err("expected SumcheckFailed");
+    assert_eq!(err as u32, 9208);
 }

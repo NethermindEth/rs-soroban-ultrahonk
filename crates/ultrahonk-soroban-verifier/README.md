@@ -44,8 +44,9 @@ Rust application that depends on this crate.
 ## Usage in a Soroban contract
 
 Pass the contract's `Env` and binary inputs to the verifier. This helper maps
-errors to strings for illustration; a contract should map them to its own
-`#[contracterror]` enum.
+errors to strings for illustration. From 0.2, `VkLoadError` and `VerifyError` are
+`#[contracterror]` enums with fixed codes (9101 to 9103 and 9201 to 9211), so a
+contract can return them directly. Keep its own codes clear of these.
 
 ```rust
 use soroban_sdk::{Bytes, Env};
