@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   localnet-e2e:
+    name: Localnet E2E (${{ matrix.flavour }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

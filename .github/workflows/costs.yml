@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   costs:
-    name: verify_proof cost
+    name: Verification cost (verify_proof)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
