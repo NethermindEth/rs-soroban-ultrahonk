@@ -165,9 +165,10 @@ mod tests {
         let env = test_env();
         // No commitment of this key is at infinity.
         let raw = Fixture::load("coverage", FixtureFlavour::NonZk).vk;
+        let infinity = G1Point::infinity(&env).to_bytes();
         for slot in 0..NUMBER_OF_PRECOMPUTED_ENTITIES {
             let at = FIRST_POINT + slot * GROUP_ELEMENT_SIZE;
-            let vk = with_bytes(&raw, at, &[0; GROUP_ELEMENT_SIZE]);
+            let vk = with_bytes(&raw, at, &infinity);
             assert_ne!(vk, raw, "slot {slot}");
             let expected = (slot < Wire::QLookup.index()).then_some(VkLoadError::InvalidPoint);
             assert_eq!(load(&env, &vk).err(), expected, "slot {slot}");
