@@ -16,15 +16,14 @@ use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError, VkLoad
 #[contract]
 pub struct IdentityContract;
 
-// The codes 1 to 4 and 7 are retired: do not reuse them.
 #[contracterror]
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     /// No VK has been stored in contract instance storage.
-    VkNotSet = 5,
+    VkNotSet = 1,
     /// Constructor has already been called; VK is immutable.
-    AlreadyInitialized = 6,
+    AlreadyInitialized = 2,
 }
 
 #[contractimpl]

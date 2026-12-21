@@ -137,7 +137,7 @@ fn prove_identity_reports_a_bad_stored_key() {
     env.as_contract(&contract_id, || env.storage().instance().remove(&key));
     assert_eq!(
         client.try_prove_identity(&pi, &proof),
-        Err(Err(InvokeError::Contract(5)))
+        Err(Err(InvokeError::Contract(1)))
     );
 }
 

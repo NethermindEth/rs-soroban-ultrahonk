@@ -50,17 +50,16 @@ impl From<Flavour> for verifier::Flavour {
     }
 }
 
-// The codes 1 to 4 and 7 are retired: do not reuse them.
 #[contracterror]
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     /// No VK and flavour have been stored in contract instance storage.
-    VkNotSet = 5,
+    VkNotSet = 1,
     /// Constructor has already been called; VK and flavour are immutable.
-    AlreadyInitialized = 6,
+    AlreadyInitialized = 2,
     /// The ZK flavour was requested from a build without the `zk` feature.
-    ZkNotEnabled = 8,
+    ZkNotEnabled = 3,
 }
 
 #[contractimpl]

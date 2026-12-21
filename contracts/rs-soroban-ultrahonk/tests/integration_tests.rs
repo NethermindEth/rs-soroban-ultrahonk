@@ -273,8 +273,8 @@ fn constructor_rejects_zk_without_the_feature() {
     let vk = Fixture::load_default(Flavour::Zk).vk;
     let msg = constructor_panic(&vk, ContractFlavour::Zk);
     assert!(
-        msg.contains("Error(Contract, #8)"),
-        "constructor should fail with ZkNotEnabled (#8), got: {msg}"
+        msg.contains("Error(Contract, #3)"),
+        "constructor should fail with ZkNotEnabled (#3), got: {msg}"
     );
 }
 
@@ -374,9 +374,9 @@ fn verify_proof_reports_a_bad_stored_state() {
     assert_code(101);
     set_vk(&vk);
     remove(symbol_short!("flavour"));
-    assert_code(5);
+    assert_code(1);
     remove(symbol_short!("vk"));
-    assert_code(5);
+    assert_code(1);
     assert_eq!(client.try_vk_bytes(), Err(Ok(Error::VkNotSet)));
 }
 
