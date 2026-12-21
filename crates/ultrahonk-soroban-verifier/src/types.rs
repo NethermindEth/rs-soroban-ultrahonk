@@ -477,5 +477,6 @@ mod tests {
 
         let infinity = G1Point(bn254.g1_add(&g, &-&g));
         assert_eq!(infinity.to_bytes(), POINT_AT_INFINITY);
+        assert_eq!(infinity, G1Point::infinity(&env));
     }
 }
