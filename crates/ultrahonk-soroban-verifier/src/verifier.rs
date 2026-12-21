@@ -23,7 +23,8 @@ pub enum VkLoadError {
     /// The header holds out-of-range or inconsistent values.
     InvalidParameters,
     /// A G1 commitment has a coordinate at or above the base-field modulus, or
-    /// is not on the BN254 curve.
+    /// is not on the BN254 curve, or a sigma, ID or Lagrange commitment is at
+    /// infinity.
     InvalidPoint,
 }
 
@@ -130,7 +131,8 @@ impl UltraHonkVerifier {
     /// [`VkLoadError::InvalidParameters`] if a header word exceeds 64 bits,
     /// `log_circuit_size` is outside 1..=25, the public-input count is below 8,
     /// or the offset is not 5, and [`VkLoadError::InvalidPoint`] if a
-    /// commitment has a coordinate at or above p or is off the curve.
+    /// commitment has a coordinate at or above p or is off the curve, or if a
+    /// sigma, ID or Lagrange commitment is at infinity.
     pub fn new(env: &Env, flavour: Flavour, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
         Ok(Self {
             env: env.clone(),
