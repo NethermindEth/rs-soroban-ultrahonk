@@ -176,13 +176,16 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// Returns the error of the first check that fails, in bb's order: the
-    /// errors of `load_proof` and `check_public_inputs`,
-    /// [`VerifyError::InvertOfZero`] for the public-input delta,
-    /// [`VerifyError::SumcheckFailed`], then for a ZK proof
-    /// [`VerifyError::GeminiChallengeInSubgroup`] or
-    /// [`VerifyError::ConsistencyCheckFailed`], and
-    /// [`VerifyError::ShpleminiFailed`].
+    /// Returns the first error encountered. The proof is parsed before
+    /// the public inputs are checked. Unlike bb's Solidity verifier, this
+    /// verifier validates the pairing points before reading the rest of the
+    /// proof. If several checks would fail, bb may report a different error.
+    ///
+    /// After parsing, the public-input delta can fail with
+    /// [`VerifyError::InvertOfZero`] and sumcheck with [`VerifyError::SumcheckFailed`].
+    /// ZK proofs can also fail with [`VerifyError::GeminiChallengeInSubgroup`]
+    /// or [`VerifyError::ConsistencyCheckFailed`]. A failed opening or final
+    /// pairing check returns [`VerifyError::ShpleminiFailed`].
     // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
