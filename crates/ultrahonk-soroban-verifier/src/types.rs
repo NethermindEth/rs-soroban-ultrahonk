@@ -54,9 +54,6 @@ pub(crate) const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
 
 pub(crate) const FIELD_ELEMENT_SIZE: usize = 32;
 pub(crate) const GROUP_ELEMENT_SIZE: usize = 64;
-/// The G1 point at infinity as bb and the Soroban host encode it: `(0, 0)`, which is not a
-/// solution of the curve equation.
-pub(crate) const POINT_AT_INFINITY: [u8; GROUP_ELEMENT_SIZE] = [0; GROUP_ELEMENT_SIZE];
 
 /// Position of every polynomial in bb's entity order.
 ///
@@ -208,11 +205,7 @@ impl G1Point {
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
         let pt = G1Point(Bn254G1Affine::from_array(env, &bytes));
-        // The host accepts infinity as on the curve, so skip the metered call.
-        if bytes == POINT_AT_INFINITY {
-            return Ok(pt);
-        }
-        // 2) Only now is the host curve check safe to call.
+        // 2) Only now is the host curve check safe to call. It accepts infinity.
         if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
             return Err(PointError::NotOnCurve);
         }
@@ -238,9 +231,10 @@ impl G1Point {
         self.0.to_array()
     }
 
+    /// bb and the host both encode infinity as `(0, 0)`.
     #[inline(always)]
     pub(crate) fn infinity(env: &Env) -> Self {
-        G1Point(Bn254G1Affine::from_array(env, &POINT_AT_INFINITY))
+        G1Point(Bn254G1Affine::from_array(env, &[0; GROUP_ELEMENT_SIZE]))
     }
 
     pub(crate) fn generator(env: &Env) -> Self {
@@ -467,16 +461,15 @@ mod tests {
     }
 
     #[test]
-    fn point_at_infinity_round_trips_through_the_host() {
+    fn infinity_matches_the_host() {
         let env = Env::default();
         let bn254 = env.crypto().bn254();
         let g = G1Point::generator(&env).0;
+        let infinity = G1Point::infinity(&env);
 
-        let decoded = G1Point::try_from_bytes(&env, &POINT_AT_INFINITY).unwrap();
-        assert_eq!(bn254.g1_add(&g, &decoded.0), g);
-
-        let infinity = G1Point(bn254.g1_add(&g, &-&g));
-        assert_eq!(infinity.to_bytes(), POINT_AT_INFINITY);
-        assert_eq!(infinity, G1Point::infinity(&env));
+        assert_eq!(bn254.g1_add(&g, &infinity.0), g);
+        assert_eq!(bn254.g1_add(&g, &-&g), infinity.0);
+        let decoded = G1Point::try_from_bytes(&env, &infinity.to_bytes()).unwrap();
+        assert_eq!(decoded, infinity);
     }
 }
