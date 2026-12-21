@@ -79,7 +79,12 @@ impl Fixture {
     }
 }
 
+/// The number of circuits in `circuits/`. Update it when you add or remove one.
+const CIRCUIT_COUNT: usize = 10;
+
 /// Returns every directory in `circuits/` that holds a circuit, sorted.
+///
+/// Panics if their number is not `CIRCUIT_COUNT`.
 pub fn circuits() -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(circuits_dir())
         .unwrap()
@@ -88,6 +93,12 @@ pub fn circuits() -> Vec<String> {
         .map(|path| path.file_name().unwrap().to_str().unwrap().to_owned())
         .collect();
     names.sort();
+    assert_eq!(
+        names.len(),
+        CIRCUIT_COUNT,
+        "circuits/ holds {names:?}; if that is right, update CIRCUIT_COUNT in {}",
+        file!()
+    );
     names
 }
 
@@ -113,11 +124,9 @@ mod tests {
 
     #[test]
     fn every_circuit_loads_in_both_flavours() {
-        let circuits = circuits();
-        assert!(!circuits.is_empty());
-        for name in &circuits {
+        for name in circuits() {
             for flavour in Flavour::all() {
-                Fixture::load(name, flavour);
+                Fixture::load(&name, flavour);
             }
         }
     }
