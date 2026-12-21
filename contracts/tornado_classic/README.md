@@ -1,43 +1,59 @@
-Tornado Classic–style Mixer (Soroban + Noir)
+# Tornado Classic mixer example
 
-> **Demo only — the supported proof flavor is non-ZK.** This verifier implements
-> Barretenberg's `UltraKeccakFlavor`, which provides **no witness-hiding guarantee**.
-> A mixer's privacy depends on exactly that property, so this example must not be
-> deployed with value. The `nullifier`, `secret` and Merkle path are private inputs
-> to the circuit, not confidential values.
+This example demonstrates a deposit and a single-use withdrawal in a
+simulated Soroban environment. **Do not use it with funds.** The
+[mixer](contracts/src/mixer.rs) transfers no tokens. Its tests use non-ZK
+proofs, so the nullifier, secret and Merkle path have no confidentiality
+guarantee. The [OpenZeppelin audit](../../audits/README.md) included the
+Tornado circuit at the audited revision and excluded the mixer contract.
 
-Scope
-- Deposit stores commitments and rolls an on-chain Poseidon2 Merkle tree (depth 20).
-- Withdraw verifies a Noir UltraHonk proof against the stored root and enforces single-use nullifiers.
-- Educational sample: no token flow; proof/key artifacts are generated locally.
+## Run the tests
 
-Layout
-- `circuits/tornado/`: Noir project; its proof artifacts are committed in `fixtures/`.
-- `contracts/`: Rust tests wiring `UltraHonkVerifierContract` and `MixerContract` in a simulated Soroban environment.
+From the repository root, use the committed [Tornado fixtures](../../circuits/tornado/fixtures).
 
-Requirements
-- Noir `nargo` 1.0.0-beta.9
-- Barretenberg CLI `bb` 0.87.0 with `--oracle_hash keccak`
-- Rust stable toolchain (`cargo`)
-- Optional Stellar CLI (`stellar-cli`) + Docker if you want to deploy the verifier contract locally
-
-Generate Proof Artifacts
 ```bash
-cd tornado_classic/circuit
-scripts/gen_artifacts.sh   # produces target/{vk,proof,public_inputs,…}
+cargo test -p tornado_classic_contracts --locked --features testutils
 ```
 
-Run Contract Tests (includes real proof verification)
-```bash
-cargo test --manifest-path tornado_classic/contracts/Cargo.toml --features testutils -- --nocapture
-```
-Key checks:
-- `deposit` appends to the frontier and updates the on-chain root.
-- `withdraw` takes separate `public_inputs` (two 32-byte values ordered `[root, nullifier_hash]`) and a `proof` blob (456 fields); the verifier address is fixed at deploy-time.
-- Invalid proofs or double spends fail; root overrides are only exposed in test builds.
+The tests register the verifier with the Tornado key and `Flavour::NonZk`,
+then pass its address to the mixer constructor. That address is fixed at
+deployment. The verifier supports both `UltraKeccakFlavor` and
+`UltraKeccakZKFlavor` from Barretenberg 6.1.0. The mixer delegates proof
+verification to the chosen instance, so its address determines which key
+and flavour a withdrawal must use.
 
-Quick Usage Notes
-- Deploy `UltraHonkVerifierContract` with the tornado VK and the `NonZk` flavour, then `MixerContract` with the verifier contract address in the constructor.
-- Normal deposits keep the root up to date automatically.
-- Ensure the public inputs match the Poseidon2 tree built off committed leaves.
-- This repo is instructional. Production deployments still require token custody design and careful security review.
+## Follow a deposit through withdrawal
+
+1. `deposit(commitment)` inserts a new leaf into a depth-20 Poseidon2 Merkle
+   tree and updates its root. Duplicate commitments are rejected.
+2. The [Noir circuit](../../circuits/tornado/src/main.nr) derives the leaf
+   from `(nullifier, secret)` and the nullifier hash from `(nullifier, 0)`.
+   It checks that the supplied path leads from the leaf to the public root.
+3. `withdraw(public_inputs, proof_bytes)` reads two 32-byte fields in order,
+   `root` then `nullifier_hash`. It rejects a spent nullifier or a root that
+   differs from the current root. After the verifier accepts the proof,
+   the mixer marks the nullifier hash as spent.
+
+A new deposit changes the root. A proof prepared before that deposit can
+therefore fail with `RootMismatch` even if nobody has spent the nullifier.
+
+In the [test suite](contracts/tests/mixer.rs),
+`deposit_then_withdraw_against_real_root_succeeds` starts with an empty tree
+and uses the commitment, public inputs and proof in
+[`fixtures/e2e`](../../circuits/tornado/fixtures/e2e). The first deposit
+produces the root in those public inputs. Other tests can set the root
+directly with `set_root`, which is available only in test builds or with
+`testutils` enabled.
+
+## Rebuild the fixtures
+
+Install `jq` and run `just build-circuits tornado` after changing the circuit. The
+[build script](../../circuits/scripts/build_all.sh) uses the repository's
+[pinned tools](../../toolchain), including Noir 1.0.0 and bb 6.1.0. By
+default it runs [populate_publics.rs](contracts/examples/populate_publics.rs)
+to generate the prover inputs, then builds a second witness for the first
+deposit into an empty tree.
+
+Use `GENERATE_PROVER=0 just build-circuits tornado` to keep your own
+`Prover.toml`. This also skips regeneration of `fixtures/e2e`, so those
+files can still refer to an earlier circuit.
