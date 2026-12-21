@@ -135,7 +135,6 @@ fn off_curve_point_in_every_slot_is_rejected() {
     }
 }
 
-/// With such a key, an all-zero proof passes every later check.
 #[test]
 fn key_with_every_commitment_at_infinity_is_rejected() {
     let env = test_env();

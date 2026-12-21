@@ -38,7 +38,8 @@ pub(crate) fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<Verificatio
     {
         *commitment = G1Point::try_from_bytes(env, point).map_err(|_| VkLoadError::InvalidPoint)?;
     }
-    // Other commitments may be at infinity: bb commits to an unused selector or table that way.
+    // An all-zero key accepts an all-zero proof for any public inputs. bb never puts these
+    // commitments at infinity, only those of unused selectors and tables, so the rest may be.
     if commitments[Wire::Sigma1.index()..=Wire::LagrangeLast.index()].contains(&infinity) {
         return Err(VkLoadError::InvalidPoint);
     }
