@@ -465,4 +465,17 @@ mod tests {
         assert_eq!(tu::PAIRING_POINTS_SIZE, PAIRING_POINTS_SIZE);
         assert_eq!(tu::LIBRA_EVALUATIONS, LIBRA_EVALUATIONS);
     }
+
+    #[test]
+    fn point_at_infinity_round_trips_through_the_host() {
+        let env = Env::default();
+        let bn254 = env.crypto().bn254();
+        let g = G1Point::generator(&env).0;
+
+        let decoded = G1Point::try_from_bytes(&env, &POINT_AT_INFINITY).unwrap();
+        assert_eq!(bn254.g1_add(&g, &decoded.0), g);
+
+        let infinity = G1Point(bn254.g1_add(&g, &-&g));
+        assert_eq!(infinity.to_bytes(), POINT_AT_INFINITY);
+    }
 }
