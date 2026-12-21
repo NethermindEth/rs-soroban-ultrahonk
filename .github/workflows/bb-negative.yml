@@ -1,8 +1,6 @@
 name: bb negative cases
 
-on:
-  pull_request:
-    branches: [main, develop]
+on: workflow_call
 
 permissions:
   contents: read
@@ -18,37 +16,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-        with:
-          fetch-depth: 2
-
-      # A required check must report on every PR, so the job always runs and skips its steps.
-      # A failing diff counts as a change.
-      - name: Check whether the inputs of the cases changed
-        id: inputs
-        run: |
-          if git diff --quiet HEAD^1 HEAD -- \
-            toolchain scripts/install_toolchain.sh Cargo.toml Cargo.lock \
-            'circuits/*/Nargo.toml' 'circuits/*/fixtures/*' crates/test-utils \
-            crates/ultrahonk-soroban-verifier/Cargo.toml \
-            crates/ultrahonk-soroban-verifier/src/flavour.rs \
-            crates/ultrahonk-soroban-verifier/tests/it/main.rs \
-            crates/ultrahonk-soroban-verifier/tests/it/bb_negative.rs \
-            .github/workflows/bb-negative.yml
-          then changed=false; else changed=true; fi
-          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        if: steps.inputs.outputs.changed == 'true'
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
 
       - name: Cache cargo directories
-        if: steps.inputs.outputs.changed == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Restore cached circuit toolchain (nargo, bb, forge)
-        if: steps.inputs.outputs.changed == 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -57,14 +34,12 @@ jobs:
           key: toolchain-${{ runner.os }}-${{ hashFiles('toolchain', 'scripts/install_toolchain.sh') }}
 
       - name: Add bb to PATH (downloads it on a cache miss)
-        if: steps.inputs.outputs.changed == 'true'
         run: |
           TOOL_ENV="$(bash scripts/install_toolchain.sh env bb)"
           eval "${TOOL_ENV}"
           dirname "${BB}" >> "${GITHUB_PATH}"
 
       - name: Run bb on every negative case
-        if: steps.inputs.outputs.changed == 'true'
         shell: bash
         # cargo exits 0 when the name matches no test, so the summary line is checked too.
         run: |

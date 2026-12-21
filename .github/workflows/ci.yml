@@ -13,7 +13,43 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
 
+# A new push to a PR cancels its older run. Every push to a branch keeps its own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+      bb-negative: ${{ steps.filter.outputs.bb-negative }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Match the PR's files against the filters
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: .github/filters.yml
+
+  # An empty output runs the job: pushes to a branch are not filtered.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e != 'false'
+    uses: ./.github/workflows/e2e.yml
+
+  bb-negative:
+    needs: changes
+    if: needs.changes.outputs.bb-negative != 'false'
+    uses: ./.github/workflows/bb-negative.yml
+
   shear:
     name: Unused dependencies (cargo-shear)
     runs-on: ubuntu-latest
@@ -184,3 +220,14 @@ jobs:
 
       - name: Run integration tests
         run: RUST_TEST_THREADS=1 cargo test -p rs-soroban-ultrahonk --test integration_tests -- --nocapture
+
+  # The only required check. A job missing from `needs` does not block a merge.
+  ci-passed:
+    name: CI passed
+    needs: [changes, e2e, bb-negative, shear, deny, msrv, package, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
