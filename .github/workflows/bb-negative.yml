@@ -3,6 +3,14 @@ name: bb negative cases
 on:
   pull_request:
     branches: [main, develop]
+    paths:
+      - 'toolchain'
+      - 'scripts/install_toolchain.sh'
+      - 'circuits/*/Nargo.toml'
+      - 'circuits/*/fixtures/**'
+      - 'crates/test-utils/**'
+      - 'crates/ultrahonk-soroban-verifier/tests/it/bb_negative.rs'
+      - '.github/workflows/bb-negative.yml'
 
 permissions:
   contents: read
