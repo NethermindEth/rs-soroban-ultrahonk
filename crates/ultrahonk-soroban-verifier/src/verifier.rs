@@ -17,6 +17,7 @@ use soroban_sdk::{contracterror, Bytes, Env};
 /// The key is public data, so the variants only need to tell the deployer
 /// what kind of mistake was made.
 // Contracts expose these numbers to clients: never renumber or reuse one, here or in `VerifyError`.
+// One block of 100 per enum, in a range that OpenZeppelin's Stellar contracts leave free.
 #[contracterror]
 #[repr(u32)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
