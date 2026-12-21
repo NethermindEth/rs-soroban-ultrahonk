@@ -53,7 +53,7 @@ jobs:
         id: head
         run: |
           export COSTS_OUT="$RUNNER_TEMP/head.tsv"
-          cargo test -p rs-soroban-ultrahonk --locked \
+          cargo test -p rs-soroban-ultrahonk --locked --features zk \
             --test integration_tests verify_proof_costs -- --exact --ignored --nocapture
           test -s "$COSTS_OUT"
 
@@ -66,7 +66,7 @@ jobs:
           tests=contracts/rs-soroban-ultrahonk/tests/integration_tests.rs
           if grep -q "fn verify_proof_costs" "$tests"; then
             export COSTS_OUT="$RUNNER_TEMP/base.tsv"
-            cargo test -p rs-soroban-ultrahonk --locked \
+            cargo test -p rs-soroban-ultrahonk --locked --features zk \
               --test integration_tests verify_proof_costs -- --exact --ignored
             test -s "$COSTS_OUT"
           else
