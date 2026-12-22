@@ -103,18 +103,20 @@ so use a test account. See the
 
 ## Verify your own circuit
 
-`just deploy` always uses `simple_circuit`. For your own circuit, use the
-[pinned versions](toolchain) of `nargo` and `bb`. In the circuit's directory,
-create the key and a ZK proof:
+`just deploy` always uses `simple_circuit`. For your own circuit, install the
+[pinned](toolchain) `nargo` and `bb` from this repository's root. Then create the key
+and a ZK proof in the circuit's directory:
 
 ```bash
-nargo execute
-bb prove -t evm -b target/<name>.json -w target/<name>.gz --write_vk -o target
+eval "$(bash scripts/install_toolchain.sh env nargo bb)"
+cd <circuit>
+"$NARGO" execute
+"$BB" prove -t evm -b target/<name>.json -w target/<name>.gz --write_vk -o target
 ```
 
-Start the local network with `just start` and fund `alice` with `just fund`.
-From this repository's root, build the contract, deploy it with your key and
-submit the proof:
+Run `just setup` if you skipped the quickstart. Start the local network with
+`just start` and fund `alice` with `just fund`. Then return to this repository's
+root, build the contract, deploy it with your key and submit the proof:
 
 ```bash
 just build-contract --package rs-soroban-ultrahonk
@@ -134,7 +136,8 @@ from TypeScript, see the [invocation helper](scripts/invoke_ultrahonk/README.md)
 
 ## Rebuild circuit fixtures
 
-Run `just build-circuits` when you change a circuit or the proving toolchain.
+Install `jq`, then run `just build-circuits` when you change a circuit or the
+proving toolchain.
 Pass a name, such as `just build-circuits simple_circuit`, to build only one.
 The [circuit guide](circuits/README.md) covers the tools, the fixture layout and
 how to add a circuit.
