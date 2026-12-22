@@ -8,7 +8,7 @@ use crate::{
     public_inputs::compute_public_input_delta,
     transcript::generate_transcript,
     types::{
-        G1Point, Proof, RelationParameters, Transcript, VerificationKey, ZkProof,
+        G1Point, Proof, RelationParameters, Transcript, VerificationKey, Word, ZkProof,
         CONST_PROOF_SIZE_LOG_N,
     },
     vk::load_vk_from_bytes,
@@ -201,7 +201,7 @@ pub(crate) fn reference_inputs(
         load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
     let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
     let (_, mut tp, _) = zero_inputs(env, flavour, log_n);
-    let fr = |w: &[u8; 32]| Fr::from_array(env, w);
+    let fr = |w: &Word| Fr::from_array(env, w);
 
     let alphas = r.words("challenges.alphas");
     tp.alphas = array::from_fn(|i| fr(&alphas[i]));
