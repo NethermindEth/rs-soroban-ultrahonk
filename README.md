@@ -150,7 +150,6 @@ the setup from the quickstart but no proving tools or network.
 
 ```bash
 cargo test --workspace --locked
-cargo test -p tornado_classic_contracts --locked --features testutils
 ```
 
 To test only the verifier, run `cargo test -p ultrahonk_soroban_verifier --locked`.

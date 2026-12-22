@@ -53,5 +53,5 @@ from [`Prover.toml`](../../circuits/tornado/Prover.toml). See the
 [circuit guide](../../circuits/README.md) for the build outputs.
 
 If you change the hash or the tree depth, work out new values for `Prover.toml` by
-hand. The withdrawal test fails if they are wrong. If you change `nullifier` or
+hand. The build or the withdrawal test fails if they are wrong. If you change `nullifier` or
 `secret`, change them in the [test suite](contracts/tests/mixer.rs) too.
