@@ -7,7 +7,7 @@ if you still need to verify existing proofs.
 
 ## Rebuild the proof artifacts
 
-| Dependency or artifact | 0.1.1 | 0.2.0-rc.1 |
+| Dependency or artifact | 0.1.1 | 0.2.0-beta.1 |
 | --- | --- | --- |
 | Noir | 1.0.0-beta.9 | 1.0.0 |
 | Barretenberg (bb) | 0.87.0 | 6.1.0 |
