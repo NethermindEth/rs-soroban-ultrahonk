@@ -132,12 +132,7 @@ fn verify_proof(
 
 #[contractimpl]
 impl MixerContract {
-    /// Store the address used for every withdrawal. The constructor does
-    /// not call the verifier or validate its key.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MixerError::AlreadyInitialized`] if the address is already set.
+    /// Store the address of the verifier contract, without checking its key or flavour.
     pub fn __constructor(env: Env, verifier: Address) -> Result<(), MixerError> {
         if env.storage().instance().has(&key_verifier()) {
             return Err(MixerError::AlreadyInitialized);
@@ -146,13 +141,7 @@ impl MixerContract {
         Ok(())
     }
 
-    /// Append a commitment, update the root and return the zero-based leaf
-    /// index. A successful deposit emits a [`DepositEvent`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MixerError::CommitmentExists`] for duplicate bytes or
-    /// [`MixerError::TreeFull`] when the tree has no free leaf.
+    /// Append a commitment, update the root and return the zero-based leaf index.
     pub fn deposit(env: Env, commitment: BytesN<32>) -> Result<u32, MixerError> {
         let cm_key = (key_commitment_prefix(), commitment.clone());
         if env.storage().instance().has(&cm_key) {
@@ -207,18 +196,9 @@ impl MixerContract {
         Ok(idx)
     }
 
-    /// Check the current root and an unused nullifier hash, then call the
-    /// configured verifier. Pass the root followed by the nullifier hash
-    /// as two 32-byte fields. A successful call marks the hash as spent
-    /// and emits a [`WithdrawEvent`].
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MixerError::InvalidPublicInputs`] for a wrong input length
-    /// or [`MixerError::NullifierUsed`] for a spent hash. A missing or stale
-    /// root gives [`MixerError::RootNotSet`] or [`MixerError::RootMismatch`].
-    /// A missing address gives [`MixerError::VerifierNotSet`]. Failures from
-    /// the verifier are mapped to [`MixerError::VerificationFailed`].
+    /// Verify a withdrawal proof and mark its nullifier hash as spent. `public_inputs` is
+    /// the current root, then the nullifier hash, 32 bytes each. Every failure of the
+    /// verifier contract returns [`MixerError::VerificationFailed`].
     pub fn withdraw(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), MixerError> {
         // Interpret public inputs as `[root, nullifier_hash]`.
         let (root_arr, nf_arr) = parse_public_inputs(&public_inputs)?;

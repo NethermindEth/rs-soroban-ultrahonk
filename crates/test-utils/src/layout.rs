@@ -106,9 +106,7 @@ pub enum Slot {
     HighLimb,
     /// A field element below `r`.
     Scalar,
-    /// The x-coordinate of a G1 point.
     PointX,
-    /// The y-coordinate of a G1 point.
     PointY,
 }
 

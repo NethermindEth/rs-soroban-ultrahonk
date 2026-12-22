@@ -80,18 +80,8 @@ impl UltraHonkVerifierContract {
         symbol_short!("flavour")
     }
 
-    /// Validate the verification key and store it with the selected flavour.
-    /// Both flavours use the same key for a circuit.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`VkLoadError`] if the verifier cannot load `vk_bytes`.
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::AlreadyInitialized`] if a key is already stored or
-    /// [`Error::ZkNotEnabled`] if a build without the `zk` feature receives
-    /// [`Flavour::Zk`].
+    /// Validate the key and store it with the flavour. Returns [`VkLoadError`] for an
+    /// invalid key and panics with [`Error::AlreadyInitialized`] if one is already stored.
     pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
             panic_with_error!(&env, Error::AlreadyInitialized);
@@ -105,11 +95,7 @@ impl UltraHonkVerifierContract {
         Ok(())
     }
 
-    /// Return the stored verification key bytes for auditability.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::VkNotSet`] if the key is missing.
+    /// Return the stored key bytes, for comparison with a trusted key.
     pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
         env.storage()
             .instance()
@@ -118,10 +104,6 @@ impl UltraHonkVerifierContract {
     }
 
     /// Return the flavour of the proofs this instance accepts.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::VkNotSet`] if the flavour is missing.
     pub fn flavour(env: Env) -> Result<Flavour, Error> {
         env.storage()
             .instance()
@@ -129,20 +111,13 @@ impl UltraHonkVerifierContract {
             .ok_or(Error::VkNotSet)
     }
 
-    /// Verify `proof_bytes` against the stored key and flavour. Supply the
-    /// public inputs in circuit order as concatenated 32-byte big-endian
-    /// field elements. The proof already contains the pairing points.
+    /// Verify a proof against the stored key and flavour. `public_inputs` holds the
+    /// circuit's inputs in order, as 32-byte big-endian field elements, without the
+    /// pairing points. A proof of the other flavour fails with `ProofLength`.
     ///
-    /// # Errors
-    ///
-    /// Returns [`VerifyError`] if verification fails. A proof of the other
-    /// flavour for this circuit returns [`VerifyError::ProofLength`].
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::VkNotSet`] if the key or flavour is missing or
-    /// [`VkLoadError`] if the key cannot be reloaded. A typed client's
-    /// `try_verify_proof` reports these as `Err(Err(InvokeError::Contract(code)))`.
+    /// Panics with [`Error::VkNotSet`] or [`VkLoadError`] if the stored key or flavour is
+    /// missing or invalid. A typed client gets these as
+    /// `Err(Err(InvokeError::Contract(code)))`.
     pub fn verify_proof(
         env: Env,
         public_inputs: Bytes,

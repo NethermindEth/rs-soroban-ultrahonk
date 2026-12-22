@@ -1,9 +1,8 @@
 #![no_std]
 
-//! Verify a non-ZK proof of a Poseidon2 preimage with the identity circuit.
-//! The example accepts a public hash supplied with each proof. Anyone can
-//! replay a valid call, so success does not authenticate the caller. The
-//! non-ZK proof can reveal information about the preimage.
+//! Verify a proof of a Poseidon2 preimage with the identity circuit. Anyone
+//! can replay a valid call, so success does not authenticate the caller. The
+//! proof is non-ZK, so it does not hide the preimage.
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, panic_with_error, symbol_short, Bytes, Env, Symbol,
@@ -42,15 +41,8 @@ impl IdentityContract {
         symbol_short!("vk")
     }
 
-    /// Validate and store the key for the identity circuit.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`VkLoadError`] if the verifier cannot load the key.
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::AlreadyInitialized`] if a key is already stored.
+    /// Validate and store the key. Returns [`VkLoadError`] for an invalid key and
+    /// panics with [`Error::AlreadyInitialized`] if one is already stored.
     pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
             panic_with_error!(&env, Error::AlreadyInitialized);
@@ -62,11 +54,7 @@ impl IdentityContract {
         Ok(())
     }
 
-    /// Return the original key bytes for comparison with a trusted key.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::VkNotSet`] if the constructor has not stored a key.
+    /// Return the stored key bytes, for comparison with a trusted key.
     pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
         env.storage()
             .instance()
@@ -74,18 +62,9 @@ impl IdentityContract {
             .ok_or(Error::VkNotSet)
     }
 
-    /// Verify a non-ZK proof against the stored key. For the identity
-    /// circuit, `public_inputs` is one 32-byte big-endian Poseidon2 hash.
-    /// The contract stores neither the hash nor a record of the call.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`VerifyError`] if the proof or public inputs fail verification.
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::VkNotSet`] if the key is missing or [`VkLoadError`]
-    /// if the verifier cannot reload it.
+    /// Verify a non-ZK proof against the stored key. `public_inputs` is one
+    /// 32-byte big-endian Poseidon2 hash. Panics with [`Error::VkNotSet`] or
+    /// [`VkLoadError`] if the stored key is missing or invalid.
     pub fn prove_identity(
         env: Env,
         public_inputs: Bytes,
