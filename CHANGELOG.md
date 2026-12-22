@@ -42,3 +42,11 @@ non-ZK Keccak proofs.
   proof. Version 0.1.1 rejects any non-default accumulator with
   `VerifyError::InvalidInput`.
 - Rejected G1 points at infinity in verification keys and proof commitments.
+
+## [0.1.0](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/ultrahonk_soroban_verifier-v0.1.0) (2026-10-12, yanked)
+
+The first release included fixes for all findings from the
+[OpenZeppelin audit](audits/README.md). The [audit report](audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf#page=8)
+described recursive verification as unsupported, but 0.1.0 could still
+accept an outer proof without checking the nested proof's accumulator.
+Upgrade to 0.1.1 or later.
