@@ -1,149 +1,61 @@
-# Identity Contract
+# Identity contract
 
-A minimal Soroban smart contract that verifies on-chain identity proofs using the UltraHonk verifier.
+This example proves knowledge of a field element whose Poseidon2 hash is the
+public input. The [contract](src/lib.rs) stores the verification key for the
+[identity circuit](../../circuits/identity/src/main.nr) and checks one proof per call.
 
-## What it proves
+**A valid proof does not identify the caller.** Anyone can copy a successful
+call and repeat it. An application must bind the proof to an authenticated
+caller and add a nonce to prevent replay.
 
-The accompanying Noir circuit (`circuits/identity/`) proves knowledge of a **Poseidon2 hash preimage**:
+**The proofs are non-ZK**, so they can reveal information about the preimage.
+Use only test values.
 
-```noir
-fn main(preimage: Field, hash: pub Field) {
-    let computed_hash = Poseidon2::hash([preimage], 1);
-    assert(computed_hash == hash);
-}
-```
+## Run it
 
-- **Private input**: `preimage` — not a public input to the circuit. Note that
-  the supported flavor is non-ZK, so this is **not** a confidentiality guarantee:
-  do not use a value here that must remain secret.
-- **Public input**: `hash` — the Poseidon2 hash of the preimage, stored on-chain
-
-## Contract API
-
-### Constructor
-
-```rust
-fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError>
-```
-
-Stores the UltraHonk verification key in contract instance storage. This VK is tied to the specific Noir circuit and must be generated with the same `bb` version used to produce proofs. The key is parsed and validated here, and is immutable once set.
-
-**Errors:**
-- `AlreadyInitialized` — the constructor has already run; the VK is immutable (raised as a panic)
-- `VkLoadError::InvalidLength` — VK byte slice does not match the expected exact length
-- `VkLoadError::InvalidParameters` — VK header contains out-of-range structural parameters
-- `VkLoadError::InvalidPoint` — a VK G1 commitment is malformed: a coordinate at or above the
-  base field modulus, a point that is not on the BN254 curve, or a sigma, ID or
-  Lagrange commitment at infinity
-
-### Methods
-
-```rust
-fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), VerifyError>
-```
-
-Verifies that **someone** knows a preimage for the given public hash.
-
-> **This does not authenticate the caller.** The function reads no caller
-> address, calls no `require_auth`, consumes no nonce and writes no state, so a
-> valid proof is freely transferable: any observer can copy the arguments of a
-> successful call and repeat it. Do not treat a successful `prove_identity` call
-> as authorization. Binding a proof to its submitter requires a circuit public
-> input carrying an authenticated caller identifier (and, for freshness, a
-> contract-issued nonce consumed on success); neither is implemented here.
-
-**Errors:**
-- `VerifyError` — the proof was rejected; the variant names the check that failed
-- `VkNotSet` — contract was not initialized with a VK
-- `VkLoadError` — the stored VK failed to parse; see the constructor above
-
-The last two are raised as panics: a typed client gets
-`Err(Err(InvokeError::Contract(code)))`, not `Err(Ok(_))`.
-
-## Trust Model
-
-- **Deployer responsibility:** The deployer must supply the correct VK at construction time. The VK is immutable after deployment — there is no admin key or governance mechanism to change it.
-- **One-time initialization:** The VK is set exactly once in the constructor and cannot be changed.
-- **No post-deploy rotation:** If the circuit changes, the contract must be redeployed with a new VK.
-- **User verification:** Callers should verify the stored VK (via `vk_bytes()`) matches the expected circuit before trusting proofs.
-
-## Architecture
-
-```
-┌─────────────────┐     ┌──────────────────────┐     ┌─────────────────┐
-│   Prover (off-  │     │   Identity Contract   │     │  Verifier Crate │
-│   chain)        │     │   (Soroban guest)     │     │  (embedded)     │
-│                 │     │                      │     │                 │
-│  nargo execute  │────▶│  prove_identity()    │────▶│  UltraHonk      │
-│  bb prove       │     │  - loads VK          │     │  Verifier       │
-│                 │     │  - deserializes      │     │                 │
-│                 │     │    proof + inputs    │     │  - host BN254    │
-│                 │     │  - delegates to      │     │    primitives    │
-│                 │     │    verifier          │     │                 │
-└─────────────────┘     └──────────────────────┘     └─────────────────┘
-```
-
-The contract itself is ~27KB WASM.
-
-## End-to-End Flow
-
-### 1. Build the circuit
+Run all commands from the repository root. The tests need no network:
 
 ```bash
-just build-circuits identity
+cargo test -p identity --locked
 ```
 
-This writes to `circuits/identity/fixtures/`:
-- `non_zk.proof` — the UltraHonk proof (14,592 bytes)
-- `vk` — the verification key
-- `public_inputs` — the public hash (32 bytes)
-
-### 2. Build & deploy the contract
+For a local network, install the tools in the [quickstart](../../README.md) and start
+Docker.
 
 ```bash
-# Localnet
-just start          # start local stellar node
-just fund           # fund alice account
-./scripts/run_identity_e2e.sh
-
-# Testnet
-./scripts/run_identity_e2e.sh testnet
+just setup
+just start
+just deploy-identity
+just verify-identity
 ```
 
-The script deploys the contract with the VK as a constructor argument.
+`just deploy-identity` saves the contract address in `.identity_contract_id`.
+To deploy and verify on the public testnet, run `just identity-e2e testnet`.
+Run `just stop` when you finish with the local network.
 
-### 3. Verify on-chain
-
-The `run_identity_e2e.sh` script automatically calls `prove_identity` after deployment. To invoke manually:
+The [TypeScript client](../../scripts/invoke_identity/invoke_identity.ts) makes
+the same call. Remove `--dry-run` to submit it.
 
 ```bash
 cd scripts/invoke_identity
 npm install
-npx ts-node invoke_identity.ts prove \
-  --contract-id <CONTRACT_ID> \
-  --dataset ../../circuits/identity/fixtures \
-  --network local \
-  --source-account alice \
-  --send yes
+npm run invoke -- prove --contract-id "$(cat ../../.identity_contract_id)" --dry-run
 ```
 
-## Testing
+## Interface
 
-Run the unit test (in-memory Soroban environment, no network needed):
+| Call | Behaviour |
+| --- | --- |
+| `__constructor(vk_bytes)` | Checks the key and stores it. The key cannot change afterwards. |
+| `vk_bytes()` | Returns the stored key. Compare it with the key for your circuit. |
+| `prove_identity(public_inputs, proof_bytes)` | Checks the 32-byte hash and the proof. Returns `VerifyError` if it rejects them. |
 
-```bash
-cargo test -p identity
-```
+If the stored key is missing or invalid, `prove_identity` panics instead of
+returning a `VerifyError`.
 
-The test loads circuit artifacts from `circuits/identity/fixtures/` using `ultrahonk-test-utils::Fixture`.
+## Change the circuit or its inputs
 
-## Customizing the circuit
-
-Edit `circuits/identity/src/main.nr` and `circuits/identity/Prover.toml`:
-
-```toml
-preimage = "12345"
-hash = "0x..."
-```
-
-Then rebuild and redeploy. The VK changes whenever the circuit changes, so the contract must be re-deployed (or a multi-VK pattern implemented).
+Install `jq`. Set `preimage` and the matching `hash` in
+[`Prover.toml`](../../circuits/identity/Prover.toml), then run
+`just build-circuits identity`. If the build changes `vk`, deploy a new contract.
+See the [circuit guide](../../circuits/README.md) for the build outputs.

@@ -142,3 +142,24 @@ fn a_pairing_point_limb_is_held_to_its_width() {
         }
     }
 }
+
+#[test]
+fn a_pairing_point_error_precedes_a_later_error() {
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
+        let first_scalar = harness.slot_words(Slot::Scalar)[0];
+        let bad_scalar = with_word(&harness.fixture.proof, first_scalar, R);
+        assert_eq!(
+            harness.verify_proof(&bad_scalar),
+            VerifyError::NonCanonicalField,
+            "{flavour:?}"
+        );
+        // Limb 0 is within its width, but the point is off the curve.
+        let bad_both = with_word(&bad_scalar, 0, U256::ONE);
+        assert_eq!(
+            harness.verify_proof(&bad_both),
+            VerifyError::InvalidPoint,
+            "{flavour:?}"
+        );
+    }
+}

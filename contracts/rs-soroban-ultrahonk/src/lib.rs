@@ -35,9 +35,7 @@ pub struct UltraHonkVerifierContract;
 pub enum Flavour {
     /// Proofs made with `bb prove -t evm-no-zk`. They do not hide the witness.
     NonZk = 0,
-    /// Zero-knowledge proofs, made with `bb prove -t evm`. The constructor
-    /// accepts this flavour only when the contract is built with the `zk`
-    /// feature.
+    /// Zero-knowledge proofs, made with `bb prove -t evm`.
     Zk = 1,
 }
 
@@ -58,8 +56,6 @@ pub enum Error {
     VkNotSet = 1,
     /// Constructor has already been called; VK and flavour are immutable.
     AlreadyInitialized = 2,
-    /// The ZK flavour was requested from a build without the `zk` feature.
-    ZkNotEnabled = 3,
 }
 
 #[contractimpl]
@@ -78,9 +74,6 @@ impl UltraHonkVerifierContract {
     pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
         if env.storage().instance().has(&Self::key_vk()) {
             panic_with_error!(&env, Error::AlreadyInitialized);
-        }
-        if flavour == Flavour::Zk && !cfg!(feature = "zk") {
-            panic_with_error!(&env, Error::ZkNotEnabled);
         }
         let _ = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)?;
         env.storage().instance().set(&Self::key_vk(), &vk_bytes);

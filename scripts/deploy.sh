@@ -17,11 +17,7 @@ echo -e "${BLUE}1. Ensuring $STELLAR_SOURCE_ACCOUNT account is set up...${NC}"
 ./scripts/fund_account.sh
 
 echo -e "${BLUE}2. Building the Soroban contract...${NC}"
-BUILD_ARGS=(--package rs-soroban-ultrahonk)
-if [[ "$PROOF_FLAVOUR" == "zk" ]]; then
-  BUILD_ARGS+=(--features zk)
-fi
-stellar contract build "${BUILD_ARGS[@]}"
+stellar contract build --package rs-soroban-ultrahonk
 
 echo -e "${BLUE}3. Deploying the contract ($PROOF_FLAVOUR) to $STELLAR_NETWORK_NAME...${NC}"
 DEPLOY_OK=0

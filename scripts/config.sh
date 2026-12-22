@@ -66,7 +66,7 @@ export DATASET_DIR="$ROOT_DIR/circuits/simple_circuit/fixtures"
 
 # Proof flavour the verifier contract is deployed with and checked against:
 #   non_zk (default) - fixtures/non_zk.proof
-#   zk               - fixtures/zk.proof; builds the contract with its zk feature
+#   zk               - fixtures/zk.proof
 export PROOF_FLAVOUR="${PROOF_FLAVOUR:-non_zk}"
 # The constructor takes the flavour as its u32 value: 0 is NonZk, 1 is Zk.
 case "$PROOF_FLAVOUR" in
