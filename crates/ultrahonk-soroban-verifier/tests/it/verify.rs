@@ -22,11 +22,11 @@ fn every_committed_proof_verifies() {
 
 #[test]
 fn the_tornado_e2e_proof_verifies() {
-    let harness = Harness::of("tornado", Flavour::NonZk);
+    let harness = Harness::of("tornado", Flavour::Zk);
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../circuits/tornado/fixtures/e2e");
     let read = |file: &str| fs::read(dir.join(file)).unwrap();
     assert_eq!(
-        harness.verify(&read("non_zk.proof"), &read("public_inputs")),
+        harness.verify(&read("zk.proof"), &read("public_inputs")),
         Ok(())
     );
 }
