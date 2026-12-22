@@ -60,11 +60,11 @@ prove_and_verify() {
 }
 
 # keep_verified_proof <bb-target> <fresh> <kept>: copies <fresh> to <kept> unless <kept>
-# passes bb verify against fixtures/vk and fixtures/public_inputs.
+# passes bb verify against fixtures/vk and the public_inputs beside <kept>.
 keep_verified_proof() {
   local target="$1" fresh="$2" kept="$3"
   if [[ ! -f "${kept}" ]] || ! "${BB}" verify -t "${target}" -k fixtures/vk \
-      -p "${kept}" -i fixtures/public_inputs >/dev/null 2>&1; then
+      -p "${kept}" -i "$(dirname "${kept}")/public_inputs" >/dev/null 2>&1; then
     cp "${fresh}" "${kept}"
   fi
 }
@@ -150,11 +150,10 @@ build_circuit() {
     )
     "${NARGO}" execute
     # A second witness for the same circuit, so it proves against the same vk.
-    prove_and_verify evm-no-zk "${json}" "${gz}" target/e2e/non_zk target/non_zk/vk
     prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
     mkdir -p fixtures/e2e
-    cp target/e2e/commitment target/e2e/non_zk/public_inputs fixtures/e2e/
-    cp target/e2e/non_zk/proof fixtures/e2e/non_zk.proof
+    cp target/e2e/commitment target/e2e/zk/public_inputs fixtures/e2e/
+    keep_verified_proof evm target/e2e/zk/proof fixtures/e2e/zk.proof
   fi
 
   popd >/dev/null
