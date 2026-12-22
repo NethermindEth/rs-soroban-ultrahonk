@@ -155,7 +155,7 @@ impl MixerContract {
     /// [`MixerError::TreeFull`] when the tree has no free leaf.
     pub fn deposit(env: Env, commitment: BytesN<32>) -> Result<u32, MixerError> {
         let cm_key = (key_commitment_prefix(), commitment.clone());
-        if env.storage().instance().has(&cm_key) {
+        if env.storage().persistent().has(&cm_key) {
             return Err(MixerError::CommitmentExists);
         }
         // Incremental Merkle: frontier + next_index
@@ -169,7 +169,7 @@ impl MixerContract {
             return Err(MixerError::TreeFull);
         }
         let idx = next_index;
-        env.storage().instance().set(&cm_key, &true);
+        env.storage().persistent().set(&cm_key, &true);
         DepositEvent {
             idx: &idx,
             commitment: &commitment,
@@ -225,7 +225,7 @@ impl MixerContract {
         let nf_from_proof = BytesN::from_array(&env, &nf_arr);
         // Nullifier indicates a spent note; fail if already seen.
         let nf_key = (key_nullifier_prefix(), nf_from_proof.clone());
-        if env.storage().instance().has(&nf_key) {
+        if env.storage().persistent().has(&nf_key) {
             return Err(MixerError::NullifierUsed);
         }
         let root_from_proof = BytesN::from_array(&env, &root_arr);
@@ -246,7 +246,7 @@ impl MixerContract {
             .ok_or(MixerError::VerifierNotSet)?;
         verify_proof(&env, &verifier, public_inputs, proof_bytes)?;
         // Mark nullifier as spent and emit withdraw event containing nullifier hash.
-        env.storage().instance().set(&nf_key, &true);
+        env.storage().persistent().set(&nf_key, &true);
         WithdrawEvent {
             nullifier_hash: &nf_from_proof,
         }
@@ -257,7 +257,7 @@ impl MixerContract {
     /// Returns true if the nullifier hash has already been consumed.
     pub fn is_nullifier_used(env: Env, nullifier_hash: BytesN<32>) -> bool {
         let nf_key = (key_nullifier_prefix(), nullifier_hash);
-        env.storage().instance().has(&nf_key)
+        env.storage().persistent().has(&nf_key)
     }
 
     /// Return the current Poseidon2 root, or `None` before a root is stored.

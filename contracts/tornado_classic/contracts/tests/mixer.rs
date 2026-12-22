@@ -1,6 +1,6 @@
 use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use soroban_poseidon::poseidon2_hash;
-use soroban_sdk::{crypto::BnScalar, vec, Bytes, BytesN, Env, U256};
+use soroban_sdk::{crypto::BnScalar, testutils::storage::Instance, vec, Bytes, BytesN, Env, U256};
 use tornado_classic_contracts::mixer::{MixerContract, MixerContractClient, MixerError};
 use ultrahonk_test_utils::{test_env, Fixture};
 
@@ -97,6 +97,22 @@ fn mixer_withdraw_and_double_spend_rejected() {
         client.try_withdraw(&public_inputs, &proof),
         Err(Ok(MixerError::NullifierUsed))
     );
+}
+
+/// Instance storage is one ledger entry with a size cap, so it must not grow with use.
+#[test]
+fn instance_storage_does_not_grow() {
+    let (env, client) = setup();
+    let (proof, _, public_inputs) = fixture(&env);
+    let entries = || env.as_contract(&client.address, || env.storage().instance().all().len());
+    let [first, second] = fixture_deposits(&env);
+
+    // The first deposit writes every entry that later calls update.
+    client.deposit(&first);
+    let expected = entries();
+    client.deposit(&second);
+    client.withdraw(&public_inputs, &proof);
+    assert_eq!(entries(), expected);
 }
 
 #[test]
