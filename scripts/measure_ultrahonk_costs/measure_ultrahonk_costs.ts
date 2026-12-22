@@ -40,6 +40,7 @@ interface Artifacts {
 
 interface MeasureResult {
   cpu: bigint;
+  cpuLimit: bigint;
   readBytes: bigint;
   writeBytes: bigint;
   minFee: bigint;
@@ -149,6 +150,20 @@ function extractActual(
   return out;
 }
 
+/** Reads the network's instruction limit for one transaction from its config. */
+async function fetchCpuLimit(server: SorobanRpc.Server): Promise<bigint> {
+  const key = xdr.LedgerKey.configSetting(
+    new xdr.LedgerKeyConfigSetting({
+      configSettingId: xdr.ConfigSettingId.configSettingContractComputeV0(),
+    })
+  );
+  const { entries } = await server.getLedgerEntries(key);
+  if (entries.length === 0) {
+    throw new Error('The RPC server returned no contract compute settings for this network');
+  }
+  return bigIntFromXdr(entries[0].val.configSetting().contractCompute().txMaxInstructions());
+}
+
 async function measureMethod(
   server: SorobanRpc.Server,
   keypair: Keypair,
@@ -175,6 +190,7 @@ async function measureMethod(
 
   const resources = sim.transactionData.build().resources();
   const cpu = bigIntFromXdr(resources.instructions());
+  const cpuLimit = await fetchCpuLimit(server);
   const readBytes = bigIntFromXdr(resources.readBytes());
   const writeBytes = bigIntFromXdr(resources.writeBytes());
   const minFee = bigIntFromXdr(sim.minResourceFee);
@@ -204,6 +220,7 @@ async function measureMethod(
 
   return {
     cpu,
+    cpuLimit,
     readBytes,
     writeBytes,
     minFee,
@@ -220,13 +237,13 @@ function formatStroops(stroops: bigint): string {
 }
 
 function printResult(name: string, result: MeasureResult) {
-  const cpuLimit = 100_000_000n;
-  const cpuPercent = ((Number(result.cpu) * 100) / Number(cpuLimit)).toFixed(2);
+  const cpuPercent = ((Number(result.cpu) * 100) / Number(result.cpuLimit)).toFixed(2);
+  const cpuShare = `${cpuPercent}% of the ${result.cpuLimit.toLocaleString()} limit`;
 
   const label = (text: string) => `\x1b[1m${text.padEnd(25)}\x1b[0m`;
 
   console.log(`\n\x1b[1m\x1b[36m=== Performance Report: ${name} ===\x1b[0m`);
-  console.log(`${label('CPU Instructions')} : ${result.cpu.toLocaleString()} (${cpuPercent}% of limit)`);
+  console.log(`${label('CPU Instructions')} : ${result.cpu.toLocaleString()} (${cpuShare})`);
   console.log(`${label('Ledger Read Bytes')} : ${result.readBytes.toLocaleString()}`);
   console.log(`${label('Ledger Write Bytes')} : ${result.writeBytes.toLocaleString()}`);
   console.log(`${label('Min Resource Fee')} : ${formatStroops(result.minFee)}`);

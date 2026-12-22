@@ -55,8 +55,8 @@ npm run measure -- \
 
 ## Read the report
 
-- The CPU percentage compares with 100 million instructions, not with the network's
-  limit.
+- The CPU percentage compares with the transaction limit of the network that you
+  measure on. The script reads it over RPC. A localnet limit can differ from mainnet's.
 - The ledger read and write bytes measure storage traffic. The report does not show
   memory.
 - The minimum resource fee comes from the simulation. The fee charged needs
