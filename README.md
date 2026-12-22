@@ -114,9 +114,10 @@ cd <circuit>
 "$BB" prove -t evm -b target/<name>.json -w target/<name>.gz --write_vk -o target
 ```
 
-Run `just setup` if you skipped the quickstart. Start the local network with
-`just start` and fund `alice` with `just fund`. Then return to this repository's
-root, build the contract, deploy it with your key and submit the proof:
+Return to this repository's root for the remaining steps. Run `just setup` if you
+skipped the quickstart. Start the local network with `just start` and fund `alice`
+with `just fund`. Then build the contract, deploy it with your key and submit the
+proof:
 
 ```bash
 just build-contract --package rs-soroban-ultrahonk
