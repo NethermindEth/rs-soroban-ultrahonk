@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use soroban_env_host::DiagnosticLevel;
 use soroban_poseidon::{poseidon2_hash, Field};
 use soroban_sdk::{
@@ -7,20 +5,15 @@ use soroban_sdk::{
     Vec as SorobanVec, U256,
 };
 
-use std::sync::{Mutex, OnceLock};
-
-#[cfg(feature = "wasm-cost")]
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
+    sync::{Mutex, OnceLock},
 };
 
-#[cfg(feature = "wasm-cost")]
-use soroban_sdk::{IntoVal, InvokeError, Symbol, Val};
-
 use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
-use tornado_classic_contracts::mixer::{MixerContract, MixerError};
+use tornado_classic_contracts::mixer::{MixerContract, MixerContractClient, MixerError};
 
 const TREE_DEPTH_TEST: u32 = 20;
 
@@ -107,87 +100,19 @@ fn register_mixer(env: &Env, verifier: Address) -> Address {
     env.register(MixerContract, (verifier,))
 }
 
-#[cfg(feature = "wasm-cost")]
-fn workspace_root() -> PathBuf {
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    manifest_dir
-        .join("../../..")
-        .canonicalize()
-        .expect("workspace root must exist")
-}
-
-#[cfg(feature = "wasm-cost")]
-fn wasm_release_path(file_name: &str) -> Option<PathBuf> {
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let candidates = [
-        workspace_root()
-            .join("target/wasm32v1-none/release")
-            .join(file_name),
-        manifest_dir
-            .join("../../target/wasm32v1-none/release")
-            .join(file_name),
-        manifest_dir
-            .join("target/wasm32v1-none/release")
-            .join(file_name),
-    ];
-    candidates.into_iter().find(|p| p.is_file())
-}
-
-#[cfg(feature = "wasm-cost")]
-fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> Vec<u8> {
-    // Always rebuild here: the same output path is used for different feature sets.
-    let mut cmd = Command::new("cargo");
-    cmd.current_dir(workspace_root());
-    cmd.args([
-        "build",
-        "--release",
-        "--target",
-        "wasm32v1-none",
-        "-p",
-        package,
-    ]);
-    cmd.args(extra_args);
-    let status = cmd
+/// Builds the optimised Wasm of a workspace contract with the stellar CLI.
+fn build_wasm(package: &str) -> Vec<u8> {
+    let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(package);
+    let status = Command::new("stellar")
+        .args(["contract", "build", "--optimize", "--package", package])
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
         .status()
-        .expect("failed to spawn cargo; ensure cargo is installed and on PATH");
-    assert!(
-        status.success(),
-        "failed to build release wasm for package `{package}`"
-    );
-
-    if let Some(path) = wasm_release_path(file_name) {
-        return fs::read(&path).expect("reading built wasm artifact should succeed");
-    }
-
-    panic!(
-        "release wasm artifact `{file_name}` not found after build; expected under `target/wasm32v1-none/release/`"
-    );
-}
-
-#[cfg(feature = "wasm-cost")]
-fn register_wasm_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
-    let wasm = ensure_release_wasm("rs_soroban_ultrahonk.wasm", "rs-soroban-ultrahonk", &[]);
-    env.register(wasm.as_slice(), (vk_bytes.clone(), Flavour::Zk))
-}
-
-#[cfg(feature = "wasm-cost")]
-fn register_wasm_mixer(env: &Env, verifier: Address) -> Address {
-    let wasm = ensure_release_wasm(
-        "tornado_classic_contracts.wasm",
-        "tornado_classic_contracts",
-        &[],
-    );
-    env.register(wasm.as_slice(), (verifier,))
-}
-
-#[cfg(feature = "wasm-cost")]
-fn wasm_call_ok<T>(env: &Env, id: &Address, fn_name: &str, args: SorobanVec<Val>) -> T
-where
-    T: soroban_sdk::TryFromVal<Env, Val>,
-{
-    env.try_invoke_contract::<T, InvokeError>(id, &Symbol::new(env, fn_name), args)
-        .expect("host contract invocation should succeed")
-        .expect("contract call should succeed")
+        .expect("run the stellar CLI");
+    assert!(status.success(), "stellar contract build failed");
+    let file = format!("{}.wasm", package.replace('-', "_"));
+    fs::read(out_dir.join(file)).expect("built Wasm")
 }
 
 /// Deposits a sequence of leaves and checks the contract frontier updates match a reference implementation.
@@ -416,47 +341,35 @@ fn withdraw_rejects_root_mismatch() {
     assert!(!spent, "nullifier should remain unused after root mismatch");
 }
 
-/// Measure deposit/withdraw budget using release WASM contracts.
-#[cfg(feature = "wasm-cost")]
-#[cfg_attr(debug_assertions, ignore = "budget test is release-only")]
-#[allow(clippy::assertions_on_constants)]
+/// Prints the cost of a deposit and a withdrawal in the optimised Wasm, with limits off.
 #[test]
-fn print_wasm_budget_for_deposit_and_withdraw() {
-    assert!(
-        !cfg!(debug_assertions),
-        "run wasm-cost budget tests with `--release --features wasm-cost`"
-    );
-    let _guard = verify_lock().lock().unwrap();
+#[ignore = "cost measurement; run it by hand with the stellar CLI on PATH"]
+fn mixer_costs() {
     let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-    let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
+    env.cost_estimate().disable_resource_limits();
+    let verifier = build_wasm("rs-soroban-ultrahonk");
+    let verifier_id = env.register(verifier.as_slice(), (vk_bytes(&env), Flavour::Zk));
+    let mixer = build_wasm("tornado_classic_contracts");
+    let mixer_id = env.register(mixer.as_slice(), (verifier_id,));
+    let client = MixerContractClient::new(&env, &mixer_id);
+    let print_cost = |call: &str| {
+        let used = env.cost_estimate().resources();
+        println!(
+            "{call}: {} instructions, {} memory bytes",
+            used.instructions, used.mem_bytes
+        );
+    };
 
-    let vk_bytes: Bytes = vk_bytes(&env);
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    client.deposit(&fixture_commitment(&env));
+    print_cost("deposit");
 
-    let verifier_id: Address = register_wasm_verifier(&env, &vk_bytes);
-    let mixer_id: Address = register_wasm_mixer(&env, verifier_id.clone());
-
-    env.cost_estimate().budget().reset_unlimited();
-    let commitment = fixture_commitment(&env);
-    let mut deposit_args: SorobanVec<Val> = SorobanVec::new(&env);
-    deposit_args.push_back(commitment.into_val(&env));
-    let _: u32 = wasm_call_ok(&env, &mixer_id, "deposit", deposit_args);
-    println!("=== wasm deposit budget usage ===");
-    env.cost_estimate().budget().print();
-
-    let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
-    let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
-
-    env.cost_estimate().budget().reset_unlimited();
-    let mut withdraw_args: SorobanVec<Val> = SorobanVec::new(&env);
-    withdraw_args.push_back(public_inputs.into_val(&env));
-    withdraw_args.push_back(proof_bytes.into_val(&env));
-    let _: () = wasm_call_ok(&env, &mixer_id, "withdraw", withdraw_args);
-    println!("=== wasm withdraw budget usage ===");
-    env.cost_estimate().budget().print();
+    let proof = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
+    let public_inputs = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
+    client.withdraw(
+        &Bytes::from_slice(&env, public_inputs),
+        &Bytes::from_slice(&env, proof),
+    );
+    print_cost("withdraw");
 }
 
 #[test]

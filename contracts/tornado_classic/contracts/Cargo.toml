@@ -22,7 +22,6 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 std = []
-wasm-cost = []
 
 [[example]]
 name = "populate_publics"

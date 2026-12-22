@@ -23,6 +23,14 @@ cargo test -p tornado_classic_contracts --locked
 [test suite](contracts/tests/mixer.rs) shows the whole flow. There is no
 deployment script.
 
+To print the cost of a deposit and a withdrawal, install the Stellar CLI and run
+the ignored cost test:
+
+```bash
+cargo test -p tornado_classic_contracts --locked --test mixer \
+  mixer_costs -- --exact --ignored --nocapture
+```
+
 ## Interface
 
 | Call | Behaviour |
