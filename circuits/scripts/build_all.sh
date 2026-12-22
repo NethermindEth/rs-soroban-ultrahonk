@@ -10,24 +10,6 @@ INSTALLER="${REPO_ROOT}/scripts/install_toolchain.sh"
 # Writes the reference values of a circuit's proofs, with the pinned forge.
 REFERENCE_TOOL="${REPO_ROOT}/tools/bb-reference/run.sh"
 
-run_tornado_public_inputs_generation() {
-  local manifest_path="${REPO_ROOT}/contracts/tornado_classic/contracts/Cargo.toml"
-  if [[ ! -f "${manifest_path}" ]]; then
-    echo "skip tornado public input generation (missing ${manifest_path})"
-    return
-  fi
-
-  echo "[tornado] generating Prover.toml inputs (seed=${TORNADO_SEED:-1})"
-  (
-    cd "${REPO_ROOT}"
-    TORNADO_GENERATE=1 TORNADO_SEED="${TORNADO_SEED:-1}" \
-      cargo run \
-      --example populate_publics \
-      --manifest-path contracts/tornado_classic/contracts/Cargo.toml \
-      --features std
-  )
-}
-
 # Writes recursive/Prover.toml from a simple_circuit proof with the Poseidon2 transcript
 # (bb -t noir-recursive-no-zk): bb's in-circuit verifier cannot take a Keccak proof.
 write_recursive_inputs() {
@@ -81,10 +63,6 @@ build_circuit() {
 
   echo "=== Building ${name} ==="
   pushd "${dir}" >/dev/null
-
-  if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
-    run_tornado_public_inputs_generation
-  fi
 
   if [[ "${name}" == "recursive" ]]; then
     write_recursive_inputs

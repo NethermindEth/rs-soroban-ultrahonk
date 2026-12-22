@@ -29,11 +29,15 @@ fn vk_bytes(env: &Env) -> Bytes {
     )
 }
 
+/// `nullifier` and `secret` in `circuits/tornado/Prover.toml`.
+const NULLIFIER: u64 = 6364136223846793006;
+const SECRET: u64 = 13885033948157127959;
+
 /// The two deposits behind the fixture proof, which spends the second. The proof's root
-/// matches only after both, in this order. `populate_publics.rs` sets the first.
+/// matches only after both, in this order.
 fn fixture_deposits(env: &Env) -> [BytesN<32>; 2] {
-    let second = include_bytes!("../../../../circuits/tornado/fixtures/commitment");
-    [be32_from_u64(1), *second].map(|leaf| BytesN::from_array(env, &leaf))
+    let second = hash2(env, &be32_from_u64(NULLIFIER), &be32_from_u64(SECRET));
+    [be32_from_u64(1), second].map(|leaf| BytesN::from_array(env, &leaf))
 }
 
 fn deposit_all(env: &Env, mixer_id: &Address, commitments: &[BytesN<32>]) {

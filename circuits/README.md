@@ -108,11 +108,10 @@ transcript (`-t noir-recursive-no-zk`) and uses `jq` to write
 `recursive/Prover.toml`. The two outer proofs use Keccak and carry
 pairing points that the Soroban verifier folds into its final check.
 
-For Tornado, the build runs
-[populate_publics.rs](../contracts/tornado_classic/contracts/examples/populate_publics.rs)
-to generate the inputs of a withdrawal that spends the second deposit in the
-tree. It also writes that deposit's leaf to `tornado/fixtures/commitment`.
-Set `GENERATE_PROVER=0` to keep your existing inputs and commitment.
+[`tornado/Prover.toml`](tornado/Prover.toml) is a committed input that the build
+does not change. It spends the second deposit in the tree. The
+[mixer guide](../contracts/tornado_classic/README.md#change-the-circuit-or-its-inputs)
+says when to update it.
 
 ## Add a circuit
 

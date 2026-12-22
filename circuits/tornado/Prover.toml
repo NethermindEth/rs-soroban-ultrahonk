@@ -1,3 +1,4 @@
+# Spends the second of two deposits. The first leaf is 1.
 nullifier = "6364136223846793006"
 secret = "13885033948157127959"
 path_siblings = [
@@ -13,8 +14,5 @@ path_bits = [
   "0",   "0",   "0",   "0",   "0"
 ]
 
-# Public values are now outputs of the circuit (root, nullifier_hash).
-# They no longer need to be provided here.
 nullifier_hash = "1565608087449049416619061943903198865776183104520976486117587040849008336411"
 root = "20221123409997582977901513252451537748359309052598377570473250921169064689721"
-path_index = "1"
