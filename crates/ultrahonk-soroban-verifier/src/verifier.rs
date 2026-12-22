@@ -176,10 +176,9 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// Returns the first error encountered. The proof is parsed before
-    /// the public inputs are checked. Unlike bb's Solidity verifier, this
-    /// verifier validates the pairing points before reading the rest of the
-    /// proof. If several checks would fail, bb may report a different error.
+    /// Returns the first error encountered. The proof is parsed before the
+    /// public inputs are checked. `DEVIATIONS.md` lists where the order differs
+    /// from bb's.
     ///
     /// After parsing, the public-input delta can fail with
     /// [`VerifyError::InvertOfZero`] and sumcheck with [`VerifyError::SumcheckFailed`].

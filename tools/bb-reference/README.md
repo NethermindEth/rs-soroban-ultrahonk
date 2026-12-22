@@ -2,7 +2,7 @@
 
 A failed pairing check tells you little about where the Rust verifier
 first diverged from bb. This tool records intermediate values from the
-Solidity verifier that Barretenberg 6.1.0 generates for each circuit. The
+Solidity verifier that the pinned bb generates for each circuit. The
 Rust tests compare individual stages against those values, from the first
 transcript challenge through the final pairing points.
 
@@ -79,10 +79,9 @@ The build happens in `.build/<flavour>/`, which is ignored by git.
 
 ## Keeping a proof and its reference values together
 
-The circuit build can retain an existing ZK proof or the non-ZK proof of
-the recursive circuit. Both can vary on a fresh run. The harness always
-reads the selected proofs from `fixtures/`, so the JSON follows the proof
-the Rust tests actually load. See the [fixture retention rules](../../circuits/README.md#which-proofs-change-on-a-rebuild).
+The harness always reads the proofs in `fixtures/`, so the JSON matches the proofs
+that the Rust tests load. The [circuit guide](../../circuits/README.md#which-proofs-change-on-a-rebuild)
+lists the proofs that a rebuild keeps.
 
 [`Fixture::load`](../../crates/test-utils/src/fixture.rs) loads one flavour
 and passes its files to [`BbValues::parse`](../../crates/test-utils/src/bb_values.rs).
