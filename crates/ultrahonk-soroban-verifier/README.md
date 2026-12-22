@@ -79,6 +79,11 @@ as a nullifier or a deduplication key.
 See [DEVIATIONS.md](./DEVIATIONS.md) for differences from Barretenberg's
 Solidity verifier and the tests that cover them.
 
+## Development
+
+The tests run from the repository, not from the published crate. See
+[Tests](../../README.md#tests) in the repository README.
+
 ## License
 
 Licensed under either [MIT](./LICENSE-MIT) or
