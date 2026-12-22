@@ -1883,9 +1883,9 @@ name = "tornado_classic_contracts"
 version = "0.1.0"
 dependencies = [
  "rs-soroban-ultrahonk",
- "soroban-env-host",
  "soroban-poseidon",
  "soroban-sdk",
+ "ultrahonk-test-utils",
 ]
 
 [[package]]
