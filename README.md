@@ -11,17 +11,14 @@ uses Soroban SDK 30.0.0. The contracts require Stellar protocol 30 or newer.
 | `UltraKeccakFlavor` | `evm-no-zk` | `PROOF_FLAVOUR=non_zk` (default) | No |
 | `UltraKeccakZKFlavor` | `evm` | `PROOF_FLAVOUR=zk` | Yes |
 
-Both flavours support recursive proofs. When a circuit verifies another proof,
-the verifier folds the pairing points carried by the outer proof into the
-final pairing check.
+Both flavours support recursive proofs.
 
 **The default proof does not hide the witness.** A private circuit input can
 still influence data visible in the proof on-chain. Use `zk` when the witness
 must stay private. Public inputs are visible with either flavour.
 
-**Audit scope.** [OpenZeppelin reviewed the 0.1 code](#audit-status).
-The Barretenberg 6.1 port, ZK verification and the recursive pairing-point
-fold have not been audited by OpenZeppelin.
+The [OpenZeppelin audit](audits/README.md) covers version 0.1 only. Moving from
+0.1? See the [migration guide](MIGRATION.md) and the [changelog](CHANGELOG.md).
 
 ## Verify a proof locally
 
@@ -63,10 +60,6 @@ PROOF_FLAVOUR=zk just deploy
 PROOF_FLAVOUR=zk just verify
 ```
 
-The deployment script enables the wrapper contract's `zk` Cargo feature.
-Without it, the constructor rejects `Zk` with `ZkNotEnabled`. The verifier
-library itself supports both flavours without a feature flag.
-
 Run `just stop` when you finish. Use `just --list` to see all available tasks.
 
 ### Before trusting a deployment
@@ -79,24 +72,6 @@ same key. Sending the other flavour's proof fails with `ProofLength`.
 The contract lets anyone call `verify_proof`. A successful call does not
 authenticate the submitter or prevent replay. An application that authorizes
 an action must enforce those checks itself.
-
-## Available `just` commands
-
-| Command                     | Description                                                     |
-|-----------------------------|-----------------------------------------------------------------|
-| `just setup`                | Check dependencies, install Node packages, add Rust target      |
-| `just start`                | Start the Stellar localnet container                            |
-| `just stop`                 | Stop the Stellar localnet container                             |
-| `just fund`                 | Generate and fund the `alice` test account                      |
-| `just build-circuits`       | Compile Noir circuits and generate proof, VK, and public inputs |
-| `just build-contract`       | Build the Soroban contract WASM                                 |
-| `just deploy`               | Build contract and deploy it with the committed VK              |
-| `just verify [CONTRACT_ID]` | Verify proof on-chain (reads `.contract_id` if no arg given)    |
-| `just e2e`                  | Run the full localnet pipeline in one shot                      |
-| `just testnet`              | Run the full testnet pipeline (fund → deploy → verify)          |
-| `just clean`                | Stop container and remove `.contract_id`                        |
-
-The underlying shell scripts in `scripts/` are still available if you prefer to use them directly.
 
 ## Quickstart (testnet)
 
@@ -185,7 +160,6 @@ per package.
 ```bash
 cargo test --workspace --locked
 cargo test -p ultrahonk_soroban_verifier --locked --all-features
-cargo test -p rs-soroban-ultrahonk --locked --features zk
 cargo test -p tornado_classic_contracts --locked --features testutils
 ```
 
@@ -204,33 +178,9 @@ cargo test -p tornado_classic_contracts --locked --features testutils
 4. Run `cargo test -p ultrahonk_soroban_verifier --all-features`. The stage tests compare each
    value with bb's reference values.
 
-## References
-
-- Noir language: https://noir-lang.org/
-- Barretenberg (bb): https://github.com/AztecProtocol/aztec-packages
-- rs-soroban-ultrahonk: https://github.com/yugocabrio/rs-soroban-ultrahonk
-- Soroban documentation: https://developers.stellar.org/docs/build/smart-contracts
-- Soroban SDK (Rust): https://github.com/stellar/rs-soroban-sdk
-
-## Audit status
-
-OpenZeppelin reviewed selected files at
-[`661db07`](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/661db07200f890b1bd9a7349ed787c70a706dd12)
-in August 2026. The review covered the 0.1 verifier, the verifier and identity
-contracts, and selected circuits. It included the Tornado circuit and excluded
-the mixer contract.
-
-The [audit report](audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf)
-records five low-severity findings and six notes. All eleven were resolved by
-[`15703c1`](https://github.com/NethermindEth/rs-soroban-ultrahonk/commit/15703c16a8ec69df27f9e14a9069b3f8d9896f5b).
-The [audit record](audits/README.md) lists the dates, report checksum and
-internal reviews.
-
 ## Publishing the verifier library
 
-See [PUBLISHING.md](PUBLISHING.md) for release checks and the manual crates.io
-publishing steps for `ultrahonk_soroban_verifier`. The example contracts and test
-utilities are private workspace packages.
+See [PUBLISHING.md](PUBLISHING.md) for the release steps of `ultrahonk_soroban_verifier`.
 
 ## Acknowledgements
 
