@@ -1,7 +1,7 @@
 # Tornado Classic mixer
 
 This example shows a deposit and a single-use withdrawal. The
-[mixer](contracts/src/mixer.rs) keeps the commitments in a Merkle tree and calls a
+[mixer](src/mixer.rs) keeps the commitments in a Merkle tree and calls a
 deployed verifier contract to check each withdrawal proof.
 
 **Do not use it with funds.** It transfers no tokens, and the
@@ -20,7 +20,7 @@ cargo test -p tornado_classic_contracts --locked
 ```
 
 `mixer_withdraw_and_double_spend_rejected` in the
-[test suite](contracts/tests/mixer.rs) shows the whole flow. There is no
+[test suite](tests/mixer.rs) shows the whole flow. There is no
 deployment script.
 
 ## Interface
@@ -46,4 +46,4 @@ from [`Prover.toml`](../../circuits/tornado/Prover.toml). See the
 
 If you change the hash or the tree depth, work out new values for `Prover.toml` by
 hand. The build or the withdrawal test fails if they are wrong. If you change `nullifier` or
-`secret`, change them in the [test suite](contracts/tests/mixer.rs) too.
+`secret`, change them in the [test suite](tests/mixer.rs) too.

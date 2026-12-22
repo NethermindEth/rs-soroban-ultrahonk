@@ -5,5 +5,4 @@
 //! ZK flavour, because a non-ZK proof does not hide the witness.
 
 /// Mixer contract, events and errors for deposits and withdrawals.
-#[path = "src/mixer.rs"]
 pub mod mixer;

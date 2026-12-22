@@ -10,11 +10,9 @@ soroban-sdk = { workspace = true, features = ["alloc"] }
 soroban-poseidon = "30.0.0"
 
 [dev-dependencies]
-rs-soroban-ultrahonk = { path = "../../rs-soroban-ultrahonk" }
+rs-soroban-ultrahonk = { path = "../rs-soroban-ultrahonk" }
 soroban-sdk = { workspace = true, features = ["testutils", "alloc"] }
-ultrahonk-test-utils = { path = "../../../crates/test-utils" }
+ultrahonk-test-utils = { path = "../../crates/test-utils" }
 
 [lib]
-name = "tornado_classic_contracts"
-path = "lib.rs"
 crate-type = ["cdylib", "rlib"]
