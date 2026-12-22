@@ -11,6 +11,7 @@ network running. Then run these commands from the repository root:
 
 ```bash
 cd scripts/invoke_ultrahonk
+npm ci
 npx ts-node invoke_ultrahonk.ts invoke \
   --contract-id "$(cat ../../.contract_id)" \
   --network local --source-account alice --send yes

@@ -34,6 +34,7 @@ root, this example measures a deployed
 
 ```bash
 cd scripts/measure_ultrahonk_costs
+npm ci
 npm run measure -- \
   --contract-id "$(cat ../../.identity_contract_id)" \
   --source-secret "$(stellar keys secret alice | tail -n 1 | tr -d '[:space:]')" \

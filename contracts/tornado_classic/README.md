@@ -39,9 +39,9 @@ with `RootMismatch`.
 
 ## Change the circuit or its inputs
 
-Run `just build-circuits tornado`. The build generates the prover inputs with
+Install `jq`, then run `just build-circuits tornado`. The build generates the prover inputs with
 [populate_publics.rs](contracts/examples/populate_publics.rs). To use your own
 `Prover.toml`, set `GENERATE_PROVER=0`. The build then leaves
 [`fixtures/e2e`](../../circuits/tornado/fixtures/e2e) unchanged, so those files can
-be out of date. See the [circuit guide](../../circuits/README.md) for the required
-tools.
+be out of date. See the [circuit guide](../../circuits/README.md) for the build
+outputs.

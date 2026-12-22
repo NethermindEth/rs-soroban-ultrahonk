@@ -19,9 +19,11 @@ Run all commands from the repository root. The tests need no network:
 cargo test -p identity --locked
 ```
 
-For a local network, first follow the [setup steps](../../README.md) and start Docker.
+For a local network, install the tools in the [quickstart](../../README.md) and start
+Docker.
 
 ```bash
+just setup
 just start
 just deploy-identity
 just verify-identity
@@ -53,7 +55,7 @@ returning a `VerifyError`.
 
 ## Change the circuit or its inputs
 
-Set `preimage` and the matching `hash` in
+Install `jq`. Set `preimage` and the matching `hash` in
 [`Prover.toml`](../../circuits/identity/Prover.toml), then run
 `just build-circuits identity`. If the build changes `vk`, deploy a new contract.
-See the [circuit guide](../../circuits/README.md) for the required tools.
+See the [circuit guide](../../circuits/README.md) for the build outputs.
