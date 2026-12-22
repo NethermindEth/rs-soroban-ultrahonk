@@ -159,11 +159,7 @@ fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> V
 
 #[cfg(feature = "wasm-cost")]
 fn register_wasm_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
-    let wasm = ensure_release_wasm(
-        "rs_soroban_ultrahonk.wasm",
-        "rs-soroban-ultrahonk",
-        &["--features", "zk"],
-    );
+    let wasm = ensure_release_wasm("rs_soroban_ultrahonk.wasm", "rs-soroban-ultrahonk", &[]);
     env.register(wasm.as_slice(), (vk_bytes.clone(), Flavour::Zk))
 }
 

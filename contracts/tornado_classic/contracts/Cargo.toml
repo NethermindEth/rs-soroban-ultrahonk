@@ -6,7 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-rs-soroban-ultrahonk = { path = "../../rs-soroban-ultrahonk", features = ["zk"] }
+rs-soroban-ultrahonk = { path = "../../rs-soroban-ultrahonk" }
 soroban-sdk = { workspace = true, features = ["alloc"] }
 soroban-poseidon = "30.0.0"
 
