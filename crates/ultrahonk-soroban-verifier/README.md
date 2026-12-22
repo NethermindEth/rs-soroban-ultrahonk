@@ -19,7 +19,7 @@ Moving from 0.1? See the [migration guide](../../MIGRATION.md) and the
 
 ```toml
 [dependencies]
-ultrahonk_soroban_verifier = "0.2.0-rc.1"
+ultrahonk_soroban_verifier = "0.2.0-beta.1"
 soroban-sdk = { version = "30.0.0", default-features = false }
 ```
 
