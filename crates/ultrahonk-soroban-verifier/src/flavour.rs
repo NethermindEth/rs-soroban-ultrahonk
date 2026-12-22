@@ -6,6 +6,7 @@ use crate::types::{
     NUMBER_OF_ENTITIES, NUMBER_OF_ENTITIES_ZK, NUMBER_OF_WITNESS_ENTITIES, NUMBER_UNSHIFTED,
     NUMBER_UNSHIFTED_ZK, PAIRING_POINTS_SIZE, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
 };
+use soroban_sdk::contracttype;
 
 /// Which kind of proof a verifier accepts.
 ///
@@ -15,12 +16,16 @@ use crate::types::{
 /// BB: `--verifier_target evm-no-zk` produces [`Flavour::NonZk`] proofs
 /// (`UltraKeccakFlavor`) and `--verifier_target evm` produces
 /// [`Flavour::Zk`] proofs (`UltraKeccakZKFlavor`).
+///
+/// A contract passes and stores it as a `u32`: 0 for non-ZK, 1 for ZK.
+#[contracttype]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
 pub enum Flavour {
     /// Proofs that do not hide the witness.
-    NonZk,
+    NonZk = 0,
     /// Proofs that hide the witness.
-    Zk,
+    Zk = 1,
 }
 
 impl Flavour {

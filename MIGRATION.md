@@ -58,8 +58,12 @@ folds those points into the final pairing check.
 
 Import the public types from the crate root. The implementation modules
 are private and `get_vk()` is gone. Use `vk_hash()` to identify the loaded
-key and `flavour()` to check the selected flavour. Keep the original key
-bytes if your application needs them.
+key, `flavour()` to check the selected flavour and `vk_bytes()` to get the
+original key bytes.
+
+To check the key only once, store the `UltraHonkVerifier` itself in the
+constructor and read it back to verify. It is not checked again, so read it
+only from the contract's own storage and never take one from a caller.
 
 ## Redeploy the contract and update clients
 
@@ -106,8 +110,9 @@ the version at each address. Codes 1 and 2 have changed meaning.
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
 
 Reserve codes 9101–9103 and 9201–9211 for the verifier when defining your
-own contract errors. During verification, a missing or invalid stored key
-raises a contract panic. Handle it separately from a returned proof error.
+own contract errors. During verification, a missing stored key raises a
+contract panic. In the identity contract, an invalid stored key does too.
+Handle a panic separately from a returned proof error.
 
 See the [changelog](CHANGELOG.md) for the change in recursive proof handling
 and the [audit record](audits/README.md) for the scope of the 0.1 review.

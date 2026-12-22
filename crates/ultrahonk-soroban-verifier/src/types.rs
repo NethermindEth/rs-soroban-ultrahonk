@@ -11,7 +11,7 @@
 
 use crate::field::Fr;
 use soroban_sdk::crypto::bn254::Bn254G1Affine;
-use soroban_sdk::Env;
+use soroban_sdk::{Bytes, Env};
 
 /// Upper bound on `log_circuit_size`. Arrays indexed by sumcheck round have
 /// this length; a proof fills the first `log_circuit_size` entries.
@@ -269,21 +269,22 @@ pub(crate) struct VerificationKey {
     pub(crate) commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
-#[cfg(test)]
 impl VerificationKey {
     /// The key in bb's byte layout, the inverse of the vk reader.
-    pub(crate) fn to_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::new();
-        for word in [
+    pub(crate) fn to_bytes(&self, env: &Env) -> Bytes {
+        let header = [
             self.log_circuit_size,
             self.num_public_inputs,
             self.pub_inputs_offset,
-        ] {
-            out.extend([0u8; 24]);
-            out.extend(word.to_be_bytes());
-        }
+        ]
+        .map(|value| {
+            let mut word = [0u8; FIELD_ELEMENT_SIZE];
+            word[24..].copy_from_slice(&value.to_be_bytes());
+            word
+        });
+        let mut out = Bytes::from_slice(env, header.as_flattened());
         for point in &self.commitments {
-            out.extend(point.to_bytes());
+            out.append(point.as_bn254().as_bytes().as_bytes());
         }
         out
     }

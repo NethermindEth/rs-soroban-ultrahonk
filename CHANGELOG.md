@@ -21,7 +21,12 @@ integrations need new keys, proofs and contract deployments. See the
 
 - Moved to Soroban SDK 30. Contracts require Stellar protocol 30 or newer.
 - Added a flavour argument to `UltraHonkVerifier::new` and to the verifier
-  contract's constructor. The contract stores the flavour alongside the key.
+  contract's constructor. The contract stores both.
+- A contract can store an `UltraHonkVerifier` and read it back without checking
+  the key again. The verifier contract does so in one `verifier` entry, which
+  replaces `vk`, and checks its key only at deployment. Read a verifier only
+  from the contract's own storage.
+- Added `UltraHonkVerifier::vk_bytes`.
 - Replaced the fixed proof-size constants and public implementation modules
   with a smaller API. Removed `get_vk()` and the `std` and `trace` features.
 - The verifier and identity contracts now return the library's
