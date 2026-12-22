@@ -72,7 +72,8 @@ The [verifier contract](contracts/rs-soroban-ultrahonk/src/lib.rs) takes
 non-ZK and `1` for ZK. The [identity contract](contracts/identity/src/lib.rs)
 still takes just the key and always uses `NonZk`.
 
-Regenerate clients from the new contract interface. Check `vk_bytes()` and
+Regenerate clients from the new contract interface. `vk_bytes()` now returns
+the bytes directly, not a `Result`. Check `vk_bytes()` and
 `flavour()` at the new verifier address before switching traffic. The
 contract call remains `verify_proof(public_inputs, proof_bytes)`, with
 the arguments in the opposite order from the Rust library's `verify`.
@@ -85,7 +86,7 @@ methods return `VerifyError`. Both enums now have fixed contract codes.
 ### Contract error codes
 
 If your client calls both old and new deployments, decode errors using
-the version at each address. Codes 1 and 2 have changed meaning.
+the version at each address.
 
 | 0.1 contract error | 0.2 equivalent |
 | --- | --- |
@@ -93,8 +94,8 @@ the version at each address. Codes 1 and 2 have changed meaning.
 | `VkInvalidParameters` (2) | `InvalidParameters` (9102) |
 | `ProofParseError` (3) | `ProofLength` (9201) |
 | `VerificationFailed` (4) | Codes 9202–9211, depending on which check failed |
-| `VkNotSet` (5) | `VkNotSet` (1) |
-| `AlreadyInitialized` (6) | `AlreadyInitialized` (2) |
+| `VkNotSet` (5) | Removed. The constructor always stores the key. |
+| `AlreadyInitialized` (6) | Removed. The host runs the constructor only once. |
 | `VkInvalidPoint` (7) | `InvalidPoint` (9103) |
 
 ### Library errors
@@ -110,9 +111,8 @@ the version at each address. Codes 1 and 2 have changed meaning.
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
 
 Reserve codes 9101–9103 and 9201–9211 for the verifier when defining your
-own contract errors. During verification, a missing stored key raises a
-contract panic. In the identity contract, an invalid stored key does too.
-Handle a panic separately from a returned proof error.
+own contract errors. The identity contract panics during verification if its
+stored key is invalid. Handle a panic separately from a returned proof error.
 
 See the [changelog](CHANGELOG.md) for the change in recursive proof handling
 and the [audit record](audits/README.md) for the scope of the 0.1 review.
