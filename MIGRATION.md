@@ -65,8 +65,7 @@ bytes if your application needs them.
 
 The [verifier contract](contracts/rs-soroban-ultrahonk/src/lib.rs) takes
 `vk_bytes` **then** `flavour` at deployment. The wire values are `0` for
-non-ZK and `1` for ZK. Build the wrapper with `--features zk` to allow
-a ZK deployment. The [identity contract](contracts/identity/src/lib.rs)
+non-ZK and `1` for ZK. The [identity contract](contracts/identity/src/lib.rs)
 still takes just the key and always uses `NonZk`.
 
 Regenerate clients from the new contract interface. Check `vk_bytes()` and
@@ -92,9 +91,9 @@ For example, code 1 used to mean `VkInvalidLength` and now means `VkNotSet`.
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
 
 Keep your own error codes clear of those ranges. Both contracts use
-`VkNotSet` (1) and `AlreadyInitialized` (2). The verifier wrapper also uses
-`ZkNotEnabled` (3). A missing or invalid stored key raises a contract panic
-during verification. Handle that separately from a returned proof error.
+`VkNotSet` (1) and `AlreadyInitialized` (2). A missing or invalid stored key
+raises a contract panic during verification. Handle that separately from a
+returned proof error.
 
 See the [changelog](CHANGELOG.md) for the change in recursive proof handling
 and the [audit record](audits/README.md) for the scope of the 0.1 review.

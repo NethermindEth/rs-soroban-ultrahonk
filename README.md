@@ -83,7 +83,7 @@ An instance accepts either non-ZK or ZK proofs, and the choice is fixed at deplo
 PROOF_FLAVOUR=zk just deploy
 PROOF_FLAVOUR=zk just verify
 ```
-`zk` also builds the contract with its `zk` Cargo feature. Without that feature, the constructor rejects the ZK flavour with `ZkNotEnabled`.
+Both flavours use the same contract build. The [audit](#audit-status) covered the 0.1 code. It predates the bb 6.1 port, recursive proofs and the ZK flavour, so none of these has been audited.
 
 ### Stop the Network
 When you're done, tear down the container:
