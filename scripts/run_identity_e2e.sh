@@ -23,15 +23,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-# shellcheck source=scripts/config.sh
-source "${SCRIPT_DIR}/config.sh"
-
-# Override network if provided
+# config.sh derives the RPC URL and passphrase from the network name.
 if [[ "${1:-}" == "testnet" ]]; then
   export STELLAR_NETWORK_NAME="testnet"
-  export STELLAR_RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
-  export STELLAR_NETWORK_PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
 fi
+
+# shellcheck source=scripts/config.sh
+source "${SCRIPT_DIR}/config.sh"
 
 CIRCUIT_NAME="identity"
 CIRCUIT_DIR="${ROOT_DIR}/circuits/${CIRCUIT_NAME}"

@@ -1,43 +1,47 @@
-Tornado Classic–style Mixer (Soroban + Noir)
+# Tornado Classic mixer
 
-> **Demo only — the supported proof flavor is non-ZK.** This verifier implements
-> Barretenberg's `UltraKeccakFlavor`, which provides **no witness-hiding guarantee**.
-> A mixer's privacy depends on exactly that property, so this example must not be
-> deployed with value. The `nullifier`, `secret` and Merkle path are private inputs
-> to the circuit, not confidential values.
+This example shows a deposit and a single-use withdrawal. The
+[mixer](contracts/src/mixer.rs) keeps the commitments in a Merkle tree and calls a
+deployed verifier contract to check each withdrawal proof.
 
-Scope
-- Deposit stores commitments and rolls an on-chain Poseidon2 Merkle tree (depth 20).
-- Withdraw verifies a Noir UltraHonk proof against the stored root and enforces single-use nullifiers.
-- Educational sample: no token flow; proof/key artifacts are generated locally.
+**Do not use it with funds.** It transfers no tokens, and the
+[audit](../../audits/README.md) excluded the mixer contract.
 
-Layout
-- `circuits/tornado/`: Noir project; its proof artifacts are committed in `fixtures/`.
-- `contracts/`: Rust tests wiring `UltraHonkVerifierContract` and `MixerContract` in a simulated Soroban environment.
+**The proofs are non-ZK**, so they can reveal the nullifier, the secret and the
+Merkle path.
 
-Requirements
-- Noir `nargo` 1.0.0-beta.9
-- Barretenberg CLI `bb` 0.87.0 with `--oracle_hash keccak`
-- Rust stable toolchain (`cargo`)
-- Optional Stellar CLI (`stellar-cli`) + Docker if you want to deploy the verifier contract locally
+## Run it
 
-Generate Proof Artifacts
+Run all commands from the repository root. The tests need no network:
+
 ```bash
-cd tornado_classic/circuit
-scripts/gen_artifacts.sh   # produces target/{vk,proof,public_inputs,…}
+cargo test -p tornado_classic_contracts --locked --features testutils
 ```
 
-Run Contract Tests (includes real proof verification)
-```bash
-cargo test --manifest-path tornado_classic/contracts/Cargo.toml --features testutils -- --nocapture
-```
-Key checks:
-- `deposit` appends to the frontier and updates the on-chain root.
-- `withdraw` takes separate `public_inputs` (two 32-byte values ordered `[root, nullifier_hash]`) and a `proof` blob (456 fields); the verifier address is fixed at deploy-time.
-- Invalid proofs or double spends fail; root overrides are only exposed in test builds.
+`deposit_then_withdraw_against_real_root_succeeds` in the
+[test suite](contracts/tests/mixer.rs) shows the whole flow. There is no
+deployment script.
 
-Quick Usage Notes
-- Deploy `UltraHonkVerifierContract` with the tornado VK and the `NonZk` flavour, then `MixerContract` with the verifier contract address in the constructor.
-- Normal deposits keep the root up to date automatically.
-- Ensure the public inputs match the Poseidon2 tree built off committed leaves.
-- This repo is instructional. Production deployments still require token custody design and careful security review.
+## Interface
+
+| Call | Behaviour |
+| --- | --- |
+| `__constructor(verifier)` | Stores the address of the verifier contract. That contract fixes the key and the proof flavour. |
+| `deposit(commitment)` | Adds a leaf to the depth-20 Poseidon2 tree and updates the root. Rejects a duplicate commitment. |
+| `withdraw(public_inputs, proof_bytes)` | Reads the root and the nullifier hash, 32 bytes each. Rejects a used nullifier or an old root, checks the proof, then marks the nullifier as used. |
+
+The commitment is the hash of `(nullifier, secret)`. The nullifier hash is the
+hash of `(nullifier, 0)`. The [circuit](../../circuits/tornado/src/main.nr) proves
+that the commitment is in the tree without naming it as a public input.
+
+Each deposit changes the root. A proof made before a new deposit therefore fails
+with `RootMismatch`.
+
+## Change the circuit or its inputs
+
+Install `jq`, then run `just build-circuits tornado`. The build generates the prover inputs with
+[populate_publics.rs](contracts/examples/populate_publics.rs). To use your own
+`Prover.toml`, set `GENERATE_PROVER=0`. The build then leaves
+[`fixtures/e2e`](../../circuits/tornado/fixtures/e2e) unchanged, so those files can
+be out of date. See the [circuit guide](../../circuits/README.md) for the build
+outputs.
