@@ -154,10 +154,6 @@ jobs:
       - name: Build optimized contract Wasm
         run: stellar contract build --optimize
 
-      - name: Build tornado contracts Wasm (wasm-cost)
-        run: stellar contract build --optimize --features wasm-cost
-        working-directory: contracts/tornado_classic/contracts
-
       - name: Restore pinned toolchain
         id: toolchain-cache
         uses: actions/cache/restore@v6
@@ -190,9 +186,6 @@ jobs:
 
       - name: Test verifier with all features
         run: cargo test -p ultrahonk_soroban_verifier --locked --all-features
-
-      - name: Test tornado contracts with testutils
-        run: cargo test -p tornado_classic_contracts --locked --features testutils
 
       - name: Run integration tests
         run: RUST_TEST_THREADS=1 cargo test -p rs-soroban-ultrahonk --test integration_tests -- --nocapture

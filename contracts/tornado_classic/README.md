@@ -1,7 +1,7 @@
 # Tornado Classic mixer
 
 This example shows a deposit and a single-use withdrawal. The
-[mixer](contracts/src/mixer.rs) keeps the commitments in a Merkle tree and calls a
+[mixer](src/mixer.rs) keeps the commitments in a Merkle tree and calls a
 deployed verifier contract to check each withdrawal proof.
 
 **Do not use it with funds.** It transfers no tokens, and the
@@ -16,11 +16,11 @@ its deposit.
 Run all commands from the repository root. The tests need no network:
 
 ```bash
-cargo test -p tornado_classic_contracts --locked --features testutils
+cargo test -p tornado_classic_contracts --locked
 ```
 
-`deposit_then_withdraw_against_real_root_succeeds` in the
-[test suite](contracts/tests/mixer.rs) shows the whole flow. There is no
+`mixer_withdraw_and_double_spend_rejected` in the
+[test suite](tests/mixer.rs) shows the whole flow. There is no
 deployment script.
 
 ## Interface
@@ -40,9 +40,10 @@ with `RootMismatch`.
 
 ## Change the circuit or its inputs
 
-Install `jq`, then run `just build-circuits tornado`. The build generates the prover inputs with
-[populate_publics.rs](contracts/examples/populate_publics.rs). To use your own
-`Prover.toml`, set `GENERATE_PROVER=0`. The build then leaves
-[`fixtures/e2e`](../../circuits/tornado/fixtures/e2e) unchanged, so those files can
-be out of date. See the [circuit guide](../../circuits/README.md) for the build
-outputs.
+Install `jq`, then run `just build-circuits tornado`. The build reads the inputs
+from [`Prover.toml`](../../circuits/tornado/Prover.toml). See the
+[circuit guide](../../circuits/README.md) for the build outputs.
+
+If you change the hash or the tree depth, work out new values for `Prover.toml` by
+hand. The build or the withdrawal test fails if they are wrong. If you change `nullifier` or
+`secret`, change them in the [test suite](tests/mixer.rs) too.
