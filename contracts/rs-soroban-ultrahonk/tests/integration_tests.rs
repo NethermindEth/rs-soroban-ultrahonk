@@ -14,7 +14,6 @@ use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WOR
 
 const FLAVOURS: &[(Flavour, ContractFlavour)] = &[
     (Flavour::NonZk, ContractFlavour::NonZk),
-    #[cfg(feature = "zk")]
     (Flavour::Zk, ContractFlavour::Zk),
 ];
 
@@ -30,18 +29,14 @@ fn register_client<'a>(
 static WASM: LazyLock<Vec<u8>> = LazyLock::new(|| {
     // Build the contract under test, so the rows never measure a stale or unoptimised Wasm.
     let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("rs-soroban-ultrahonk");
-    let mut build = Command::new("stellar");
-    build.args([
-        "contract",
-        "build",
-        "--optimize",
-        "--package",
-        "rs-soroban-ultrahonk",
-    ]);
-    if cfg!(feature = "zk") {
-        build.args(["--features", "zk"]);
-    }
-    let status = build
+    let status = Command::new("stellar")
+        .args([
+            "contract",
+            "build",
+            "--optimize",
+            "--package",
+            "rs-soroban-ultrahonk",
+        ])
         .arg("--out-dir")
         .arg(&out_dir)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -267,17 +262,6 @@ fn constructor_rejects_double_initialization() {
     assert_eq!(client.flavour(), ContractFlavour::NonZk);
 }
 
-#[cfg(not(feature = "zk"))]
-#[test]
-fn constructor_rejects_zk_without_the_feature() {
-    let vk = Fixture::load_default(Flavour::Zk).vk;
-    let msg = constructor_panic(&vk, ContractFlavour::Zk);
-    assert!(
-        msg.contains("Error(Contract, #3)"),
-        "constructor should fail with ZkNotEnabled (#3), got: {msg}"
-    );
-}
-
 // =========================================================================
 // Proof flavour
 // =========================================================================
@@ -314,7 +298,6 @@ fn non_zk_instance_rejects_zk_proofs() {
     assert_flavour_is_enforced(ContractFlavour::NonZk, Flavour::NonZk, Flavour::Zk);
 }
 
-#[cfg(feature = "zk")]
 #[test]
 fn zk_instance_rejects_non_zk_proofs() {
     assert_flavour_is_enforced(ContractFlavour::Zk, Flavour::Zk, Flavour::NonZk);
@@ -403,7 +386,6 @@ fn verify_proof_with_mutated_proof_fails() {
     assert_mutated_proof_fails(ContractFlavour::NonZk, Flavour::NonZk);
 }
 
-#[cfg(feature = "zk")]
 #[test]
 fn verify_proof_with_mutated_zk_proof_fails() {
     assert_mutated_proof_fails(ContractFlavour::Zk, Flavour::Zk);
