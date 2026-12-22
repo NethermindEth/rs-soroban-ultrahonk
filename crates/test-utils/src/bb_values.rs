@@ -44,7 +44,11 @@ pub fn pinned_bb_version() -> String {
         .to_owned()
 }
 
-/// bb's reference values for one proof.
+/// Reference values recorded for one proof.
+///
+/// Use dot-separated paths such as `challenges.eta`. Typed accessors panic
+/// when the path is missing or the value has the wrong type or byte length.
+/// Use [`Self::has`] before reading a field that only some proofs carry.
 pub struct BbValues {
     values: Value,
 }
