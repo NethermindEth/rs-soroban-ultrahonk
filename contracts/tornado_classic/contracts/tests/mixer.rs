@@ -1,5 +1,3 @@
-use std::{fs, path::Path, process::Command};
-
 use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use soroban_poseidon::poseidon2_hash;
 use soroban_sdk::{crypto::BnScalar, vec, Bytes, BytesN, Env, U256};
@@ -61,21 +59,6 @@ fn reference_root(env: &Env, leaves: &[U256]) -> BytesN<32> {
         empty = hash2(env, &empty, &empty);
     }
     to_bytes32(&layer[0])
-}
-
-/// Builds the optimised Wasm of a workspace contract with the stellar CLI.
-fn build_wasm(package: &str) -> Vec<u8> {
-    let out_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(package);
-    let status = Command::new("stellar")
-        .args(["contract", "build", "--optimize", "--package", package])
-        .arg("--out-dir")
-        .arg(&out_dir)
-        .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .status()
-        .expect("run the stellar CLI");
-    assert!(status.success(), "stellar contract build failed");
-    let file = format!("{}.wasm", package.replace('-', "_"));
-    fs::read(out_dir.join(file)).expect("built Wasm")
 }
 
 #[test]
@@ -163,32 +146,4 @@ fn withdraw_rejects_stale_root() {
         Err(Ok(MixerError::RootMismatch))
     );
     assert!(!client.is_nullifier_used(&nullifier_hash(&public_inputs)));
-}
-
-/// Prints the cost of a deposit and a withdrawal in the optimised Wasm, with limits off.
-#[test]
-#[ignore = "cost measurement; run it by hand with the stellar CLI on PATH"]
-fn mixer_costs() {
-    let env = Env::default();
-    env.cost_estimate().disable_resource_limits();
-    let (proof, vk, public_inputs) = fixture(&env);
-    let verifier = build_wasm("rs-soroban-ultrahonk");
-    let verifier_id = env.register(verifier.as_slice(), (vk, Flavour::Zk));
-    let mixer = build_wasm("tornado_classic_contracts");
-    let mixer_id = env.register(mixer.as_slice(), (verifier_id,));
-    let client = MixerContractClient::new(&env, &mixer_id);
-    let print_cost = |call: &str| {
-        let used = env.cost_estimate().resources();
-        println!(
-            "{call}: {} instructions, {} memory bytes",
-            used.instructions, used.mem_bytes
-        );
-    };
-
-    for commitment in fixture_deposits(&env) {
-        client.deposit(&commitment);
-        print_cost("deposit");
-    }
-    client.withdraw(&public_inputs, &proof);
-    print_cost("withdraw");
 }
