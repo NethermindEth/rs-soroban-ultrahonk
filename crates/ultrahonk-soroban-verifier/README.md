@@ -17,12 +17,9 @@ Moving from 0.1? See the [migration guide](../../MIGRATION.md) and the
 
 ## Add the library to a contract
 
-crates.io does not have version 0.2 yet, so use a checkout of this repository.
-The path is relative to your contract's `Cargo.toml`.
-
 ```toml
 [dependencies]
-ultrahonk_soroban_verifier = { path = "../rs-soroban-ultrahonk/crates/ultrahonk-soroban-verifier" }
+ultrahonk_soroban_verifier = "0.2.0-rc.1"
 soroban-sdk = { version = "30.0.0", default-features = false }
 ```
 
