@@ -16,10 +16,10 @@ its deposit.
 Run all commands from the repository root. The tests need no network:
 
 ```bash
-cargo test -p tornado_classic_contracts --locked --features testutils
+cargo test -p tornado_classic_contracts --locked
 ```
 
-`deposit_then_withdraw_against_real_root_succeeds` in the
+`mixer_withdraw_and_double_spend_rejected` in the
 [test suite](contracts/tests/mixer.rs) shows the whole flow. There is no
 deployment script.
 
@@ -43,6 +43,6 @@ with `RootMismatch`.
 Install `jq`, then run `just build-circuits tornado`. The build generates the prover inputs with
 [populate_publics.rs](contracts/examples/populate_publics.rs). To use your own
 `Prover.toml`, set `GENERATE_PROVER=0`. The build then leaves
-[`fixtures/e2e`](../../circuits/tornado/fixtures/e2e) unchanged, so those files can
+[`fixtures/commitment`](../../circuits/tornado/fixtures/commitment) unchanged, so it can
 be out of date. See the [circuit guide](../../circuits/README.md) for the build
 outputs.

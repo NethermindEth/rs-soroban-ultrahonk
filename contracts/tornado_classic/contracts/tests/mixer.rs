@@ -36,6 +36,14 @@ fn vk_bytes(env: &Env) -> Bytes {
     )
 }
 
+/// The leaf that the fixture proof spends. Its root matches only as the first deposit.
+fn fixture_commitment(env: &Env) -> BytesN<32> {
+    BytesN::from_array(
+        env,
+        include_bytes!("../../../../circuits/tornado/fixtures/commitment"),
+    )
+}
+
 fn be32_from_u64(x: u64) -> [u8; 32] {
     let mut a = [0u8; 32];
     a[24..32].copy_from_slice(&x.to_be_bytes());
@@ -127,8 +135,7 @@ fn wasm_release_path(file_name: &str) -> Option<PathBuf> {
 
 #[cfg(feature = "wasm-cost")]
 fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> Vec<u8> {
-    // Always rebuild here: the same output path is used for different feature sets,
-    // and the wasm-cost test needs the test-only exports enabled.
+    // Always rebuild here: the same output path is used for different feature sets.
     let mut cmd = Command::new("cargo");
     cmd.current_dir(workspace_root());
     cmd.args([
@@ -168,7 +175,7 @@ fn register_wasm_mixer(env: &Env, verifier: Address) -> Address {
     let wasm = ensure_release_wasm(
         "tornado_classic_contracts.wasm",
         "tornado_classic_contracts",
-        &["--features", "wasm-cost"],
+        &[],
     );
     env.register(wasm.as_slice(), (verifier,))
 }
@@ -185,7 +192,6 @@ where
 
 /// Deposits a sequence of leaves and checks the contract frontier updates match a reference implementation.
 #[test]
-#[cfg(feature = "testutils")]
 fn merkle_frontier_updates_root_matches_reference() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -213,9 +219,8 @@ fn merkle_frontier_updates_root_matches_reference() {
     }
 }
 
-/// Happy-path withdraw followed by a double-spend attempt confirms the nullifier is enforced.
+/// Deposits, withdraws, then confirms that a second withdrawal is rejected.
 #[test]
-#[cfg(feature = "testutils")]
 fn mixer_withdraw_and_double_spend_rejected() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();
@@ -233,21 +238,10 @@ fn mixer_withdraw_and_double_spend_rejected() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    // Deposit a commitment so root is non-zero
-    let commitment = BytesN::from_array(&env, &[0x11; 32]);
     env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), commitment)
+        MixerContract::deposit(env.clone(), fixture_commitment(&env))
     })
     .unwrap();
-
-    // Set on-chain root to circuit public root
-    assert!(pub_inputs_bin.len() >= 64);
-    let mut root_arr = [0u8; 32];
-    root_arr.copy_from_slice(&pub_inputs_bin[..32]);
-    env.as_contract(&mixer_id, || {
-        MixerContract::set_root(env.clone(), BytesN::from_array(&env, &root_arr))
-    })
-    .expect("set_root ok");
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
@@ -256,6 +250,10 @@ fn mixer_withdraw_and_double_spend_rejected() {
         MixerContract::withdraw(env.clone(), public_inputs.clone(), proof_bytes.clone())
     })
     .expect("withdraw ok");
+    let nf = BytesN::from_array(&env, pub_inputs_bin[32..64].try_into().unwrap());
+    assert!(env.as_contract(&mixer_id, || {
+        MixerContract::is_nullifier_used(env.clone(), nf)
+    }));
 
     // Double-spend attempt with same nullifier must fail
     let err = env
@@ -266,27 +264,8 @@ fn mixer_withdraw_and_double_spend_rejected() {
     assert_eq!(err as u32, MixerError::NullifierUsed as u32);
 }
 
-/// Confirms the test-only root override updates the stored root.
-#[test]
-#[cfg(feature = "testutils")]
-fn set_root_overrides_root() {
-    let env = Env::default();
-    let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
-    let verifier_id = <Address as TestAddress>::generate(&env);
-    let mixer_id: Address = register_mixer(&env, verifier_id);
-
-    let root = BytesN::from_array(&env, &[0xAB; 32]);
-    env.as_contract(&mixer_id, || {
-        MixerContract::set_root(env.clone(), root.clone())
-    })
-    .expect("set_root ok");
-    let stored = env.as_contract(&mixer_id, || MixerContract::get_root(env.clone()));
-    assert_eq!(stored, Some(root));
-}
-
 /// Verifies that tampering with public inputs causes the withdraw to fail and leaves the nullifier unused.
 #[test]
-#[cfg(feature = "testutils")]
 fn withdraw_rejects_invalid_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();
@@ -302,19 +281,10 @@ fn withdraw_rejects_invalid_public_inputs() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    let commitment = BytesN::from_array(&env, &[0x22; 32]);
     env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), commitment)
+        MixerContract::deposit(env.clone(), fixture_commitment(&env))
     })
     .unwrap();
-
-    assert!(pub_inputs_bin.len() >= 64);
-    let mut root_arr = [0u8; 32];
-    root_arr.copy_from_slice(&pub_inputs_bin[..32]);
-    env.as_contract(&mixer_id, || {
-        MixerContract::set_root(env.clone(), BytesN::from_array(&env, &root_arr))
-    })
-    .expect("set_root ok");
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let mut corrupted_inputs = pub_inputs_bin.to_vec();
@@ -338,7 +308,6 @@ fn withdraw_rejects_invalid_public_inputs() {
 
 /// Verifies that public inputs shorter than 64 bytes are rejected with InvalidPublicInputs.
 #[test]
-#[cfg(feature = "testutils")]
 fn withdraw_rejects_short_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();
@@ -371,7 +340,6 @@ fn withdraw_rejects_short_public_inputs() {
 
 /// Verifies that public inputs longer than 64 bytes are rejected with InvalidPublicInputs.
 #[test]
-#[cfg(feature = "testutils")]
 fn withdraw_rejects_long_public_inputs() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();
@@ -404,7 +372,6 @@ fn withdraw_rejects_long_public_inputs() {
 
 /// Confirms withdraw fails if the proof root differs from the stored root and does not consume the nullifier.
 #[test]
-#[cfg(feature = "testutils")]
 fn withdraw_rejects_root_mismatch() {
     let _guard = verify_lock().lock().unwrap();
     let env = Env::default();
@@ -419,18 +386,16 @@ fn withdraw_rejects_root_mismatch() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    // Deposit one leaf to seed tree
-    let commitment = BytesN::from_array(&env, &[0x33; 32]);
-    env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), commitment)
-    })
-    .unwrap();
-
-    // Set an incorrect root (all zero)
-    env.as_contract(&mixer_id, || {
-        MixerContract::set_root(env.clone(), BytesN::from_array(&env, &[0u8; 32]))
-    })
-    .expect("set_root ok");
+    // The second deposit makes the proof's root stale.
+    for commitment in [
+        fixture_commitment(&env),
+        BytesN::from_array(&env, &[0x33; 32]),
+    ] {
+        env.as_contract(&mixer_id, || {
+            MixerContract::deposit(env.clone(), commitment)
+        })
+        .unwrap();
+    }
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
@@ -475,19 +440,12 @@ fn print_wasm_budget_for_deposit_and_withdraw() {
     let mixer_id: Address = register_wasm_mixer(&env, verifier_id.clone());
 
     env.cost_estimate().budget().reset_unlimited();
-    let commitment = BytesN::from_array(&env, &[0x55; 32]);
+    let commitment = fixture_commitment(&env);
     let mut deposit_args: SorobanVec<Val> = SorobanVec::new(&env);
     deposit_args.push_back(commitment.into_val(&env));
     let _: u32 = wasm_call_ok(&env, &mixer_id, "deposit", deposit_args);
     println!("=== wasm deposit budget usage ===");
     env.cost_estimate().budget().print();
-
-    assert!(pub_inputs_bin.len() >= 64);
-    let mut root_arr = [0u8; 32];
-    root_arr.copy_from_slice(&pub_inputs_bin[..32]);
-    let mut set_root_args: SorobanVec<Val> = SorobanVec::new(&env);
-    set_root_args.push_back(BytesN::from_array(&env, &root_arr).into_val(&env));
-    let _: () = wasm_call_ok(&env, &mixer_id, "set_root", set_root_args);
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
@@ -521,54 +479,4 @@ fn deposit_rejects_duplicate_commitment() {
         })
         .expect_err("expected duplicate commitment error");
     assert_eq!(err as u32, MixerError::CommitmentExists as u32);
-}
-
-#[test]
-#[cfg(feature = "testutils")]
-fn deposit_then_withdraw_against_real_root_succeeds() {
-    let _guard = verify_lock().lock().unwrap();
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-    let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
-
-    let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/e2e/zk.proof");
-    let pub_inputs_bin: &[u8] =
-        include_bytes!("../../../../circuits/tornado/fixtures/e2e/public_inputs");
-    let commitment_bin: &[u8] =
-        include_bytes!("../../../../circuits/tornado/fixtures/e2e/commitment");
-
-    let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
-    let verifier_id: Address = register_verifier(&env, &vk_bytes);
-    let mixer_id: Address = register_mixer(&env, verifier_id.clone());
-
-    let mut commitment_arr = [0u8; 32];
-    commitment_arr.copy_from_slice(commitment_bin);
-    let commitment = BytesN::from_array(&env, &commitment_arr);
-
-    // Deposit the known commitment. It will be inserted at leaf index 0,
-    // and since the tree is empty, the resulting root will match the one
-    // generated by the e2e step in build_all.sh.
-    env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), commitment)
-    })
-    .expect("deposit ok");
-
-    let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
-    let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
-
-    // Withdraw without set_root! The root computed during deposit is used.
-    env.as_contract(&mixer_id, || {
-        MixerContract::withdraw(env.clone(), public_inputs.clone(), proof_bytes.clone())
-    })
-    .expect("withdraw ok");
-
-    // Double check that the nullifier is marked as used
-    let mut nf_arr = [0u8; 32];
-    nf_arr.copy_from_slice(&pub_inputs_bin[32..64]);
-    let nf = BytesN::from_array(&env, &nf_arr);
-    let spent = env.as_contract(&mixer_id, || {
-        MixerContract::is_nullifier_used(env.clone(), nf)
-    });
-    assert!(spent, "nullifier should be marked as used");
 }

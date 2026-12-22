@@ -60,11 +60,11 @@ prove_and_verify() {
 }
 
 # keep_verified_proof <bb-target> <fresh> <kept>: copies <fresh> to <kept> unless <kept>
-# passes bb verify against fixtures/vk and the public_inputs beside <kept>.
+# passes bb verify against fixtures/vk and fixtures/public_inputs.
 keep_verified_proof() {
   local target="$1" fresh="$2" kept="$3"
   if [[ ! -f "${kept}" ]] || ! "${BB}" verify -t "${target}" -k fixtures/vk \
-      -p "${kept}" -i "$(dirname "${kept}")/public_inputs" >/dev/null 2>&1; then
+      -p "${kept}" -i fixtures/public_inputs >/dev/null 2>&1; then
     cp "${fresh}" "${kept}"
   fi
 }
@@ -112,7 +112,7 @@ build_circuit() {
   #   target/zk/      bb -t evm
   # each holding vk, vk_hash, proof and public_inputs. Every proof is checked with
   # bb verify straight away, so a build never leaves behind one bb rejects.
-  rm -rf target/non_zk target/zk target/e2e
+  rm -rf target/non_zk target/zk
   "${BB}" write_vk -t evm-no-zk -b "${json}" -o target/non_zk
   "${BB}" write_vk -t evm -b "${json}" -o target/zk
   if ! cmp -s target/zk/vk target/non_zk/vk; then
@@ -138,23 +138,6 @@ build_circuit() {
   # stage tests compare against. They are made from the fixtures, not from
   # target/, so the ZK values belong to the zk.proof that was kept.
   "${REFERENCE_TOOL}" "${name}" "${dir}/fixtures"
-
-  if [[ "${name}" == "tornado" && "${GENERATE_PROVER:-1}" != "0" ]]; then
-    echo "=== Generating E2E artifacts for tornado ==="
-    (
-      cd "${REPO_ROOT}"
-      TORNADO_EMPTY_TREE=1 cargo run \
-        --example populate_publics \
-        --manifest-path contracts/tornado_classic/contracts/Cargo.toml \
-        --features std
-    )
-    "${NARGO}" execute
-    # A second witness for the same circuit, so it proves against the same vk.
-    prove_and_verify evm "${json}" "${gz}" target/e2e/zk target/zk/vk
-    mkdir -p fixtures/e2e
-    cp target/e2e/commitment target/e2e/zk/public_inputs fixtures/e2e/
-    keep_verified_proof evm target/e2e/zk/proof fixtures/e2e/zk.proof
-  fi
 
   popd >/dev/null
 }

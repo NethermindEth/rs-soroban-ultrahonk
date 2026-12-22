@@ -22,8 +22,7 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 std = []
-testutils = []
-wasm-cost = ["testutils"]
+wasm-cost = []
 
 [[example]]
 name = "populate_publics"

@@ -3,7 +3,6 @@
 
 use ruint::aliases::U256;
 use soroban_sdk::{IntoVal, TryFromVal, Val};
-use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, with_word, word_at, Harness, BN254_FR_MODULUS as R, WORD};
 
@@ -45,17 +44,6 @@ fn a_reloaded_verifier_equals_the_original_and_gives_the_same_results() {
             );
         }
     }
-}
-
-#[test]
-fn the_tornado_e2e_proof_verifies() {
-    let harness = Harness::of("tornado", Flavour::Zk);
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../circuits/tornado/fixtures/e2e");
-    let read = |file: &str| fs::read(dir.join(file)).unwrap();
-    assert_eq!(
-        harness.verify(&read("zk.proof"), &read("public_inputs")),
-        Ok(())
-    );
 }
 
 #[test]

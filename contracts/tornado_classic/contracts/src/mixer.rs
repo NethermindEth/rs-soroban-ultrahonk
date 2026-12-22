@@ -265,14 +265,3 @@ impl MixerContract {
         env.storage().instance().get(&key_root())
     }
 }
-
-#[cfg(any(test, feature = "testutils"))]
-#[contractimpl]
-impl MixerContract {
-    /// Override the root without updating the tree frontier or leaf index.
-    /// Only available in tests and builds with the `testutils` feature.
-    pub fn set_root(env: Env, root: BytesN<32>) -> Result<(), MixerError> {
-        env.storage().instance().set(&key_root(), &root);
-        Ok(())
-    }
-}

@@ -112,7 +112,6 @@ fn main() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../circuits/tornado/Prover.toml");
     let content = fs::read_to_string(&prover_path).unwrap_or_default();
     let generate = env_flag("TORNADO_GENERATE");
-    let empty_tree = env_flag("TORNADO_EMPTY_TREE");
     let seed = env::var("TORNADO_SEED")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())
@@ -122,22 +121,14 @@ fn main() {
     let mut secret = BigUint::from(0u32);
     let mut siblings: Vec<BigUint> = Vec::new();
     let mut bits: Vec<u8> = Vec::new();
-    let base_content = if generate || empty_tree {
+    let base_content = if generate {
         let mut rng = Lcg::new(seed);
         nullifier = BigUint::from(rng.next_u64());
         secret = BigUint::from(rng.next_u64());
 
-        if empty_tree {
-            siblings = (0..TREE_DEPTH).map(|i| zero_at(&env, i as u32)).collect();
-            bits = vec![0; TREE_DEPTH];
-        } else {
-            siblings = (0..TREE_DEPTH)
-                .map(|_| BigUint::from(rng.next_u64()))
-                .collect();
-            bits = (0..TREE_DEPTH)
-                .map(|_| (rng.next_u64() & 1) as u8)
-                .collect();
-        }
+        // The path of the first deposit into an empty tree.
+        siblings = (0..TREE_DEPTH).map(|i| zero_at(&env, i as u32)).collect();
+        bits = vec![0; TREE_DEPTH];
 
         let sibling_strings: Vec<String> = siblings.iter().map(|v| v.to_string()).collect();
         let bit_strings: Vec<String> = bits.iter().map(|v| v.to_string()).collect();
@@ -219,18 +210,14 @@ fn main() {
     };
 
     assert_eq!(siblings.len(), bits.len(), "siblings/bits length mismatch");
-    if generate || empty_tree {
+    if generate {
         assert_eq!(siblings.len(), TREE_DEPTH, "path_siblings depth mismatch");
     }
     let leaf = field_hash2(&env, &nullifier, &secret);
 
-    if empty_tree {
-        let target_dir =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../circuits/tornado/target/e2e");
-        fs::create_dir_all(&target_dir).expect("create target/e2e");
-        fs::write(target_dir.join("commitment"), be32_from_biguint(&leaf))
-            .expect("write commitment");
-    }
+    let commitment_path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../circuits/tornado/fixtures/commitment");
+    fs::write(commitment_path, be32_from_biguint(&leaf)).expect("write commitment");
 
     let nf = field_hash2(&env, &nullifier, &BigUint::from(0u32));
     let root = compute_root(&env, &leaf, &siblings, &bits);
