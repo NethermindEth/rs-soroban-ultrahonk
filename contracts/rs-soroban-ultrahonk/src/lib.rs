@@ -5,11 +5,9 @@
 //! [`UltraHonkVerifierContract::flavour`] before trusting an instance.
 //! A successful call neither identifies the submitter nor prevents replay.
 
-use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Bytes,
-    Env, Symbol,
-};
-use ultrahonk_soroban_verifier::{self as verifier, UltraHonkVerifier, VerifyError, VkLoadError};
+use soroban_sdk::{contract, contractimpl, symbol_short, Bytes, Env, Symbol};
+pub use ultrahonk_soroban_verifier::Flavour;
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// On-chain UltraHonk proof verifier.
 ///
@@ -28,52 +26,17 @@ use ultrahonk_soroban_verifier::{self as verifier, UltraHonkVerifier, VerifyErro
 #[contract]
 pub struct UltraHonkVerifierContract;
 
-/// The flavour of the proofs an instance accepts, chosen at deployment.
-///
-/// It crosses the contract boundary as a `u32`: 0 for non-ZK, 1 for ZK. An
-/// enum without values would travel as a vector holding a symbol, and reading
-/// and writing that pulls four more host functions into the Wasm. Every
-/// import is paid each time the Wasm is instantiated, so on deployment and on
-/// every `verify_proof` call.
-#[contracttype]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-#[repr(u32)]
-pub enum Flavour {
-    /// Proofs made with `bb prove -t evm-no-zk`. They do not hide the witness.
-    NonZk = 0,
-    /// Zero-knowledge proofs, made with `bb prove -t evm`.
-    Zk = 1,
-}
-
-impl From<Flavour> for verifier::Flavour {
-    fn from(flavour: Flavour) -> Self {
-        match flavour {
-            Flavour::NonZk => verifier::Flavour::NonZk,
-            Flavour::Zk => verifier::Flavour::Zk,
-        }
-    }
-}
-
-/// Contract state and deployment errors. Key parsing and proof verification
-/// use [`VkLoadError`] and [`VerifyError`] respectively.
-#[contracterror]
-#[repr(u32)]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub enum Error {
-    /// The requested key or flavour is missing from instance storage.
-    VkNotSet = 1,
-    /// Constructor has already been called; VK and flavour are immutable.
-    AlreadyInitialized = 2,
-}
-
 #[contractimpl]
 impl UltraHonkVerifierContract {
-    fn key_vk() -> Symbol {
-        symbol_short!("vk")
+    fn key_verifier() -> Symbol {
+        symbol_short!("verifier")
     }
 
-    fn key_flavour() -> Symbol {
-        symbol_short!("flavour")
+    fn verifier(env: &Env) -> UltraHonkVerifier {
+        env.storage()
+            .instance()
+            .get(&Self::key_verifier())
+            .expect("the constructor stores the verifier")
     }
 
     /// Validate the verification key and store it with the selected flavour.
@@ -82,42 +45,22 @@ impl UltraHonkVerifierContract {
     /// # Errors
     ///
     /// Returns [`VkLoadError`] if the verifier cannot load `vk_bytes`.
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::AlreadyInitialized`] if a key is already stored.
     pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
-        if env.storage().instance().has(&Self::key_vk()) {
-            panic_with_error!(&env, Error::AlreadyInitialized);
-        }
-        let _ = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)?;
-        env.storage().instance().set(&Self::key_vk(), &vk_bytes);
-        env.storage().instance().set(&Self::key_flavour(), &flavour);
+        let verifier = UltraHonkVerifier::new(&env, flavour, &vk_bytes)?;
+        env.storage()
+            .instance()
+            .set(&Self::key_verifier(), &verifier);
         Ok(())
     }
 
     /// Return the stored verification key bytes for auditability.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::VkNotSet`] if the key is missing.
-    pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
-        env.storage()
-            .instance()
-            .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)
+    pub fn vk_bytes(env: Env) -> Bytes {
+        Self::verifier(&env).vk_bytes()
     }
 
     /// Return the flavour of the proofs this instance accepts.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Error::VkNotSet`] if the flavour is missing.
-    pub fn flavour(env: Env) -> Result<Flavour, Error> {
-        env.storage()
-            .instance()
-            .get(&Self::key_flavour())
-            .ok_or(Error::VkNotSet)
+    pub fn flavour(env: Env) -> Flavour {
+        Self::verifier(&env).flavour()
     }
 
     /// Verify `proof_bytes` against the stored key and flavour. Supply the
@@ -128,22 +71,11 @@ impl UltraHonkVerifierContract {
     ///
     /// Returns [`VerifyError`] if verification fails. A proof of the other
     /// flavour for this circuit returns [`VerifyError::ProofLength`].
-    ///
-    /// # Panics
-    ///
-    /// Raises [`Error::VkNotSet`] if the key or flavour is missing or
-    /// [`VkLoadError`] if the key cannot be reloaded. A typed client's
-    /// `try_verify_proof` reports these as `Err(Err(InvokeError::Contract(code)))`.
     pub fn verify_proof(
         env: Env,
         public_inputs: Bytes,
         proof_bytes: Bytes,
     ) -> Result<(), VerifyError> {
-        // A function returns one error type, so errors of the stored state are raised as panics.
-        let vk_bytes = Self::vk_bytes(env.clone()).unwrap_or_else(|e| panic_with_error!(&env, e));
-        let flavour = Self::flavour(env.clone()).unwrap_or_else(|e| panic_with_error!(&env, e));
-        let verifier = UltraHonkVerifier::new(&env, flavour.into(), &vk_bytes)
-            .unwrap_or_else(|e| panic_with_error!(&env, e));
-        verifier.verify(&proof_bytes, &public_inputs)
+        Self::verifier(&env).verify(&proof_bytes, &public_inputs)
     }
 }

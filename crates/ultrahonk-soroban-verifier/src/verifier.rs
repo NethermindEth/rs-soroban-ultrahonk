@@ -10,7 +10,10 @@ use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
 use crate::types::VerificationKey;
 use crate::vk;
-use soroban_sdk::{contracterror, Bytes, Env};
+use soroban_sdk::crypto::bn254::Bn254Fr;
+use soroban_sdk::{
+    contracterror, contracttype, Bytes, BytesN, ConversionError, Env, IntoVal, TryFromVal, Val,
+};
 
 /// Why a verification key could not be loaded from bytes.
 ///
@@ -112,6 +115,9 @@ impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
 /// circuit the key represents. Key validation checks its encoding and
 /// structural consistency; the application must establish that it is the
 /// intended circuit's key.
+///
+/// A contract can store a verifier. One read from storage is not checked again:
+/// read it only from the contract's own storage, and never take one from a caller.
 pub struct UltraHonkVerifier {
     env: Env,
     flavour: Flavour,
@@ -153,6 +159,11 @@ impl UltraHonkVerifier {
     /// The flavour of the proofs this verifier accepts.
     pub fn flavour(&self) -> Flavour {
         self.flavour
+    }
+
+    /// The verification key's bytes, as passed to [`Self::new`].
+    pub fn vk_bytes(&self) -> Bytes {
+        self.vk.to_bytes(&self.env)
     }
 
     /// The parsed verification key.
@@ -211,6 +222,41 @@ impl UltraHonkVerifier {
         verify_sumcheck(env, &proof, &transcript, &self.vk)?;
         let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
         fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+    }
+}
+
+/// The stored form of [`UltraHonkVerifier`].
+#[contracttype]
+struct StoredVerifier {
+    flavour: Flavour,
+    vk_bytes: BytesN<{ vk::VK_BYTES }>,
+    vk_hash: BytesN<32>,
+}
+
+impl TryFromVal<Env, UltraHonkVerifier> for Val {
+    type Error = ConversionError;
+
+    fn try_from_val(env: &Env, verifier: &UltraHonkVerifier) -> Result<Self, Self::Error> {
+        let stored = StoredVerifier {
+            flavour: verifier.flavour,
+            vk_bytes: verifier.vk.to_bytes(env).try_into()?,
+            vk_hash: verifier.vk_hash.0.to_bytes(),
+        };
+        Ok(stored.into_val(env))
+    }
+}
+
+impl TryFromVal<Env, Val> for UltraHonkVerifier {
+    type Error = ConversionError;
+
+    fn try_from_val(env: &Env, val: &Val) -> Result<Self, Self::Error> {
+        let stored = StoredVerifier::try_from_val(env, val)?;
+        Ok(Self {
+            env: env.clone(),
+            flavour: stored.flavour,
+            vk: vk::load_vk_unchecked(env, stored.vk_bytes.as_bytes()),
+            vk_hash: Fr(Bn254Fr::from_bytes(stored.vk_hash)),
+        })
     }
 }
 

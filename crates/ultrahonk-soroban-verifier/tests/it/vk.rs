@@ -1,5 +1,5 @@
 use ruint::aliases::U256;
-use soroban_sdk::{Bytes, Env};
+use soroban_sdk::{Bytes, Env, IntoVal, Map, Symbol, TryFromVal, Val};
 use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VkLoadError};
 use ultrahonk_test_utils::{
     circuits, test_env, vk, with_bytes, with_word, word_at, Fixture, BN254_FP_MODULUS as Q, WORD,
@@ -45,6 +45,64 @@ fn every_length_but_1888_is_rejected() {
             assert_eq!(got, Some(VkLoadError::InvalidLength), "length {len}");
         }
     }
+}
+
+/// The stored form of a non-ZK verifier, with `field` set to `value`.
+fn stored_with(env: &Env, field: &str, value: Val) -> Val {
+    let vk = Bytes::from_slice(env, &Fixture::default_vk());
+    let verifier = UltraHonkVerifier::new(env, Flavour::NonZk, &vk).unwrap();
+    let stored: Val = verifier.into_val(env);
+    let mut fields = Map::<Symbol, Val>::try_from_val(env, &stored).unwrap();
+    assert_eq!(fields.len(), 3);
+    let field = Symbol::new(env, field);
+    assert!(fields.contains_key(field.clone()));
+    fields.set(field, value);
+    fields.into_val(env)
+}
+
+#[test]
+fn a_stored_value_of_another_shape_does_not_load() {
+    let env = test_env();
+    let zeros = |len| Bytes::from_slice(&env, &vec![0; len]).into_val(&env);
+    let load = |val: Val| UltraHonkVerifier::try_from_val(&env, &val);
+    let loads = |val: Val| load(val).is_ok();
+
+    for len in [0, vk::BYTES - 1, vk::BYTES, vk::BYTES + 1] {
+        let val = stored_with(&env, "vk_bytes", zeros(len));
+        assert_eq!(loads(val), len == vk::BYTES, "key length {len}");
+    }
+    for len in [0, WORD - 1, WORD, WORD + 1] {
+        let val = stored_with(&env, "vk_hash", zeros(len));
+        assert_eq!(loads(val), len == WORD, "hash length {len}");
+    }
+    for (number, flavour) in [Some(Flavour::NonZk), Some(Flavour::Zk), None]
+        .into_iter()
+        .enumerate()
+    {
+        let val = stored_with(&env, "flavour", (number as u32).into_val(&env));
+        assert_eq!(load(val).ok().map(|v| v.flavour()), flavour, "{number}");
+    }
+    for field in ["flavour", "vk_bytes", "vk_hash"] {
+        assert!(
+            !loads(stored_with(&env, field, ().into_val(&env))),
+            "{field}"
+        );
+    }
+    assert!(!loads(zeros(vk::BYTES)));
+}
+
+/// Loads a key that `new` rejects, then a hash that is not the key's.
+#[test]
+fn a_stored_verifier_is_not_checked_again() {
+    let env = test_env();
+    let vk = Bytes::from_slice(&env, &with_bytes(&Fixture::default_vk(), 95, &[6]));
+    assert!(UltraHonkVerifier::new(&env, Flavour::NonZk, &vk).is_err());
+    let load = |val: Val| UltraHonkVerifier::try_from_val(&env, &val).unwrap();
+    let verifier = load(stored_with(&env, "vk_bytes", vk.into_val(&env)));
+    assert_eq!(verifier.vk_bytes(), vk);
+    let hash = [7; WORD];
+    let val = Bytes::from_slice(&env, &hash).into_val(&env);
+    assert_eq!(load(stored_with(&env, "vk_hash", val)).vk_hash(), hash);
 }
 
 #[test]

@@ -19,7 +19,7 @@
 use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::types::{
-    fr_is_canonical, G1Point, Proof, ZkProof, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
+    fr_is_canonical, G1Point, Proof, Word, ZkProof, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
     LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::verifier::VerifyError;
@@ -188,10 +188,7 @@ pub(crate) fn load_proof(
 /// `lo + hi * 2^136`. Both limbs must have passed the width check, which
 /// leaves the low limb its last 17 bytes and the high limb its last 15.
 // bb v6.1.0: honk_contract.hpp, convertPairingPointsToG1; honk_zk_contract.hpp, convertPairingPointsToG1
-pub(crate) fn combine_limbs(
-    lo: &[u8; FIELD_ELEMENT_SIZE],
-    hi: &[u8; FIELD_ELEMENT_SIZE],
-) -> [u8; FIELD_ELEMENT_SIZE] {
+pub(crate) fn combine_limbs(lo: &Word, hi: &Word) -> Word {
     let mut out = [0u8; FIELD_ELEMENT_SIZE];
     out[..HIGH_LIMB_BYTES].copy_from_slice(&hi[FIELD_ELEMENT_SIZE - HIGH_LIMB_BYTES..]);
     out[HIGH_LIMB_BYTES..].copy_from_slice(&lo[FIELD_ELEMENT_SIZE - LOW_LIMB_BYTES..]);
@@ -219,7 +216,7 @@ pub(crate) fn combine_limbs(
 // bb v6.1.0: honk_contract.hpp, loadProof, convertPairingPointsToG1; honk_zk_contract.hpp, loadProof, convertPairingPointsToG1
 pub(crate) fn pairing_points(
     env: &Env,
-    limbs: [&[u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE],
+    limbs: [&Word; PAIRING_POINTS_SIZE],
 ) -> Result<[G1Point; 2], VerifyError> {
     for (i, limb) in limbs.iter().enumerate() {
         let width = if i % 2 == 0 {
@@ -231,7 +228,7 @@ pub(crate) fn pairing_points(
             return Err(VerifyError::LimbOutOfRange);
         }
     }
-    let point = |limbs: &[&[u8; FIELD_ELEMENT_SIZE]; 4]| {
+    let point = |limbs: &[&Word; 4]| {
         let x = combine_limbs(limbs[0], limbs[1]);
         let y = combine_limbs(limbs[2], limbs[3]);
         G1Point::try_from_xy(env, &x, &y).map_err(|_| VerifyError::InvalidPoint)
@@ -246,13 +243,13 @@ pub(crate) fn pairing_points(
 /// element the caller asks for.
 struct Reader<'a> {
     env: &'a Env,
-    words: core::slice::Iter<'a, [u8; FIELD_ELEMENT_SIZE]>,
+    words: core::slice::Iter<'a, Word>,
 }
 
 impl<'a> Reader<'a> {
     /// The length check in [`load_proof`] means the words never run out, but
     /// if they did this would be an error and not a panic.
-    fn word(&mut self) -> Result<&'a [u8; FIELD_ELEMENT_SIZE], VerifyError> {
+    fn word(&mut self) -> Result<&'a Word, VerifyError> {
         self.words.next().ok_or(VerifyError::ProofLength)
     }
 

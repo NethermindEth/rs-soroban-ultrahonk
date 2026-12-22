@@ -33,6 +33,10 @@
 //! }
 //! ```
 //!
+//! To check the key only once, call [`UltraHonkVerifier::new`] in the contract's
+//! constructor and store the verifier. To verify a proof, read it from the
+//! contract's own storage. It is not checked again, so never take one from a caller.
+//!
 //! All `Bytes` arguments must belong to the same `Env`. Verification keys are
 //! 1,888 bytes. A proof's length depends on its flavour and on the circuit
 //! size. `verify` rejects any other length with [`VerifyError::ProofLength`].

@@ -1,12 +1,12 @@
 use crate::types::{
-    G1Point, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE,
-    NUMBER_OF_PRECOMPUTED_ENTITIES, PAIRING_POINTS_SIZE,
+    G1Point, VerificationKey, Wire, Word, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
+    GROUP_ELEMENT_SIZE, NUMBER_OF_PRECOMPUTED_ENTITIES, PAIRING_POINTS_SIZE,
 };
 use crate::verifier::VkLoadError;
 use soroban_sdk::{Bytes, Env};
 
 const VK_HEADER_WORDS: usize = 3;
-const VK_BYTES: usize =
+pub(crate) const VK_BYTES: usize =
     VK_HEADER_WORDS * FIELD_ELEMENT_SIZE + NUMBER_OF_PRECOMPUTED_ENTITIES * GROUP_ELEMENT_SIZE;
 const _: () = assert!(VK_BYTES.is_multiple_of(FIELD_ELEMENT_SIZE));
 
@@ -15,7 +15,7 @@ pub(crate) fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<Verificatio
     if bytes.len() as usize != VK_BYTES {
         return Err(VkLoadError::InvalidLength);
     }
-    let mut buf = [[0u8; FIELD_ELEMENT_SIZE]; VK_BYTES / FIELD_ELEMENT_SIZE];
+    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
     bytes.copy_into_slice(buf.as_flattened_mut());
     let [w0, w1, w2, points @ ..] = &buf;
 
@@ -52,7 +52,23 @@ pub(crate) fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<Verificatio
     })
 }
 
-fn header_word(w: &[u8; FIELD_ELEMENT_SIZE]) -> Result<u64, VkLoadError> {
+/// Reads a key that [`load_vk_from_bytes`] accepted. Panics on a wrong length, its only check.
+pub(crate) fn load_vk_unchecked(env: &Env, bytes: &Bytes) -> VerificationKey {
+    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
+    bytes.copy_into_slice(buf.as_flattened_mut());
+    let [w0, w1, w2, points @ ..] = &buf;
+    let points = points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0;
+    let low_u64 = |w: &Word| u64::from_be_bytes(*w.last_chunk().expect("a word has 32 bytes"));
+
+    VerificationKey {
+        log_circuit_size: low_u64(w0),
+        num_public_inputs: low_u64(w1),
+        pub_inputs_offset: low_u64(w2),
+        commitments: core::array::from_fn(|i| G1Point::from_bytes(env, &points[i])),
+    }
+}
+
+fn header_word(w: &Word) -> Result<u64, VkLoadError> {
     match w.split_last_chunk::<8>() {
         Some((high, low)) if high.iter().all(|&b| b == 0) => Ok(u64::from_be_bytes(*low)),
         _ => Err(VkLoadError::InvalidParameters),
@@ -96,7 +112,8 @@ mod tests {
                     "{name} {flavour:?}"
                 );
                 assert_eq!(vk.pub_inputs_offset, 5, "{name}");
-                assert_eq!(vk.to_bytes(), f.vk, "{name} {flavour:?}: not re-serialised");
+                let bytes = Bytes::from_slice(&env, &f.vk);
+                assert_eq!(vk.to_bytes(&env), bytes, "{name} {flavour:?}");
             }
         }
     }
@@ -155,7 +172,10 @@ mod tests {
                 ),
             }
             if let Ok(key) = got {
-                assert_eq!(key.to_bytes(), vk, "byte {b}");
+                let vk = Bytes::from_slice(&env, &vk);
+                assert_eq!(key.to_bytes(&env), vk, "byte {b}");
+                let unchecked = load_vk_unchecked(&env, &vk);
+                assert_eq!(unchecked.to_bytes(&env), vk, "byte {b}");
             }
         }
     }
@@ -171,7 +191,12 @@ mod tests {
             let vk = with_bytes(&raw, at, &infinity);
             assert_ne!(vk, raw, "slot {slot}");
             let expected = (slot < Wire::QLookup.index()).then_some(VkLoadError::InvalidPoint);
-            assert_eq!(load(&env, &vk).err(), expected, "slot {slot}");
+            let got = load(&env, &vk);
+            assert_eq!(got.as_ref().err(), expected.as_ref(), "slot {slot}");
+            if let Ok(key) = got {
+                let vk = Bytes::from_slice(&env, &vk);
+                assert_eq!(key.to_bytes(&env), vk, "slot {slot}");
+            }
         }
     }
 

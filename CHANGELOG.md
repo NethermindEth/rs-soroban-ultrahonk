@@ -21,11 +21,19 @@ integrations need new keys, proofs and contract deployments. See the
 
 - Moved to Soroban SDK 30. Contracts require Stellar protocol 30 or newer.
 - Added a flavour argument to `UltraHonkVerifier::new` and to the verifier
-  contract's constructor. The contract stores the flavour alongside the key.
+  contract's constructor. The contract stores both.
+- A contract can store an `UltraHonkVerifier` and read it back without checking
+  the key again. The verifier contract does so in one `verifier` entry, which
+  replaces `vk`, and checks its key only at deployment. Read a verifier only
+  from the contract's own storage.
+- Added `UltraHonkVerifier::vk_bytes`.
 - Replaced the fixed proof-size constants and public implementation modules
   with a smaller API. Removed `get_vk()` and the `std` and `trace` features.
 - The verifier and identity contracts now return the library's
   `VkLoadError` and `VerifyError` directly. Contract error codes have changed.
+- Removed the `VkNotSet` and `AlreadyInitialized` errors from both contracts,
+  because a deployed contract cannot raise them. `vk_bytes()` now returns
+  `Bytes`, not a `Result`.
 
 The [OpenZeppelin audit](audits/README.md) covered the 0.1 code. It predates
 the bb 6.1 port, ZK verification and the recursive pairing-point fold.
