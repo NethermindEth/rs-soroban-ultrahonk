@@ -1,6 +1,3 @@
-extern crate alloc;
-
-use alloc::vec::Vec;
 use soroban_poseidon::{poseidon2_hash, Field};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, crypto::BnScalar, symbol_short, Address,
@@ -26,16 +23,12 @@ pub enum MixerError {
     VerificationFailed = 3,
     /// The proof names a different root from the current tree root.
     RootMismatch = 4,
-    /// The mixer has no stored verifier address.
-    VerifierNotSet = 5,
     /// All leaf positions in the tree are occupied.
-    TreeFull = 6,
+    TreeFull = 5,
     /// No tree root has been stored yet.
-    RootNotSet = 7,
-    /// The verifier address has already been set.
-    AlreadyInitialized = 8,
+    RootNotSet = 6,
     /// The public inputs must contain exactly two 32-byte fields.
-    InvalidPublicInputs = 9,
+    InvalidPublicInputs = 7,
 }
 
 /// A deposit publishes the leaf index as a topic and the commitment in the data map.
@@ -77,30 +70,19 @@ fn key_verifier() -> Symbol {
 const TREE_DEPTH: u32 = 20;
 const MAX_LEAVES: u32 = 1u32 << TREE_DEPTH;
 
-fn poseidon2_hash2(env: &Env, a: &BytesN<32>, b: &BytesN<32>) -> BytesN<32> {
+/// Hashes two child nodes into their parent with Poseidon2.
+fn hash_pair(env: &Env, left: &BytesN<32>, right: &BytesN<32>) -> BytesN<32> {
     let modulus = <BnScalar as Field>::modulus(env);
-    let a_bytes = Bytes::from_array(env, &a.to_array());
-    let b_bytes = Bytes::from_array(env, &b.to_array());
+    let left_bytes = Bytes::from_array(env, &left.to_array());
+    let right_bytes = Bytes::from_array(env, &right.to_array());
     let mut inputs = SorobanVec::new(env);
-    inputs.push_back(U256::from_be_bytes(env, &a_bytes).rem_euclid(&modulus));
-    inputs.push_back(U256::from_be_bytes(env, &b_bytes).rem_euclid(&modulus));
+    inputs.push_back(U256::from_be_bytes(env, &left_bytes).rem_euclid(&modulus));
+    inputs.push_back(U256::from_be_bytes(env, &right_bytes).rem_euclid(&modulus));
     let out = poseidon2_hash::<4, BnScalar>(env, &inputs);
     let out_bytes = out.to_be_bytes();
     let mut out_arr = [0u8; 32];
     out_bytes.copy_into_slice(&mut out_arr);
     BytesN::from_array(env, &out_arr)
-}
-
-fn zeroes_for_tree(env: &Env) -> Vec<BytesN<32>> {
-    // zero[0] = 0; zero[i+1] = H(zero[i], zero[i])
-    let mut zeroes = Vec::with_capacity(TREE_DEPTH as usize + 1);
-    let mut cur = BytesN::from_array(env, &[0u8; 32]);
-    zeroes.push(cur.clone());
-    for _ in 0..TREE_DEPTH {
-        cur = poseidon2_hash2(env, &cur, &cur);
-        zeroes.push(cur.clone());
-    }
-    zeroes
 }
 
 fn parse_public_inputs(bytes: &Bytes) -> Result<([u8; 32], [u8; 32]), MixerError> {
@@ -134,16 +116,8 @@ fn verify_proof(
 impl MixerContract {
     /// Store the address used for every withdrawal. The constructor does
     /// not call the verifier or validate its key.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`MixerError::AlreadyInitialized`] if the address is already set.
-    pub fn __constructor(env: Env, verifier: Address) -> Result<(), MixerError> {
-        if env.storage().instance().has(&key_verifier()) {
-            return Err(MixerError::AlreadyInitialized);
-        }
+    pub fn __constructor(env: Env, verifier: Address) {
         env.storage().instance().set(&key_verifier(), &verifier);
-        Ok(())
     }
 
     /// Append a commitment, update the root and return the zero-based leaf
@@ -158,53 +132,41 @@ impl MixerContract {
         if env.storage().persistent().has(&cm_key) {
             return Err(MixerError::CommitmentExists);
         }
-        // Incremental Merkle: frontier + next_index
-        let zeroes = zeroes_for_tree(&env);
-        let mut next_index: u32 = env
-            .storage()
-            .instance()
-            .get(&key_next_index())
-            .unwrap_or(0u32);
+        let next_index: u32 = env.storage().instance().get(&key_next_index()).unwrap_or(0);
         if next_index >= MAX_LEAVES {
             return Err(MixerError::TreeFull);
         }
-        let idx = next_index;
         env.storage().persistent().set(&cm_key, &true);
         DepositEvent {
-            idx: &idx,
+            idx: &next_index,
             commitment: &commitment,
         }
         .publish(&env);
-        // leaf index used for insertion
-        let ins_idx = next_index;
-        let mut cur = commitment.clone();
-        let mut i = 0u32;
-        while i < TREE_DEPTH {
-            let bit = (ins_idx >> i) & 1;
-            if bit == 0 {
-                // save left sibling at this level, pair with zero
-                let fk = (key_frontier_prefix(), i);
-                env.storage().instance().set(&fk, &cur);
-                let z = &zeroes[i as usize];
-                cur = poseidon2_hash2(&env, &cur, z);
+
+        let mut cur = commitment;
+        // Root of an empty subtree at the current level.
+        let mut empty_subtree = BytesN::from_array(&env, &[0u8; 32]);
+        for level in 0..TREE_DEPTH {
+            let frontier_key = (key_frontier_prefix(), level);
+            if (next_index >> level) & 1 == 0 {
+                env.storage().instance().set(&frontier_key, &cur);
+                cur = hash_pair(&env, &cur, &empty_subtree);
             } else {
-                // combine with existing left sibling
-                let fk = (key_frontier_prefix(), i);
                 let left: BytesN<32> = env
                     .storage()
                     .instance()
-                    .get(&fk)
-                    .unwrap_or_else(|| zeroes[i as usize].clone());
-                cur = poseidon2_hash2(&env, &left, &cur);
+                    .get(&frontier_key)
+                    .expect("an earlier deposit stored the left sibling");
+                cur = hash_pair(&env, &left, &cur);
             }
-            i += 1;
+            empty_subtree = hash_pair(&env, &empty_subtree, &empty_subtree);
         }
-        // update root and next_index
         env.storage().instance().set(&key_root(), &cur);
-        next_index = next_index.saturating_add(1);
-        env.storage().instance().set(&key_next_index(), &next_index);
+        env.storage()
+            .instance()
+            .set(&key_next_index(), &(next_index + 1));
 
-        Ok(idx)
+        Ok(next_index)
     }
 
     /// Check the current root and an unused nullifier hash, then call the
@@ -217,8 +179,8 @@ impl MixerContract {
     /// Returns [`MixerError::InvalidPublicInputs`] for a wrong input length
     /// or [`MixerError::NullifierUsed`] for a spent hash. A missing or stale
     /// root gives [`MixerError::RootNotSet`] or [`MixerError::RootMismatch`].
-    /// A missing address gives [`MixerError::VerifierNotSet`]. Failures from
-    /// the verifier are mapped to [`MixerError::VerificationFailed`].
+    /// Failures from the verifier are mapped to
+    /// [`MixerError::VerificationFailed`].
     pub fn withdraw(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), MixerError> {
         // Interpret public inputs as `[root, nullifier_hash]`.
         let (root_arr, nf_arr) = parse_public_inputs(&public_inputs)?;
@@ -243,7 +205,7 @@ impl MixerContract {
             .storage()
             .instance()
             .get(&key_verifier())
-            .ok_or(MixerError::VerifierNotSet)?;
+            .expect("the constructor stored the verifier");
         verify_proof(&env, &verifier, public_inputs, proof_bytes)?;
         // Mark nullifier as spent and emit withdraw event containing nullifier hash.
         env.storage().persistent().set(&nf_key, &true);
