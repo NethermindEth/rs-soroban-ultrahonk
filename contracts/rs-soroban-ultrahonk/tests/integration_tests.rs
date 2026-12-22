@@ -1,26 +1,19 @@
-use rs_soroban_ultrahonk::{
-    Error, Flavour as ContractFlavour, UltraHonkVerifierContract, UltraHonkVerifierContractClient,
-};
+use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::testutils::cost_estimate::{
     InvocationResourceLimits, NetworkInvocationResourceLimits,
 };
 use soroban_sdk::xdr::ContractCostType;
-use soroban_sdk::{symbol_short, Bytes, Env, InvokeError, Symbol};
+use soroban_sdk::{symbol_short, Bytes, Env, InvokeError};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::LazyLock;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WORD};
 
-const FLAVOURS: &[(Flavour, ContractFlavour)] = &[
-    (Flavour::NonZk, ContractFlavour::NonZk),
-    (Flavour::Zk, ContractFlavour::Zk),
-];
-
 fn register_client<'a>(
     env: &'a Env,
     vk_bytes: &Bytes,
-    flavour: ContractFlavour,
+    flavour: Flavour,
 ) -> UltraHonkVerifierContractClient<'a> {
     let contract_id = env.register(UltraHonkVerifierContract, (vk_bytes.clone(), flavour));
     UltraHonkVerifierContractClient::new(env, &contract_id)
@@ -59,7 +52,7 @@ fn verify_proof_fits_the_mainnet_limits() {
 
     let limits = InvocationResourceLimits::mainnet();
     let mut rows = Vec::new();
-    for &(flavour, deployed) in FLAVOURS {
+    for flavour in Flavour::all() {
         for name in circuits() {
             let fixture = Fixture::load(&name, flavour);
             let log_n = fixture.bb_values.log_n();
@@ -70,7 +63,7 @@ fn verify_proof_fits_the_mainnet_limits() {
             let env = Env::default();
             env.cost_estimate().enforce_resource_limits(limits.clone());
             let (proof, vk, public_inputs) = fixture.into_bytes(&env);
-            let contract_id = env.register(WASM.as_slice(), (vk, deployed));
+            let contract_id = env.register(WASM.as_slice(), (vk, flavour));
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
 
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -143,12 +136,12 @@ fn verify_proof_fits_the_mainnet_limits() {
 fn verify_proof_costs() {
     let mut rows = String::new();
     let mut failures = Vec::new();
-    for &(flavour, deployed) in FLAVOURS {
+    for flavour in Flavour::all() {
         for name in circuits() {
             let env = Env::default();
             env.cost_estimate().disable_resource_limits();
             let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
-            let contract_id = env.register(WASM.as_slice(), (vk, deployed));
+            let contract_id = env.register(WASM.as_slice(), (vk, flavour));
             let deploy = env.cost_estimate().resources();
             let client = UltraHonkVerifierContractClient::new(&env, &contract_id);
             let result = client.try_verify_proof(&public_inputs, &proof);
@@ -183,7 +176,7 @@ fn verify_proof_costs() {
 // Constructor negative tests
 // =========================================================================
 
-fn constructor_panic(vk: &[u8], flavour: ContractFlavour) -> String {
+fn constructor_panic(vk: &[u8], flavour: Flavour) -> String {
     let panic = std::panic::catch_unwind(|| {
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
@@ -195,7 +188,7 @@ fn constructor_panic(vk: &[u8], flavour: ContractFlavour) -> String {
 
 #[test]
 fn constructor_rejects_empty_vk() {
-    let msg = constructor_panic(&[], ContractFlavour::NonZk);
+    let msg = constructor_panic(&[], Flavour::NonZk);
     assert!(
         msg.contains("Error(Contract, #9101)"),
         "constructor should fail with InvalidLength (#9101), got: {msg}"
@@ -205,10 +198,7 @@ fn constructor_rejects_empty_vk() {
 #[test]
 fn constructor_rejects_truncated_vk() {
     let vk_bytes_raw = Fixture::load_default(Flavour::NonZk).vk;
-    let msg = constructor_panic(
-        &vk_bytes_raw[..vk_bytes_raw.len() - 1],
-        ContractFlavour::NonZk,
-    );
+    let msg = constructor_panic(&vk_bytes_raw[..vk_bytes_raw.len() - 1], Flavour::NonZk);
     assert!(
         msg.contains("Error(Contract, #9101)"),
         "constructor should fail with InvalidLength (#9101), got: {msg}"
@@ -219,7 +209,7 @@ fn constructor_rejects_truncated_vk() {
 fn constructor_rejects_invalid_parameters() {
     let mut bad_vk = Fixture::load_default(Flavour::NonZk).vk;
     bad_vk[31] = 26;
-    let msg = constructor_panic(&bad_vk, ContractFlavour::NonZk);
+    let msg = constructor_panic(&bad_vk, Flavour::NonZk);
     assert!(
         msg.contains("Error(Contract, #9102)"),
         "constructor should fail with InvalidParameters (#9102), got: {msg}"
@@ -230,7 +220,7 @@ fn constructor_rejects_invalid_parameters() {
 fn constructor_rejects_invalid_point() {
     let mut bad_vk = Fixture::load_default(Flavour::NonZk).vk;
     bad_vk[1887] ^= 0x01;
-    let msg = constructor_panic(&bad_vk, ContractFlavour::NonZk);
+    let msg = constructor_panic(&bad_vk, Flavour::NonZk);
     assert!(
         msg.contains("Error(Contract, #9103)"),
         "constructor should fail with InvalidPoint (#9103), got: {msg}"
@@ -243,7 +233,7 @@ fn constructor_stores_every_fixture_vk() {
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
         let vk = Bytes::from_slice(&env, &Fixture::load(&name, Flavour::NonZk).vk);
-        let client = register_client(&env, &vk, ContractFlavour::NonZk);
+        let client = register_client(&env, &vk, Flavour::NonZk);
         assert_eq!(client.vk_bytes(), vk, "{name}");
     }
 }
@@ -253,13 +243,13 @@ fn constructor_rejects_double_initialization() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let (_, vk, _) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
-    let client = register_client(&env, &vk, ContractFlavour::NonZk);
+    let client = register_client(&env, &vk, Flavour::NonZk);
 
     let result = env.try_as_contract(&client.address, || {
-        UltraHonkVerifierContract::__constructor(env.clone(), vk, ContractFlavour::Zk)
+        UltraHonkVerifierContract::__constructor(env.clone(), vk, Flavour::Zk)
     });
     assert_eq!(result, Err(Ok(Error::AlreadyInitialized)));
-    assert_eq!(client.flavour(), ContractFlavour::NonZk);
+    assert_eq!(client.flavour(), Flavour::NonZk);
 }
 
 // =========================================================================
@@ -269,11 +259,11 @@ fn constructor_rejects_double_initialization() {
 /// Deploys every circuit's key with `deployed` and sends it both proofs. The
 /// proof of the deployed flavour must verify, and the proof of the other
 /// flavour must be rejected for its length.
-fn assert_flavour_is_enforced(deployed: ContractFlavour, accepted: Flavour, rejected: Flavour) {
+fn assert_flavour_is_enforced(deployed: Flavour, rejected: Flavour) {
     for name in circuits() {
         let env = Env::default();
         env.cost_estimate().budget().reset_unlimited();
-        let (good, vk, public_inputs) = Fixture::load(&name, accepted).into_bytes(&env);
+        let (good, vk, public_inputs) = Fixture::load(&name, deployed).into_bytes(&env);
         let (bad, ..) = Fixture::load(&name, rejected).into_bytes(&env);
         let client = register_client(&env, &vk, deployed);
         assert_eq!(client.flavour(), deployed, "{name}");
@@ -286,7 +276,7 @@ fn assert_flavour_is_enforced(deployed: ContractFlavour, accepted: Flavour, reje
         assert_eq!(
             client.try_verify_proof(&public_inputs, &good),
             Ok(Ok(())),
-            "{name}: {accepted:?} proof"
+            "{name}: {deployed:?} proof"
         );
         assert_eq!(client.flavour(), deployed, "{name}");
         assert_eq!(client.vk_bytes(), vk, "{name}");
@@ -295,12 +285,12 @@ fn assert_flavour_is_enforced(deployed: ContractFlavour, accepted: Flavour, reje
 
 #[test]
 fn non_zk_instance_rejects_zk_proofs() {
-    assert_flavour_is_enforced(ContractFlavour::NonZk, Flavour::NonZk, Flavour::Zk);
+    assert_flavour_is_enforced(Flavour::NonZk, Flavour::Zk);
 }
 
 #[test]
 fn zk_instance_rejects_non_zk_proofs() {
-    assert_flavour_is_enforced(ContractFlavour::Zk, Flavour::Zk, Flavour::NonZk);
+    assert_flavour_is_enforced(Flavour::Zk, Flavour::NonZk);
 }
 
 // =========================================================================
@@ -313,10 +303,7 @@ fn verify_proof_with_bad_proof_length_fails() {
     env.cost_estimate().budget().reset_unlimited();
     let (_, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
 
-    let contract_id = env.register(
-        UltraHonkVerifierContract,
-        (vk.clone(), ContractFlavour::NonZk),
-    );
+    let contract_id = env.register(UltraHonkVerifierContract, (vk.clone(), Flavour::NonZk));
 
     let bad_proof = Bytes::from_slice(&env, &[0u8; 10]);
     let err = env
@@ -331,40 +318,29 @@ fn verify_proof_with_bad_proof_length_fails() {
     assert_eq!(err as u32, 9201);
 }
 
-/// Errors outside `verify_proof`'s return type still reach the caller with their own codes.
+/// A missing entry reaches the caller with its own code. An entry of another shape traps.
 #[test]
 fn verify_proof_reports_a_bad_stored_state() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let (proof, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
-    let client = register_client(&env, &vk, ContractFlavour::NonZk);
-    let assert_code = |code| {
-        assert_eq!(
-            client.try_verify_proof(&public_inputs, &proof),
-            Err(Err(InvokeError::Contract(code)))
-        );
+    let client = register_client(&env, &vk, Flavour::NonZk);
+    let assert_err = |error| {
+        assert_eq!(client.try_verify_proof(&public_inputs, &proof), Err(error));
     };
-    let set_vk = |vk: &Bytes| {
-        env.as_contract(&client.address, || {
-            env.storage().instance().set(&symbol_short!("vk"), vk)
-        });
-    };
-    let remove = |key: Symbol| {
-        env.as_contract(&client.address, || env.storage().instance().remove(&key));
-    };
+    let key = symbol_short!("verifier");
 
-    set_vk(&Bytes::new(&env));
-    assert_code(9101);
-    set_vk(&vk);
-    remove(symbol_short!("flavour"));
-    assert_code(1);
-    remove(symbol_short!("vk"));
-    assert_code(1);
+    // The raw key, without the flavour and the hash.
+    env.as_contract(&client.address, || env.storage().instance().set(&key, &vk));
+    assert_err(Err(InvokeError::Abort));
+    env.as_contract(&client.address, || env.storage().instance().remove(&key));
+    assert_err(Err(InvokeError::Contract(1)));
     assert_eq!(client.try_vk_bytes(), Err(Ok(Error::VkNotSet)));
+    assert_eq!(client.try_flavour(), Err(Ok(Error::VkNotSet)));
 }
 
 /// A mutation in the first sumcheck word must reach the sumcheck verifier.
-fn assert_mutated_proof_fails(deployed: ContractFlavour, flavour: Flavour) {
+fn assert_mutated_proof_fails(flavour: Flavour) {
     let harness = Harness::default(flavour);
     let bad_proof = harness.proof_with_changed_first_univariate();
     assert_eq!(
@@ -374,7 +350,7 @@ fn assert_mutated_proof_fails(deployed: ContractFlavour, flavour: Flavour) {
 
     let vk = harness.bytes(&harness.fixture.vk);
     let public_inputs = harness.bytes(&harness.fixture.public_inputs);
-    let client = register_client(&harness.env, &vk, deployed);
+    let client = register_client(&harness.env, &vk, flavour);
     assert_eq!(
         client.try_verify_proof(&public_inputs, &harness.bytes(&bad_proof)),
         Err(Ok(VerifyError::SumcheckFailed))
@@ -383,10 +359,10 @@ fn assert_mutated_proof_fails(deployed: ContractFlavour, flavour: Flavour) {
 
 #[test]
 fn verify_proof_with_mutated_proof_fails() {
-    assert_mutated_proof_fails(ContractFlavour::NonZk, Flavour::NonZk);
+    assert_mutated_proof_fails(Flavour::NonZk);
 }
 
 #[test]
 fn verify_proof_with_mutated_zk_proof_fails() {
-    assert_mutated_proof_fails(ContractFlavour::Zk, Flavour::Zk);
+    assert_mutated_proof_fails(Flavour::Zk);
 }

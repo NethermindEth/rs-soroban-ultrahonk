@@ -2,8 +2,9 @@
 //! with another key or with a changed public input fails sumcheck.
 
 use ruint::aliases::U256;
+use soroban_sdk::{IntoVal, TryFromVal, Val};
 use std::{fs, path::Path};
-use ultrahonk_soroban_verifier::{Flavour, VerifyError};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, with_word, word_at, Harness, BN254_FR_MODULUS as R, WORD};
 
 #[test]
@@ -14,6 +15,32 @@ fn every_committed_proof_verifies() {
             assert_eq!(
                 harness.verify(&harness.fixture.proof, &harness.fixture.public_inputs),
                 Ok(()),
+                "{name} {flavour:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_reloaded_verifier_equals_the_original_and_gives_the_same_results() {
+    for name in &circuits() {
+        for flavour in Flavour::all() {
+            let mut harness = Harness::of(name, flavour);
+            let stored: Val = harness.verifier.into_val(&harness.env);
+            let loaded = UltraHonkVerifier::try_from_val(&harness.env, &stored).unwrap();
+            assert_eq!(loaded.flavour(), flavour, "{name}");
+            let vk = harness.bytes(&harness.fixture.vk);
+            assert_eq!(loaded.vk_bytes(), vk, "{name}");
+            assert_eq!(loaded.vk_hash(), harness.verifier.vk_hash(), "{name}");
+            harness.verifier = loaded;
+            assert_eq!(
+                harness.verify(&harness.fixture.proof, &harness.fixture.public_inputs),
+                Ok(()),
+                "{name} {flavour:?}"
+            );
+            assert_eq!(
+                harness.verify_proof(&harness.proof_with_changed_first_univariate()),
+                VerifyError::SumcheckFailed,
                 "{name} {flavour:?}"
             );
         }
