@@ -1,6 +1,4 @@
-# Contributing
-
-## Moving to a new bb version
+# Moving to a new bb version
 
 1. Pin the new version in [`toolchain`](toolchain). Rebuild the fixtures and
    their reference values with `just build-circuits`.

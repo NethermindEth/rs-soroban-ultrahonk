@@ -151,9 +151,9 @@ cargo test -p tornado_classic_contracts --locked --features testutils
 
 To test only the verifier, run `cargo test -p ultrahonk_soroban_verifier --locked`.
 
-## Contributing
+## Moving to a new bb version
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to move to a new bb version.
+See [UPGRADING_BB.md](UPGRADING_BB.md) for the steps.
 
 ## Publishing the verifier library
 
