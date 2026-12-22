@@ -65,7 +65,8 @@ bytes if your application needs them.
 
 The [verifier contract](contracts/rs-soroban-ultrahonk/src/lib.rs) takes
 `vk_bytes` **then** `flavour` at deployment. The wire values are `0` for
-non-ZK and `1` for ZK. The [identity contract](contracts/identity/src/lib.rs)
+non-ZK and `1` for ZK. Build the wrapper with `--features zk` to allow
+a ZK deployment. The [identity contract](contracts/identity/src/lib.rs)
 still takes just the key and always uses `NonZk`.
 
 Regenerate clients from the new contract interface. Check `vk_bytes()` and
@@ -77,8 +78,25 @@ the arguments in the opposite order from the Rust library's `verify`.
 
 The verifier and identity constructors return `VkLoadError`. Their proof
 methods return `VerifyError`. Both enums now have fixed contract codes.
-Replace the old contract error mapping, including any numeric matches.
-For example, code 1 used to mean `VkInvalidLength` and now means `VkNotSet`.
+
+### Contract error codes
+
+If your client calls both old and new deployments, decode errors using
+the version at each address. Codes 1 and 2 have changed meaning. The
+verifier wrapper also uses code 3 for `ZkNotEnabled` when a deployment
+requests ZK proofs from a build without the `zk` feature.
+
+| 0.1 contract error | 0.2 equivalent |
+| --- | --- |
+| `VkInvalidLength` (1) | `InvalidLength` (9101) |
+| `VkInvalidParameters` (2) | `InvalidParameters` (9102) |
+| `ProofParseError` (3) | `ProofLength` (9201) |
+| `VerificationFailed` (4) | Codes 9202–9211, depending on which check failed |
+| `VkNotSet` (5) | `VkNotSet` (1) |
+| `AlreadyInitialized` (6) | `AlreadyInitialized` (2) |
+| `VkInvalidPoint` (7) | `InvalidPoint` (9103) |
+
+### Library errors
 
 | 0.1 library error | 0.2 variants and contract codes |
 | --- | --- |
@@ -90,10 +108,9 @@ For example, code 1 used to mean `VkInvalidLength` and now means `VkNotSet`.
 | New ZK checks | `GeminiChallengeInSubgroup` (9209), `ConsistencyCheckFailed` (9210) |
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
 
-Keep your own error codes clear of those ranges. Both contracts use
-`VkNotSet` (1) and `AlreadyInitialized` (2). A missing or invalid stored key
-raises a contract panic during verification. Handle that separately from a
-returned proof error.
+Reserve codes 9101–9103 and 9201–9211 for the verifier when defining your
+own contract errors. During verification, a missing or invalid stored key
+raises a contract panic. Handle it separately from a returned proof error.
 
 See the [changelog](CHANGELOG.md) for the change in recursive proof handling
 and the [audit record](audits/README.md) for the scope of the 0.1 review.
