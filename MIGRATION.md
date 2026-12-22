@@ -110,7 +110,7 @@ the version at each address.
 | New ZK checks | `GeminiChallengeInSubgroup` (9209), `ConsistencyCheckFailed` (9210) |
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
 
-Reserve codes 9101–9103 and 9201–9211 for the verifier when defining your
+Reserve codes 9101–9103 and 9201–9212 for the verifier when defining your
 own contract errors. The identity contract panics during verification if its
 stored key is invalid. Handle a panic separately from a returned proof error.
 

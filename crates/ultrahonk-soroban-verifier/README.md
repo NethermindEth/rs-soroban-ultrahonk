@@ -57,7 +57,7 @@ All three byte strings must belong to the same `Env`.
 - `public_inputs` contains canonical, big-endian 32-byte field elements in
   circuit order. The pairing points are already in the proof.
 
-A contract can return `VkLoadError` (9101–9103) and `VerifyError` (9201–9211)
+A contract can return `VkLoadError` (9101–9103) and `VerifyError` (9201–9212)
 directly. Both are `#[contracterror]` enums. Reserve those codes when defining
 your own errors.
 

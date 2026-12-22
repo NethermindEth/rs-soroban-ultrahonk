@@ -84,6 +84,8 @@ pub enum VerifyError {
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed = 9211,
+    /// A batch must contain at least one proof.
+    EmptyBatch = 9212,
 }
 
 /// Conversion from the test-utils `VerifyError`, which is a separate type
@@ -104,8 +106,17 @@ impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
             FixtureVerifyError::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
             FixtureVerifyError::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
             FixtureVerifyError::ShpleminiFailed => Self::ShpleminiFailed,
+            FixtureVerifyError::EmptyBatch => Self::EmptyBatch,
         }
     }
+}
+
+/// A proof and its own public inputs, encoded as for `UltraHonkVerifier::verify`.
+#[soroban_sdk::contracttype]
+#[derive(Clone)]
+pub struct BatchItem {
+    pub proof: Bytes,
+    pub public_inputs: Bytes,
 }
 
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
@@ -176,6 +187,26 @@ impl UltraHonkVerifier {
     // bb v6.1.0: honk_contract.hpp, $VK_HASH
     pub fn vk_hash(&self) -> [u8; 32] {
         self.vk_hash.to_bytes()
+    }
+
+    /// Verify a batch of proofs against the loaded key. All of them must have
+    /// this verifier's flavour. The batch succeeds only if every proof is valid
+    /// for its own public inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VerifyError::EmptyBatch`] if `items` is empty, and otherwise an
+    /// error that [`Self::verify`] gives for one of the invalid proofs. The error
+    /// does not say which proof it belongs to. If several proofs are invalid, do
+    /// not rely on which of their errors is returned.
+    pub fn verify_batch(&self, items: &soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
+        if items.is_empty() {
+            return Err(VerifyError::EmptyBatch);
+        }
+        for item in items.iter() {
+            self.verify(&item.proof, &item.public_inputs)?;
+        }
+        Ok(())
     }
 
     /// Verify a proof against the loaded key.

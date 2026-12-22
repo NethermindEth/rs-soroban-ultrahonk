@@ -6,7 +6,7 @@
 //! A successful call neither identifies the submitter nor prevents replay.
 
 use soroban_sdk::{contract, contractimpl, symbol_short, Bytes, Env, Symbol};
-pub use ultrahonk_soroban_verifier::Flavour;
+pub use ultrahonk_soroban_verifier::{BatchItem, Flavour};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// On-chain UltraHonk proof verifier.
@@ -77,5 +77,17 @@ impl UltraHonkVerifierContract {
         proof_bytes: Bytes,
     ) -> Result<(), VerifyError> {
         Self::verifier(&env).verify(&proof_bytes, &public_inputs)
+    }
+
+    /// Verify a batch of proofs against the stored key and flavour. The batch
+    /// succeeds only if every proof is valid for its own public inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VerifyError::EmptyBatch`] if `items` is empty, and otherwise the
+    /// error of one of the invalid proofs. If several are invalid, which error is
+    /// returned is unspecified.
+    pub fn verify_batch(env: Env, items: soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
+        Self::verifier(&env).verify_batch(&items)
     }
 }
