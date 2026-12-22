@@ -5,18 +5,14 @@
 //! verifier bb generates, and `circuits/scripts/build_all.sh` runs the tool
 //! for every circuit, so CI notices a file that no longer matches its proof.
 //!
-//! A [`BbValues`] exists only inside a [`crate::Fixture`], which loads it
-//! together with the proof it was computed from. Loading checks three things
-//! before any test reads a value:
+//! [`crate::Fixture::load`] reads the reference file alongside the proof.
+//! It checks the circuit, flavour and recorded bb version against the
+//! requested fixture and `toolchain`. The SHA-256 hashes in `meta` must
+//! match the proof, key and public inputs.
 //!
-//! - the file was produced from this proof, key and public inputs, by their
-//!   SHA-256 in `meta`;
-//! - it was produced by the bb version pinned in `toolchain`;
-//! - it has the shape of its flavour: every value a stage test reads is
-//!   present.
-//!
-//! The verifier's own tests check the proof, alpha, subrelation, MSM and Libra
-//! opening sizes.
+//! The loader checks the round counts, final sumcheck target and fields
+//! specific to each flavour. The verifier tests check the proof, alpha,
+//! subrelation, MSM and Libra opening sizes.
 //!
 //! Values are looked up by the names bb's Solidity verifier uses, for example
 //! `challenges.shplonkZ` or `sumcheck.subrelations`. Field elements are
