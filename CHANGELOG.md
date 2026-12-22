@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0-beta.1 (unreleased)
+## 0.2.0-beta.1 (2026-12-22)
 
 The verifier now targets Noir 1.0.0 and Barretenberg 6.1.0. Existing
 integrations need new keys, proofs and contract deployments. See the
