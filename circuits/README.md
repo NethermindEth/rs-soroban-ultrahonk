@@ -37,7 +37,7 @@ commands to build all circuits or just the ones you need.
 ./circuits/scripts/build_all.sh simple_circuit fib_chain
 ```
 
-The [toolchain](../toolchain) pins Noir 1.0.0, Barretenberg 6.1.0 and Foundry.
+The [toolchain](../toolchain) file pins Noir, Barretenberg and Foundry.
 The [installer](../scripts/install_toolchain.sh) checks archive hashes and
 caches binaries in `~/.cache/ultrahonk-toolchain/`. The build uses those
 binaries even if other versions are on `PATH`. To use the same tools in
@@ -88,12 +88,10 @@ produce the same key. It copies the new key and public inputs into
 | `recursive/fixtures/non_zk.proof` | Keeps the existing proof if bb accepts it against the new key and public inputs. Otherwise it copies the fresh proof. |
 | Every `zk.proof` | Uses the same retention rule as the recursive non-ZK proof. |
 
-ZK proofs and both outer proofs of the recursive circuit can change between
-runs. A fresh proof can verify the same statement yet produce different
-transcript challenges. For this reason [bb-reference](../tools/bb-reference/README.md)
-always regenerates the reference JSON from the proofs in `fixtures/`.
-The Rust tests load each proof and its reference values together with
-[`Fixture::load`](../crates/test-utils/src/fixture.rs).
+bb randomizes ZK proofs and both outer proofs of the recursive circuit, so a fresh
+proof has different transcript challenges. The build therefore makes the
+[reference values](../tools/bb-reference/README.md) from the proofs in `fixtures/`,
+not from the fresh ones.
 
 After rebuilding all circuits, run the same check as CI. A reproducible
 build leaves this command with no output.

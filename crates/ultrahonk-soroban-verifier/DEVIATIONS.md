@@ -5,13 +5,9 @@ for `UltraKeccakFlavor` and `UltraKeccakZKFlavor`. The reference templates
 are [honk_contract.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp)
 and [honk_zk_contract.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_zk_contract.hpp).
 
-The comparison assumes the same circuit, verification key and proof flavour.
-Two verifiers can reject the same proof for different reasons. In particular,
-when a proof has several errors, the first one reported depends on when each
-verifier checks the pairing points. The tables distinguish these differences
-from checks on inputs that the generated contract never receives.
-
-A difference that is not listed here is a bug.
+Both verifiers accept the same proofs for the same circuit, key and flavour. They
+can reject a proof with different errors. A difference that is not listed here is
+a bug.
 
 ## Reading the verification key
 
@@ -26,7 +22,7 @@ A difference that is not listed here is a bug.
 | Proof length | `verify` compares the proof's length with `calculateProofSize(logN)` before it calls `loadProof`. | `proof::load_proof` makes the comparison itself, as its first step. `verify` calls `load_proof` before anything else. | It is the same comparison with the same outcome, a rejection. Only the function that holds it differs. | `a_proof_of_another_length_is_rejected` and `a_proof_of_the_other_flavour_is_rejected` in `tests/it/proof.rs`, `a_proof_for_another_circuit_size_is_rejected` in `src/proof.rs`, plus `the_proof_is_read_before_the_public_inputs` in `tests/it/public_inputs.rs` |
 | Points in the proof | `bytesToG1Point` checks that both coordinates are below the base-field modulus. It does not check that the point is on the curve. An off-curve point fails later in the EVM precompiles, and `verify` reverts. | `proof::load_proof` checks the coordinates and also that the point is on the curve, for every point in the proof, and rejects with `VerifyError::InvalidPoint`. | bb never accepts a proof with an off-curve point either, so the same proofs are accepted. This crate rejects earlier and with an error. Without the check, the Soroban host would trap on such a point (audit finding L-04). | `an_invalid_point_is_rejected_in_every_slot` in `tests/it/proof.rs` |
 | Points of the pairing-point object | `loadProof` checks all eight limb widths. At the end of the opening check, `verifyShplemini` skips the all-zero default. For any other pair it checks the coordinate bounds and rejects either point at infinity. The EVM precompiles check curve membership. | After checking all eight widths, `load_proof` validates both points. An invalid coordinate or off-curve point gives `InvalidPoint`. Exactly one point at infinity gives `PointAtInfinity`. | Both accept the all-zero default and require two finite, valid points for any other pair. Checking during loading rejects malformed pairs before sumcheck and avoids a Soroban host trap on invalid points. | `a_pairing_point_is_checked_like_every_other_point` in `src/proof.rs` and `a_pairing_point_limb_is_held_to_its_width` in `tests/it/proof.rs` |
-| First error in a malformed proof | `loadProof` checks the eight limb widths and continues reading the proof. Conversion of the pairing points and rejection of infinity happen later in `verifyShplemini`. | After checking the widths, `load_proof` checks coordinate bounds and curve membership before rejecting a single point at infinity. It completes these checks before reading subsequent proof elements. | Both reject malformed pairs. An invalid point paired with infinity gives `InvalidPoint` here. A pairing-point error can also take precedence over a later parsing error that bb reports first. | `a_pairing_point_limb_is_held_to_its_width` in `tests/it/proof.rs` covers width before point validation. `a_pairing_point_is_checked_like_every_other_point` in `src/proof.rs` covers invalid points paired with infinity. Neither combines a malformed pair with a later parsing error. |
+| First error in a malformed proof | `loadProof` checks the eight limb widths and continues reading the proof. Conversion of the pairing points and rejection of infinity happen later in `verifyShplemini`. | After checking the widths, `load_proof` checks coordinate bounds and curve membership before rejecting a single point at infinity. It completes these checks before reading subsequent proof elements. | Both reject malformed pairs. An invalid point paired with infinity gives `InvalidPoint` here. A pairing-point error can also take precedence over a later parsing error that bb reports first. | `a_pairing_point_limb_is_held_to_its_width` and `a_pairing_point_error_precedes_a_later_error` in `tests/it/proof.rs`, plus `a_pairing_point_is_checked_like_every_other_point` in `src/proof.rs` |
 
 ## Public inputs and challenges
 
