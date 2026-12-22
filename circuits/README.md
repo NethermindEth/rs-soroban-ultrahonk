@@ -1,6 +1,8 @@
 # Circuits
 
-This directory is the canonical home for Noir circuits used by the verifier, example contracts, and integration tests.
+The verifier tests and example contracts use the committed files in each
+circuit's `fixtures/` directory. You can run them without rebuilding the
+circuits. Rebuild when you change a circuit, its inputs or the toolchain.
 
 ## Layout
 
@@ -20,12 +22,14 @@ circuits/
 ```
 
 Each circuit directory holds `Nargo.toml`, `Prover.toml`, `src/main.nr` and the committed
-`fixtures/`; a build adds `target/`. The build scripts discover those directories
+`fixtures/`. A build adds `target/`. The build scripts discover those directories
 automatically and skip anything without a Noir manifest.
 
-## Rebuild Artifacts
+## Rebuild artifacts
 
-Build every circuit, one circuit, or a selected list:
+Install `jq` before running the build. The script checks for it even when
+you select a single circuit. From the repository root, choose one of these
+commands to build all circuits or just the ones you need.
 
 ```bash
 ./circuits/scripts/build_all.sh
@@ -33,25 +37,31 @@ Build every circuit, one circuit, or a selected list:
 ./circuits/scripts/build_all.sh simple_circuit fib_chain
 ```
 
-The scripts use the Noir, Barretenberg and Foundry versions pinned in `toolchain` at
-the repository root. `scripts/install_toolchain.sh` installs them (sha256-checked) into
-`~/.cache/ultrahonk-toolchain/`; a `nargo`, `bb` or `forge` on `PATH` is not used. To
-call one yourself, run `eval "$(bash scripts/install_toolchain.sh env nargo bb forge)"`: it sets
-`NARGO`, `BB` and `FORGE` to their paths.
+The [toolchain](../toolchain) file pins Noir, Barretenberg and Foundry.
+The [installer](../scripts/install_toolchain.sh) checks archive hashes and
+caches binaries in `~/.cache/ultrahonk-toolchain/`. The build uses those
+binaries even if other versions are on `PATH`. To use the same tools in
+your shell, set `NARGO`, `BB` and `FORGE` to their paths.
 
-The reference values in `fixtures/` come from the Solidity verifier bb generates, run
-with `forge`. Deploying and the end-to-end scripts read the committed fixtures and do
-not rebuild them.
+```bash
+tools=$(bash scripts/install_toolchain.sh env nargo bb forge) && eval "$tools"
+```
 
-## Target Files
+## Target files
 
-After a successful build, `circuits/<name>/target/` contains `<project>.json` and
-`<project>.gz` from `nargo compile` / `nargo execute`, and one directory per proof
-flavour, both with the Keccak transcript: `non_zk/` (`bb -t evm-no-zk`) and `zk/`
-(`bb -t evm`), each with `vk`, `vk_hash`, `proof` and `public_inputs`. Every proof has
-passed `bb verify`.
+The build writes the compiled circuit and witness to
+`circuits/<name>/target/` as `<project>.json` and `<project>.gz`.
+It also creates a directory for each Keccak proof flavour.
 
-## Committed Fixtures
+| Directory | Flavour | bb target |
+| --- | --- | --- |
+| `non_zk/` | `UltraKeccakFlavor` | `-t evm-no-zk` |
+| `zk/` | `UltraKeccakZKFlavor` | `-t evm` |
+
+Each directory contains `vk`, `vk_hash`, `proof` and `public_inputs`.
+The build runs `bb verify` on each fresh proof.
+
+## Committed fixtures
 
 `target/` is gitignored, so `build_all.sh` also copies each circuit's outputs into a
 committed `fixtures/` directory. Tests and tools can use those without Noir or bb:
@@ -66,28 +76,46 @@ circuits/<name>/fixtures/
   zk.reference.json      what bb's verifier computes for zk.proof
 ```
 
-Non-ZK proving is deterministic, so CI rebuilds every circuit and fails if `fixtures/`
-changes or a circuit has none. ZK proofs are randomized, so `build_all.sh` keeps the
-committed `zk.proof` while it verifies against the fresh `vk`. A changed `vk` is a
-changed on-chain verification key.
+### Which proofs change on a rebuild?
 
-Each proof has a reference file beside it. The file holds the values bb's own verifier
-computes on the way to accepting that proof: the challenges, the sumcheck targets, the
-relation values and the opening check. A test of one verifier stage compares against
-them, so a wrong value shows up at the stage that produced it and not at the final
-pairing check. [`tools/bb-reference`](../tools/bb-reference/README.md) writes the files
-and describes their contents.
+The [build script](scripts/build_all.sh) checks that the two flavours
+produce the same key. It copies the new key and public inputs into
+`fixtures/` before deciding which proofs to keep.
 
-The build makes the reference files from the committed proofs, not from the fresh ones
-in `target/`. That matters for ZK, where a new proof would have different values. As
-long as `zk.proof` is kept, its reference file comes out the same on every build, so the
-CI check covers it too.
+| File | What the build does |
+| --- | --- |
+| `non_zk.proof` outside `recursive/` | Copies the freshly generated proof. With the same inputs and tools the bytes should be reproducible. |
+| `recursive/fixtures/non_zk.proof` | Keeps the existing proof if bb accepts it against the new key and public inputs. Otherwise it copies the fresh proof. |
+| Every `zk.proof` | Uses the same retention rule as the recursive non-ZK proof. |
 
-Rust tests read a proof and its reference values together, through
-`Fixture::load(name, flavour)` in `crates/test-utils`. The loader refuses reference
-values that do not belong to the proof.
+bb randomizes ZK proofs and both outer proofs of the recursive circuit, so a fresh
+proof has different transcript challenges. The build therefore makes the
+[reference values](../tools/bb-reference/README.md) from the proofs in `fixtures/`,
+not from the fresh ones.
 
-## Add A Circuit
+After rebuilding all circuits, run the same check as CI. A reproducible
+build leaves this command with no output.
+
+```bash
+git status --porcelain -- 'circuits/*/fixtures/*' circuits/recursive/Prover.toml
+```
+
+### Recursive and Tornado inputs
+
+The [recursive circuit](recursive/src/main.nr) verifies a `simple_circuit`
+proof inside Noir. The build generates that inner proof with the Poseidon2
+transcript (`-t noir-recursive-no-zk`) and uses `jq` to write
+`recursive/Prover.toml`. The two outer proofs use Keccak and carry
+pairing points that the Soroban verifier folds into its final check.
+
+For Tornado, the build runs
+[populate_publics.rs](../contracts/tornado_classic/contracts/examples/populate_publics.rs)
+to generate the inputs. It also creates a second witness for the first
+deposit into an empty tree and writes the commitment, public inputs and
+non-ZK proof to `tornado/fixtures/e2e/`. Set `GENERATE_PROVER=0` to keep
+your existing inputs and skip regeneration of that second fixture.
+
+## Add a circuit
 
 1. Create `circuits/<name>/src/main.nr`.
 2. Add `circuits/<name>/Nargo.toml`.
@@ -96,13 +124,3 @@ values that do not belong to the proof.
 5. Update `CIRCUIT_COUNT` in `crates/test-utils/src/fixture.rs`. The tests that read every
    circuit fail until it matches.
 6. Commit `circuits/<name>/fixtures/` and point tests or example contracts at it.
-
-For `tornado`, the build script regenerates `Prover.toml` through `contracts/tornado_classic/contracts/examples/populate_publics.rs` by default.
-Set `GENERATE_PROVER=0` to keep existing prover inputs.
-
-`recursive` verifies a `simple_circuit` proof inside the circuit, so its proof carries a
-non-default pairing-point object. bb's in-circuit verifier takes only Poseidon2-transcript
-proofs, so the build script first proves `simple_circuit` with `bb -t noir-recursive-no-zk`
-and writes that proof to `recursive/Prover.toml` with `jq`.
-bb randomizes the outer proof even without ZK, so `build_all.sh` keeps the committed
-`recursive/fixtures/non_zk.proof` while it verifies, as it does for every `zk.proof`.
