@@ -17,15 +17,13 @@ fn verify_proof_with_constructor_vk() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
-    let verifier_id: Address = env.register(
-        UltraHonkVerifierContract,
-        (vk_bytes.clone(), Flavour::NonZk),
-    );
+    let verifier_id: Address =
+        env.register(UltraHonkVerifierContract, (vk_bytes.clone(), Flavour::Zk));
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 

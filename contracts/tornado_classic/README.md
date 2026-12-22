@@ -7,8 +7,9 @@ deployed verifier contract to check each withdrawal proof.
 **Do not use it with funds.** It transfers no tokens, and the
 [audit](../../audits/README.md) excluded the mixer contract.
 
-**The proofs are non-ZK**, so they can reveal the nullifier, the secret and the
-Merkle path.
+**Deploy the verifier with the ZK flavour**, as the tests do. A non-ZK proof does not
+hide the nullifier, the secret or the Merkle path, so it can link a withdrawal to
+its deposit.
 
 ## Run it
 
