@@ -329,7 +329,7 @@ mod tests {
     use crate::proof::load_proof;
     use crate::test_support::{split_limbs, HarnessExt};
     use crate::types::{
-        ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
+        Word, ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
         PAIRING_POINTS_SIZE, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
     };
     use ruint::aliases::U256;
@@ -339,7 +339,7 @@ mod tests {
     };
 
     /// Challenges with the names they have in bb's reference file.
-    type Challenges = Vec<(String, [u8; 32])>;
+    type Challenges = Vec<(String, Word)>;
 
     /// Every challenge in the order it is derived.
     fn challenges(t: &Transcript, log_n: usize) -> Challenges {
@@ -369,7 +369,7 @@ mod tests {
     }
 
     /// bb's value for a name [`challenges`] gives.
-    fn expected(bb_values: &BbValues, name: &str) -> [u8; 32] {
+    fn expected(bb_values: &BbValues, name: &str) -> Word {
         match name.split_once('[') {
             Some((array, index)) => {
                 let index: usize = index.trim_end_matches(']').parse().unwrap();
@@ -405,7 +405,7 @@ mod tests {
         next_point: u64,
         next_scalar: u64,
         /// Words of the last point that later slots take.
-        pending: VecDeque<[u8; WORD]>,
+        pending: VecDeque<Word>,
         bytes: Vec<u8>,
     }
 

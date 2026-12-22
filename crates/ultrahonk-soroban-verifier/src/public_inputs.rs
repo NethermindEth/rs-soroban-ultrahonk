@@ -7,7 +7,7 @@
 
 use crate::field::Fr;
 use crate::types::{
-    fr_is_canonical, VerificationKey, FIELD_ELEMENT_SIZE, PAIRING_POINTS_SIZE,
+    fr_is_canonical, VerificationKey, Word, FIELD_ELEMENT_SIZE, PAIRING_POINTS_SIZE,
     PERMUTATION_ARGUMENT_VALUE_SEPARATOR,
 };
 use crate::verifier::VerifyError;
@@ -18,10 +18,7 @@ const WORDS_PER_READ: usize = 32;
 
 /// Calls `f` with every whole 32-byte word of `bytes`, in order, and stops at
 /// the first error. Bytes after the last whole word are not visited.
-fn for_each_word<E>(
-    bytes: &Bytes,
-    mut f: impl FnMut(&[u8; FIELD_ELEMENT_SIZE]) -> Result<(), E>,
-) -> Result<(), E> {
+fn for_each_word<E>(bytes: &Bytes, mut f: impl FnMut(&Word) -> Result<(), E>) -> Result<(), E> {
     let mut buf = [0u8; WORDS_PER_READ * FIELD_ELEMENT_SIZE];
     let end = bytes.len() - bytes.len() % FIELD_ELEMENT_SIZE as u32;
     let mut start = 0u32;

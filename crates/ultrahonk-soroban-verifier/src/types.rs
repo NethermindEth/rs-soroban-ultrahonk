@@ -58,6 +58,8 @@ pub(crate) const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
 
 pub(crate) const FIELD_ELEMENT_SIZE: usize = 32;
 pub(crate) const GROUP_ELEMENT_SIZE: usize = 64;
+/// A 32-byte big-endian word, as bb writes field elements, coordinates and header integers.
+pub(crate) type Word = [u8; FIELD_ELEMENT_SIZE];
 
 /// Position of every polynomial in bb's entity order.
 ///
@@ -130,7 +132,7 @@ const _: () = {
 };
 
 /// BN254 base-field modulus `p`, big-endian.
-pub(crate) const BN254_FP_MODULUS_BE: [u8; 32] = [
+pub(crate) const BN254_FP_MODULUS_BE: Word = [
     0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
     0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
 ];
@@ -140,19 +142,19 @@ pub(crate) const BN254_FP_MODULUS_BE: [u8; 32] = [
 /// Big-endian lexicographic comparison is the same as numeric comparison for
 /// fixed-width big-endian encodings, so this is a constant-shape byte compare.
 #[inline]
-pub(crate) fn fp_in_range(v: &[u8; 32]) -> bool {
+pub(crate) fn fp_in_range(v: &Word) -> bool {
     *v < BN254_FP_MODULUS_BE
 }
 
 /// BN254 scalar-field modulus `r`, big-endian.
-pub(crate) const BN254_FR_MODULUS_BE: [u8; 32] = [
+pub(crate) const BN254_FR_MODULUS_BE: Word = [
     0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
     0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
 ];
 
 /// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
 #[inline]
-pub(crate) fn fr_is_canonical(v: &[u8; 32]) -> bool {
+pub(crate) fn fr_is_canonical(v: &Word) -> bool {
     *v < BN254_FR_MODULUS_BE
 }
 
@@ -183,7 +185,7 @@ impl G1Point {
     /// exposing it would let a consumer build a point from untrusted bytes and reach
     /// the host operations without the checks audit finding L-04 exists to add. Use
     /// [`Self::try_from_xy`] for anything derived from caller-supplied data.
-    pub(crate) fn from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Self {
+    pub(crate) fn from_xy(env: &Env, x: &Word, y: &Word) -> Self {
         let mut bytes: [u8; 64] = [0u8; 64];
         bytes[..32].copy_from_slice(x);
         bytes[32..].copy_from_slice(y);
@@ -200,7 +202,7 @@ impl G1Point {
     /// or above the base modulus makes that call itself error — which is a trap
     /// in the guest, i.e. exactly the failure mode we are removing. The guest-side
     /// range check must therefore come first.
-    pub(crate) fn try_from_xy(env: &Env, x: &[u8; 32], y: &[u8; 32]) -> Result<Self, PointError> {
+    pub(crate) fn try_from_xy(env: &Env, x: &Word, y: &Word) -> Result<Self, PointError> {
         // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
         if !fp_in_range(x) || !fp_in_range(y) {
             return Err(PointError::CoordinateOutOfRange);
@@ -218,8 +220,8 @@ impl G1Point {
 
     /// Validating constructor for the 64-byte `x || y` verification-key layout.
     pub(crate) fn try_from_bytes(env: &Env, bytes: &[u8; 64]) -> Result<Self, PointError> {
-        let x: &[u8; 32] = bytes[..32].try_into().expect("x");
-        let y: &[u8; 32] = bytes[32..].try_into().expect("y");
+        let x: &Word = bytes[..32].try_into().expect("x");
+        let y: &Word = bytes[32..].try_into().expect("y");
         Self::try_from_xy(env, x, y)
     }
 
@@ -242,8 +244,8 @@ impl G1Point {
     }
 
     pub(crate) fn generator(env: &Env) -> Self {
-        let mut x = [0u8; 32];
-        let mut y = [0u8; 32];
+        let mut x = Word::default();
+        let mut y = Word::default();
         x[31] = 1;
         y[31] = 2;
         G1Point::from_xy(env, &x, &y)
@@ -278,7 +280,7 @@ impl VerificationKey {
             self.pub_inputs_offset,
         ]
         .map(|value| {
-            let mut word = [0u8; FIELD_ELEMENT_SIZE];
+            let mut word = Word::default();
             word[24..].copy_from_slice(&value.to_be_bytes());
             word
         });

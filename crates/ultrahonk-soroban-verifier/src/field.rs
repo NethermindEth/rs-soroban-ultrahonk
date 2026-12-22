@@ -1,3 +1,4 @@
+use crate::types::Word;
 use core::array::repeat;
 use core::ops::{Add, Mul, Neg, Sub};
 use soroban_sdk::{bytesn, crypto::bn254::Bn254Fr, BytesN, Env, U256};
@@ -27,7 +28,7 @@ impl Fr {
     }
 
     #[inline(always)]
-    pub(crate) fn from_array(env: &Env, value: &[u8; 32]) -> Self {
+    pub(crate) fn from_array(env: &Env, value: &Word) -> Self {
         Self(Bn254Fr::from_bytes(BytesN::from_array(env, value)))
     }
 
@@ -94,7 +95,7 @@ impl Fr {
 
     /// Convert to 32-byte big-endian representation.
     #[inline(always)]
-    pub(crate) fn to_bytes(&self) -> [u8; 32] {
+    pub(crate) fn to_bytes(&self) -> Word {
         self.0.to_bytes().to_array()
     }
 

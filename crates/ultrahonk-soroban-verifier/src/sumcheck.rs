@@ -4,7 +4,7 @@ use crate::{
     field::{batch_inverse, Fr},
     relations::accumulate_relation_evaluations,
     types::{
-        Proof, Transcript, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH,
+        Proof, Transcript, VerificationKey, Word, BATCHED_RELATION_PARTIAL_LENGTH,
         CONST_PROOF_SIZE_LOG_N, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
     },
     verifier::VerifyError,
@@ -12,7 +12,7 @@ use crate::{
 use soroban_sdk::Env;
 
 // bb v6.1.0: honk_contract.hpp, computeNextTargetSum
-const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
+const BARY_BYTES: [Word; BATCHED_RELATION_PARTIAL_LENGTH] = [
     [
         0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
         0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
@@ -56,7 +56,7 @@ const BARY_BYTES: [[u8; 32]; BATCHED_RELATION_PARTIAL_LENGTH] = [
 ];
 
 // bb v6.1.0: honk_zk_contract.hpp, computeNextTargetSum
-const ZK_BARY_BYTES: [[u8; 32]; ZK_BATCHED_RELATION_PARTIAL_LENGTH] = [
+const ZK_BARY_BYTES: [Word; ZK_BATCHED_RELATION_PARTIAL_LENGTH] = [
     [
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -257,7 +257,7 @@ mod tests {
     };
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
-    fn domain<const N: usize>(env: &Env, table: &[[u8; 32]; N]) -> (Fr, Fr, [Fr; N], [Fr; N]) {
+    fn domain<const N: usize>(env: &Env, table: &[Word; N]) -> (Fr, Fr, [Fr; N], [Fr; N]) {
         let denominators = array::from_fn(|i| Fr::from_array(env, &table[i]));
         let points = array::from_fn(|i| Fr::from_u64(env, i as u64));
         (Fr::zero(env), Fr::one(env), denominators, points)
@@ -380,7 +380,7 @@ mod tests {
             let r = &f.bb_values;
             let log_n = r.log_n();
             let (proof, tp, vk) = reference_inputs(&env, &f, flavour);
-            let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
+            let fr = |w: &Word| Fr::from_array(&env, w);
             let next_target = |row: &[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH], u: &Fr| match flavour
             {
                 Flavour::NonZk => {

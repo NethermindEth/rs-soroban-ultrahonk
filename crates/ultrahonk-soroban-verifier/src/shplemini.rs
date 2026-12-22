@@ -4,7 +4,7 @@ use crate::{
     ec::g1_msm,
     field::{batch_inverse, Fr},
     types::{
-        G1Point, Proof, Transcript, VerificationKey, Wire, CONST_PROOF_SIZE_LOG_N,
+        G1Point, Proof, Transcript, VerificationKey, Wire, Word, CONST_PROOF_SIZE_LOG_N,
         LIBRA_COMMITMENTS, LIBRA_EVALUATIONS, LIBRA_UNIVARIATES_LENGTH,
         NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED,
         NUM_MASKING_POLYNOMIALS, NUM_SMALL_IPA_OPENING_CLAIMS, SMALL_IPA_BOUNDARY_OPENING_IDX,
@@ -18,11 +18,11 @@ use soroban_sdk::Env;
 const MAX_MSM_SIZE: usize = Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N);
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
 // bb v6.1.0: honk_zk_contract.hpp, SUBGROUP_GENERATOR and SUBGROUP_GENERATOR_INVERSE
-const SUBGROUP_GENERATOR: [u8; 32] = [
+const SUBGROUP_GENERATOR: Word = [
     0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
     0x61, 0x79, 0x42, 0x54, 0x67, 0x50, 0xf2, 0x30, 0xc8, 0x93, 0x61, 0x91, 0x74, 0xa5, 0x7a, 0x76,
 ];
-const SUBGROUP_GENERATOR_INVERSE: [u8; 32] = [
+const SUBGROUP_GENERATOR_INVERSE: Word = [
     0x20, 0x4b, 0xd3, 0x27, 0x74, 0x22, 0xfa, 0xd3, 0x64, 0x75, 0x1a, 0xd9, 0x38, 0xe2, 0xb5, 0xe6,
     0xa5, 0x4c, 0xf8, 0xc6, 0x87, 0x12, 0x84, 0x8a, 0x69, 0x2c, 0x55, 0x3d, 0x03, 0x29, 0xf5, 0xd6,
 ];
@@ -455,7 +455,7 @@ mod tests {
             let r = &f.bb_values;
             let log_n = r.log_n();
             let name = format!("{fixture_flavour:?} {circuit}");
-            let fr = |w: &[u8; 32]| Fr::from_array(&env, w);
+            let fr = |w: &Word| Fr::from_array(&env, w);
             let (proof, tp, vk) = reference_inputs(&env, &f, fixture_flavour.into());
 
             let powers = r.words("shplemini.powersOfEvaluationChallenge");
