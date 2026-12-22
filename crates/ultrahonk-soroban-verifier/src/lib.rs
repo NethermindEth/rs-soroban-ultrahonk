@@ -1,18 +1,14 @@
 #![cfg_attr(not(test), no_std)]
 
-//! Verify UltraHonk proofs in Soroban contracts. This crate supports the
-//! Keccak transcript of Barretenberg **6.1.0** on BN254.
+//! Verify Barretenberg **6.1.0** UltraHonk proofs in Soroban contracts, on
+//! BN254 with the Keccak transcript.
 //!
-//! The repository uses Noir 1.0.0. Choose [`Flavour::NonZk`] for
-//! `UltraKeccakFlavor` or [`Flavour::Zk`] for `UltraKeccakZKFlavor`. Both
-//! use the same verification key for a given circuit.
+//! Choose [`Flavour::NonZk`] for proofs from bb's `evm-no-zk` target or
+//! [`Flavour::Zk`] for its `evm` target. Both use the same verification key
+//! for a given circuit, and both support recursive proofs.
 //!
-//! Both flavours support recursive proofs. When a circuit verifies another
-//! proof, [`UltraHonkVerifier::verify`] folds the pairing points carried by
-//! the outer proof into the final pairing check.
-//!
-//! OpenZeppelin audited the 0.1 code at `661db07`. That audit did not cover
-//! the Barretenberg 6.1 port, ZK verification or the recursive fold.
+//! The OpenZeppelin audit covers version 0.1 only. See the
+//! [audit record](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/README.md).
 //!
 //! # Usage
 //!
