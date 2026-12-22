@@ -96,87 +96,64 @@ the local contract ID to `just verify`, since each deployment overwrites
 
 ### Measure verification costs
 
-`just verify` submits the proof, then runs a separate
-[cost simulation](scripts/measure_ultrahonk_costs/README.md) by default on
-localnet. The script reads the source account's secret key for the report,
-so measurement is opt-in on testnet. Use a test account.
+On localnet, `just verify` also prints a cost report. On testnet, set
+`MEASURE_COSTS=1` to get one. The report reads the source account's secret key,
+so use a test account. See the
+[cost script](scripts/measure_ultrahonk_costs/README.md) for the options.
 
-- `MEASURE_COSTS=0 just verify` skips the report.
-- `MEASURE_COSTS=1 just verify` enables the simulation.
-- `MEASURE_COSTS=1 MEASURE_SUBMIT=1 just verify` also submits a second
-  transaction to measure the fee charged on the ledger.
+## Verify your own circuit
+
+`just deploy` always uses `simple_circuit`. For your own circuit, use the
+[pinned versions](toolchain) of `nargo` and `bb`. In the circuit's directory,
+create the key and a ZK proof:
+
+```bash
+nargo execute
+bb prove -t evm -b target/<name>.json -w target/<name>.gz --write_vk -o target
+```
+
+Start the local network with `just start` and fund `alice` with `just fund`.
+From this repository's root, build the contract, deploy it with your key and
+submit the proof:
+
+```bash
+just build-contract --package rs-soroban-ultrahonk
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm \
+  --source alice --network local \
+  -- --vk_bytes-file-path <circuit>/target/vk --flavour 1
+stellar contract invoke --id <CONTRACT_ID> \
+  --source alice --network local --send yes \
+  -- verify_proof \
+  --public_inputs-file-path <circuit>/target/public_inputs \
+  --proof_bytes-file-path <circuit>/target/proof
+```
+
+For a non-ZK proof, use `-t evm-no-zk` and `--flavour 0`. To call the contract
+from TypeScript, see the [invocation helper](scripts/invoke_ultrahonk/README.md).
 
 ## Rebuild circuit fixtures
 
-Rebuild the fixtures when you change a circuit or the proving toolchain.
-Install `jq` first. The build uses [pinned versions](toolchain) of Nargo,
-Barretenberg and Foundry's `forge` to generate proofs and record the
-intermediate values from the Solidity verifier for the Rust tests.
-
-```bash
-just build-circuits simple_circuit
-just build-circuits                   # all circuits
-```
-
-The [installer](scripts/install_toolchain.sh) checks archive hashes and
-caches the tools in `~/.cache/ultrahonk-toolchain/`. To install Nargo and bb
-separately or locate a pinned binary, use the installer directly.
-
-```bash
-bash scripts/install_toolchain.sh
-bash scripts/install_toolchain.sh env nargo
-```
-
-See the [circuit guide](circuits/README.md) for the fixture layout and
-instructions for adding a circuit.
-
-## Invoke the contract from TypeScript
-
-The [invocation helper](scripts/invoke_ultrahonk/README.md) reads the public
-inputs and proof from a fixture directory. This example uses the local
-non-ZK deployment. Add `--flavour zk` for a ZK instance.
-
-```bash
-cd scripts/invoke_ultrahonk
-npm install
-npx ts-node invoke_ultrahonk.ts invoke \
-  --dataset ../../circuits/simple_circuit/fixtures \
-  --contract-id $(cat ../../.contract_id) \
-  --network local \
-  --source-account alice \
-  --send yes
-```
+Run `just build-circuits` when you change a circuit or the proving toolchain.
+Pass a name, such as `just build-circuits simple_circuit`, to build only one.
+The [circuit guide](circuits/README.md) covers the tools, the fixture layout and
+how to add a circuit.
 
 ## Tests
 
-The Rust tests read the committed fixtures. To test the verifier alone,
-run `cargo test -p ultrahonk_soroban_verifier --locked`.
-
-The contract integration tests also build Wasm with `stellar contract build`.
-Install the Stellar CLI and the `wasm32v1-none` target as in the quickstart.
-CI runs the workspace with default features and tests additional features
-per package.
+The tests read the committed fixtures and build the contract Wasm, so they need
+the setup from the quickstart but no proving tools or network.
 
 ```bash
 cargo test --workspace --locked
-cargo test -p ultrahonk_soroban_verifier --locked --all-features
 cargo test -p tornado_classic_contracts --locked --features testutils
 ```
 
-## Moving to a new bb version
+To test only the verifier, run `cargo test -p ultrahonk_soroban_verifier --locked`.
 
-1. Pin the new version in [`toolchain`](toolchain) and rebuild the fixtures and their reference
-   values with `circuits/scripts/build_all.sh`.
-2. Compare `honk_contract.hpp` and `honk_zk_contract.hpp` between the two versions. Port each
-   change, constants included, into `crates/ultrahonk-soroban-verifier`: a function goes into
-   the Rust function whose `// bb v6.1.0:` line names it, a constant into `src/types.rs`. Check
-   every row of [`DEVIATIONS.md`](crates/ultrahonk-soroban-verifier/DEVIATIONS.md) again. Then
-   update references to the current version in the documentation and source
-   comments. Keep historical version numbers in audit and release records.
-3. The transcript must absorb the same values as bb, in the same order and encoding. A changed
-   order is a soundness bug even when every test passes.
-4. Run `cargo test -p ultrahonk_soroban_verifier --all-features`. The stage tests compare each
-   value with bb's reference values.
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to move to a new bb version.
 
 ## Publishing the verifier library
 
