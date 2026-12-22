@@ -29,12 +29,20 @@ fn vk_bytes(env: &Env) -> Bytes {
     )
 }
 
-/// The leaf that the fixture proof spends. Its root matches only as the first deposit.
-fn fixture_commitment(env: &Env) -> BytesN<32> {
-    BytesN::from_array(
-        env,
-        include_bytes!("../../../../circuits/tornado/fixtures/commitment"),
-    )
+/// The two deposits behind the fixture proof, which spends the second. The proof's root
+/// matches only after both, in this order. `populate_publics.rs` sets the first.
+fn fixture_deposits(env: &Env) -> [BytesN<32>; 2] {
+    let second = include_bytes!("../../../../circuits/tornado/fixtures/commitment");
+    [be32_from_u64(1), *second].map(|leaf| BytesN::from_array(env, &leaf))
+}
+
+fn deposit_all(env: &Env, mixer_id: &Address, commitments: &[BytesN<32>]) {
+    for commitment in commitments {
+        env.as_contract(mixer_id, || {
+            MixerContract::deposit(env.clone(), commitment.clone())
+        })
+        .unwrap();
+    }
 }
 
 fn be32_from_u64(x: u64) -> [u8; 32] {
@@ -163,10 +171,7 @@ fn mixer_withdraw_and_double_spend_rejected() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), fixture_commitment(&env))
-    })
-    .unwrap();
+    deposit_all(&env, &mixer_id, &fixture_deposits(&env));
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
@@ -206,10 +211,7 @@ fn withdraw_rejects_invalid_public_inputs() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    env.as_contract(&mixer_id, || {
-        MixerContract::deposit(env.clone(), fixture_commitment(&env))
-    })
-    .unwrap();
+    deposit_all(&env, &mixer_id, &fixture_deposits(&env));
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let mut corrupted_inputs = pub_inputs_bin.to_vec();
@@ -311,16 +313,10 @@ fn withdraw_rejects_root_mismatch() {
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
     let mixer_id: Address = register_mixer(&env, verifier_id.clone());
 
-    // The second deposit makes the proof's root stale.
-    for commitment in [
-        fixture_commitment(&env),
-        BytesN::from_array(&env, &[0x33; 32]),
-    ] {
-        env.as_contract(&mixer_id, || {
-            MixerContract::deposit(env.clone(), commitment)
-        })
-        .unwrap();
-    }
+    deposit_all(&env, &mixer_id, &fixture_deposits(&env));
+    // A later deposit makes the proof's root stale.
+    let later = BytesN::from_array(&env, &[0x33; 32]);
+    deposit_all(&env, &mixer_id, &[later]);
 
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
@@ -360,8 +356,10 @@ fn mixer_costs() {
         );
     };
 
-    client.deposit(&fixture_commitment(&env));
-    print_cost("deposit");
+    for commitment in fixture_deposits(&env) {
+        client.deposit(&commitment);
+        print_cost("deposit");
+    }
 
     let proof = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let public_inputs = include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");

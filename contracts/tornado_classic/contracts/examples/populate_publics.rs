@@ -5,6 +5,8 @@ use std::{env, fs, path::Path};
 
 const TREE_DEPTH: usize = 20;
 const DEFAULT_SEED: u64 = 1;
+/// The deposit before the generated one. The mixer tests make the same deposit.
+const FIRST_LEAF: u32 = 1;
 
 struct Lcg {
     state: u64,
@@ -105,6 +107,26 @@ fn zero_at(env: &Env, level: u32) -> BigUint {
     z
 }
 
+/// Returns the siblings and the path bits of `leaves[index]` in a tree of `leaves`.
+fn merkle_path(env: &Env, leaves: &[BigUint], mut index: usize) -> (Vec<BigUint>, Vec<u8>) {
+    let mut layer = leaves.to_vec();
+    let mut siblings = Vec::new();
+    let mut bits = Vec::new();
+    for level in 0..TREE_DEPTH {
+        if layer.len() % 2 == 1 {
+            layer.push(zero_at(env, level as u32));
+        }
+        siblings.push(layer[index ^ 1].clone());
+        bits.push((index & 1) as u8);
+        layer = layer
+            .chunks(2)
+            .map(|pair| field_hash2(env, &pair[0], &pair[1]))
+            .collect();
+        index /= 2;
+    }
+    (siblings, bits)
+}
+
 fn main() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
@@ -126,9 +148,9 @@ fn main() {
         nullifier = BigUint::from(rng.next_u64());
         secret = BigUint::from(rng.next_u64());
 
-        // The path of the first deposit into an empty tree.
-        siblings = (0..TREE_DEPTH).map(|i| zero_at(&env, i as u32)).collect();
-        bits = vec![0; TREE_DEPTH];
+        // The second leaf, so the path has both a right-child and a left-child step.
+        let leaf = field_hash2(&env, &nullifier, &secret);
+        (siblings, bits) = merkle_path(&env, &[BigUint::from(FIRST_LEAF), leaf], 1);
 
         let sibling_strings: Vec<String> = siblings.iter().map(|v| v.to_string()).collect();
         let bit_strings: Vec<String> = bits.iter().map(|v| v.to_string()).collect();

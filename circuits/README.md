@@ -110,8 +110,8 @@ pairing points that the Soroban verifier folds into its final check.
 
 For Tornado, the build runs
 [populate_publics.rs](../contracts/tornado_classic/contracts/examples/populate_publics.rs)
-to generate the inputs of a withdrawal that spends the first deposit into an
-empty tree. It also writes that deposit's leaf to `tornado/fixtures/commitment`.
+to generate the inputs of a withdrawal that spends the second deposit in the
+tree. It also writes that deposit's leaf to `tornado/fixtures/commitment`.
 Set `GENERATE_PROVER=0` to keep your existing inputs and commitment.
 
 ## Add a circuit
