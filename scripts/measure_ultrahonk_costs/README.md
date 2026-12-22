@@ -56,7 +56,7 @@ npm run measure -- \
 ## Read the report
 
 - The CPU percentage compares with the transaction limit of the network that you
-  measure on. The script reads it over RPC. A localnet limit can differ from mainnet's.
+  measure on. The script reads it over RPC. `just start` gives localnet testnet's limits.
 - The ledger read and write bytes measure storage traffic. The report does not show
   memory.
 - The minimum resource fee comes from the simulation. The fee charged needs
