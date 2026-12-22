@@ -1,5 +1,15 @@
 # Audits
 
+## OpenZeppelin review of the 0.1 verifier
+
+The report covers the verifier crate, the verifier and identity contracts, and
+eight Noir circuits at `661db07` (9 June 2026). It confirms the fixes at `15703c1`
+(11 September 2026), first released in
+[0.1.0](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/ultrahonk_soroban_verifier-v0.1.0).
+
+Everything after that is outside the audit: the 0.1.1 fixes, the Barretenberg 6.1
+port, ZK verification and the recursive pairing-point fold. So is the mixer contract.
+
 | Field | Value |
 | --- | --- |
 | Report | [OpenZeppelin UltraHonk Verifier Audit](2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf) |
