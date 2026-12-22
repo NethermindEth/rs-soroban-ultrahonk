@@ -65,7 +65,8 @@ bytes if your application needs them.
 
 The [verifier contract](contracts/rs-soroban-ultrahonk/src/lib.rs) takes
 `vk_bytes` **then** `flavour` at deployment. The wire values are `0` for
-non-ZK and `1` for ZK. The [identity contract](contracts/identity/src/lib.rs)
+non-ZK and `1` for ZK. Build the wrapper with `--features zk` to allow
+a ZK deployment. The [identity contract](contracts/identity/src/lib.rs)
 still takes just the key and always uses `NonZk`.
 
 Regenerate clients from the new contract interface. Check `vk_bytes()` and
@@ -81,7 +82,9 @@ methods return `VerifyError`. Both enums now have fixed contract codes.
 ### Contract error codes
 
 If your client calls both old and new deployments, decode errors using
-the version at each address. Codes 1 and 2 have changed meaning.
+the version at each address. Codes 1 and 2 have changed meaning. The
+verifier wrapper also uses code 3 for `ZkNotEnabled` when a deployment
+requests ZK proofs from a build without the `zk` feature.
 
 | 0.1 contract error | 0.2 equivalent |
 | --- | --- |
