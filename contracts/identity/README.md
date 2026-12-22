@@ -50,8 +50,8 @@ npm run invoke -- prove --contract-id "$(cat ../../.identity_contract_id)" --dry
 | `vk_bytes()` | Returns the stored key. Compare it with the key for your circuit. |
 | `prove_identity(public_inputs, proof_bytes)` | Checks the 32-byte hash and the proof. Returns `VerifyError` if it rejects them. |
 
-If the stored key is missing or invalid, `prove_identity` panics instead of
-returning a `VerifyError`.
+If the stored key is invalid, `prove_identity` panics instead of returning a
+`VerifyError`.
 
 ## Change the circuit or its inputs
 

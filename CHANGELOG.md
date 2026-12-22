@@ -31,6 +31,9 @@ integrations need new keys, proofs and contract deployments. See the
   with a smaller API. Removed `get_vk()` and the `std` and `trace` features.
 - The verifier and identity contracts now return the library's
   `VkLoadError` and `VerifyError` directly. Contract error codes have changed.
+- Removed the `VkNotSet` and `AlreadyInitialized` errors from both contracts,
+  because a deployed contract cannot raise them. `vk_bytes()` now returns
+  `Bytes`, not a `Result`.
 
 The [OpenZeppelin audit](audits/README.md) covered the 0.1 code. It predates
 the bb 6.1 port, ZK verification and the recursive pairing-point fold.

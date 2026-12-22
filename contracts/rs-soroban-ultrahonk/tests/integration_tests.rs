@@ -1,4 +1,4 @@
-use rs_soroban_ultrahonk::{Error, UltraHonkVerifierContract, UltraHonkVerifierContractClient};
+use rs_soroban_ultrahonk::{UltraHonkVerifierContract, UltraHonkVerifierContractClient};
 use soroban_sdk::testutils::cost_estimate::{
     InvocationResourceLimits, NetworkInvocationResourceLimits,
 };
@@ -238,20 +238,6 @@ fn constructor_stores_every_fixture_vk() {
     }
 }
 
-#[test]
-fn constructor_rejects_double_initialization() {
-    let env = Env::default();
-    env.cost_estimate().budget().reset_unlimited();
-    let (_, vk, _) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
-    let client = register_client(&env, &vk, Flavour::NonZk);
-
-    let result = env.try_as_contract(&client.address, || {
-        UltraHonkVerifierContract::__constructor(env.clone(), vk, Flavour::Zk)
-    });
-    assert_eq!(result, Err(Ok(Error::AlreadyInitialized)));
-    assert_eq!(client.flavour(), Flavour::NonZk);
-}
-
 // =========================================================================
 // Proof flavour
 // =========================================================================
@@ -318,25 +304,24 @@ fn verify_proof_with_bad_proof_length_fails() {
     assert_eq!(err as u32, 9201);
 }
 
-/// A missing entry reaches the caller with its own code. An entry of another shape traps.
+/// A stored entry of another shape traps and is never used to verify.
 #[test]
-fn verify_proof_reports_a_bad_stored_state() {
+fn verify_proof_traps_on_a_malformed_stored_verifier() {
     let env = Env::default();
     env.cost_estimate().budget().reset_unlimited();
     let (proof, vk, public_inputs) = Fixture::load_default(Flavour::NonZk).into_bytes(&env);
     let client = register_client(&env, &vk, Flavour::NonZk);
-    let assert_err = |error| {
-        assert_eq!(client.try_verify_proof(&public_inputs, &proof), Err(error));
-    };
-    let key = symbol_short!("verifier");
 
     // The raw key, without the flavour and the hash.
-    env.as_contract(&client.address, || env.storage().instance().set(&key, &vk));
-    assert_err(Err(InvokeError::Abort));
-    env.as_contract(&client.address, || env.storage().instance().remove(&key));
-    assert_err(Err(InvokeError::Contract(1)));
-    assert_eq!(client.try_vk_bytes(), Err(Ok(Error::VkNotSet)));
-    assert_eq!(client.try_flavour(), Err(Ok(Error::VkNotSet)));
+    env.as_contract(&client.address, || {
+        env.storage()
+            .instance()
+            .set(&symbol_short!("verifier"), &vk)
+    });
+    assert_eq!(
+        client.try_verify_proof(&public_inputs, &proof),
+        Err(Err(InvokeError::Abort))
+    );
 }
 
 /// A mutation in the first sumcheck word must reach the sumcheck verifier.

@@ -1,4 +1,4 @@
-use identity::{Error, IdentityContract, IdentityContractClient};
+use identity::{IdentityContract, IdentityContractClient};
 use soroban_sdk::{symbol_short, Bytes, InvokeError};
 use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{test_env, Fixture, Flavour, Layout, Region, WORD};
@@ -82,21 +82,6 @@ fn constructor_stores_vk() {
     assert_eq!(client.vk_bytes(), vk);
 }
 
-#[test]
-fn constructor_rejects_double_initialization() {
-    let env = test_env();
-    let f = Fixture::load("identity", Flavour::NonZk);
-    let vk = Bytes::from_slice(&env, &f.vk);
-
-    let contract_id = env.register(IdentityContract, (vk.clone(),));
-
-    // Attempt to call constructor again directly.
-    let result = env.try_as_contract(&contract_id, || {
-        IdentityContract::__constructor(env.clone(), vk.clone())
-    });
-    assert_eq!(result, Err(Ok(Error::AlreadyInitialized)));
-}
-
 // =========================================================================
 // Verify-method negative tests
 // =========================================================================
@@ -118,26 +103,23 @@ fn prove_identity_with_bad_proof_length_fails() {
     assert_eq!(err as u32, 9201);
 }
 
-/// Errors outside `prove_identity`'s return type still reach the caller with their own codes.
+/// A `VkLoadError` is outside `prove_identity`'s return type but still reaches the caller with
+/// its own code.
 #[test]
 fn prove_identity_reports_a_bad_stored_key() {
     let env = test_env();
     let (proof, vk, pi) = Fixture::load("identity", Flavour::NonZk).into_bytes(&env);
     let contract_id = env.register(IdentityContract, (vk,));
     let client = IdentityContractClient::new(&env, &contract_id);
-    let key = symbol_short!("vk");
 
     env.as_contract(&contract_id, || {
-        env.storage().instance().set(&key, &Bytes::new(&env))
+        env.storage()
+            .instance()
+            .set(&symbol_short!("vk"), &Bytes::new(&env))
     });
     assert_eq!(
         client.try_prove_identity(&pi, &proof),
         Err(Err(InvokeError::Contract(9101)))
-    );
-    env.as_contract(&contract_id, || env.storage().instance().remove(&key));
-    assert_eq!(
-        client.try_prove_identity(&pi, &proof),
-        Err(Err(InvokeError::Contract(1)))
     );
 }
 
