@@ -1,74 +1,37 @@
-# Invoke UltraHonk Script
+# Invoke the UltraHonk verifier
 
-Helper utility for invoking the UltraHonk verifier contract on Soroban.
+[invoke_ultrahonk.ts](invoke_ultrahonk.ts) calls `verify_proof` on a deployed
+verifier contract. `just verify` makes the same call for `simple_circuit`. Use this
+script to send other proof files.
 
-## Prerequisites
+## Run it
 
-- Node.js (v18+) and npm
-- `stellar` CLI installed and configured
-- A running Soroban network (local, testnet, etc.)
-
-## Setup
+Follow the [quickstart](../../README.md) through `just deploy` and leave the
+network running. Then run these commands from the repository root:
 
 ```bash
 cd scripts/invoke_ultrahonk
-npm install
-```
-
-## Usage
-
-### Prepare (Inspect artifacts)
-
-```bash
-npx ts-node invoke_ultrahonk.ts prepare
-```
-
-Options:
-- `--dataset <path>`: Directory containing `public_inputs` and `non_zk.proof` (default: `../../circuits/simple_circuit/fixtures`)
-- `--public-inputs <path>`: Override public_inputs path
-- `--proof <path>`: Override proof path
-
-### Invoke (Call verify_proof on the contract)
-
-```bash
+npm ci
 npx ts-node invoke_ultrahonk.ts invoke \
-  --contract-id <CONTRACT_ID> \
-  --network local \
-  --source-account alice
+  --contract-id "$(cat ../../.contract_id)" \
+  --network local --source-account alice --send yes
 ```
 
-When you run the command above the script will:
+**Always pass `--contract-id`.** The default is a fixed address, not your deployment.
 
-1. Load the `public_inputs` and `proof` artifacts.
-2. Write the blobs to temporary files and invoke `stellar contract invoke ... -- verify_proof --public_inputs-file-path <inputs> --proof_bytes-file-path <proof>`.
+To print the size of the inputs and the proof without a network, run
+`npx ts-node invoke_ultrahonk.ts prepare`.
 
-Options:
-- `--contract-id <id>`: Contract ID to invoke (required)
-- `--network <name>`: Network profile (default: `local`)
-- `--source-account <name>`: Source account/identity (default: `alice`)
-- `--send <yes|no|default>`: Control transaction submission
-- `--cost`: Include `--cost` flag when calling stellar CLI
-- `--dry-run`: Print CLI commands without executing them
-- `--dataset/...`: Same artifact overrides as `prepare`. You normally only need `--dataset` pointing to the folder containing `public_inputs` and `proof`.
+## Options
 
-Example (dry run):
-```bash
-npx ts-node invoke_ultrahonk.ts invoke --dry-run
-```
+| Option | Use |
+| --- | --- |
+| `--dataset` | Directory with `public_inputs` and the proof. The default is the `simple_circuit` fixtures. |
+| `--flavour` | `non_zk` (default) sends `non_zk.proof`. `zk` sends `zk.proof`. |
+| `--public-inputs`, `--proof` | Replace one file from the dataset. |
+| `--dry-run` | Prints the command without running it. |
 
-Example (real invocation):
-```bash
-npx ts-node invoke_ultrahonk.ts invoke \
-  --contract-id CDIO5W3SH3BE6DW5HWWUBBOSY52WJKNYX6LWLNRE66SOTVJ524FWAOPO \
-  --network local \
-  --source-account alice \
-  --send yes
-```
+Add `--help` after `invoke` or `prepare` for the full list.
 
-Note: the contract must be deployed with a VK via the constructor before invoking `verify_proof`.
-
-## Output
-
-The script will:
-1. Load the proof artifacts (`public_inputs` and `proof`)
-2. Call `verify_proof` on the contract using the `stellar` CLI
+The flavour must match the contract's. If it does not, the call fails with
+`ProofLength`. Check `flavour()` on the contract.

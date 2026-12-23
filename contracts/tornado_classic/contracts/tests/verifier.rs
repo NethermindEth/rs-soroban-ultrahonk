@@ -1,9 +1,8 @@
 use soroban_sdk::{Address, Bytes, Env};
 
-use rs_soroban_ultrahonk::UltraHonkVerifierContract;
+use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use soroban_env_host::DiagnosticLevel;
 use std::sync::{Mutex, OnceLock};
-use ultrahonk_soroban_verifier::PROOF_BYTES;
 
 fn verify_lock() -> &'static Mutex<()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -18,14 +17,13 @@ fn verify_proof_with_constructor_vk() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
-
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
-    let verifier_id: Address = env.register(UltraHonkVerifierContract, (vk_bytes.clone(),));
+    let verifier_id: Address =
+        env.register(UltraHonkVerifierContract, (vk_bytes.clone(), Flavour::Zk));
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 

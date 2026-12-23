@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   testnet-e2e:
+    name: Testnet E2E (nightly)
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -40,17 +41,8 @@ jobs:
         with:
           node-version: '18'
 
-      - name: Install pinned Noir and bb
-        run: ./circuits/scripts/install_toolchain.sh
-
       - name: Cache cargo directories
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Setup environment
         run: ./scripts/setup.sh

@@ -1,40 +1,41 @@
+use crate::types::Word;
 use core::array::repeat;
 use core::ops::{Add, Mul, Neg, Sub};
 use soroban_sdk::{bytesn, crypto::bn254::Bn254Fr, BytesN, Env, U256};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fr(pub Bn254Fr);
+pub(crate) struct Fr(pub(crate) Bn254Fr);
 
 impl Fr {
     #[inline(always)]
-    pub fn zero(env: &Env) -> Self {
+    pub(crate) fn zero(env: &Env) -> Self {
         Self(Bn254Fr::from_u256(U256::from_u32(env, 0)))
     }
 
     #[inline(always)]
-    pub fn one(env: &Env) -> Self {
+    pub(crate) fn one(env: &Env) -> Self {
         Self(Bn254Fr::from_u256(U256::from_u32(env, 1)))
     }
 
     #[inline(always)]
-    pub fn zero_array<const N: usize>(env: &Env) -> [Self; N] {
+    pub(crate) fn zero_array<const N: usize>(env: &Env) -> [Self; N] {
         repeat(Self::zero(env))
     }
 
     #[inline(always)]
-    pub fn from_u64(env: &Env, x: u64) -> Self {
+    pub(crate) fn from_u64(env: &Env, x: u64) -> Self {
         Self(Bn254Fr::from_u256(U256::from_u128(env, x as u128)))
     }
 
     #[inline(always)]
-    pub fn from_array(env: &Env, value: &[u8; 32]) -> Self {
+    pub(crate) fn from_array(env: &Env, value: &Word) -> Self {
         Self(Bn254Fr::from_bytes(BytesN::from_array(env, value)))
     }
 
     /// Precomputed NEG_HALF = (r - 1)/2, where `r` is the BN254 *scalar*-field
     /// modulus (not the base-field modulus `p`). Equivalently -1/2 mod r.
     #[inline(always)]
-    pub fn neg_half(env: &Env) -> Self {
+    pub(crate) fn neg_half(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
             0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000
@@ -42,7 +43,7 @@ impl Fr {
     }
 
     #[inline(always)]
-    pub fn minus_one(env: &Env) -> Self {
+    pub(crate) fn minus_one(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
             0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000000
@@ -50,7 +51,7 @@ impl Fr {
     }
 
     #[inline(always)]
-    pub fn minus_two(env: &Env) -> Self {
+    pub(crate) fn minus_two(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
             0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593efffffff
@@ -58,7 +59,7 @@ impl Fr {
     }
 
     #[inline(always)]
-    pub fn minus_three(env: &Env) -> Self {
+    pub(crate) fn minus_three(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
             0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593effffffe
@@ -71,7 +72,7 @@ impl Fr {
     ///
     /// BB: `relations/poseidon2_internal_relation.hpp`
     #[inline(always)]
-    pub fn internal_matrix_diagonal(env: &Env) -> [Self; 4] {
+    pub(crate) fn internal_matrix_diagonal(env: &Env) -> [Self; 4] {
         [
             Self(Bn254Fr::from_bytes(bytesn!(
                 &env,
@@ -94,22 +95,22 @@ impl Fr {
 
     /// Convert to 32-byte big-endian representation.
     #[inline(always)]
-    pub fn to_bytes(&self) -> [u8; 32] {
+    pub(crate) fn to_bytes(&self) -> Word {
         self.0.to_bytes().to_array()
     }
 
     #[inline(always)]
-    pub fn inverse(&self) -> Self {
+    pub(crate) fn inverse(&self) -> Self {
         Self(self.0.inv())
     }
 
     #[inline(always)]
-    pub fn pow(&self, exp: u64) -> Self {
+    pub(crate) fn pow(&self, exp: u64) -> Self {
         Self(self.0.pow(exp))
     }
 
     #[inline(always)]
-    pub fn is_zero(&self) -> bool {
+    pub(crate) fn is_zero(&self) -> bool {
         *self.0.as_u256() == U256::from_u32(self.0.env(), 0)
     }
 }
@@ -118,7 +119,7 @@ impl Fr {
 /// single field inversion + 3*(n-1) multiplications, writing results into `out`.
 /// Both `vals` and `out` must have the same length.
 /// Returns an error if any element is zero (the product is non-invertible).
-pub fn batch_inverse(vals: &[Fr], out: &mut [Fr]) -> Result<(), &'static str> {
+pub(crate) fn batch_inverse(vals: &[Fr], out: &mut [Fr]) -> Result<(), &'static str> {
     let n = vals.len();
     assert_eq!(n, out.len(), "batch_inverse: len mismatch");
 

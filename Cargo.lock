@@ -1269,6 +1269,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruint"
+version = "1.21.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0de3fa9b4dac39cc2bd65679bacf9f531899d933605e2963b40c2129cdb55f2"
+dependencies = [
+ "ruint-macro",
+]
+
+[[package]]
+name = "ruint-macro"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48fd7bd8a6377e15ad9d42a8ec25371b94ddc67abe7c8b9127bec79bebaaae18"
+
+[[package]]
 name = "rustc_version"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1872,7 +1887,6 @@ dependencies = [
  "soroban-env-host",
  "soroban-poseidon",
  "soroban-sdk",
- "ultrahonk_soroban_verifier",
 ]
 
 [[package]]
@@ -1885,13 +1899,20 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 name = "ultrahonk-test-utils"
 version = "0.0.0"
 dependencies = [
+ "hex",
+ "ruint",
+ "serde_json",
+ "sha2",
  "soroban-sdk",
+ "ultrahonk_soroban_verifier",
 ]
 
 [[package]]
 name = "ultrahonk_soroban_verifier"
-version = "0.1.1"
+version = "0.2.0-beta.1"
 dependencies = [
+ "hex",
+ "ruint",
  "soroban-sdk",
  "ultrahonk-test-utils",
 ]

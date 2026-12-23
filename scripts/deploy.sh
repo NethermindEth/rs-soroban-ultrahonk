@@ -1,19 +1,25 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
+# shellcheck source=scripts/config.sh
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+
+# Deploys with the committed fixtures; the circuit is not rebuilt.
+for file in vk public_inputs "$PROOF_FLAVOUR.proof"; do
+  if [[ ! -f "$DATASET_DIR/$file" ]]; then
+    echo -e "${RED}Missing $DATASET_DIR/$file.${NC}" >&2
+    echo "Run bash circuits/scripts/build_all.sh $(basename "$(dirname "$DATASET_DIR")")" >&2
+    exit 1
+  fi
+done
 
 echo -e "${BLUE}1. Ensuring $STELLAR_SOURCE_ACCOUNT account is set up...${NC}"
 ./scripts/fund_account.sh
 
-echo -e "${BLUE}2. Rebuilding circuits...${NC}"
-# Run the build circuit script to generate the VK, proof, public_inputs
-bash "$BUILD_CIRCUITS_SCRIPT"
+echo -e "${BLUE}2. Building the Soroban contract...${NC}"
+stellar contract build --package rs-soroban-ultrahonk
 
-echo -e "${BLUE}3. Building the Soroban contract...${NC}"
-stellar contract build
-
-echo -e "${BLUE}4. Deploying the contract to $STELLAR_NETWORK_NAME...${NC}"
+echo -e "${BLUE}3. Deploying the contract ($PROOF_FLAVOUR) to $STELLAR_NETWORK_NAME...${NC}"
 DEPLOY_OK=0
 for attempt in $(seq 1 "$STELLAR_DEPLOY_RETRIES"); do
   echo "Deployment attempt $attempt/$STELLAR_DEPLOY_RETRIES..."
@@ -22,7 +28,8 @@ for attempt in $(seq 1 "$STELLAR_DEPLOY_RETRIES"); do
     --source "$STELLAR_SOURCE_ACCOUNT" \
     --network "$STELLAR_NETWORK_NAME" \
     -- \
-    --vk_bytes-file-path "$DATASET_DIR/vk"); then
+    --vk_bytes-file-path "$DATASET_DIR/vk" \
+    --flavour "$CONTRACT_FLAVOUR"); then
     DEPLOY_OK=1
     break
   fi

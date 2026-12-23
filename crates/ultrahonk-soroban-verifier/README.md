@@ -1,59 +1,40 @@
 # UltraHonk Soroban Verifier
 
-> **Supported flavor: `UltraKeccakFlavor` — non-ZK, non-recursive.**
-> This verifier implements Barretenberg's *non-zero-knowledge* Keccak-transcript
-> flavor. It provides **no witness-hiding guarantee**: a proof carries
-> witness-dependent protocol messages, and on-chain wrappers accept the full
-> proof as public transaction input. Do not use it for privacy-sensitive
-> circuits, and do not treat a private circuit input as secret merely because it
-> is not a public input. `UltraZKFlavor` is not implemented.
->
-> **From 0.1.1, `verify` rejects recursive proofs** (a pairing-point object other than
-> Barretenberg's default) with `VerifyError::InvalidInput`. 0.1.0 accepts them without
-> checking the nested proof: upgrade. Recursive-proof support is planned for 0.2.
-> A proof without recursion from a modified prover may carry a different pairing-point
-> object; `verify` rejects it too.
->
-> A successful verification also does **not** bind the proof to the transaction
-> submitter and provides no replay protection; see the contract READMEs.
->
-> **Fix the verification key in the integration.** Hardcode it or store it at
-> deploy; never take it from a caller. A proof only shows that the circuit behind
-> the given key accepts the public inputs.
->
-> **Proof bytes are not a unique identifier.** Canonical encodings are now enforced
-> at parse time (see [verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md) §4.3), but an active prover can still
-> vary the fixed-slot padding, so distinct byte strings can verify for one statement.
-> Do not key deduplication, replay protection or nullifiers on raw proof bytes.
+This Rust library verifies Noir UltraHonk proofs in Soroban contracts. It supports
+Barretenberg **6.1.0** proofs on BN254 with the Keccak transcript, in two flavours.
 
-Rust verifier library for Noir/UltraHonk proofs on BN254, built for Soroban
-contracts using `soroban-sdk` 28.x. Compatible proof tooling is **Nargo
-1.0.0-beta.9 + Barretenberg 0.87.0**, using the Keccak oracle. Contracts built
-with this SDK require Stellar protocol **28 or newer**.
+| Proof flavour | bb target | Rust argument | Hides the witness |
+| --- | --- | --- | --- |
+| `UltraKeccakFlavor` | `evm-no-zk` | `Flavour::NonZk` | No |
+| `UltraKeccakZKFlavor` | `evm` | `Flavour::Zk` | Yes |
 
-## Installation
+Both flavours support recursive proofs.
 
-For applications consuming the published 0.1.1 release:
+The [OpenZeppelin audit](../../audits/README.md) covers version 0.1 only.
+
+Moving from 0.1? See the [migration guide](../../MIGRATION.md) and the
+[changelog](../../CHANGELOG.md).
+
+## Add the library to a contract
 
 ```toml
 [dependencies]
-ultrahonk_soroban_verifier = "0.1.1"
-soroban-sdk = { version = "28.0.0", default-features = false }
+ultrahonk_soroban_verifier = "0.2.0-beta.1"
+soroban-sdk = { version = "30.0.0", default-features = false }
 ```
 
-The verifier is a library, not a prover or circuit compiler. Nargo and
-Barretenberg are needed to generate proofs; they are not needed to compile a
-Rust application that depends on this crate.
+The library is `no_std` and needs Rust 1.92 or newer. Contracts built with this
+SDK require Stellar protocol 30 or newer.
 
-## Usage in a Soroban contract
+## Verify a proof
 
-Pass the contract's `Env` and binary inputs to the verifier. This helper maps
-errors to strings for illustration; a contract should map them to its own
-`#[contracterror]` enum.
+Choose the verification key and flavour in the contract. Both flavours use
+the same key for a given circuit, so the key alone cannot enforce a privacy
+requirement. This helper accepts only ZK proofs.
 
 ```rust
 use soroban_sdk::{Bytes, Env};
-use ultrahonk_soroban_verifier::UltraHonkVerifier;
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier};
 
 fn verify(
     env: &Env,
@@ -61,94 +42,44 @@ fn verify(
     proof: &Bytes,
     public_inputs: &Bytes,
 ) -> Result<(), &'static str> {
-    let verifier = UltraHonkVerifier::new(env, vk)
+    let verifier = UltraHonkVerifier::new(env, Flavour::Zk, vk)
         .map_err(|_| "invalid verification key")?;
     verifier.verify(proof, public_inputs)
         .map_err(|_| "invalid proof")
 }
 ```
 
-All `Bytes` arguments must belong to the same `Env`:
+All three byte strings must belong to the same `Env`.
 
-- `vk`: the 1,760-byte binary verification key produced by `bb write_vk`.
-- `proof`: the 14,592-byte proof (`PROOF_BYTES`).
-- `public_inputs`: canonical, big-endian 32-byte field elements concatenated in
-  circuit order. The verifier checks their count against the key.
+- `vk` is the 1,888-byte binary verification key from `bb write_vk`.
+- `proof` is the binary proof from `bb prove`. Its length depends on the
+  flavour and the circuit size. A mismatch returns `VerifyError::ProofLength`.
+- `public_inputs` contains canonical, big-endian 32-byte field elements in
+  circuit order. The pairing points are already in the proof.
 
-The verifier re-derives the Fiat–Shamir transcript, checks sumcheck, then checks
-Shplemini batch openings with BN254 host operations. The application must select
-a trusted verification key and enforce its own authorization and replay policy.
+A contract can return `VkLoadError` (9101–9103) and `VerifyError` (9201–9211)
+directly. Both are `#[contracterror]` enums. Reserve those codes when defining
+your own errors.
 
-See the [contract wrapper](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/main/contracts/rs-soroban-ultrahonk)
-for a complete integration and the
-[verifier provenance](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/VERIFIER_PROVENANCE.md)
-for the supported proof format.
+## What the application must check
 
-## Building and testing from the repository
+**Use a trusted key.** Embed it in the contract or store it at deployment.
+A caller who supplies the key can choose which circuit the proof satisfies.
 
-The minimum supported Rust version (MSRV) is **1.92.0**, declared as
-`rust-version = "1.92"` in the manifest. CI checks the extracted crate with
-default and all features on Rust 1.92.0 and builds the Soroban contract that
-embeds it for `wasm32v1-none`. These checks use the committed dependency lockfile;
-dependency updates must continue to pass them. The other CI jobs use stable Rust.
+**Use ZK for private witnesses.** A non-ZK proof contains witness-dependent
+data. Anyone who can read the transaction can see the proof, even when the
+witness is a private circuit input. Public inputs remain visible with either
+flavour.
 
-Install the `wasm32v1-none` target and Stellar CLI 30.0.1, then build the example
-contract that embeds the verifier. From the repository root:
+**Enforce authorization and replay protection.** Verification alone does
+not identify the submitter. Someone else can copy a valid proof, and a prover
+can produce different proofs for the same statement. Do not use proof bytes
+as a nullifier or a deduplication key.
 
-```bash
-rustup target add wasm32v1-none
-stellar contract build --package rs-soroban-ultrahonk
-```
-
-Tests need the private workspace helper crate and circuit fixtures. Run them
-from a repository checkout, not from the downloaded crates.io archive:
-
-```bash
-# Requires Nargo 1.0.0-beta.9 and Barretenberg 0.87.0.
-./circuits/scripts/build_all.sh simple_circuit fib_chain small_circuit lookup_heavy range_heavy many_pubs
-cargo test -p ultrahonk_soroban_verifier --locked
-cargo test -p ultrahonk_soroban_verifier --locked --all-features
-```
-
-Fixtures are committed under `circuits/<name>/fixtures/` and are not distributed
-in the crate. Cargo removes the path-only `ultrahonk-test-utils` development
-dependency when packaging; it is not a dependency of applications using this
-library.
-
-## Audit status
-
-OpenZeppelin audited the repository at commit
-[`661db07200f890b1bd9a7349ed787c70a706dd12`](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/661db07200f890b1bd9a7349ed787c70a706dd12)
-between 10 and 28 August 2026 (UltraHonk Verifier Audit, report dated
-**18 September 2026**), with five Low severity findings and six notes, and no
-Critical, High, or Medium findings. All findings are resolved; the fixes are
-present from commit
-[`15703c1`](https://github.com/NethermindEth/rs-soroban-ultrahonk/commit/15703c16a8ec69df27f9e14a9069b3f8d9896f5b)
-onwards and are included in this release. Later commits also contain SDK
-upgrades, so the audited revision is not the release revision.
-
-The full report is committed in the repository:
-[OpenZeppelin UltraHonk Verifier Audit (PDF)](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf).
-Its checksum is recorded in
-[`audits/README.md`](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/audits/README.md).
-
-## Publishing
-
-Maintainers should follow the repository's
-[publishing guide](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/PUBLISHING.md).
-
-## References
-
-- [Barretenberg](https://github.com/AztecProtocol/aztec-packages)
-- [Noir](https://noir-lang.org/)
-- [Nargo](https://github.com/noir-lang/noir#nargo)
+See [DEVIATIONS.md](./DEVIATIONS.md) for differences from Barretenberg's
+Solidity verifier and the tests that cover them.
 
 ## License
 
-Licensed under either
-[MIT](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-MIT)
-or [Apache License 2.0](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/main/crates/ultrahonk-soroban-verifier/LICENSE-APACHE),
-at your option (`MIT OR Apache-2.0`). Both license texts are included in the
-crate archive. Retain the existing copyright notices in `LICENSE-MIT` when
-redistributing the code. Dependencies retain their own licenses and notice
-requirements.
+Licensed under either [MIT](./LICENSE-MIT) or
+[Apache License 2.0](./LICENSE-APACHE), at your option.

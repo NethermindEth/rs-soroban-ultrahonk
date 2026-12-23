@@ -1,199 +1,167 @@
 # rs-soroban-ultrahonk
 
-Soroban contract wrapper around the Noir(UltraHonk) verifier. The VK is set at deploy time; proofs are verified with `public_inputs` and `proof`.
+Verify Noir UltraHonk proofs on Stellar with the
+[Rust library](crates/ultrahonk-soroban-verifier/README.md) or deploy the
+[Soroban contract](contracts/rs-soroban-ultrahonk) and call `verify_proof`.
+This checkout targets [Noir 1.0.0 and Barretenberg 6.1.0](toolchain) and
+uses Soroban SDK 30.0.0. The contracts require Stellar protocol 30 or newer.
+
+| Proof flavour | bb target | Deployment setting | Hides the witness |
+| --- | --- | --- | --- |
+| `UltraKeccakFlavor` | `evm-no-zk` | `PROOF_FLAVOUR=non_zk` (default) | No |
+| `UltraKeccakZKFlavor` | `evm` | `PROOF_FLAVOUR=zk` | Yes |
+
+Both flavours support recursive proofs.
+
+**The default proof does not hide the witness.** A private circuit input can
+still influence data visible in the proof on-chain. Use `zk` when the witness
+must stay private. Public inputs are visible with either flavour.
+
+The [OpenZeppelin audit](audits/README.md) covers version 0.1 only. Moving from
+0.1? See the [migration guide](MIGRATION.md) and the [changelog](CHANGELOG.md).
+
+## Verify a proof locally
+
+The quickstart deploys the contract with the verification key for
+[`simple_circuit`](circuits/simple_circuit) and submits a proof from the
+same checkout. The key, public inputs and proofs are committed, so you can
+run it without installing Noir, Barretenberg or Foundry.
+
+Install [Rust](https://rustup.rs/) 1.92.0 or newer, Docker, [Node.js](https://nodejs.org/)
+with npm, and curl. Start Docker, then run these commands from the repository root.
+
+```bash
+cargo install --locked stellar-cli@30.0.1
+cargo install just
+just setup
+```
+
+`just setup` adds the `wasm32v1-none` target and installs the Node dependencies
+for the helper scripts. To start a local network, deploy, verify and stop the
+network in one run, use `just e2e`. You can also run each step separately.
+
+```bash
+just start
+just deploy
+just verify
+```
+
+`just deploy` funds the local `alice` account, builds the contract and saves
+its address in `.contract_id`. By default, `just verify` submits `non_zk.proof`
+to that address. Pass `just verify <CONTRACT_ID>` to use another instance.
+
+### Verify a ZK proof
+
+Each contract instance accepts one flavour for its lifetime. To switch to
+ZK proofs, deploy a new instance and select the same flavour when verifying.
+
+```bash
+PROOF_FLAVOUR=zk just deploy
+PROOF_FLAVOUR=zk just verify
+```
+
+Run `just stop` when you finish. Use `just --list` to see all available tasks.
+
+### Before trusting a deployment
+
+Anyone can deploy a contract with a key and flavour of their choice. The
+constructor fixes both at deployment. Check `vk_bytes()` against the key
+for your circuit and check `flavour()` separately. Both flavours share the
+same key. Sending the other flavour's proof fails with `ProofLength`.
+
+The contract lets anyone call `verify_proof`. A successful call does not
+authenticate the submitter or prevent replay. An application that authorizes
+an action must enforce those checks itself.
+
+## Quickstart (testnet)
+
+Run `just testnet` to fund the account, deploy and verify on the public
+testnet. This skips the local Docker container. To run each step separately,
+select the network in your shell first.
+
+```bash
+export STELLAR_NETWORK_NAME=testnet
+just fund
+just deploy
+just verify
+```
+
+The [network configuration](scripts/config.sh) sets the RPC URL and network
+passphrase. Override them with `STELLAR_RPC_URL` and
+`STELLAR_NETWORK_PASSPHRASE` when using a custom endpoint.
+
+Run `unset STELLAR_NETWORK_NAME` to return to localnet. Deploy again or pass
+the local contract ID to `just verify`, since each deployment overwrites
+`.contract_id`.
+
+### Measure verification costs
+
+On localnet, `just verify` also prints a cost report. On testnet, set
+`MEASURE_COSTS=1` to get one. The report reads the source account's secret key,
+so use a test account. See the
+[cost script](scripts/measure_ultrahonk_costs/README.md) for the options.
+
+## Verify your own circuit
+
+`just deploy` always uses `simple_circuit`. For your own circuit, install the
+[pinned](toolchain) `nargo` and `bb` from this repository's root. Then create the key
+and a ZK proof in the circuit's directory:
+
+```bash
+eval "$(bash scripts/install_toolchain.sh env nargo bb)"
+cd <circuit>
+"$NARGO" execute
+"$BB" prove -t evm -b target/<name>.json -w target/<name>.gz --write_vk -o target
+```
+
+Return to this repository's root for the remaining steps. Run `just setup` if you
+skipped the quickstart. Start the local network with `just start` and fund `alice`
+with `just fund`. Then build the contract, deploy it with your key and submit the
+proof:
+
+```bash
+just build-contract --package rs-soroban-ultrahonk
+stellar contract deploy \
+  --wasm target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm \
+  --source alice --network local \
+  -- --vk_bytes-file-path <circuit>/target/vk --flavour 1
+stellar contract invoke --id <CONTRACT_ID> \
+  --source alice --network local --send yes \
+  -- verify_proof \
+  --public_inputs-file-path <circuit>/target/public_inputs \
+  --proof_bytes-file-path <circuit>/target/proof
+```
+
+For a non-ZK proof, use `-t evm-no-zk` and `--flavour 0`. To call the contract
+from TypeScript, see the [invocation helper](scripts/invoke_ultrahonk/README.md).
+
+## Rebuild circuit fixtures
+
+Install `jq`, then run `just build-circuits` when you change a circuit or the
+proving toolchain.
+Pass a name, such as `just build-circuits simple_circuit`, to build only one.
+The [circuit guide](circuits/README.md) covers the tools, the fixture layout and
+how to add a circuit.
+
+## Tests
+
+The tests read the committed fixtures and build the contract Wasm, so they need
+the setup from the quickstart but no proving tools or network.
+
+```bash
+cargo test --workspace --locked
+cargo test -p tornado_classic_contracts --locked --features testutils
+```
+
+To test only the verifier, run `cargo test -p ultrahonk_soroban_verifier --locked`.
+
+## Publishing the verifier library
+
+See [PUBLISHING.md](PUBLISHING.md) for the release steps of `ultrahonk_soroban_verifier`.
 
 ## Acknowledgements
 
 This repository is maintained under the NethermindEth organization. The project originated in [`yugocabrio/rs-soroban-ultrahonk`](https://github.com/yugocabrio/rs-soroban-ultrahonk), and we gratefully acknowledge Yugo Cabrio and Changmin Cho (`indextree`) for the original work this repository builds on.
-
-## Requirements Installation
-
-Before you begin, ensure you have the following tools installed:
-
-### 1. Rust and WASM target
-Install Rust 1.92.0 or newer using [rustup](https://rustup.rs/):
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-rustup target add wasm32v1-none
-```
-
-### 2. Stellar CLI
-Install Stellar CLI 30.0.1 (also used in CI):
-```bash
-cargo install --locked stellar-cli@30.0.1
-```
-
-Contracts use Soroban SDK 30.0.0 and require a network running protocol 30 or newer.
-
-### 3. Noir and Barretenberg
-The versions are pinned in [`noir-toolchain`](noir-toolchain), together with the SHA-256 of every release archive. `circuits/scripts/install_toolchain.sh` installs them when missing and fails if `nargo` or `bb` on `PATH` is any other version; `build_all.sh` runs it first. To run it on its own:
-```bash
-./circuits/scripts/install_toolchain.sh   # into ~/.nargo/bin and ~/.bb/bin; add both to your PATH
-```
-
-### 4. Node.js
-For the helper scripts used to invoke verified transactions (`scripts/invoke_ultrahonk`), ensure you have Node.js and npm installed:
-- [Install Node.js](https://nodejs.org/)
-
-### 5. Docker
-Docker is required to run the local Standalone Network container (`stellar container start`).
-- [Install Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine depending on your system.
-
-### 6. `just` (task runner)
-We use [`just`](https://github.com/casey/just) as a convenient task runner for discoverability. Install it via cargo:
-```bash
-cargo install just
-```
-Once installed, run `just --list` to see all available commands.
-
-## Quickstart (localnet)
-
-Run `just --list` at any time to see available commands. The common workflow is:
-
-### 1. Start the Network
-Start a local Stellar network in a Docker container and configure your environment:
-```bash
-just start
-```
-*Optional: pass extra args to `stellar container start`, e.g. `just start --limits unlimited`*
-
-### 2. Deploy the Contract
-This will automatically fund your `alice` test account, compile the Noir circuits, build the Soroban contract, and deploy it to the localnet:
-```bash
-just deploy
-```
-*(The generated `CONTRACT_ID` is saved locally to `.contract_id`)*
-
-### 3. Verify a Proof
-To simulate the verifier on-chain using the proofs generated in the previous step (these are **non-ZK** UltraHonk proofs — see the verifier crate README):
-```bash
-just verify
-```
-*This automatically reads from `.contract_id` and executes `verify_proof` against your deployed contract. You can also pass a contract ID explicitly: `just verify <CONTRACT_ID>`*
-
-### Stop the Network
-When you're done, tear down the container:
-```bash
-just stop
-```
-
-### One-shot E2E
-To run the full pipeline (start → fund → deploy → verify) in one command:
-```bash
-just e2e
-```
-
-## Available `just` commands
-
-| Command                     | Description                                                     |
-|-----------------------------|-----------------------------------------------------------------|
-| `just setup`                | Check dependencies, install Node packages, add Rust target      |
-| `just start`                | Start the Stellar localnet container                            |
-| `just stop`                 | Stop the Stellar localnet container                             |
-| `just fund`                 | Generate and fund the `alice` test account                      |
-| `just build-circuits`       | Compile Noir circuits and generate proof, VK, and public inputs |
-| `just build-contract`       | Build the Soroban contract WASM                                 |
-| `just deploy`               | Build circuits, build contract, and deploy to the network       |
-| `just verify [CONTRACT_ID]` | Verify proof on-chain (reads `.contract_id` if no arg given)    |
-| `just e2e`                  | Run the full localnet pipeline in one shot                      |
-| `just testnet`              | Run the full testnet pipeline (fund → deploy → verify)          |
-| `just clean`                | Stop container and remove `.contract_id`                        |
-
-The underlying shell scripts in `scripts/` are still available if you prefer to use them directly.
-
-## Quickstart (testnet)
-
-The same flow runs against the Stellar public testnet — there is no Docker container to start or stop. Either run the orchestrator:
-
-```bash
-just testnet
-```
-
-or invoke the steps individually after selecting the network:
-
-```bash
-export STELLAR_NETWORK_NAME=testnet
-just fund    # registers testnet profile + friendbot funds 'alice'
-just deploy  # builds + deploys to testnet (CONTRACT_ID saved to .contract_id)
-just verify  # invokes verify_proof on testnet
-```
-
-Notes:
-- `STELLAR_NETWORK_NAME` accepts `local` (default), `testnet`, or `mainnet`. RPC URL and network passphrase are auto-filled — override with `STELLAR_RPC_URL` / `STELLAR_NETWORK_PASSPHRASE` if needed.
-- Cost measurement (the JS report) is skipped on testnet by default because it extracts the source-account secret. Re-enable with `MEASURE_COSTS=1 just verify`. The default report is simulation-only; add `MEASURE_SUBMIT=1` to also submit a separate measurement transaction and print the actual `feeCharged` from the ledger (real cost, costs ~0.014 XLM per run).
-- `mainnet` is supported by config but `just fund` will refuse to call friendbot — fund the source account out-of-band before running `just deploy`.
-
-## Circuits
-
-All Noir circuits live under `/circuits/`. Each circuit keeps its source files and generated artifacts together, with build outputs under `circuits/<name>/target/`.
-
-See [`circuits/README.md`](circuits/README.md) for the circuit layout, rebuild commands, and how to add a new circuit.
-
-## Advanced usage
-
-### Use the JS helper script
-
-Expects a dataset folder with `public_inputs`, `proof` (the VK is already on-chain from deploy):
-
-```bash
-cd scripts/invoke_ultrahonk
-npm install
-npx ts-node invoke_ultrahonk.ts invoke \
-  --dataset ../../circuits/simple_circuit/fixtures \
-  --contract-id $(cat ../../.contract_id) \
-  --network local \
-  --source-account alice \
-  --send yes
-```
-
-## VK policy (important)
-
-This contract does not enforce access control:
-- `__constructor` stores the VK once at deploy time (immutable after first set).
-- `verify_proof` always uses the stored VK set at deploy.
-- Anyone can deploy an instance with any VK, so check `vk_bytes()` against the VK you expect before you trust an instance.
-
-## Tests
-
-> **Note:** Integration tests include circuit artifacts (VK, proof, public inputs) via `include_bytes!`. You must build the circuits first before running tests:
-> ```bash
-> just build-circuits
-> ```
-
-Run all unit and integration tests across the Cargo workspace (including `rs-soroban-ultrahonk` and `tornado_classic`):
-
-```bash
-cargo test --workspace --all-features --release
-```
-
-## References
-
-- Noir language: https://noir-lang.org/
-- Barretenberg (bb): https://github.com/AztecProtocol/aztec-packages
-- rs-soroban-ultrahonk: https://github.com/yugocabrio/rs-soroban-ultrahonk
-- Soroban documentation: https://developers.stellar.org/docs/build/smart-contracts
-- Soroban SDK (Rust): https://github.com/stellar/rs-soroban-sdk
-
-## Audit status
-
-OpenZeppelin audited this repository at commit
-[`661db07`](https://github.com/NethermindEth/rs-soroban-ultrahonk/tree/661db07200f890b1bd9a7349ed787c70a706dd12)
-between 10 and 28 August 2026 (UltraHonk Verifier Audit, report dated
-18 September 2026): 5 Low severity findings and 6 notes, with no Critical, High or
-Medium issues, and no soundness divergence identified in the core verification
-equations. Every finding is accepted and resolved; the fixes are present from
-commit [`15703c1`](https://github.com/NethermindEth/rs-soroban-ultrahonk/commit/15703c16a8ec69df27f9e14a9069b3f8d9896f5b)
-onwards, which is on the release line.
-
-The report is committed as
-[`audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf`](audits/2026-09-18-openzeppelin-ultrahonk-verifier-audit.pdf);
-[`audits/README.md`](audits/README.md) records its checksum and the audited revision.
-
-## Publishing the verifier library
-
-See [PUBLISHING.md](PUBLISHING.md) for release checks and the manual crates.io
-publishing steps for `ultrahonk_soroban_verifier`. The example contracts and test
-utilities are private workspace packages.
 
 ## License
 

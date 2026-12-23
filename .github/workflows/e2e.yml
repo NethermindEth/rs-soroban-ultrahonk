@@ -5,15 +5,6 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
-    paths:
-      - 'contracts/**'
-      - 'scripts/**'
-      - 'crates/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'noir-toolchain'
-      - 'circuits/**'
-      - '.github/workflows/e2e.yml'
 
 permissions:
   contents: read
@@ -28,7 +19,14 @@ concurrency:
 
 jobs:
   localnet-e2e:
+    name: Localnet E2E (${{ matrix.flavour }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavour: [non_zk, zk]
+    env:
+      PROOF_FLAVOUR: ${{ matrix.flavour }}
 
     steps:
       - name: Checkout repository
@@ -49,17 +47,8 @@ jobs:
         with:
           node-version: '18'
 
-      - name: Install pinned Noir and bb
-        run: ./circuits/scripts/install_toolchain.sh
-
       - name: Cache cargo directories
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Setup environment
         run: ./scripts/setup.sh

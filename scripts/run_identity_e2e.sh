@@ -6,10 +6,9 @@ set -euo pipefail
 # =============================================================================
 # This script demonstrates the full flow of proving identity on-chain:
 #
-#   1. Build the Noir circuit (generate proof, vk, public inputs)
-#   2. Build the Soroban identity contract
-#   3. Deploy the contract with the verification key
-#   4. Call prove_identity() with the proof and public inputs
+#   1. Build the Soroban identity contract
+#   2. Deploy the contract with the committed verification key
+#   3. Call prove_identity() with the committed proof and public inputs
 #
 # Usage:
 #   ./scripts/run_identity_e2e.sh [network]
@@ -24,22 +23,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-source "${SCRIPT_DIR}/config.sh"
-
-# Override network if provided
+# config.sh derives the RPC URL and passphrase from the network name.
 if [[ "${1:-}" == "testnet" ]]; then
   export STELLAR_NETWORK_NAME="testnet"
-  export STELLAR_RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
-  export STELLAR_NETWORK_PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
 fi
 
-# Start localnet automatically if needed
-if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
-  if ! curl -sf "${STELLAR_RPC_URL}" >/dev/null 2>&1; then
-    echo -e "${BLUE}Localnet not running, starting it...${NC}"
-    "${SCRIPT_DIR}/start_stellar.sh"
-  fi
-fi
+# shellcheck source=scripts/config.sh
+source "${SCRIPT_DIR}/config.sh"
 
 CIRCUIT_NAME="identity"
 CIRCUIT_DIR="${ROOT_DIR}/circuits/${CIRCUIT_NAME}"
@@ -47,16 +37,13 @@ FIXTURES_DIR="${CIRCUIT_DIR}/fixtures"
 CONTRACT_WASM="${ROOT_DIR}/target/wasm32v1-none/release/identity.wasm"
 IDENTITY_CONTRACT_ID_FILE="${ROOT_DIR}/.identity_contract_id"
 
-# ---------------------------------------------------------------------------
-# 1. Build circuit
-# ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 1: Building identity circuit ===${NC}"
-just build-circuits "${CIRCUIT_NAME}"
-
-if [[ ! -f "${FIXTURES_DIR}/non_zk.proof" || ! -f "${FIXTURES_DIR}/vk" || ! -f "${FIXTURES_DIR}/public_inputs" ]]; then
-  echo -e "${RED}Circuit artifacts missing in ${FIXTURES_DIR}${NC}"
-  exit 1
-fi
+for file in vk public_inputs non_zk.proof; do
+  if [[ ! -f "${FIXTURES_DIR}/${file}" ]]; then
+    echo -e "${RED}Missing ${FIXTURES_DIR}/${file}.${NC}" >&2
+    echo "Run bash circuits/scripts/build_all.sh ${CIRCUIT_NAME}" >&2
+    exit 1
+  fi
+done
 
 if [ "$(uname)" = "Darwin" ]; then
     PI_SIZE=$(stat -f%z "${FIXTURES_DIR}/public_inputs")
@@ -72,10 +59,18 @@ echo "  Public inputs : ${PI_SIZE} bytes"
 echo "  Proof         : ${PROOF_SIZE} bytes"
 echo "  VK            : ${VK_SIZE} bytes"
 
+# Start localnet automatically if needed
+if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
+  if ! curl -sf "${STELLAR_RPC_URL}" >/dev/null 2>&1; then
+    echo -e "${BLUE}Localnet not running, starting it...${NC}"
+    "${SCRIPT_DIR}/start_stellar.sh"
+  fi
+fi
+
 # ---------------------------------------------------------------------------
-# 2. Build contract
+# 1. Build contract
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 2: Building identity contract ===${NC}"
+echo -e "${BLUE}=== Step 1: Building identity contract ===${NC}"
 stellar contract build
 
 if [[ ! -f "${CONTRACT_WASM}" ]]; then
@@ -84,15 +79,15 @@ if [[ ! -f "${CONTRACT_WASM}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Fund account
+# 2. Fund account
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 3: Ensuring account is funded ===${NC}"
+echo -e "${BLUE}=== Step 2: Ensuring account is funded ===${NC}"
 "${SCRIPT_DIR}/fund_account.sh"
 
 # ---------------------------------------------------------------------------
-# 4. Deploy contract with VK
+# 3. Deploy contract with VK
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 4: Deploying identity contract ===${NC}"
+echo -e "${BLUE}=== Step 3: Deploying identity contract ===${NC}"
 DEPLOY_OK=0
 for attempt in $(seq 1 "${STELLAR_DEPLOY_RETRIES}"); do
   echo "  Deployment attempt ${attempt}/${STELLAR_DEPLOY_RETRIES}..."
@@ -119,9 +114,9 @@ echo -e "${GREEN}  Contract deployed: ${CONTRACT_ID}${NC}"
 echo "  (saved to ${IDENTITY_CONTRACT_ID_FILE})"
 
 # ---------------------------------------------------------------------------
-# 5. Invoke prove_identity
+# 4. Invoke prove_identity
 # ---------------------------------------------------------------------------
-echo -e "${BLUE}=== Step 5: Proving identity on-chain ===${NC}"
+echo -e "${BLUE}=== Step 4: Proving identity on-chain ===${NC}"
 stellar contract invoke \
   --id "${CONTRACT_ID}" \
   --source "${STELLAR_SOURCE_ACCOUNT}" \
@@ -137,10 +132,10 @@ echo "  Contract: ${CONTRACT_ID}"
 echo "  Network:  ${STELLAR_NETWORK_NAME}"
 
 # ---------------------------------------------------------------------------
-# 6. Measure costs
+# 5. Measure costs
 # ---------------------------------------------------------------------------
 if [[ "${STELLAR_NETWORK_NAME}" == "local" ]]; then
-  echo -e "${BLUE}=== Step 6: Measuring resource costs ===${NC}"
+  echo -e "${BLUE}=== Step 5: Measuring resource costs ===${NC}"
   SOURCE_SECRET=$(stellar keys secret "${STELLAR_SOURCE_ACCOUNT}" | tail -n 1 | tr -d '[:space:]')
   pushd "$ROOT_DIR/scripts/measure_ultrahonk_costs" >/dev/null
   npm run measure -- \

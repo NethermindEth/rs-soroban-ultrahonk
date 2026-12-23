@@ -19,11 +19,8 @@ use std::{
 #[cfg(feature = "wasm-cost")]
 use soroban_sdk::{IntoVal, InvokeError, Symbol, Val};
 
-use rs_soroban_ultrahonk::UltraHonkVerifierContract;
+use rs_soroban_ultrahonk::{Flavour, UltraHonkVerifierContract};
 use tornado_classic_contracts::mixer::{MixerContract, MixerError};
-
-#[cfg(feature = "testutils")]
-use ultrahonk_soroban_verifier::PROOF_BYTES;
 
 const TREE_DEPTH_TEST: u32 = 20;
 
@@ -96,7 +93,7 @@ fn frontier_root_from_leaves(env: &Env, leaves: &[[u8; 32]], depth: u32) -> [u8;
 }
 
 fn register_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
-    env.register(UltraHonkVerifierContract, (vk_bytes.clone(),))
+    env.register(UltraHonkVerifierContract, (vk_bytes.clone(), Flavour::Zk))
 }
 fn register_mixer(env: &Env, verifier: Address) -> Address {
     env.register(MixerContract, (verifier,))
@@ -163,7 +160,7 @@ fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> V
 #[cfg(feature = "wasm-cost")]
 fn register_wasm_verifier(env: &Env, vk_bytes: &Bytes) -> Address {
     let wasm = ensure_release_wasm("rs_soroban_ultrahonk.wasm", "rs-soroban-ultrahonk", &[]);
-    env.register(wasm.as_slice(), (vk_bytes.clone(),))
+    env.register(wasm.as_slice(), (vk_bytes.clone(), Flavour::Zk))
 }
 
 #[cfg(feature = "wasm-cost")]
@@ -227,7 +224,7 @@ fn mixer_withdraw_and_double_spend_rejected() {
 
     // Artifacts
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
@@ -252,7 +249,6 @@ fn mixer_withdraw_and_double_spend_rejected() {
     })
     .expect("set_root ok");
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 
@@ -298,7 +294,7 @@ fn withdraw_rejects_invalid_public_inputs() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
@@ -320,7 +316,6 @@ fn withdraw_rejects_invalid_public_inputs() {
     })
     .expect("set_root ok");
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let mut corrupted_inputs = pub_inputs_bin.to_vec();
     corrupted_inputs[63] ^= 0x01;
@@ -351,7 +346,7 @@ fn withdraw_rejects_short_public_inputs() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -363,7 +358,6 @@ fn withdraw_rejects_short_public_inputs() {
     })
     .unwrap();
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let short_inputs = Bytes::from_slice(&env, &[0u8; 63]);
 
@@ -385,7 +379,7 @@ fn withdraw_rejects_long_public_inputs() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
 
     let vk_bytes: Bytes = Bytes::from_slice(&env, vk_bin);
     let verifier_id: Address = register_verifier(&env, &vk_bytes);
@@ -397,7 +391,6 @@ fn withdraw_rejects_long_public_inputs() {
     })
     .unwrap();
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let long_inputs = Bytes::from_slice(&env, &[0u8; 65]);
 
@@ -418,7 +411,7 @@ fn withdraw_rejects_root_mismatch() {
     env.cost_estimate().budget().reset_unlimited();
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
@@ -439,7 +432,6 @@ fn withdraw_rejects_root_mismatch() {
     })
     .expect("set_root ok");
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 
@@ -475,7 +467,7 @@ fn print_wasm_budget_for_deposit_and_withdraw() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bytes: Bytes = vk_bytes(&env);
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/public_inputs");
 
@@ -497,7 +489,6 @@ fn print_wasm_budget_for_deposit_and_withdraw() {
     set_root_args.push_back(BytesN::from_array(&env, &root_arr).into_val(&env));
     let _: () = wasm_call_ok(&env, &mixer_id, "set_root", set_root_args);
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 
@@ -541,7 +532,7 @@ fn deposit_then_withdraw_against_real_root_succeeds() {
     let _ = env.host().set_diagnostic_level(DiagnosticLevel::None);
 
     let vk_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/vk");
-    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/e2e/non_zk.proof");
+    let proof_bin: &[u8] = include_bytes!("../../../../circuits/tornado/fixtures/e2e/zk.proof");
     let pub_inputs_bin: &[u8] =
         include_bytes!("../../../../circuits/tornado/fixtures/e2e/public_inputs");
     let commitment_bin: &[u8] =
@@ -563,7 +554,6 @@ fn deposit_then_withdraw_against_real_root_succeeds() {
     })
     .expect("deposit ok");
 
-    assert_eq!(proof_bin.len(), PROOF_BYTES);
     let proof_bytes: Bytes = Bytes::from_slice(&env, proof_bin);
     let public_inputs: Bytes = Bytes::from_slice(&env, pub_inputs_bin);
 

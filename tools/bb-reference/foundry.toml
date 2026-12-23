@@ -1,0 +1,19 @@
+[profile.default]
+src = 'src'
+test = 'test'
+out = 'artifacts'
+cache_path = 'cache'
+# The solc version bb's own Solidity project builds the verifier with.
+solc = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 1
+# The harness inherits the whole verifier and inlines its libraries, so it is
+# larger than a deployable contract. It only ever runs inside `forge test`.
+code_size_limit = 1000000
+gas_limit = 900000000000000000
+# run.sh copies the inputs into `in/` and reads the result from `out/`.
+fs_permissions = [
+    { access = "read", path = "./in" },
+    { access = "read-write", path = "./out" },
+]

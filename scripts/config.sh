@@ -6,6 +6,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ -f "$ROOT_DIR/.env" ]; then
   # Use set -a to export all variables from .env
   set -a
+  # shellcheck disable=SC1091 # .env is local and untracked
   source "$ROOT_DIR/.env"
   set +a
 fi
@@ -54,13 +55,28 @@ export STELLAR_SOURCE_ACCOUNT="${STELLAR_SOURCE_ACCOUNT:-alice}"
 
 # Container Configuration
 export STELLAR_CONTAINER_NAME="${STELLAR_CONTAINER_NAME:-stellar-local}"
+# stellar/quickstart tag. A fixed build, because the floating `future` tag can change and break E2E.
+export STELLAR_IMAGE_TAG="${STELLAR_IMAGE_TAG:-v697-b1725.1-future}"
 
 # Paths
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CONTRACT_WASM="$ROOT_DIR/target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm"
 export CONTRACT_ID_FILE="$ROOT_DIR/.contract_id"
 export DATASET_DIR="$ROOT_DIR/circuits/simple_circuit/fixtures"
-export BUILD_CIRCUITS_SCRIPT="$ROOT_DIR/circuits/scripts/build_all.sh"
+
+# Proof flavour the verifier contract is deployed with and checked against:
+#   non_zk (default) - fixtures/non_zk.proof
+#   zk               - fixtures/zk.proof
+export PROOF_FLAVOUR="${PROOF_FLAVOUR:-non_zk}"
+# The constructor takes the flavour as its u32 value: 0 is NonZk, 1 is Zk.
+case "$PROOF_FLAVOUR" in
+  non_zk) export CONTRACT_FLAVOUR=0 ;;
+  zk)     export CONTRACT_FLAVOUR=1 ;;
+  *)
+    echo "PROOF_FLAVOUR must be non_zk or zk, not '$PROOF_FLAVOUR'" >&2
+    exit 1
+    ;;
+esac
 
 # Colors for output
 export RED='\033[0;31m'

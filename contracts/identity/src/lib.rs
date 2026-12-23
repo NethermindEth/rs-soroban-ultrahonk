@@ -1,6 +1,12 @@
 #![no_std]
-use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Bytes, Env, Symbol};
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, VkLoadError, PROOF_BYTES};
+
+//! Verify a non-ZK proof of a Poseidon2 preimage with the identity circuit.
+//! The example accepts a public hash supplied with each proof. Anyone can
+//! replay a valid call, so success does not authenticate the caller. The
+//! non-ZK proof can reveal information about the preimage.
+
+use soroban_sdk::{contract, contractimpl, panic_with_error, symbol_short, Bytes, Env, Symbol};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// Identity verification contract.
 ///
@@ -14,77 +20,55 @@ use ultrahonk_soroban_verifier::{UltraHonkVerifier, VkLoadError, PROOF_BYTES};
 #[contract]
 pub struct IdentityContract;
 
-#[contracterror]
-#[repr(u32)]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub enum Error {
-    /// VK byte slice does not match the expected exact length.
-    VkInvalidLength = 1,
-    /// VK header contains out-of-range structural parameters.
-    VkInvalidParameters = 2,
-    /// Proof byte slice does not match the expected exact length.
-    ProofParseError = 3,
-    /// Cryptographic verification failed.
-    VerificationFailed = 4,
-    /// No VK has been stored in contract instance storage.
-    VkNotSet = 5,
-    /// Constructor has already been called; VK is immutable.
-    AlreadyInitialized = 6,
-    /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, a point not on the BN254 curve, or the point at infinity.
-    VkInvalidPoint = 7,
-}
-
 #[contractimpl]
 impl IdentityContract {
+    /// The contract checks non-ZK proofs.
+    const FLAVOUR: Flavour = Flavour::NonZk;
+
     fn key_vk() -> Symbol {
         symbol_short!("vk")
     }
 
-    pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), Error> {
-        if env.storage().instance().has(&Self::key_vk()) {
-            return Err(Error::AlreadyInitialized);
-        }
+    /// Validate and store the key for the identity circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VkLoadError`] if the verifier cannot load the key.
+    pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), VkLoadError> {
         // Validate VK bytes by attempting to parse them before storing.
         // This rejects empty, truncated, or structurally invalid VKs at deploy time.
-        let _ = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
+        let _ = UltraHonkVerifier::new(&env, Self::FLAVOUR, &vk_bytes)?;
         env.storage().instance().set(&Self::key_vk(), &vk_bytes);
         Ok(())
     }
 
-    /// Return the stored verification key bytes for auditability.
-    pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
+    /// Return the original key bytes for comparison with a trusted key.
+    pub fn vk_bytes(env: Env) -> Bytes {
         env.storage()
             .instance()
             .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)
+            .expect("the constructor stores the key")
     }
 
-    pub fn prove_identity(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error> {
-        if proof_bytes.len() as usize != PROOF_BYTES {
-            return Err(Error::ProofParseError);
-        }
-
-        let vk_bytes: Bytes = env
-            .storage()
-            .instance()
-            .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)?;
-
-        let verifier = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
-
-        verifier
-            .verify(&proof_bytes, &public_inputs)
-            .map_err(|_| Error::VerificationFailed)?;
-
-        Ok(())
+    /// Verify a non-ZK proof against the stored key. For the identity
+    /// circuit, `public_inputs` is one 32-byte big-endian Poseidon2 hash.
+    /// The contract stores neither the hash nor a record of the call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VerifyError`] if the proof or public inputs fail verification.
+    ///
+    /// # Panics
+    ///
+    /// Raises [`VkLoadError`] if the verifier cannot reload the key.
+    pub fn prove_identity(
+        env: Env,
+        public_inputs: Bytes,
+        proof_bytes: Bytes,
+    ) -> Result<(), VerifyError> {
+        // A function returns one error type, so errors of the stored key are raised as panics.
+        let verifier = UltraHonkVerifier::new(&env, Self::FLAVOUR, &Self::vk_bytes(env.clone()))
+            .unwrap_or_else(|e| panic_with_error!(&env, e));
+        verifier.verify(&proof_bytes, &public_inputs)
     }
 }

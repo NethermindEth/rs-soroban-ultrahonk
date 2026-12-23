@@ -1,95 +1,81 @@
 #![no_std]
-use soroban_sdk::{contract, contracterror, contractimpl, symbol_short, Bytes, Env, Symbol};
-use ultrahonk_soroban_verifier::{UltraHonkVerifier, VkLoadError, PROOF_BYTES};
+
+//! Verify UltraHonk proofs against a key and flavour fixed at deployment.
+//! Check both [`UltraHonkVerifierContract::vk_bytes`] and
+//! [`UltraHonkVerifierContract::flavour`] before trusting an instance.
+//! A successful call neither identifies the submitter nor prevents replay.
+
+use soroban_sdk::{contract, contractimpl, symbol_short, Bytes, Env, Symbol};
+pub use ultrahonk_soroban_verifier::Flavour;
+use ultrahonk_soroban_verifier::{UltraHonkVerifier, VerifyError, VkLoadError};
 
 /// On-chain UltraHonk proof verifier.
 ///
-/// The verification key (VK) is immutable: it is set once at deployment time
-/// and cannot be changed afterwards. The deployer is solely responsible for
-/// supplying the correct VK. There is no admin key, governance mechanism, or
-/// upgrade path to modify the VK after deployment.
+/// The verification key (VK) and the proof flavour are immutable: they are set
+/// once at deployment time and cannot be changed afterwards. The deployer is
+/// solely responsible for supplying the correct ones. There is no admin key,
+/// governance mechanism, or upgrade path to modify them after deployment.
 ///
 /// **Trust model:** This wrapper has no governor, no deployer auth, and no
-/// access controls. Anyone can deploy an instance with an arbitrary VK.
-/// Callers MUST independently verify the stored VK (via `vk_bytes`) against
-/// a known-good circuit before trusting any proofs verified by this contract.
-/// Do not rely on the contract address alone as a trust anchor.
+/// access controls. Anyone can deploy an instance with an arbitrary VK and
+/// either flavour. Callers MUST independently verify the stored VK (via
+/// `vk_bytes`) against a known-good circuit, and the stored flavour (via
+/// `flavour`), before trusting any proofs verified by this contract. The VK
+/// alone does not settle the flavour, because both flavours of a circuit share
+/// one key. Do not rely on the contract address alone as a trust anchor.
 #[contract]
 pub struct UltraHonkVerifierContract;
 
-#[contracterror]
-#[repr(u32)]
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-pub enum Error {
-    /// VK byte slice does not match the expected exact length.
-    VkInvalidLength = 1,
-    /// VK header contains out-of-range structural parameters.
-    VkInvalidParameters = 2,
-    /// Proof byte slice does not match the expected exact length.
-    ProofParseError = 3,
-    /// Cryptographic verification failed.
-    VerificationFailed = 4,
-    /// No VK has been stored in contract instance storage.
-    VkNotSet = 5,
-    /// Constructor has already been called; VK is immutable.
-    AlreadyInitialized = 6,
-    /// A VK G1 commitment was malformed: a coordinate at or above the base field
-    /// modulus, a point not on the BN254 curve, or the point at infinity.
-    VkInvalidPoint = 7,
-}
-
 #[contractimpl]
 impl UltraHonkVerifierContract {
-    fn key_vk() -> Symbol {
-        symbol_short!("vk")
+    fn key_verifier() -> Symbol {
+        symbol_short!("verifier")
     }
 
-    /// Initialize the on-chain VK once at deploy time.
-    /// Validates the VK bytes by parsing them before storage so that empty or
-    /// malformed VKs are rejected at deployment time.
-    pub fn __constructor(env: Env, vk_bytes: Bytes) -> Result<(), Error> {
-        if env.storage().instance().has(&Self::key_vk()) {
-            return Err(Error::AlreadyInitialized);
-        }
-        let _ = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
-        env.storage().instance().set(&Self::key_vk(), &vk_bytes);
+    fn verifier(env: &Env) -> UltraHonkVerifier {
+        env.storage()
+            .instance()
+            .get(&Self::key_verifier())
+            .expect("the constructor stores the verifier")
+    }
+
+    /// Validate the verification key and store it with the selected flavour.
+    /// Both flavours use the same key for a circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VkLoadError`] if the verifier cannot load `vk_bytes`.
+    pub fn __constructor(env: Env, vk_bytes: Bytes, flavour: Flavour) -> Result<(), VkLoadError> {
+        let verifier = UltraHonkVerifier::new(&env, flavour, &vk_bytes)?;
+        env.storage()
+            .instance()
+            .set(&Self::key_verifier(), &verifier);
         Ok(())
     }
 
     /// Return the stored verification key bytes for auditability.
-    pub fn vk_bytes(env: Env) -> Result<Bytes, Error> {
-        env.storage()
-            .instance()
-            .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)
+    pub fn vk_bytes(env: Env) -> Bytes {
+        Self::verifier(&env).vk_bytes()
     }
 
-    /// Verify an UltraHonk proof using the stored VK.
-    pub fn verify_proof(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), Error> {
-        if proof_bytes.len() as usize != PROOF_BYTES {
-            return Err(Error::ProofParseError);
-        }
+    /// Return the flavour of the proofs this instance accepts.
+    pub fn flavour(env: Env) -> Flavour {
+        Self::verifier(&env).flavour()
+    }
 
-        let vk_bytes: Bytes = env
-            .storage()
-            .instance()
-            .get(&Self::key_vk())
-            .ok_or(Error::VkNotSet)?;
-        // Deserialize verification key bytes
-        let verifier = UltraHonkVerifier::new(&env, &vk_bytes).map_err(|e| match e {
-            VkLoadError::WrongLength => Error::VkInvalidLength,
-            VkLoadError::InvalidParameters => Error::VkInvalidParameters,
-            VkLoadError::InvalidPoint => Error::VkInvalidPoint,
-        })?;
-
-        // Verify
-        verifier
-            .verify(&proof_bytes, &public_inputs)
-            .map_err(|_| Error::VerificationFailed)?;
-        Ok(())
+    /// Verify `proof_bytes` against the stored key and flavour. Supply the
+    /// public inputs in circuit order as concatenated 32-byte big-endian
+    /// field elements. The proof already contains the pairing points.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VerifyError`] if verification fails. A proof of the other
+    /// flavour for this circuit returns [`VerifyError::ProofLength`].
+    pub fn verify_proof(
+        env: Env,
+        public_inputs: Bytes,
+        proof_bytes: Bytes,
+    ) -> Result<(), VerifyError> {
+        Self::verifier(&env).verify(&proof_bytes, &public_inputs)
     }
 }

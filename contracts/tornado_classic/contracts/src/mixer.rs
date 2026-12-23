@@ -6,35 +6,52 @@ use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, crypto::BnScalar, symbol_short, Address,
     Bytes, BytesN, Env, IntoVal, InvokeError, Symbol, Val, Vec as SorobanVec, U256,
 };
-use ultrahonk_soroban_verifier::PROOF_BYTES;
 
+/// Tracks a depth-20 Poseidon2 tree and the nullifier hashes already spent.
+/// The verifier address chosen at deployment determines the circuit and
+/// proof flavour that the mixer trusts.
 #[contract]
 pub struct MixerContract;
 
+/// Failures reported by the mixer, including calls to the external verifier.
 #[contracterror]
 #[repr(u32)]
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum MixerError {
+    /// The same commitment bytes have already been deposited.
     CommitmentExists = 1,
+    /// A successful withdrawal already consumed this nullifier hash.
     NullifierUsed = 2,
+    /// The verifier call failed or did not return a successful result.
     VerificationFailed = 3,
+    /// The proof names a different root from the current tree root.
     RootMismatch = 4,
+    /// The mixer has no stored verifier address.
     VerifierNotSet = 5,
+    /// All leaf positions in the tree are occupied.
     TreeFull = 6,
+    /// No tree root has been stored yet.
     RootNotSet = 7,
+    /// The verifier address has already been set.
     AlreadyInitialized = 8,
+    /// The public inputs must contain exactly two 32-byte fields.
     InvalidPublicInputs = 9,
 }
 
+/// A deposit publishes the leaf index as a topic and the commitment in the data map.
 #[contractevent(topics = ["deposit"], data_format = "map")]
 pub struct DepositEvent<'a> {
+    /// Zero-based position of the new leaf.
     #[topic]
     pub idx: &'a u32,
+    /// The 32 bytes supplied to [`MixerContract::deposit`].
     pub commitment: &'a BytesN<32>,
 }
 
+/// A successful withdrawal publishes the spent nullifier hash as its only data value.
 #[contractevent(topics = ["withdraw"], data_format = "single-value")]
 pub struct WithdrawEvent<'a> {
+    /// The second public input of the accepted proof.
     pub nullifier_hash: &'a BytesN<32>,
 }
 
@@ -115,7 +132,12 @@ fn verify_proof(
 
 #[contractimpl]
 impl MixerContract {
-    /// Initialize the contract with the verifier address.
+    /// Store the address used for every withdrawal. The constructor does
+    /// not call the verifier or validate its key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MixerError::AlreadyInitialized`] if the address is already set.
     pub fn __constructor(env: Env, verifier: Address) -> Result<(), MixerError> {
         if env.storage().instance().has(&key_verifier()) {
             return Err(MixerError::AlreadyInitialized);
@@ -124,7 +146,13 @@ impl MixerContract {
         Ok(())
     }
 
-    /// Inserts a new leaf into the Poseidon2 Merkle tree and returns its index.
+    /// Append a commitment, update the root and return the zero-based leaf
+    /// index. A successful deposit emits a [`DepositEvent`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MixerError::CommitmentExists`] for duplicate bytes or
+    /// [`MixerError::TreeFull`] when the tree has no free leaf.
     pub fn deposit(env: Env, commitment: BytesN<32>) -> Result<u32, MixerError> {
         let cm_key = (key_commitment_prefix(), commitment.clone());
         if env.storage().instance().has(&cm_key) {
@@ -179,12 +207,19 @@ impl MixerContract {
         Ok(idx)
     }
 
-    /// Verifies a proof with the stored verification key and marks the nullifier spent.
-    /// The public inputs are ordered as `[root, nullifier_hash]`.
+    /// Check the current root and an unused nullifier hash, then call the
+    /// configured verifier. Pass the root followed by the nullifier hash
+    /// as two 32-byte fields. A successful call marks the hash as spent
+    /// and emits a [`WithdrawEvent`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MixerError::InvalidPublicInputs`] for a wrong input length
+    /// or [`MixerError::NullifierUsed`] for a spent hash. A missing or stale
+    /// root gives [`MixerError::RootNotSet`] or [`MixerError::RootMismatch`].
+    /// A missing address gives [`MixerError::VerifierNotSet`]. Failures from
+    /// the verifier are mapped to [`MixerError::VerificationFailed`].
     pub fn withdraw(env: Env, public_inputs: Bytes, proof_bytes: Bytes) -> Result<(), MixerError> {
-        if proof_bytes.len() as usize != PROOF_BYTES {
-            return Err(MixerError::VerificationFailed);
-        }
         // Interpret public inputs as `[root, nullifier_hash]`.
         let (root_arr, nf_arr) = parse_public_inputs(&public_inputs)?;
         let nf_from_proof = BytesN::from_array(&env, &nf_arr);
@@ -225,7 +260,7 @@ impl MixerContract {
         env.storage().instance().has(&nf_key)
     }
 
-    /// Returns the current Poseidon tree root.
+    /// Return the current Poseidon2 root, or `None` before a root is stored.
     pub fn get_root(env: Env) -> Option<BytesN<32>> {
         env.storage().instance().get(&key_root())
     }
@@ -234,7 +269,8 @@ impl MixerContract {
 #[cfg(any(test, feature = "testutils"))]
 #[contractimpl]
 impl MixerContract {
-    /// Test-only helper to override the stored root, enabled by `testutils`.
+    /// Override the root without updating the tree frontier or leaf index.
+    /// Only available in tests and builds with the `testutils` feature.
     pub fn set_root(env: Env, root: BytesN<32>) -> Result<(), MixerError> {
         env.storage().instance().set(&key_root(), &root);
         Ok(())

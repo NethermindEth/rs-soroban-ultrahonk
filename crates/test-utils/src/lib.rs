@@ -1,66 +1,103 @@
 //! Shared test utilities for the UltraHonk workspace.
 //!
-//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`
-//! and helpers for creating negative-test inputs.
+//! Provides [`Fixture`] for loading circuit artifacts from `/circuits/<name>/fixtures/`,
+//! [`Harness`] for checking a fixture through the verifier's public API,
+//! [`test_env`], the BN254 moduli, bb's proof- and key-size constants, access to 32-byte words,
+//! and bb's proof [`Layout`].
+//!
+//! This crate imports [`Flavour`] and [`VerifyError`] from
+//! `ultrahonk_soroban_verifier`. The verifier uses this crate only as a
+//! path-based development dependency for tests in the workspace.
+//!
+//! The verifier's own `#[cfg(test)]` unit tests can use this crate too. They
+//! compile into a second build of the verifier, whose `Flavour` and
+//! `VerifyError` are separate types; convert this crate's [`Flavour`] and
+//! [`VerifyError`] with `.into()` (the verifier's `flavour` and
+//! `verifier` modules).
 
-use soroban_sdk::{Bytes, Env};
-use std::{fs, path::PathBuf};
+mod bb_values;
+mod fixture;
+mod harness;
+mod layout;
+pub mod vk;
 
-/// A loaded set of circuit artifacts (proof, verification key, public inputs).
-pub struct Fixture {
-    pub proof: Vec<u8>,
-    pub vk: Vec<u8>,
-    pub public_inputs: Vec<u8>,
+use ruint::{aliases::U256, uint};
+use soroban_sdk::{testutils::Ledger, Env};
+
+pub use bb_values::{pinned_bb_version, BbValues};
+pub use fixture::{circuits, Fixture, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
+pub use harness::Harness;
+pub use layout::{Layout, Region, Slot};
+pub use ultrahonk_soroban_verifier::{Flavour, VerifyError};
+
+/// Bytes in one word of a proof, a key or the public inputs.
+pub const WORD: usize = 32;
+
+/// BN254 base-field modulus `Q` of bb's Solidity verifier.
+pub const BN254_FP_MODULUS: U256 =
+    uint!(0x30644e72e131a029b85045b68181585d97816a916871ca8d3c208c16d87cfd47_U256);
+
+/// BN254 scalar-field modulus `r`.
+pub const BN254_FR_MODULUS: U256 =
+    uint!(0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001_U256);
+
+/// Words in one sumcheck univariate, non-ZK.
+// bb v6.1.0: honk_contract.hpp, BATCHED_RELATION_PARTIAL_LENGTH
+pub const BATCHED_RELATION_PARTIAL_LENGTH: usize = 8;
+/// Words in one sumcheck univariate, ZK.
+// bb v6.1.0: honk_zk_contract.hpp, ZK_BATCHED_RELATION_PARTIAL_LENGTH
+pub const ZK_BATCHED_RELATION_PARTIAL_LENGTH: usize = 9;
+/// Sumcheck evaluations in a non-ZK proof.
+// bb v6.1.0: honk_contract.hpp, NUMBER_OF_ENTITIES
+pub const NUMBER_OF_ENTITIES: usize = 41;
+/// Sumcheck evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, NUMBER_OF_ENTITIES_ZK
+pub const NUMBER_OF_ENTITIES_ZK: usize = 42;
+/// Commitments in a verification key.
+// bb v6.1.0: honk_contract.hpp, WIRE, SIGMA_1 to Q_POSEIDON2_INTERNAL
+pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+/// Limbs in the pairing-point object.
+// bb v6.1.0: honk_contract.hpp, PAIRING_POINTS_SIZE
+pub const PAIRING_POINTS_SIZE: usize = 8;
+/// Libra polynomial evaluations in a ZK proof.
+// bb v6.1.0: honk_zk_contract.hpp, LIBRA_EVALUATIONS
+pub const LIBRA_EVALUATIONS: usize = 4;
+
+/// An `Env` at protocol 30 with an unlimited budget.
+pub fn test_env() -> Env {
+    let env = Env::default();
+    env.ledger().set_protocol_version(30);
+    env.cost_estimate().budget().reset_unlimited();
+    env
 }
 
-impl Fixture {
-    /// Loads a circuit's committed fixtures.
-    ///
-    /// `name` must match a directory under the top-level `circuits/` directory
-    /// (e.g. `"simple_circuit"`, `"fib_chain"`).
-    pub fn load(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../circuits")
-            .join(name)
-            .join("fixtures");
-        Self {
-            proof: fs::read(root.join("non_zk.proof")).expect("missing proof"),
-            vk: fs::read(root.join("vk")).expect("missing vk"),
-            public_inputs: fs::read(root.join("public_inputs")).expect("missing public_inputs"),
-        }
-    }
-
-    /// Converts the raw byte vectors into Soroban `Bytes` values.
-    pub fn into_bytes(self, env: &Env) -> (Bytes, Bytes, Bytes) {
-        (
-            Bytes::from_slice(env, &self.proof),
-            Bytes::from_slice(env, &self.vk),
-            Bytes::from_slice(env, &self.public_inputs),
-        )
-    }
-}
-
-/// Returns a copy of `bytes` with the byte at `offset` XOR'd by `mask`.
-///
-/// Useful for deterministic, single-byte proof/VK/public-input mutations in
-/// negative tests.
+/// Word `index` of `bytes`, read big-endian.
 ///
 /// # Panics
 ///
-/// Panics if `offset >= bytes.len()`.
-pub fn mutate_byte(bytes: &[u8], offset: usize, mask: u8) -> Vec<u8> {
+/// Panics if the slice has no complete word at this index.
+pub fn word_at(bytes: &[u8], index: usize) -> U256 {
+    U256::from_be_slice(&bytes[index * WORD..(index + 1) * WORD])
+}
+
+/// A copy of `bytes` with word `index` set to `word`.
+///
+/// # Panics
+///
+/// Panics if the slice has no complete word at this index.
+pub fn with_word(bytes: &[u8], index: usize, word: U256) -> Vec<u8> {
     let mut out = bytes.to_vec();
-    out[offset] ^= mask;
+    out[index * WORD..(index + 1) * WORD].copy_from_slice(&word.to_be_bytes::<WORD>());
     out
 }
 
-/// Returns a copy of `bytes` truncated to `len` bytes.
-///
-/// Useful for testing how the verifier handles short/malformed inputs.
+/// A copy of `bytes` with `new` written from byte `at`.
 ///
 /// # Panics
 ///
-/// Panics if `len > bytes.len()`.
-pub fn truncate(bytes: &[u8], len: usize) -> Vec<u8> {
-    bytes[..len].to_vec()
+/// Panics if the replacement extends beyond the end of the slice.
+pub fn with_bytes(bytes: &[u8], at: usize, new: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    out[at..at + new.len()].copy_from_slice(new);
+    out
 }

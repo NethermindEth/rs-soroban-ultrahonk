@@ -1,97 +1,138 @@
-//! Top-level UltraHonk verifier orchestration.
-//!
-//! Implements the verifier flow that BB splits across `ultra_verifier.cpp`,
-//! `oink_verifier.cpp`, and `decider_verifier.cpp`.  The Rust code inlines the
-//! Oink and Decider steps into a single `verify` method.
-//!
-//! BB reference (v0.87.0):
-//!   - `ultra_honk/ultra_verifier.cpp::UltraVerifier_::verify_proof`
-//!   - `ultra_honk/oink_verifier.cpp::OinkVerifier::verify`
-//!   - `ultra_honk/decider_verifier.cpp::DeciderVerifier_::verify`
+//! The verifier's entry point and its error types.
 
-use crate::{
-    field::Fr,
-    shplemini::verify_shplemini,
-    sumcheck::verify_sumcheck,
-    transcript::generate_transcript,
-    types::PAIRING_POINTS_SIZE,
-    utils::{
-        has_default_pairing_points, load_proof, load_vk_from_bytes, validate_gemini_padding,
-        validate_public_inputs_canonical,
-    },
+use crate::field::Fr;
+use crate::flavour::Flavour;
+use crate::pairing::fold_and_check_pairing;
+use crate::proof::load_proof;
+use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
+use crate::shplemini::verify_shplemini;
+use crate::sumcheck::verify_sumcheck;
+use crate::transcript::generate_transcript;
+use crate::types::VerificationKey;
+use crate::vk;
+use soroban_sdk::crypto::bn254::Bn254Fr;
+use soroban_sdk::{
+    contracterror, contracttype, Bytes, BytesN, ConversionError, Env, IntoVal, TryFromVal, Val,
 };
-use soroban_sdk::{Bytes, Env};
 
-/// Error type describing why a verification key could not be loaded from bytes.
+/// Why a verification key could not be loaded from bytes.
 ///
-/// Intentionally minimal: the VK is public data, so callers do not need a
-/// fine-grained oracle. The three variants distinguish an incorrect byte count,
-/// invalid structural parameters, and malformed G1 commitments.
+/// The key is public data, so the variants only need to tell the deployer
+/// what kind of mistake was made.
+// Contracts expose these numbers to clients: never renumber or reuse one, here or in `VerifyError`.
+// One block of 100 per enum, in a range that OpenZeppelin's Stellar contracts leave free.
+#[contracterror]
+#[repr(u32)]
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VkLoadError {
-    /// Byte slice length does not match the exact expected VK size (1760 bytes).
-    WrongLength,
-    /// Header parsed successfully but contains out-of-range or inconsistent values.
-    InvalidParameters,
-    /// A verification-key G1 commitment was malformed: a coordinate at or above
-    /// the base field modulus, a point not on the BN254 curve, or the point at
-    /// infinity, which no Barretenberg key contains.
-    ///
-    /// Note there is no limb-canonicality case here, unlike the proof path: the VK
-    /// stores each point as a plain 64-byte `x || y`, so there are no limbs to
-    /// decode and `PointError::NonCanonicalLimb` is unreachable from this path.
-    InvalidPoint,
+    /// The byte length is not that of a bb 6.1 key (1,888 bytes).
+    InvalidLength = 9101,
+    /// The header holds out-of-range or inconsistent values.
+    InvalidParameters = 9102,
+    /// A G1 commitment has a coordinate at or above the base-field modulus, or
+    /// is not on the BN254 curve, or a sigma, ID or Lagrange commitment is at
+    /// infinity.
+    InvalidPoint = 9103,
 }
 
-/// Error type describing the specific reason verification failed.
-#[derive(Debug)]
+/// Why a proof was rejected.
+///
+/// The variants up to [`Self::PointAtInfinity`] report malformed input and
+/// the ones after it report a failed check. Each of bb's Solidity errors that
+/// can be reached from a proof has a counterpart here, named in its comment.
+// Contracts expose these numbers to clients: never renumber or reuse one, here or in `VkLoadError`.
+#[contracterror]
+#[repr(u32)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub enum VerifyError {
-    /// Proof parsing, padding or public-input validation, or transcript/public-input
-    /// calculations failed. This includes an incorrect proof length, non-canonical
-    /// encodings, a public-input count that does not match the key, and a recursive
-    /// proof (a pairing-point object other than the default).
-    InvalidInput,
-    /// The sumcheck rounds or final relation evaluation failed verification.
-    SumcheckFailed,
-    /// The Gemini/Shplonk/KZG batch-opening checks failed verification.
-    ShplonkFailed,
+    /// The proof's byte length is not the one its flavour and the key's
+    /// `log_circuit_size` give.
+    // bb v6.1.0: honk_contract.hpp, Errors.ProofLengthWrongWithLogN
+    ProofLength = 9201,
+    /// The public inputs are not a whole number of 32-byte words, or their
+    /// count differs from the key's.
+    // bb v6.1.0: honk_contract.hpp, Errors.PublicInputsLengthWrong
+    PublicInputsLength = 9202,
+    /// A field element in the proof or the public inputs is at or above the
+    /// scalar-field modulus.
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeFieldOrder
+    NonCanonicalField = 9203,
+    /// A limb of the pairing-point object is wider than 136 bits (low limb)
+    /// or 120 bits (high limb).
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeLimbMax
+    LimbOutOfRange = 9204,
+    /// A G1 point in the proof has a coordinate at or above the base-field
+    /// modulus, or is not on the curve.
+    // bb v6.1.0: honk_contract.hpp, Errors.ValueGeGroupOrder
+    InvalidPoint = 9205,
+    /// The point at infinity appears where bb rejects it.
+    // bb v6.1.0: honk_contract.hpp, Errors.PointAtInfinity
+    PointAtInfinity = 9206,
+    /// A value that has to be inverted is zero. This is the denominator of
+    /// the public-input delta.
+    // bb v6.1.0: honk_contract.hpp, Errors.InvertOfZero
+    InvertOfZero = 9207,
+    /// A sumcheck round or the final relation check failed.
+    // bb v6.1.0: honk_contract.hpp, Errors.SumcheckFailed
+    SumcheckFailed = 9208,
+    /// ZK only: the Gemini challenge lies in the Libra subgroup.
+    // bb v6.1.0: honk_zk_contract.hpp, Errors.GeminiChallengeInSubgroup
+    GeminiChallengeInSubgroup = 9209,
+    /// ZK only: the Libra evaluations are inconsistent.
+    // bb v6.1.0: honk_zk_contract.hpp, Errors.ConsistencyCheckFailed
+    ConsistencyCheckFailed = 9210,
+    /// The batch opening or the final pairing check failed.
+    // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
+    ShpleminiFailed = 9211,
 }
 
-/// A verifier bound to a Soroban environment and a validated verification key.
+/// Conversion from the test-utils `VerifyError`, which is a separate type
+/// because the dev-dependency builds its own copy of this crate.
+#[cfg(test)]
+impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
+    fn from(error: ultrahonk_test_utils::VerifyError) -> Self {
+        use ultrahonk_test_utils::VerifyError as FixtureVerifyError;
+        match error {
+            FixtureVerifyError::ProofLength => Self::ProofLength,
+            FixtureVerifyError::PublicInputsLength => Self::PublicInputsLength,
+            FixtureVerifyError::NonCanonicalField => Self::NonCanonicalField,
+            FixtureVerifyError::LimbOutOfRange => Self::LimbOutOfRange,
+            FixtureVerifyError::InvalidPoint => Self::InvalidPoint,
+            FixtureVerifyError::PointAtInfinity => Self::PointAtInfinity,
+            FixtureVerifyError::InvertOfZero => Self::InvertOfZero,
+            FixtureVerifyError::SumcheckFailed => Self::SumcheckFailed,
+            FixtureVerifyError::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
+            FixtureVerifyError::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
+            FixtureVerifyError::ShpleminiFailed => Self::ShpleminiFailed,
+        }
+    }
+}
+
+/// A verifier bound to a Soroban environment, a proof flavour and a validated
+/// verification key.
 ///
 /// Construct with [`Self::new`], then use [`Self::verify`] for proofs of the
-/// circuit represented by that key. Key validation checks its encoding and
+/// circuit the key represents. Key validation checks its encoding and
 /// structural consistency; the application must establish that it is the
 /// intended circuit's key.
+///
+/// A contract can store a verifier. One read from storage is not checked again:
+/// read it only from the contract's own storage, and never take one from a caller.
 pub struct UltraHonkVerifier {
     env: Env,
-    vk: crate::types::VerificationKey,
+    flavour: Flavour,
+    vk: VerificationKey,
+    vk_hash: Fr,
 }
 
 impl UltraHonkVerifier {
-    /// Build a verifier from an already-parsed key.
+    /// Parse and validate a binary verification key written by bb 6.1's
+    /// `write_vk`, and bind it to the flavour of the proofs it will check.
     ///
-    /// Crate-internal: a `VerificationKey` can only be obtained from
-    /// [`load_vk_from_bytes`], which validates every commitment, so this cannot be
-    /// reached with an unvalidated key. Exposing it would reintroduce that path,
-    /// since the struct's fields are public. Use [`Self::new`] instead, which parses
-    /// and validates the key bytes.
-    pub(crate) fn new_with_vk(env: &Env, vk: crate::types::VerificationKey) -> Self {
-        Self {
-            env: env.clone(),
-            vk,
-        }
-    }
-
-    /// Parse and validate a binary UltraKeccak verification key.
-    ///
-    /// `vk_bytes` must belong to `env` and contain exactly 1,760 bytes: four
-    /// big-endian `u64` header fields followed by 27 uncompressed BN254 G1
-    /// commitments. Use the binary output of the supported Barretenberg
-    /// `write_vk` command, not its JSON field representation.
-    ///
-    /// The verifier retains a clone of the environment handle and the parsed key,
-    /// so the input byte buffer does not need to outlive it.
+    /// The key does not record the flavour, since ZK and non-ZK proofs of a
+    /// circuit share one key. Pass the flavour the proofs were generated
+    /// with; a proof of the other flavour has a different length and is
+    /// rejected.
     ///
     /// The integrator must fix the key, hardcoded or stored at deploy, and never
     /// take it from a caller: a proof only shows that the circuit behind this key
@@ -99,170 +140,173 @@ impl UltraHonkVerifier {
     ///
     /// # Errors
     ///
-    /// Returns [`VkLoadError::WrongLength`] for an incorrect byte count,
-    /// [`VkLoadError::InvalidParameters`] for inconsistent or out-of-range header
-    /// values, or [`VkLoadError::InvalidPoint`] for an out-of-range, off-curve or
-    /// infinity G1 commitment.
-    pub fn new(env: &Env, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
-        load_vk_from_bytes(env, vk_bytes).map(|vk| Self::new_with_vk(env, vk))
+    /// Returns [`VkLoadError::InvalidLength`] unless the key is 1,888 bytes,
+    /// [`VkLoadError::InvalidParameters`] if a header word exceeds 64 bits,
+    /// `log_circuit_size` is outside 1..=25, the public-input count is below 8,
+    /// or the offset is not 5, and [`VkLoadError::InvalidPoint`] if a
+    /// commitment has a coordinate at or above p or is off the curve, or if a
+    /// sigma, ID or Lagrange commitment is at infinity.
+    pub fn new(env: &Env, flavour: Flavour, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
+        Ok(Self {
+            env: env.clone(),
+            flavour,
+            vk: vk::load_vk_from_bytes(env, vk_bytes)?,
+            // bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
+            vk_hash: crate::hash::hash_to_fr(vk_bytes),
+        })
     }
 
-    /// Expose a reference to the parsed VK for debugging/inspection.
-    pub fn get_vk(&self) -> &crate::types::VerificationKey {
+    /// The flavour of the proofs this verifier accepts.
+    pub fn flavour(&self) -> Flavour {
+        self.flavour
+    }
+
+    /// The verification key's bytes, as passed to [`Self::new`].
+    pub fn vk_bytes(&self) -> Bytes {
+        self.vk.to_bytes(&self.env)
+    }
+
+    /// The parsed verification key.
+    #[cfg(test)]
+    pub(crate) fn vk(&self) -> &VerificationKey {
         &self.vk
     }
 
-    /// Verify an UltraHonk proof against the loaded VK.
+    /// The key's hash, big-endian: keccak-256 of its bytes, reduced mod r.
+    // bb v6.1.0: honk_contract.hpp, $VK_HASH
+    pub fn vk_hash(&self) -> [u8; 32] {
+        self.vk_hash.to_bytes()
+    }
+
+    /// Verify a proof against the loaded key.
     ///
-    /// Both byte buffers must belong to the environment passed to [`Self::new`].
-    /// `proof_bytes` must contain exactly [`crate::PROOF_BYTES`] bytes.
-    /// `public_inputs_bytes` contains the circuit's public inputs in circuit
-    /// order, each encoded as a canonical big-endian 32-byte field element.
-    /// Do not prepend the proof's pairing-point object to the public inputs.
-    ///
-    /// Returns `Ok(())` when the proof verifies. This does not authenticate a
-    /// transaction submitter or provide replay protection.
+    /// `proof_bytes` is the proof as bb writes it, of the length its flavour
+    /// and the key's circuit size fix. `public_inputs_bytes` holds the
+    /// circuit's public inputs in circuit order, each a canonical big-endian
+    /// 32-byte field element, without the proof's pairing-point object.
     ///
     /// # Errors
     ///
-    /// See [`VerifyError`] for input, sumcheck, and batch-opening failures.
+    /// Returns the first error encountered. The proof is parsed before the
+    /// public inputs are checked. `DEVIATIONS.md` lists where the order differs
+    /// from bb's.
     ///
-    /// # Verification steps
-    ///
-    /// Steps (matching BB verifier flow). The numbers match the `// n)` labels in
-    /// the body, so a step traced by number lands on the block that performs it:
-    /// 1. Parse proof bytes (canonical G1 limbs, coordinates and scalars enforced
-    ///    at parse time; see VERIFIER_PROVENANCE.md §4.3).
-    /// 2. Reject a pairing-point object other than the bb 0.87 default (recursive proofs).
-    /// 3. Reject non-zero padding in the unused Gemini evaluation slots.
-    /// 4. Validate the public inputs: 32-byte alignment, canonical encodings, and
-    ///    count against VK metadata.
-    /// 5. Generate Fiat–Shamir challenges (Oink rounds).
-    /// 6. Compute `public_inputs_delta` (grand-product permutation argument).
-    /// 7. Run sumcheck verification.
-    /// 8. Run Shplemini batch-opening (Gemini + Shplonk + KZG pairing check).
-    ///
-    /// BB: `ultra_verifier.cpp::UltraVerifier_::verify_proof`
-    /// The verifier's stored environment handle is used throughout; callers must
-    /// still ensure that the input buffers belong to that environment.
+    /// After parsing, the public-input delta can fail with
+    /// [`VerifyError::InvertOfZero`] and sumcheck with [`VerifyError::SumcheckFailed`].
+    /// ZK proofs can also fail with [`VerifyError::GeminiChallengeInSubgroup`]
+    /// or [`VerifyError::ConsistencyCheckFailed`]. A failed opening or final
+    /// pairing check returns [`VerifyError::ShpleminiFailed`].
+    // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
     pub fn verify(
         &self,
         proof_bytes: &Bytes,
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
         let env = &self.env;
-        // 1) parse proof
-        let proof = load_proof(env, proof_bytes).map_err(|_| VerifyError::InvalidInput)?;
+        let log_n =
+            usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
+        let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
+        check_public_inputs(public_inputs_bytes, &self.vk)?;
 
-        // 2) reject recursive proofs: their nested pairing points are never checked here.
-        if !has_default_pairing_points(proof_bytes) {
-            return Err(VerifyError::InvalidInput);
-        }
-
-        // 3) reject non-canonical padding in the unused Gemini evaluation slots.
-        // Done here rather than in `load_proof` because it needs log_circuit_size,
-        // which comes from the VK. Runs before transcript generation.
-        validate_gemini_padding(&proof, self.vk.log_circuit_size as usize)
-            .map_err(|_| VerifyError::InvalidInput)?;
-
-        // 4) validate public inputs (alignment, canonical encodings, count vs VK)
-        if !public_inputs_bytes.len().is_multiple_of(32) {
-            return Err(VerifyError::InvalidInput);
-        }
-        validate_public_inputs_canonical(public_inputs_bytes)
-            .map_err(|_| VerifyError::InvalidInput)?;
-        let provided = (public_inputs_bytes.len() / 32) as u64;
-        let expected = self
-            .vk
-            .public_inputs_size
-            .checked_sub(PAIRING_POINTS_SIZE as u64)
-            .ok_or(VerifyError::InvalidInput)?;
-        if expected != provided {
-            return Err(VerifyError::InvalidInput);
-        }
-
-        // 5) Fiat–Shamir transcript
-        let pis_total = provided + PAIRING_POINTS_SIZE as u64;
-        let pub_inputs_offset = self.vk.pub_inputs_offset;
-        let mut t = generate_transcript(
-            env,
-            &proof,
-            public_inputs_bytes,
-            self.vk.circuit_size,
-            pis_total,
-            pub_inputs_offset,
-        )
-        .map_err(|_| VerifyError::InvalidInput)?;
-
-        // 6) Public delta
-        t.rel_params.public_inputs_delta = Self::compute_public_input_delta(
+        let mut transcript =
+            generate_transcript(env, &proof, public_inputs_bytes, &self.vk_hash, log_n);
+        transcript.rel_params.public_inputs_delta = compute_public_input_delta(
             env,
             public_inputs_bytes,
             &proof.pairing_point_object,
-            &t.rel_params.beta,
-            &t.rel_params.gamma,
-            pub_inputs_offset,
-            self.vk.circuit_size,
+            &transcript.rel_params.beta,
+            &transcript.rel_params.gamma,
+            self.vk.pub_inputs_offset,
+        )?;
+
+        verify_sumcheck(env, &proof, &transcript, &self.vk)?;
+        let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
+        fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+    }
+}
+
+/// The stored form of [`UltraHonkVerifier`].
+#[contracttype]
+struct StoredVerifier {
+    flavour: Flavour,
+    vk_bytes: BytesN<{ vk::VK_BYTES }>,
+    vk_hash: BytesN<32>,
+}
+
+impl TryFromVal<Env, UltraHonkVerifier> for Val {
+    type Error = ConversionError;
+
+    fn try_from_val(env: &Env, verifier: &UltraHonkVerifier) -> Result<Self, Self::Error> {
+        let stored = StoredVerifier {
+            flavour: verifier.flavour,
+            vk_bytes: verifier.vk.to_bytes(env).try_into()?,
+            vk_hash: verifier.vk_hash.0.to_bytes(),
+        };
+        Ok(stored.into_val(env))
+    }
+}
+
+impl TryFromVal<Env, Val> for UltraHonkVerifier {
+    type Error = ConversionError;
+
+    fn try_from_val(env: &Env, val: &Val) -> Result<Self, Self::Error> {
+        let stored = StoredVerifier::try_from_val(env, val)?;
+        Ok(Self {
+            env: env.clone(),
+            flavour: stored.flavour,
+            vk: vk::load_vk_unchecked(env, stored.vk_bytes.as_bytes()),
+            vk_hash: Fr(Bn254Fr::from_bytes(stored.vk_hash)),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::HarnessExt;
+    use crate::types::G1Point;
+    use ultrahonk_test_utils::Region;
+    use ultrahonk_test_utils::{with_bytes, Harness, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT};
+
+    /// The circuit's proof with the point of region `r` at infinity.
+    fn at_infinity(harness: &Harness, r: Region) -> Vec<u8> {
+        let infinity = G1Point::infinity(&harness.env).to_bytes();
+        with_bytes(
+            &harness.fixture.proof,
+            harness.layout().offset(r, 0),
+            &infinity,
         )
-        .map_err(|_| VerifyError::InvalidInput)?;
-
-        // 7) Sum-check
-        verify_sumcheck(env, &proof, &t, &self.vk).map_err(|_| VerifyError::SumcheckFailed)?;
-
-        // 8) Shplemini (Gemini + Shplonk + KZG)
-        verify_shplemini(env, &proof, &self.vk, &t).map_err(|_| VerifyError::ShplonkFailed)?;
-
-        Ok(())
     }
 
-    /// Compute the public-input delta factor for the permutation grand-product argument.
-    ///
-    /// Formula (matching BB):
-    ///   numerator   = ∏ᵢ (γ + xᵢ + β·(n + i + offset))
-    ///   denominator = ∏ᵢ (γ + xᵢ − β·(1 + i + offset))
-    ///   delta       = numerator · denominator⁻¹
-    ///
-    /// The pairing-point object values are appended after the user-supplied public inputs.
-    ///
-    /// BB: `honk/library/grand_product_delta.hpp::compute_public_input_delta`
-    fn compute_public_input_delta(
-        env: &Env,
-        public_inputs: &Bytes,
-        pairing_point_object: &[Fr],
-        beta: &Fr,
-        gamma: &Fr,
-        offset: u64,
-        n: u64,
-    ) -> Result<Fr, &'static str> {
-        let mut numerator = Fr::one(env);
-        let mut denominator = Fr::one(env);
+    /// The error `verify` gives for `proof` with the circuit's public inputs.
+    fn rejection(harness: &Harness, proof: &[u8]) -> VerifyError {
+        harness.verify_proof(proof).into()
+    }
 
-        let beta_n = beta * &Fr::from_u64(env, n + offset);
-        let beta_off = beta * &Fr::from_u64(env, offset + 1);
-        let mut numerator_acc = gamma + beta_n;
-        let mut denominator_acc = gamma - &beta_off;
+    #[test]
+    fn points_at_infinity_are_rejected_without_a_trap() {
+        for flavour in Flavour::all() {
+            for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
+                let harness = Harness::of(name, flavour.into());
+                let bad = at_infinity(&harness, Region::Kzg);
+                let infinity = G1Point::infinity(&harness.env);
+                assert_eq!(harness.load(&bad).unwrap().kzg_quotient, infinity);
+                assert_eq!(
+                    rejection(&harness, &bad),
+                    VerifyError::ShpleminiFailed,
+                    "{name} {flavour:?}"
+                );
+            }
 
-        let mut idx = 0u32;
-        while idx < public_inputs.len() {
-            let mut arr = [0u8; 32];
-            public_inputs.slice(idx..idx + 32).copy_into_slice(&mut arr);
-            let public_input = Fr::from_array(env, &arr);
-            numerator = numerator * (&numerator_acc + &public_input);
-            denominator = denominator * (&denominator_acc + &public_input);
-            numerator_acc = &numerator_acc + beta;
-            denominator_acc = &denominator_acc - beta;
-            idx += 32;
+            let harness = Harness::default(flavour.into());
+            let bad = at_infinity(&harness, Region::W1);
+            let infinity = G1Point::infinity(&harness.env);
+            assert_eq!(harness.load(&bad).unwrap().w1, infinity);
+            assert_eq!(
+                rejection(&harness, &bad),
+                VerifyError::SumcheckFailed,
+                "{flavour:?}"
+            );
         }
-        for public_input in pairing_point_object {
-            numerator = &numerator * &(&numerator_acc + public_input);
-            denominator = &denominator * &(&denominator_acc + public_input);
-            numerator_acc = &numerator_acc + beta;
-            denominator_acc = &denominator_acc - beta;
-        }
-        if denominator.is_zero() {
-            return Err("denominator is zero in public_input_delta");
-        }
-        let denominator_inv = denominator.inverse();
-        Ok(numerator * denominator_inv)
     }
 }
