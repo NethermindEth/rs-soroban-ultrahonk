@@ -115,6 +115,11 @@ deposit into an empty tree and writes the commitment, public inputs and
 ZK proof to `tornado/fixtures/e2e/`. Set `GENERATE_PROVER=0` to keep
 your existing inputs and skip regeneration of that second fixture.
 
+## Generate more proofs
+
+[proof-corpus](../tools/proof-corpus/README.md) makes extra proofs with new inputs for
+testing and leaves `fixtures/` unchanged.
+
 ## Add a circuit
 
 1. Create `circuits/<name>/src/main.nr`.

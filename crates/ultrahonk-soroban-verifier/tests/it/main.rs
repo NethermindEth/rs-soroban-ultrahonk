@@ -5,6 +5,7 @@
 //! <https://matklad.github.io/2021/02/27/delete-cargo-integration-tests.html>.
 
 mod bb_negative;
+mod generated;
 mod proof;
 mod public_inputs;
 mod transcript;
