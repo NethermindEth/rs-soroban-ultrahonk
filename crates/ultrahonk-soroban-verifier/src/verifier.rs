@@ -2,13 +2,13 @@
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
-use crate::pairing::fold_and_check_pairing;
+use crate::pairing::{fold_and_check_pairing, PairingBatch};
 use crate::proof::load_proof;
 use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
 use crate::shplemini::verify_shplemini;
 use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
-use crate::types::VerificationKey;
+use crate::types::{G1Point, VerificationKey, PAIRING_POINTS_SIZE};
 use crate::vk;
 use soroban_sdk::crypto::bn254::Bn254Fr;
 use soroban_sdk::{
@@ -194,6 +194,12 @@ impl UltraHonkVerifier {
     /// this verifier's flavour. The batch succeeds only if every proof is valid
     /// for its own public inputs.
     ///
+    /// Two or more proofs share one pairing check, over a combination of their
+    /// pairing points with weights hashed from those points. A batch of `n`
+    /// proofs with an invalid one passes it with a probability of about
+    /// `(n - 1) / 2^254`. A batch of one proof combines nothing and makes the
+    /// same checks as [`Self::verify`].
+    ///
     /// # Errors
     ///
     /// Returns [`VerifyError::InvalidBatch`] for an empty batch or an element
@@ -202,14 +208,14 @@ impl UltraHonkVerifier {
     /// does not say which proof it belongs to. If several proofs are invalid, do
     /// not rely on which of their errors is returned.
     pub fn verify_batch(&self, items: &soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
-        if items.is_empty() {
-            return Err(VerifyError::InvalidBatch);
-        }
+        let mut batch = PairingBatch::new(&self.env);
         for item in items.try_iter() {
             let item = item.map_err(|_| VerifyError::InvalidBatch)?;
-            self.verify(&item.proof, &item.public_inputs)?;
+            let (pairing_point_object, p0, p1) =
+                self.verify_to_pair(&item.proof, &item.public_inputs)?;
+            batch.push(&self.env, &pairing_point_object, &p0, &p1)?;
         }
-        Ok(())
+        batch.check(&self.env)
     }
 
     /// Verify a proof against the loaded key.
@@ -236,6 +242,19 @@ impl UltraHonkVerifier {
         proof_bytes: &Bytes,
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
+        let (pairing_point_object, p0, p1) =
+            self.verify_to_pair(proof_bytes, public_inputs_bytes)?;
+        fold_and_check_pairing(&self.env, &pairing_point_object, &p0, &p1)
+    }
+
+    /// Every check of [`Self::verify`] before the pairing. Returns the proof's
+    /// pairing-point object and the pair its opening check ends with. The proof
+    /// is valid only if both also pass the pairing check.
+    fn verify_to_pair(
+        &self,
+        proof_bytes: &Bytes,
+        public_inputs_bytes: &Bytes,
+    ) -> Result<([Fr; PAIRING_POINTS_SIZE], G1Point, G1Point), VerifyError> {
         let env = &self.env;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
@@ -255,7 +274,7 @@ impl UltraHonkVerifier {
 
         verify_sumcheck(env, &proof, &transcript, &self.vk)?;
         let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
-        fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+        Ok((proof.pairing_point_object, p0, p1))
     }
 }
 
