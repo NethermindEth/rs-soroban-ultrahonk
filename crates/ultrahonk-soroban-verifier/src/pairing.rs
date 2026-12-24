@@ -840,25 +840,31 @@ mod tests {
         }
     }
 
-    /// Two errors that cancel out under the weights the batch had before they
-    /// were added. They would pass if the challenge missed either point.
+    /// The attack that a point missing from the hash would allow. One pair is
+    /// invalid from the start. The attacker reads the challenge and then changes
+    /// one point of another pair so that the errors cancel out under it. The batch
+    /// is safe only because that last change gives a new challenge, so each point
+    /// of the batch takes a turn as the one that is changed last.
     #[test]
-    fn errors_fitted_to_the_old_challenge_are_rejected() {
+    fn an_error_fitted_to_the_challenge_is_rejected() {
         let harness = Harness::default(Flavour::NonZk.into());
         let env = &harness.env;
         let generator = G1Point::generator(env);
         for (i, j, second) in two_positions() {
-            let mut pairs = valid_pairs(&harness, 3);
-            let old = batch(env, &pairs).challenge(env);
-            let ratio = old.pow((j - i) as u64);
-            shift(&mut pairs[i], second, &scaled(env, &generator, &ratio));
-            shift(&mut pairs[j], second, &G1Point(-&generator.0));
-            assert!(pairing_holds(env, &combined(env, &pairs, &old)));
-            assert_eq!(
-                batch(env, &pairs).check(env),
-                Err(VerifyError::ShpleminiFailed),
-                "pairs {i} and {j}, P1: {second}"
-            );
+            for (fixed, fitted) in [(i, j), (j, i)] {
+                let mut pairs = valid_pairs(&harness, 3);
+                shift(&mut pairs[fixed], second, &generator);
+                let seen = batch(env, &pairs).challenge(env);
+                let ratio = seen.pow(fixed as u64) * seen.pow(fitted as u64).inverse();
+                let cancelling = scaled(env, &generator, &-ratio);
+                shift(&mut pairs[fitted], second, &cancelling);
+                assert!(pairing_holds(env, &combined(env, &pairs, &seen)));
+                assert_eq!(
+                    batch(env, &pairs).check(env),
+                    Err(VerifyError::ShpleminiFailed),
+                    "fixed {fixed}, fitted {fitted}, P1: {second}"
+                );
+            }
         }
     }
 
