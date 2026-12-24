@@ -91,9 +91,8 @@ struct ConsistencyEvals {
     lagrange_last: Fr,
 }
 
-/// bb inverts all `SUBGROUP_SIZE` denominators. This inverts only those of the non-zero
-/// coefficients and the last one, which `lagrange_last` needs. A denominator is zero only
-/// for a `gemini_r` in the subgroup, which is rejected first.
+/// Computes the evaluations at `gemini_r`. Rejects a `gemini_r` in the subgroup, so no
+/// denominator is zero.
 // bb v6.1.0: honk_zk_contract.hpp, checkEvalsConsistency, up to lagrangeLast
 fn consistency_evals(
     env: &Env,
@@ -993,7 +992,6 @@ mod tests {
         for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
             let random_u: [Fr; CONST_PROOF_SIZE_LOG_N] = array::from_fn(|_| next());
             for (r, u) in [
-                (next(), random_u.clone()),
                 (next(), random_u.clone()),
                 (small(0), random_u.clone()),
                 (small(2), random_u),
