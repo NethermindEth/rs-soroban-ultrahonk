@@ -128,12 +128,14 @@ fn verify_proof_fits_the_mainnet_limits() {
     println!("{}", table.join("\n"));
 }
 
-/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, with
-/// limits off. With `$COSTS_OUT` set, writes one `circuit flavour result deploy verify` row
-/// of instructions per proof there.
+/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, and what
+/// one more copy of it adds to a `verify_batch` call, with limits off. With `$COSTS_OUT` set,
+/// writes one `circuit flavour result deploy verify extra_in_batch` row of instructions per
+/// proof there.
 #[test]
 #[ignore = "cost measurement; the Costs job runs it"]
 fn verify_proof_costs() {
+    use ultrahonk_soroban_verifier::BatchItem;
     let mut rows = String::new();
     let mut failures = Vec::new();
     for flavour in Flavour::all() {
@@ -147,21 +149,38 @@ fn verify_proof_costs() {
             let result = client.try_verify_proof(&public_inputs, &proof);
             let verify = env.cost_estimate().resources();
 
-            let outcome = match &result {
+            let mut outcome = match &result {
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
             };
+            // Three proofs minus two leaves out what a batch pays once.
+            let mut batch = |n: usize| {
+                let item = BatchItem {
+                    proof: proof.clone(),
+                    public_inputs: public_inputs.clone(),
+                };
+                let items = soroban_sdk::Vec::from_iter(&env, std::iter::repeat_n(item, n));
+                let result = client.try_verify_batch(&items);
+                if outcome == "Ok" && result != Ok(Ok(())) {
+                    outcome = format!("batch of {n}: {result:?}");
+                }
+                env.cost_estimate().resources().instructions
+            };
+            let extra = batch(3) - batch(2);
             if outcome != "Ok" {
                 failures.push(format!("{flavour:?} {name}: {outcome}"));
             }
             let (d, v) = (deploy.instructions, verify.instructions);
             println!(
                 "{flavour:?} {name}: deploy {d} instructions, {} memory bytes; \
-                 verify {v} instructions, {} memory bytes",
+                 verify {v} instructions, {} memory bytes; \
+                 one more proof in a batch {extra} instructions",
                 deploy.mem_bytes, verify.mem_bytes
             );
-            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\n"));
+            rows.push_str(&format!(
+                "{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\t{extra}\n"
+            ));
         }
     }
 
