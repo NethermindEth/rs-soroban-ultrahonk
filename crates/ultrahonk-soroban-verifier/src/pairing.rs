@@ -10,15 +10,18 @@
 //!
 //! A circuit that verifies no proof has an object of eight zero limbs, and
 //! there is nothing to fold.
+//!
+//! [`PairingBatch`] carries the same idea across proofs: each proof ends with
+//! one folded pair, and one pairing check covers a random combination of them.
 
 use crate::ec::{LHS_G2_BYTES, RHS_G2_BYTES};
 use crate::field::Fr;
-use crate::hash::hash32;
+use crate::hash::{hash32, hash_to_fr};
 use crate::proof::pairing_points;
 use crate::types::{G1Point, GROUP_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
 use crate::verifier::VerifyError;
 use soroban_sdk::{
-    crypto::bn254::{Bn254G1Affine, Bn254G2Affine},
+    crypto::bn254::{Bn254Fr, Bn254G1Affine, Bn254G2Affine},
     Bytes, Env, Vec,
 };
 
@@ -146,6 +149,123 @@ pub(crate) fn fold_and_check_pairing(
         Ok(())
     } else {
         Err(VerifyError::ShpleminiFailed)
+    }
+}
+
+/// The folded pairs of several proofs, which one pairing check covers.
+///
+/// Call a pair `(P0, P1)` valid when `e(P0, [1]) * e(P1, [x]) == 1`. A single
+/// pair is checked as it is, without a challenge, so the check is exact. For two
+/// or more pairs `(P0_i, P1_i)`, with `i` counted from 0, [`Self::check`] draws
+/// one challenge `c` and checks that `(Σ c^i * P0_i, Σ c^i * P1_i)` is valid.
+/// The rest of this argument is about that case.
+///
+/// If every pair is valid, so is the combination. For the other direction,
+/// write the pairing product of pair `i` as `g^(d_i)`, where `g` generates the
+/// target group, whose order is the scalar-field modulus `r`. The pair is
+/// valid only if `d_i` is 0. The combination is valid only if `Σ d_i * c^i` is
+/// 0. With an invalid pair among `n`, that sum is a nonzero polynomial in `c`
+/// of degree at most `n - 1`, so at most `n - 1` of the `r` possible challenges
+/// let it pass.
+///
+/// This holds only if the pairs are fixed before `c` is known, so `c` is the
+/// hash of all of them. The transcripts' challenges could not replace it: they
+/// are drawn before the prover sends the KZG quotient, which is in both points
+/// of the pair. Two copies of a proof with the quotients `Q + D` and `Q - D`
+/// have the same transcript and opposite errors, which cancel out unless the
+/// weights depend on the quotients.
+///
+/// The argument assumes that:
+///
+/// - Keccak-256 behaves like a random function, as every other challenge of the
+///   verifier already does. An attacker can then only try one batch after
+///   another, each with the chance above.
+/// - Every point is on the curve. `load_proof` checks the points of the proof,
+///   and the others are results of the host's curve operations. G1 has the prime
+///   order `r`, so a point on the curve is also in the group.
+/// - `[1]` and `[x]` are the two fixed G2 points of the pairing check, so a caller
+///   cannot choose them.
+///
+/// It covers only the step from the pairs to one check. That each pair is valid
+/// only for a valid proof rests on the rest of the verifier, as in `verify`.
+///
+/// No cryptographer has reviewed this argument yet.
+pub(crate) struct PairingBatch {
+    p0s: Vec<Bn254G1Affine>,
+    p1s: Vec<Bn254G1Affine>,
+}
+
+impl PairingBatch {
+    pub(crate) fn new(env: &Env) -> Self {
+        Self {
+            p0s: Vec::new(env),
+            p1s: Vec::new(env),
+        }
+    }
+
+    /// Folds the pairing points a proof carries into `p0` and `p1`, the pair
+    /// `verify_shplemini` returns, and adds the result to the batch.
+    ///
+    /// # Errors
+    ///
+    /// What [`fold_pairing_points`] gives.
+    pub(crate) fn push(
+        &mut self,
+        env: &Env,
+        pairing_point_object: &[Fr; PAIRING_POINTS_SIZE],
+        p0: &G1Point,
+        p1: &G1Point,
+    ) -> Result<(), VerifyError> {
+        let (p0, p1) = fold_pairing_points(env, pairing_point_object, p0, p1)?;
+        self.p0s.push_back(p0.0);
+        self.p1s.push_back(p1.0);
+        Ok(())
+    }
+
+    /// The Keccak hash of every pair in the batch, each as `P0` then `P1` and
+    /// each point as `x || y`, reduced modulo the scalar-field modulus. The
+    /// input's length gives the number of pairs.
+    // bb v6.1.0: stdlib/primitives/pairing_points.hpp, aggregate_multiple hashes all the pairs too
+    fn challenge(&self, env: &Env) -> Fr {
+        let mut pairs = Bytes::new(env);
+        for (p0, p1) in self.p0s.iter().zip(self.p1s.iter()) {
+            pairs.append(p0.as_bytes().as_ref());
+            pairs.append(p1.as_bytes().as_ref());
+        }
+        hash_to_fr(&pairs)
+    }
+
+    /// Runs one pairing check that covers every pair in the batch.
+    ///
+    /// # Errors
+    ///
+    /// [`VerifyError::InvalidBatch`] when no pair was added, and
+    /// [`VerifyError::ShpleminiFailed`] when a pair is invalid.
+    pub(crate) fn check(self, env: &Env) -> Result<(), VerifyError> {
+        let (p0, p1) = match (self.p0s.first(), self.p1s.first()) {
+            // One pair needs no weight, which makes its check the one `verify` runs.
+            (Some(p0), Some(p1)) if self.p0s.len() == 1 => (p0, p1),
+            (Some(_), Some(_)) => {
+                let challenge = self.challenge(env);
+                let mut weight = Fr::one(env);
+                let mut weights: Vec<Bn254Fr> = Vec::new(env);
+                for _ in 0..self.p0s.len() {
+                    weights.push_back(weight.0.clone());
+                    weight = weight * &challenge;
+                }
+                let bn254 = env.crypto().bn254();
+                (
+                    bn254.g1_msm(self.p0s, weights.clone()),
+                    bn254.g1_msm(self.p1s, weights),
+                )
+            }
+            _ => return Err(VerifyError::InvalidBatch),
+        };
+        if pairing_check(env, &p0, &p1) {
+            Ok(())
+        } else {
+            Err(VerifyError::ShpleminiFailed)
+        }
     }
 }
 
@@ -596,6 +716,202 @@ mod tests {
             );
             assert!(
                 !pairing_check(&env, p1.as_bn254(), p0.as_bn254()),
+                "{flavour:?}"
+            );
+        }
+    }
+
+    /// `n` different valid pairs, multiples of the pair a proof ends with.
+    fn valid_pairs(harness: &Harness, n: u64) -> std::vec::Vec<(G1Point, G1Point)> {
+        let env = &harness.env;
+        let (_, p0, p1) = opening(harness);
+        (1..=n)
+            .map(|k| (times(env, &p0, k), times(env, &p1, k)))
+            .collect()
+    }
+
+    fn times(env: &Env, point: &G1Point, k: u64) -> G1Point {
+        scaled(env, point, &Fr::from_u64(env, k))
+    }
+
+    fn scaled(env: &Env, point: &G1Point, k: &Fr) -> G1Point {
+        G1Point(env.crypto().bn254().g1_mul(&point.0, &k.0))
+    }
+
+    fn sum(a: &G1Point, b: &G1Point) -> G1Point {
+        G1Point(a.0.clone() + b.0.clone())
+    }
+
+    /// `pairs` in a batch, none of which carries pairing points.
+    fn batch(env: &Env, pairs: &[(G1Point, G1Point)]) -> PairingBatch {
+        let mut batch = PairingBatch::new(env);
+        for (p0, p1) in pairs {
+            batch
+                .push(env, &Fr::zero_array(env), p0, p1)
+                .unwrap_or_else(|e| panic!("{e:?}"));
+        }
+        batch
+    }
+
+    /// `(Σ weight^i * P0_i, Σ weight^i * P1_i)`, one multiplication at a time.
+    fn combined(env: &Env, pairs: &[(G1Point, G1Point)], weight: &Fr) -> (G1Point, G1Point) {
+        let infinity = || G1Point::infinity(env);
+        pairs
+            .iter()
+            .enumerate()
+            .fold((infinity(), infinity()), |(p0, p1), (i, pair)| {
+                let power = weight.pow(i as u64);
+                (
+                    sum(&p0, &scaled(env, &pair.0, &power)),
+                    sum(&p1, &scaled(env, &pair.1, &power)),
+                )
+            })
+    }
+
+    /// Adds `delta` to `P0` of the pair, or to `P1`.
+    fn shift(pair: &mut (G1Point, G1Point), second: bool, delta: &G1Point) {
+        let point = if second { &mut pair.1 } else { &mut pair.0 };
+        *point = sum(point, delta);
+    }
+
+    /// Positions `i < j` in a batch of three, each with `P0` and with `P1`.
+    fn two_positions() -> impl Iterator<Item = (usize, usize, bool)> {
+        [(0, 1), (0, 2), (1, 2)]
+            .into_iter()
+            .flat_map(|(i, j)| [(i, j, false), (i, j, true)])
+    }
+
+    #[test]
+    fn valid_pairs_pass_with_one_pairing_check() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        let pairings = || {
+            env.cost_estimate()
+                .budget()
+                .tracker(ContractCostType::Bn254Pairing)
+                .iterations
+        };
+        let pairs = valid_pairs(&harness, 4);
+        for n in 1..=pairs.len() {
+            let batch = batch(env, &pairs[..n]);
+            let before = (pairings(), hashes(env));
+            assert_eq!(batch.check(env), Ok(()), "{n}");
+            assert_eq!(pairings() - before.0, 1, "{n}");
+            assert_eq!(hashes(env) - before.1, u64::from(n > 1), "{n}");
+        }
+        assert_eq!(batch(env, &[]).check(env), Err(VerifyError::InvalidBatch));
+    }
+
+    #[test]
+    fn an_invalid_pair_is_rejected_at_every_position() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        for n in 1..=3 {
+            for i in 0..n {
+                for second in [false, true] {
+                    let mut pairs = valid_pairs(&harness, n as u64);
+                    shift(&mut pairs[i], second, &G1Point::generator(env));
+                    assert_eq!(
+                        batch(env, &pairs).check(env),
+                        Err(VerifyError::ShpleminiFailed),
+                        "pair {i} of {n}, P1: {second}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Two errors that cancel out in the plain sum of the pairs.
+    #[test]
+    fn opposite_errors_are_rejected() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        let generator = G1Point::generator(env);
+        for (i, j, second) in two_positions() {
+            let mut pairs = valid_pairs(&harness, 3);
+            shift(&mut pairs[i], second, &generator);
+            shift(&mut pairs[j], second, &G1Point(-&generator.0));
+            assert!(pairing_holds(env, &combined(env, &pairs, &Fr::one(env))));
+            assert_eq!(
+                batch(env, &pairs).check(env),
+                Err(VerifyError::ShpleminiFailed),
+                "pairs {i} and {j}, P1: {second}"
+            );
+        }
+    }
+
+    /// The attack that a point missing from the hash would allow. One pair is
+    /// invalid from the start. The attacker reads the challenge and then changes
+    /// one point of another pair so that the errors cancel out under it. The batch
+    /// is safe only because that last change gives a new challenge, so each point
+    /// of the batch takes a turn as the one that is changed last.
+    #[test]
+    fn an_error_fitted_to_the_challenge_is_rejected() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        let generator = G1Point::generator(env);
+        for (i, j, second) in two_positions() {
+            for (fixed, fitted) in [(i, j), (j, i)] {
+                let mut pairs = valid_pairs(&harness, 3);
+                shift(&mut pairs[fixed], second, &generator);
+                let seen = batch(env, &pairs).challenge(env);
+                let ratio = seen.pow(fixed as u64) * seen.pow(fitted as u64).inverse();
+                let cancelling = scaled(env, &generator, &-ratio);
+                shift(&mut pairs[fitted], second, &cancelling);
+                assert!(pairing_holds(env, &combined(env, &pairs, &seen)));
+                assert_eq!(
+                    batch(env, &pairs).check(env),
+                    Err(VerifyError::ShpleminiFailed),
+                    "fixed {fixed}, fitted {fitted}, P1: {second}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_batch_challenge_hashes_every_point_in_order() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        let pairs = valid_pairs(&harness, 3);
+        let bytes: std::vec::Vec<u8> = pairs
+            .iter()
+            .flat_map(|(p0, p1)| [p0.to_bytes(), p1.to_bytes()].concat())
+            .collect();
+        assert_eq!(bytes.len(), 3 * 2 * GROUP_ELEMENT_SIZE);
+        assert_eq!(
+            batch(env, &pairs).challenge(env),
+            hash_to_fr(&Bytes::from_slice(env, &bytes))
+        );
+    }
+
+    /// A batch folds the pair a recursive proof carries, as `verify` does.
+    #[test]
+    fn a_batch_checks_the_carried_pairs() {
+        for case in recursive_cases() {
+            let env = &case.harness.env;
+            let flavour = case.harness.verifier.flavour();
+            let (p0, p1) = &case.before;
+            let check = |object: &[Fr; PAIRING_POINTS_SIZE]| {
+                let mut batch = PairingBatch::new(env);
+                batch.push(env, &case.object, p0, p1)?;
+                batch.push(env, object, p0, p1)?;
+                batch.check(env)
+            };
+            assert_eq!(check(&case.object), Ok(()), "{flavour:?}");
+
+            let mut swapped = case.object.clone();
+            swapped.rotate_left(4);
+            assert_eq!(
+                check(&swapped),
+                Err(VerifyError::ShpleminiFailed),
+                "{flavour:?}"
+            );
+
+            let mut one_at_infinity = case.object.clone();
+            one_at_infinity[4..].fill(Fr::zero(env));
+            assert_eq!(
+                check(&one_at_infinity),
+                Err(VerifyError::PointAtInfinity),
                 "{flavour:?}"
             );
         }
