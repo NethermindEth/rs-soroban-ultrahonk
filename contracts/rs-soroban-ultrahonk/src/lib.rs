@@ -84,9 +84,9 @@ impl UltraHonkVerifierContract {
     ///
     /// # Errors
     ///
-    /// Returns [`VerifyError::EmptyBatch`] if `items` is empty, and otherwise the
-    /// error of one of the invalid proofs. If several are invalid, which error is
-    /// returned is unspecified.
+    /// Returns [`VerifyError::InvalidBatch`] for an empty batch or an element
+    /// that fails to decode as a [`BatchItem`]. An invalid proof returns its
+    /// verification error. If several items are invalid, the error is unspecified.
     pub fn verify_batch(env: Env, items: soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
         Self::verifier(&env).verify_batch(&items)
     }

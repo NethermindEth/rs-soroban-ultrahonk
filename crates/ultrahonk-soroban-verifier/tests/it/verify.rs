@@ -4,7 +4,7 @@
 use ruint::aliases::U256;
 use soroban_sdk::{IntoVal, TryFromVal, Val};
 use std::{fs, path::Path};
-use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier, VerifyError};
+use ultrahonk_soroban_verifier::{BatchItem, Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{circuits, with_word, word_at, Harness, BN254_FR_MODULUS as R, WORD};
 
 #[test]
@@ -90,6 +90,36 @@ fn a_changed_public_input_fails_sumcheck() {
                 Err(VerifyError::SumcheckFailed),
                 "{name} {flavour:?}"
             );
+        }
+    }
+}
+
+#[test]
+fn verify_batch_checks_every_position() {
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
+        let valid = BatchItem {
+            proof: harness.bytes(&harness.fixture.proof),
+            public_inputs: harness.bytes(&harness.fixture.public_inputs),
+        };
+        let bad = BatchItem {
+            proof: harness.bytes(&harness.proof_with_changed_first_univariate()),
+            ..valid.clone()
+        };
+        let items = soroban_sdk::vec![&harness.env, valid.clone()];
+        assert_eq!(harness.verifier.verify_batch(&items), Ok(()), "{flavour:?}");
+        for n in [1, 3] {
+            let mut batch =
+                soroban_sdk::Vec::from_iter(&harness.env, std::iter::repeat_n(valid.clone(), n));
+            for i in 0..batch.len() {
+                batch.set(i, bad.clone());
+                assert_eq!(
+                    harness.verifier.verify_batch(&batch),
+                    Err(VerifyError::SumcheckFailed),
+                    "{flavour:?} at index {i} of {n}"
+                );
+                batch.set(i, valid.clone());
+            }
         }
     }
 }

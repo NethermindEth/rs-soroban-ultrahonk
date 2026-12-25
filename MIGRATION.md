@@ -109,6 +109,11 @@ the version at each address.
 | `VerifyError::SumcheckFailed` | `SumcheckFailed` (9208) |
 | New ZK checks | `GeminiChallengeInSubgroup` (9209), `ConsistencyCheckFailed` (9210) |
 | `VerifyError::ShplonkFailed` | `ShpleminiFailed` (9211) |
+| New batch API | `InvalidBatch` (9212) |
+
+If you match `VerifyError` exhaustively, add an arm for `InvalidBatch`.
+The verifier returns it when the batch is empty or an element cannot be
+decoded as a `BatchItem`.
 
 Reserve codes 9101–9103 and 9201–9212 for the verifier when defining your
 own contract errors. The identity contract panics during verification if its
