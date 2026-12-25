@@ -66,8 +66,10 @@ out/seed-<seed>/
 `out/` is ignored by git. The manifest is written last, so a directory without
 one comes from an interrupted run.
 
-To check a set later, compare it with its manifest. `--verify` also runs
-`bb verify` on every proof.
+When reusing a set, run `generate.py check` to confirm that its files still
+match the manifest. It compares paths and SHA-256 checksums and reports
+missing, changed or unexpected files. Add `--verify` to run `bb verify` on
+every proof as well.
 
 ```bash
 tools/proof-corpus/generate.py check tools/proof-corpus/out/seed-7 --verify
@@ -75,17 +77,20 @@ tools/proof-corpus/generate.py check tools/proof-corpus/out/seed-7 --verify
 
 ## Run the Rust verifier on a set
 
-`bb verify` shows that the proofs are valid. To see whether this repository's
-verifier accepts them too, pass the directory to an ignored test. It names
-every proof the verifier rejects, and fails if the set does not hold exactly
-the proofs its manifest lists. A relative path starts at the repository root.
+To check whether the Rust verifier accepts the generated proofs, pass the
+set's directory to the ignored test. A relative path starts at the repository
+root.
 
 ```bash
 PROOF_CORPUS=tools/proof-corpus/out/seed-7 cargo test -p ultrahonk_soroban_verifier --test it generated:: -- --ignored --nocapture
 ```
 
-The test only checks that each proof is accepted. It does not compare
-intermediate values with the files from `--references`.
+The test reports rejected proofs and compares the `non_zk.proof` and
+`zk.proof` paths it finds with the proof paths in the manifest. It fails on
+missing or unlisted paths. It does not check file contents against the
+manifest, so replacing a proof with another valid proof for the same key
+and public inputs can go unnoticed. It also skips the intermediate values
+recorded by `--references`.
 
 ## Keep a proof that finds a bug
 

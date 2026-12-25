@@ -38,10 +38,11 @@ fn listed_proofs(set: &Path) -> BTreeSet<PathBuf> {
         .collect()
 }
 
-/// Checks every proof of the set in `PROOF_CORPUS`, using one verifier per
-/// key and flavour, and that the set holds exactly the proofs its manifest
-/// lists. A relative path starts at the repository root. See
-/// `tools/proof-corpus/README.md`.
+/// Verifies the proofs in `PROOF_CORPUS` with one verifier per key and flavour.
+/// Compares the proof paths found on disk with those in the manifest.
+/// Use `generate.py check` to verify file checksums.
+///
+/// A relative path starts at the repository root. See `tools/proof-corpus/README.md`.
 #[test]
 #[ignore = "needs PROOF_CORPUS, a set made by tools/proof-corpus"]
 fn every_generated_proof_verifies() {
