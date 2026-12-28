@@ -7,7 +7,7 @@ use crate::proof::{load_proof_from_slice, MAX_PROOF_BYTES};
 use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
 use crate::shplemini::verify_shplemini;
 use crate::sumcheck::verify_sumcheck;
-use crate::transcript::generate_transcript;
+use crate::transcript::generate_transcript_from_slice;
 use crate::types::{G1Point, VerificationKey, PAIRING_POINTS_SIZE};
 use crate::vk;
 use soroban_sdk::crypto::bn254::Bn254Fr;
@@ -259,16 +259,24 @@ impl UltraHonkVerifier {
         let env = &self.env;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
-        let mut buffer = [0u8; MAX_PROOF_BYTES];
-        let raw_proof = buffer
-            .get_mut(..proof_bytes.len() as usize)
-            .ok_or(VerifyError::ProofLength)?;
-        proof_bytes.copy_into_slice(raw_proof);
-        let proof = load_proof_from_slice(env, self.flavour, log_n, raw_proof)?;
-        check_public_inputs(public_inputs_bytes, &self.vk)?;
-
-        let mut transcript =
-            generate_transcript(env, &proof, public_inputs_bytes, &self.vk_hash, log_n);
+        let (proof, mut transcript) = {
+            let mut buffer = [0u8; MAX_PROOF_BYTES];
+            let raw_proof = buffer
+                .get_mut(..proof_bytes.len() as usize)
+                .ok_or(VerifyError::ProofLength)?;
+            proof_bytes.copy_into_slice(raw_proof);
+            let proof = load_proof_from_slice(env, self.flavour, log_n, raw_proof)?;
+            check_public_inputs(public_inputs_bytes, &self.vk)?;
+            let transcript = generate_transcript_from_slice(
+                env,
+                self.flavour,
+                raw_proof,
+                public_inputs_bytes,
+                &self.vk_hash,
+                log_n,
+            )?;
+            (proof, transcript)
+        };
         transcript.rel_params.public_inputs_delta = compute_public_input_delta(
             env,
             public_inputs_bytes,

@@ -6,7 +6,7 @@ use crate::{
     field::Fr,
     proof::load_proof_from_slice,
     public_inputs::compute_public_input_delta,
-    transcript::generate_transcript,
+    transcript::generate_transcript_from_slice,
     types::{
         G1Point, Proof, RelationParameters, Transcript, VerificationKey, Word, ZkProof,
         CONST_PROOF_SIZE_LOG_N,
@@ -58,13 +58,15 @@ impl HarnessExt for Harness {
     }
 
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
-        generate_transcript(
+        generate_transcript_from_slice(
             &self.env,
-            proof,
+            self.verifier.flavour().into(),
+            &proof.to_bytes(self.log_n()),
             &self.bytes(public_inputs),
             vk_hash,
             self.log_n(),
         )
+        .unwrap()
     }
 
     fn transcript(&self) -> Transcript {
