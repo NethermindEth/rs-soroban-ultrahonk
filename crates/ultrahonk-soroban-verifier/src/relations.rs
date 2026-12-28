@@ -45,15 +45,16 @@ fn accumulate_arithmetic_relation(
     let w4_shift = &p[Wire::W4Shift];
     let wl_shift = &p[Wire::WlShift];
     let wo = &p[Wire::Wo];
+    let q_arith_minus_one = q_arith - &one;
     {
         let mut accum = (q_arith - &three) * (qm * wr * wl) * &neg_half;
         accum = accum + ql * wl + qr * wr + qo * wo + q4 * w4 + qc;
-        accum = (accum + (q_arith - &one) * w4_shift) * q_arith;
+        accum = (accum + &q_arith_minus_one * w4_shift) * q_arith;
         evals[6] = accum;
     }
     {
         let mut accum = wl + w4 - wl_shift + qm;
-        accum = accum * (q_arith - &two) * (q_arith - &one) * q_arith;
+        accum = accum * (q_arith - &two) * q_arith_minus_one * q_arith;
         evals[7] = accum;
     }
 }
@@ -73,23 +74,21 @@ fn accumulate_permutation_relation(
     let z_perm_shift = &p[Wire::ZPermShift];
     let lagrange_last = &p[Wire::LagrangeLast];
 
-    let grand_product_numerator = {
-        let mut num = wl + &p[Wire::Id1] * &rp.beta + &rp.gamma;
-        num = num
-            * (wr + &p[Wire::Id2] * &rp.beta + &rp.gamma)
-            * (wo + &p[Wire::Id3] * &rp.beta + &rp.gamma)
-            * (w4 + &p[Wire::Id4] * &rp.beta + &rp.gamma);
-        num
+    let wires = [
+        wl + &rp.gamma,
+        wr + &rp.gamma,
+        wo + &rp.gamma,
+        w4 + &rp.gamma,
+    ];
+    let grand_product = |[a, b, c, d]: [Wire; 4]| {
+        (&wires[0] + &p[a] * &rp.beta)
+            * (&wires[1] + &p[b] * &rp.beta)
+            * (&wires[2] + &p[c] * &rp.beta)
+            * (&wires[3] + &p[d] * &rp.beta)
     };
-
-    let grand_product_denominator = {
-        let mut den = wl + &p[Wire::Sigma1] * &rp.beta + &rp.gamma;
-        den = den
-            * (wr + &p[Wire::Sigma2] * &rp.beta + &rp.gamma)
-            * (wo + &p[Wire::Sigma3] * &rp.beta + &rp.gamma)
-            * (w4 + &p[Wire::Sigma4] * &rp.beta + &rp.gamma);
-        den
-    };
+    let grand_product_numerator = grand_product([Wire::Id1, Wire::Id2, Wire::Id3, Wire::Id4]);
+    let grand_product_denominator =
+        grand_product([Wire::Sigma1, Wire::Sigma2, Wire::Sigma3, Wire::Sigma4]);
 
     {
         evals[0] = (z_perm + lagrange_first) * grand_product_numerator
@@ -112,11 +111,12 @@ fn accumulate_log_derivative_lookup_relation(
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
 ) {
     let beta_sqr = &rp.beta * &rp.beta;
+    let beta_cube = &beta_sqr * &rp.beta;
     let table_term = &p[Wire::Table1]
         + &rp.gamma
         + &p[Wire::Table2] * &rp.beta
         + &p[Wire::Table3] * &beta_sqr
-        + &p[Wire::Table4] * &beta_sqr * &rp.beta;
+        + &p[Wire::Table4] * &beta_cube;
 
     let derived_entry_1 = &p[Wire::Wl] + &rp.gamma + &p[Wire::Qr] * &p[Wire::WlShift];
     let derived_entry_2 = &p[Wire::Wr] + &p[Wire::Qm] * &p[Wire::WrShift];
@@ -124,7 +124,7 @@ fn accumulate_log_derivative_lookup_relation(
     let lookup_term = derived_entry_1
         + derived_entry_2 * &rp.beta
         + derived_entry_3 * &beta_sqr
-        + &p[Wire::Qo] * &beta_sqr * &rp.beta;
+        + &p[Wire::Qo] * &beta_cube;
 
     let lookup_inverse = &p[Wire::LookupInverses] * &table_term;
     let table_inverse = &p[Wire::LookupInverses] * &lookup_term;
@@ -132,7 +132,7 @@ fn accumulate_log_derivative_lookup_relation(
     let inverse_exists_xor =
         &p[Wire::LookupReadTags] + &p[Wire::QLookup] - &p[Wire::LookupReadTags] * &p[Wire::QLookup];
 
-    let accumulator_none = lookup_term * table_term * &p[Wire::LookupInverses] - inverse_exists_xor;
+    let accumulator_none = &table_inverse * table_term - inverse_exists_xor;
     let accumulator_one =
         &p[Wire::QLookup] * lookup_inverse - &p[Wire::LookupReadCounts] * table_inverse;
 
@@ -236,10 +236,10 @@ fn accumulate_memory_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
+    eta_two: &Fr,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
 ) {
     let one = Fr::one(env);
-    let minus_one = Fr::minus_one(env);
 
     let wl = &p[Wire::Wl];
     let wr = &p[Wire::Wr];
@@ -257,21 +257,21 @@ fn accumulate_memory_relation(
     let qc = &p[Wire::Qc];
     let q_memory = &p[Wire::QMemory];
 
-    let eta_two = &rp.eta * &rp.eta;
-    let eta_three = &eta_two * &rp.eta;
+    let eta_three = eta_two * &rp.eta;
 
-    let partial_record_check = wo * &eta_three + wr * &eta_two + wl * &rp.eta + qc;
+    let partial_record_check = wo * &eta_three + wr * eta_two + wl * &rp.eta + qc;
     let memory_record_check = &partial_record_check - w4;
 
     let index_delta = wl_shift - wl;
     let record_delta = w4_shift - w4;
     let index_is_monotonically_increasing = &index_delta * (&index_delta - &one);
-    let one_minus_index_delta = &index_delta * &minus_one + &one;
+    let one_minus_index_delta = &one - &index_delta;
     let adjacent_values_match_if_adjacent_indices_match = &one_minus_index_delta * record_delta;
 
     let ql_qr = ql * qr;
-    evals[15] = adjacent_values_match_if_adjacent_indices_match * &ql_qr * q_memory;
-    evals[16] = &index_is_monotonically_increasing * &ql_qr * q_memory;
+    let rom_selector = &ql_qr * q_memory;
+    evals[15] = adjacent_values_match_if_adjacent_indices_match * &rom_selector;
+    evals[16] = &index_is_monotonically_increasing * &rom_selector;
 
     let rom_consistency_check_identity = &memory_record_check * &ql_qr;
 
@@ -279,19 +279,19 @@ fn accumulate_memory_relation(
     let access_check = &access_type * (&access_type - &one);
 
     let next_gate_access_type =
-        w4_shift - (wo_shift * &eta_three + wr_shift * &eta_two + wl_shift * &rp.eta);
+        w4_shift - (wo_shift * &eta_three + wr_shift * eta_two + wl_shift * &rp.eta);
     let value_delta = wo_shift - wo;
     let adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation =
-        &one_minus_index_delta * value_delta * (&next_gate_access_type * &minus_one + &one);
+        &one_minus_index_delta * value_delta * (&one - &next_gate_access_type);
 
     let next_gate_access_type_is_boolean =
         &next_gate_access_type * &next_gate_access_type - &next_gate_access_type;
 
+    let ram_selector = qo * q_memory;
     evals[17] = adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
-        * qo
-        * q_memory;
-    evals[18] = index_is_monotonically_increasing * qo * q_memory;
-    evals[19] = next_gate_access_type_is_boolean * qo * q_memory;
+        * &ram_selector;
+    evals[18] = index_is_monotonically_increasing * &ram_selector;
+    evals[19] = next_gate_access_type_is_boolean * &ram_selector;
 
     let ram_consistency_check_identity = access_check * qo;
     let timestamp_delta = wr_shift - wr;
@@ -310,6 +310,7 @@ fn accumulate_rom_logup_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
+    eta_two: &Fr,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
 ) {
     let one = Fr::one(env);
@@ -324,12 +325,10 @@ fn accumulate_rom_logup_relation(
     let qc = &p[Wire::Qc];
     let q_memory = &p[Wire::QMemory];
 
-    let eta_two = &rp.eta * &rp.eta;
-
     let one_minus_ql = &one - ql;
     let q_logup_table = qr * &one_minus_ql;
     let q_logup_read = q4 * &one_minus_ql;
-    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * &eta_two;
+    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * eta_two;
 
     evals[20] = (&q_logup_table + &q_logup_read) * (w4 * &denom - &one) * q_memory;
     // Linearly dependent: summed over the trace, so not scaled by pow.
@@ -505,6 +504,7 @@ pub(crate) fn accumulate_relation_evaluations(
     pow_partial_eval: Fr,
 ) -> Fr {
     let mut evaluations = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(env);
+    let eta_two = &rp.eta * &rp.eta;
     let poseidon_internal_diag = Fr::internal_matrix_diagonal(env);
 
     accumulate_arithmetic_relation(env, purported_evaluations, &mut evaluations);
@@ -512,8 +512,8 @@ pub(crate) fn accumulate_relation_evaluations(
     accumulate_log_derivative_lookup_relation(purported_evaluations, rp, &mut evaluations);
     accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations);
     accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations);
-    accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations);
-    accumulate_rom_logup_relation(env, purported_evaluations, rp, &mut evaluations);
+    accumulate_memory_relation(env, purported_evaluations, rp, &eta_two, &mut evaluations);
+    accumulate_rom_logup_relation(env, purported_evaluations, rp, &eta_two, &mut evaluations);
     accumulate_nnf_relation(env, purported_evaluations, &mut evaluations);
     accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations);
     accumulate_poseidon_internal_relation(
