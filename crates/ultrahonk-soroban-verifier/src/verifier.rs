@@ -194,11 +194,12 @@ impl UltraHonkVerifier {
     /// this verifier's flavour. The batch succeeds only if every proof is valid
     /// for its own public inputs.
     ///
-    /// Two or more proofs share one pairing check, over a combination of their
-    /// pairing points with weights hashed from those points. A batch of `n`
-    /// proofs with an invalid one passes it with a probability of about
-    /// `(n - 1) / 2^254`. A batch of one proof combines nothing and makes the
-    /// same checks as [`Self::verify`].
+    /// Two or more proofs share one pairing check. For each distinct batch of
+    /// `n` pairs containing an invalid pair, a uniform challenge bounds the
+    /// chance of acceptance by `(n - 1) / r`, where `r` is the scalar-field
+    /// modulus. This is an estimate for the challenge derived by reducing a
+    /// Keccak-256 digest modulo `r`. A single proof gets the same checks as
+    /// [`Self::verify`].
     ///
     /// # Errors
     ///

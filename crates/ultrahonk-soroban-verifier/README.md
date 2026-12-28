@@ -70,13 +70,13 @@ because the proofs share one pairing check. A batch of one proof makes the same
 checks as `verify`. An empty batch or an element that cannot be decoded as a
 `BatchItem` returns `VerifyError::InvalidBatch`.
 
-With two or more proofs, the shared check covers a combination of their pairing
-points. The weights come from a hash of all those points, so nobody can choose
-proofs whose errors cancel out. A batch of `n` proofs with an invalid one passes
-with a probability of about `(n - 1) / 2^254`. Breaking the BN254 curve itself
-would be far easier. Valid proofs are never rejected because of the weights.
-`verify` and a batch of one proof combine no proofs, so they do not add this
-risk.
+For two or more proofs, the verifier hashes all the folded pairing points
+to derive the weights for one shared check. Valid pairs always pass.
+For a batch of `n` pairs with at least one invalid pair, a uniform challenge
+gives an upper bound of `(n - 1) / r` on the chance of acceptance per distinct
+batch, where `r` is the scalar-field modulus. The verifier reduces a Keccak-256
+digest modulo `r`, so the bound is approximate in practice. A single proof
+uses no batch weights.
 
 **This combination has not been reviewed by a cryptographer.** The argument for
 it is in the documentation of `PairingBatch` in

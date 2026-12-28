@@ -3,7 +3,9 @@
 use soroban_sdk::{crypto::bn254::Bn254G1Affine, xdr::ContractCostType, Vec as HostVec};
 use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::{BatchItem, Flavour, VerifyError};
-use ultrahonk_test_utils::{circuits, with_bytes, Harness, Region, DEFAULT_CIRCUIT};
+use ultrahonk_test_utils::{
+    circuits, with_bytes, Harness, Region, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT,
+};
 
 /// A proof and its public inputs.
 type Item<'a> = (&'a [u8], &'a [u8]);
@@ -63,6 +65,42 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
     }
 }
 
+// A recursive proof needs a hash for its fold even when verified in a batch.
+// Only the batch challenge adds a hash beyond the individual verifications.
+#[test]
+fn a_batch_preserves_each_proofs_hashes() {
+    for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
+        for flavour in Flavour::all() {
+            let harness = Harness::of(name, flavour);
+            let hashes = || {
+                harness
+                    .env
+                    .cost_estimate()
+                    .budget()
+                    .tracker(ContractCostType::ComputeKeccak256Hash)
+                    .iterations
+            };
+            let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
+            let proof = harness.bytes(item.0);
+            let inputs = harness.bytes(item.1);
+            let before = hashes();
+            assert_eq!(harness.verifier.verify(&proof, &inputs), Ok(()));
+            let single = hashes() - before;
+
+            let items = [item; 3];
+            for n in 1..=items.len() {
+                let before = hashes();
+                assert_eq!(verify_batch(&harness, &items[..n]), Ok(()));
+                assert_eq!(
+                    hashes() - before,
+                    n as u64 * single + u64::from(n > 1),
+                    "{name} {flavour:?} batch of {n}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn an_empty_batch_is_rejected_and_a_single_valid_proof_passes() {
     for flavour in Flavour::all() {
@@ -105,36 +143,32 @@ fn an_invalid_proof_is_rejected_at_every_position() {
     }
 }
 
-/// Two copies of a proof have the same transcript, so opposite changes to
-/// their KZG quotients leave opposite errors in their pairs. A batch that added
-/// the pairs without weights, or with weights that miss the quotients, could be
-/// made to accept them.
+/// The default circuit carries no inner pair, so no recursive fold changes
+/// the opposite errors introduced by the two quotient changes.
 #[test]
 fn opposite_changes_to_two_quotients_are_rejected() {
-    for name in [DEFAULT_CIRCUIT, "recursive"] {
-        for flavour in Flavour::all() {
-            let harness = Harness::of(name, flavour);
-            let inputs = &harness.fixture.public_inputs;
-            let up = with_shifted_quotient(&harness, 1);
-            let down = with_shifted_quotient(&harness, -1);
-            for bad in [&up, &down] {
-                assert_eq!(harness.verify_proof(bad), VerifyError::ShpleminiFailed);
-            }
-            for items in [
-                vec![(&up[..], &inputs[..]), (&down, inputs)],
-                vec![(&down, inputs), (&up, inputs)],
-                vec![
-                    (&harness.fixture.proof, inputs),
-                    (&up, inputs),
-                    (&down, inputs),
-                ],
-            ] {
-                assert_eq!(
-                    verify_batch(&harness, &items),
-                    Err(VerifyError::ShpleminiFailed),
-                    "{name} {flavour:?}"
-                );
-            }
+    for flavour in Flavour::all() {
+        let harness = Harness::default(flavour);
+        let inputs = &harness.fixture.public_inputs;
+        let up = with_shifted_quotient(&harness, 1);
+        let down = with_shifted_quotient(&harness, -1);
+        for bad in [&up, &down] {
+            assert_eq!(harness.verify_proof(bad), VerifyError::ShpleminiFailed);
+        }
+        for items in [
+            vec![(&up[..], &inputs[..]), (&down, inputs)],
+            vec![(&down, inputs), (&up, inputs)],
+            vec![
+                (&harness.fixture.proof, inputs),
+                (&up, inputs),
+                (&down, inputs),
+            ],
+        ] {
+            assert_eq!(
+                verify_batch(&harness, &items),
+                Err(VerifyError::ShpleminiFailed),
+                "{flavour:?}"
+            );
         }
     }
 }

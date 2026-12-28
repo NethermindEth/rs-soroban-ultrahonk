@@ -178,8 +178,10 @@ pub(crate) fn fold_and_check_pairing(
 /// The argument assumes that:
 ///
 /// - Keccak-256 behaves like a random function, as every other challenge of the
-///   verifier already does. An attacker can then only try one batch after
-///   another, each with the chance above.
+///   verifier already does. A uniform field challenge gives a bound of
+///   `(n - 1) / r` per distinct batch of pairs. Reducing a 256-bit digest
+///   modulo `r` gives a slightly uneven distribution, so this fraction is
+///   an estimate for the implementation.
 /// - Every point is on the curve. `load_proof` checks the points of the proof,
 ///   and the others are results of the host's curve operations. G1 has the prime
 ///   order `r`, so a point on the curve is also in the group.
@@ -188,8 +190,6 @@ pub(crate) fn fold_and_check_pairing(
 ///
 /// It covers only the step from the pairs to one check. That each pair is valid
 /// only for a valid proof rests on the rest of the verifier, as in `verify`.
-///
-/// No cryptographer has reviewed this argument yet.
 pub(crate) struct PairingBatch {
     p0s: Vec<Bn254G1Affine>,
     p1s: Vec<Bn254G1Affine>,
@@ -225,7 +225,6 @@ impl PairingBatch {
     /// The Keccak hash of every pair in the batch, each as `P0` then `P1` and
     /// each point as `x || y`, reduced modulo the scalar-field modulus. The
     /// input's length gives the number of pairs.
-    // bb v6.1.0: stdlib/primitives/pairing_points.hpp, aggregate_multiple hashes all the pairs too
     fn challenge(&self, env: &Env) -> Fr {
         let mut pairs = Bytes::new(env);
         for (p0, p1) in self.p0s.iter().zip(self.p1s.iter()) {
@@ -233,6 +232,18 @@ impl PairingBatch {
             pairs.append(p1.as_bytes().as_ref());
         }
         hash_to_fr(&pairs)
+    }
+
+    #[inline(always)]
+    fn weights(&self, env: &Env) -> Vec<Bn254Fr> {
+        let challenge = self.challenge(env);
+        let mut weight = Fr::one(env);
+        let mut weights: Vec<Bn254Fr> = Vec::new(env);
+        for _ in 0..self.p0s.len() {
+            weights.push_back(weight.0.clone());
+            weight = weight * &challenge;
+        }
+        weights
     }
 
     /// Runs one pairing check that covers every pair in the batch.
@@ -246,13 +257,7 @@ impl PairingBatch {
             // One pair needs no weight, which makes its check the one `verify` runs.
             (Some(p0), Some(p1)) if self.p0s.len() == 1 => (p0, p1),
             (Some(_), Some(_)) => {
-                let challenge = self.challenge(env);
-                let mut weight = Fr::one(env);
-                let mut weights: Vec<Bn254Fr> = Vec::new(env);
-                for _ in 0..self.p0s.len() {
-                    weights.push_back(weight.0.clone());
-                    weight = weight * &challenge;
-                }
+                let weights = self.weights(env);
                 let bn254 = env.crypto().bn254();
                 (
                     bn254.g1_msm(self.p0s, weights.clone()),
@@ -779,6 +784,20 @@ mod tests {
         [(0, 1), (0, 2), (1, 2)]
             .into_iter()
             .flat_map(|(i, j)| [(i, j, false), (i, j, true)])
+    }
+
+    #[test]
+    fn batch_weights_are_powers_of_the_challenge() {
+        let harness = Harness::default(Flavour::NonZk.into());
+        let env = &harness.env;
+        let pairs = valid_pairs(&harness, 4);
+        let batch = batch(env, &pairs);
+        let challenge = batch.challenge(env);
+        let weights = batch.weights(env);
+        assert_eq!(weights.len() as usize, pairs.len());
+        for (i, weight) in weights.iter().enumerate() {
+            assert_eq!(weight, challenge.pow(i as u64).0, "weight {i}");
+        }
     }
 
     #[test]
