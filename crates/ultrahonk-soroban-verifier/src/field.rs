@@ -48,6 +48,22 @@ impl Fr {
     }
 
     #[inline(always)]
+    pub(crate) fn neg_inv_5040(env: &Env) -> Self {
+        Self(Bn254Fr::from_bytes(bytesn!(
+            &env,
+            0x04285015f560f63e193b50c1ea1c3ad7a5d75ad02e9f6c76f190b8805dea0ea1
+        )))
+    }
+
+    #[inline(always)]
+    pub(crate) fn inv_40320(env: &Env) -> Self {
+        Self(Bn254Fr::from_bytes(bytesn!(
+            &env,
+            0x05877fcb9d7a153d73e29e9e92eca3b0b04b91af096340834a4a27a27242be2c
+        )))
+    }
+
+    #[inline(always)]
     pub(crate) fn minus_one(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
