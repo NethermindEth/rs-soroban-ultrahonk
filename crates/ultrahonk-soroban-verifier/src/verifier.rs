@@ -3,7 +3,7 @@
 use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::pairing::{fold_and_check_pairing, PairingBatch};
-use crate::proof::load_proof;
+use crate::proof::{load_proof_from_slice, MAX_PROOF_BYTES};
 use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
 use crate::shplemini::verify_shplemini;
 use crate::sumcheck::verify_sumcheck;
@@ -259,7 +259,12 @@ impl UltraHonkVerifier {
         let env = &self.env;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
-        let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
+        let mut buffer = [0u8; MAX_PROOF_BYTES];
+        let raw_proof = buffer
+            .get_mut(..proof_bytes.len() as usize)
+            .ok_or(VerifyError::ProofLength)?;
+        proof_bytes.copy_into_slice(raw_proof);
+        let proof = load_proof_from_slice(env, self.flavour, log_n, raw_proof)?;
         check_public_inputs(public_inputs_bytes, &self.vk)?;
 
         let mut transcript =

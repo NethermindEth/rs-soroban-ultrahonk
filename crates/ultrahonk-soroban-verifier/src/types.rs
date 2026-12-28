@@ -367,7 +367,8 @@ pub(crate) struct Proof {
 
 #[cfg(test)]
 impl Proof {
-    /// The proof in bb's byte order for a circuit of `log_n` rounds, the inverse of `load_proof`.
+    /// The proof in bb's byte order for a circuit of `log_n` rounds, the inverse of
+    /// `load_proof_from_slice`.
     pub(crate) fn to_bytes(&self, log_n: usize) -> Vec<u8> {
         fn frs<'a>(out: &mut Vec<u8>, values: impl IntoIterator<Item = &'a Fr>) {
             for value in values {

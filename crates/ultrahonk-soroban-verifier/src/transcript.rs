@@ -326,7 +326,7 @@ pub(crate) fn generate_transcript(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proof::load_proof;
+    use crate::proof::load_proof_from_slice;
     use crate::test_support::{split_limbs, HarnessExt};
     use crate::types::{
         Word, ZkProof, BATCHED_RELATION_PARTIAL_LENGTH, LIBRA_EVALUATIONS, NUMBER_OF_ENTITIES,
@@ -955,9 +955,7 @@ mod tests {
             for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 let env = test_env();
                 let proof_bytes = synthetic_proof(&env, flavour, log_n);
-                let proof =
-                    load_proof(&env, flavour, log_n, &Bytes::from_slice(&env, &proof_bytes))
-                        .unwrap();
+                let proof = load_proof_from_slice(&env, flavour, log_n, &proof_bytes).unwrap();
                 let mut public_inputs = Vec::new();
                 for value in [17u64, 39, 71] {
                     public_inputs.extend_from_slice(&Fr::from_u64(&env, value).to_bytes());

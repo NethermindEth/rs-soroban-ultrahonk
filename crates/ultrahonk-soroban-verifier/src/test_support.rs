@@ -4,7 +4,7 @@ use core::{array, cell::Cell};
 
 use crate::{
     field::Fr,
-    proof::load_proof,
+    proof::load_proof_from_slice,
     public_inputs::compute_public_input_delta,
     transcript::generate_transcript,
     types::{
@@ -39,10 +39,10 @@ pub(crate) trait HarnessExt {
 
     fn transcript(&self) -> Transcript;
 
-    /// `proof` as `load_proof` reads it for this circuit's flavour and size.
+    /// `proof` as `load_proof_from_slice` reads it for this circuit's flavour and size.
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError>;
 
-    /// The circuit's proof as `load_proof` reads it.
+    /// The circuit's proof as `load_proof_from_slice` reads it.
     fn proof(&self) -> Proof;
 
     fn delta(&self, public_inputs: &[u8], beta: &Fr, gamma: &Fr) -> Result<Fr, VerifyError>;
@@ -72,11 +72,11 @@ impl HarnessExt for Harness {
     }
 
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {
-        load_proof(
+        load_proof_from_slice(
             &self.env,
             self.verifier.flavour().into(),
             self.log_n(),
-            &self.bytes(proof),
+            proof,
         )
     }
 
@@ -187,7 +187,7 @@ pub(crate) fn zero_inputs(
     (proof, tp, vk)
 }
 
-/// bb's proof and key, read by `load_proof` and `load_vk_from_bytes`, and
+/// bb's proof and key, read by `load_proof_from_slice` and `load_vk_from_bytes`, and
 /// bb's challenges. The transcript slots from round `log_n` on keep the
 /// fillers of `zero_inputs`.
 pub(crate) fn reference_inputs(
@@ -197,8 +197,7 @@ pub(crate) fn reference_inputs(
 ) -> (Proof, Transcript, VerificationKey) {
     let r = &f.bb_values;
     let log_n = r.log_n();
-    let proof =
-        load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
+    let proof = load_proof_from_slice(env, flavour, log_n, &f.proof).expect("bb's proof");
     let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
     let (_, mut tp, _) = zero_inputs(env, flavour, log_n);
     let fr = |w: &Word| Fr::from_array(env, w);
