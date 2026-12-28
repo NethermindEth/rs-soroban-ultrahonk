@@ -1,7 +1,7 @@
-use crate::types::Word;
+use crate::types::{to_limbs, Word};
 use core::array::repeat;
 use core::ops::{Add, Mul, Neg, Sub};
-use soroban_sdk::{bytesn, crypto::bn254::Bn254Fr, BytesN, Env, U256};
+use soroban_sdk::{bytesn, crypto::bn254::Bn254Fr, Env, U256};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Fr(pub(crate) Bn254Fr);
@@ -29,7 +29,12 @@ impl Fr {
 
     #[inline(always)]
     pub(crate) fn from_array(env: &Env, value: &Word) -> Self {
-        Self(Bn254Fr::from_bytes(BytesN::from_array(env, value)))
+        Self::from_limbs(env, to_limbs(value))
+    }
+
+    #[inline(always)]
+    pub(crate) fn from_limbs(env: &Env, [a, b, c, d]: [u64; 4]) -> Self {
+        Self(Bn254Fr::from_u256(U256::from_parts(env, a, b, c, d)))
     }
 
     /// Precomputed NEG_HALF = (r - 1)/2, where `r` is the BN254 *scalar*-field
@@ -205,7 +210,28 @@ impl Neg for &Fr {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use soroban_sdk::Env;
+    use soroban_sdk::{BytesN, Env};
+
+    #[test]
+    fn from_array_equals_the_sdk_conversion() {
+        use ruint::aliases::U256;
+        use ultrahonk_test_utils::BN254_FR_MODULUS;
+
+        let env = Env::default();
+        let one = U256::from(1);
+        for word in [
+            U256::ZERO.to_be_bytes(),
+            one.to_be_bytes(),
+            (BN254_FR_MODULUS - one).to_be_bytes(),
+            BN254_FR_MODULUS.to_be_bytes(),
+            (BN254_FR_MODULUS + one).to_be_bytes(),
+            U256::MAX.to_be_bytes(),
+            core::array::from_fn(|i| i as u8 + 1),
+        ] {
+            let expected = Fr(Bn254Fr::from_bytes(BytesN::from_array(&env, &word)));
+            assert_eq!(Fr::from_array(&env, &word), expected, "{word:02x?}");
+        }
+    }
 
     #[test]
     fn batch_inverse_round_trip() {
