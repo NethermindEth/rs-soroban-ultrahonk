@@ -6,9 +6,8 @@ use crate::{
     types::{
         G1Point, Proof, Transcript, VerificationKey, Wire, Word, CONST_PROOF_SIZE_LOG_N,
         LIBRA_COMMITMENTS, LIBRA_EVALUATIONS, LIBRA_UNIVARIATES_LENGTH,
-        NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED,
-        NUM_MASKING_POLYNOMIALS, NUM_SMALL_IPA_OPENING_CLAIMS, SMALL_IPA_BOUNDARY_OPENING_IDX,
-        SUBGROUP_SIZE,
+        NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUM_MASKING_POLYNOMIALS,
+        NUM_SMALL_IPA_OPENING_CLAIMS, SMALL_IPA_BOUNDARY_OPENING_IDX, SUBGROUP_SIZE,
     },
     verifier::VerifyError,
     Flavour,
@@ -248,34 +247,28 @@ pub(crate) fn batch_opening_claim(
     let unshifted_scalar = &pos_inverted_denominator + &nu_neg;
     let shifted_scalar = &inverted[0] * &(&pos_inverted_denominator - &nu_neg);
 
-    scalars[0] = one.clone();
+    scalars[0] = one;
     commitments[0] = proof.shplonk_q.clone();
 
-    let mut batching_challenge = one;
-    let mut batched_evaluation = Fr::zero(env);
-    let unshifted_scalar_neg = -&unshifted_scalar;
-    let shifted_scalar_neg = -&shifted_scalar;
-    let evaluations = zk
+    let batched_evaluation = zk
         .map(|zk| &zk.gemini_masking_eval)
         .into_iter()
-        .chain(&proof.sumcheck_evaluations[..NUMBER_UNSHIFTED]);
-    for (scalar, evaluation) in scalars[1..=flavour.number_unshifted()]
-        .iter_mut()
-        .zip(evaluations)
-    {
-        *scalar = &unshifted_scalar_neg * &batching_challenge;
-        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
-        batching_challenge = batching_challenge * &tp.rho;
+        .chain(&proof.sumcheck_evaluations)
+        .rev()
+        .fold(Fr::zero(env), |acc, evaluation| acc * &tp.rho + evaluation);
+
+    let mut scalar = -&unshifted_scalar;
+    for slot in &mut scalars[1..=flavour.number_unshifted()] {
+        *slot = scalar.clone();
+        scalar = scalar * &tp.rho;
     }
     let shifted_commitments_start = 1 + masking + Wire::Wl.index();
-    for (scalar, evaluation) in scalars
-        [shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
-        .iter_mut()
-        .zip(&proof.sumcheck_evaluations[NUMBER_UNSHIFTED..])
+    let mut scalar = -&shifted_scalar * &tp.rho.pow(flavour.number_unshifted() as u64);
+    for slot in
+        &mut scalars[shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
     {
-        *scalar = &*scalar + &(&shifted_scalar_neg * &batching_challenge);
-        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
-        batching_challenge = batching_challenge * &tp.rho;
+        *slot = &*slot + &scalar;
+        scalar = scalar * &tp.rho;
     }
 
     if let Some(zk) = zk {
@@ -314,7 +307,7 @@ pub(crate) fn batch_opening_claim(
         constant_term_accumulator + &(&proof.gemini_a_evaluations[0] * &nu_neg);
 
     let nu_squared = &tp.shplonk_nu * &tp.shplonk_nu;
-    batching_challenge = nu_squared.clone();
+    let mut batching_challenge = nu_squared.clone();
 
     for (i, ((pair_inverse, square), fold_comm)) in pair_inverses[1..]
         .iter()
@@ -417,7 +410,7 @@ mod tests {
     use crate::{
         pairing::fold_and_check_pairing,
         test_support::{reference_inputs, zero_inputs},
-        types::ZkProof,
+        types::{ZkProof, NUMBER_UNSHIFTED},
     };
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
