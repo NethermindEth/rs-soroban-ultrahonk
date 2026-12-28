@@ -61,6 +61,30 @@ A contract can return `VkLoadError` (9101–9103) and `VerifyError` (9201–9212
 directly. Both are `#[contracterror]` enums. Reserve those codes when defining
 your own errors.
 
+## Verify a batch
+
+`UltraHonkVerifier::verify_batch` takes several proofs for the same key and
+flavour, each with its own public inputs, and succeeds only if all of them are
+valid. With two or more proofs it costs less than calling `verify` for each,
+because the proofs share one pairing check. A batch of one proof makes the same
+checks as `verify`. An empty batch or an element that cannot be decoded as a
+`BatchItem` returns `VerifyError::InvalidBatch`.
+
+For two or more proofs, the verifier hashes all the folded pairing points
+to derive the weights for one shared check. Valid pairs always pass.
+For a batch of `n` pairs with at least one invalid pair, a uniform challenge
+gives an upper bound of `(n - 1) / r` on the chance of acceptance per distinct
+batch, where `r` is the scalar-field modulus. The verifier reduces a Keccak-256
+digest modulo `r`, so the bound is approximate in practice. A single proof
+uses no batch weights.
+
+**This combination has not been reviewed by a cryptographer.** The argument for
+it is in the documentation of `PairingBatch` in
+[`src/pairing.rs`](./src/pairing.rs).
+
+An error does not say which proof was invalid. To find out, verify the proofs
+one by one.
+
 ## What the application must check
 
 **Use a trusted key.** Embed it in the contract or store it at deployment.

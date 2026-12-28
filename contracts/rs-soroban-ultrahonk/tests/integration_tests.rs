@@ -433,8 +433,8 @@ fn batch_rejects_invalid_items_at_either_position() {
 }
 
 #[test]
-#[ignore = "sequential batch cost comparison in optimized Wasm"]
-fn sequential_batch_costs() {
+#[ignore = "batch cost comparison in optimized Wasm"]
+fn batch_costs() {
     let limits = InvocationResourceLimits::mainnet();
     println!("batch_csv,circuit,flavour,n,single_calls_cpu,batch_cpu,single_calls_mem,batch_mem,single_calls_fee,batch_fee,cpu_per_proof,fee_per_proof,cpu_saved_pct,within_cpu_memory");
     for flavour in Flavour::all() {
