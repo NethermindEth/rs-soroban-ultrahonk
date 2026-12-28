@@ -52,24 +52,25 @@ fn compute_fold_pos_evaluations(
     mut batched_eval_accumulator: Fr,
     gemini_evaluations: &[Fr; CONST_PROOF_SIZE_LOG_N],
     gemini_eval_challenge_powers: &[Fr; CONST_PROOF_SIZE_LOG_N + 1],
+    power_one_minus_u: &[Fr; CONST_PROOF_SIZE_LOG_N],
     denominator_inverses: &[Fr],
-    log_n: usize,
 ) -> [Fr; CONST_PROOF_SIZE_LOG_N] {
-    let one = Fr::one(env);
-    let two = Fr::from_u64(env, 2);
     let mut fold_pos_evaluations = Fr::zero_array(env);
-    for ((((fold_pos, challenge_power), u), gemini_evaluation), denominator_inverse) in
-        fold_pos_evaluations
-            .iter_mut()
-            .zip(gemini_eval_challenge_powers)
-            .zip(sumcheck_u_challenges)
-            .zip(gemini_evaluations)
-            .zip(denominator_inverses)
-            .take(log_n)
-            .rev()
+    for (
+        ((((fold_pos, challenge_power), u), gemini_evaluation), power_one_minus_u),
+        denominator_inverse,
+    ) in fold_pos_evaluations
+        .iter_mut()
+        .zip(gemini_eval_challenge_powers)
+        .zip(sumcheck_u_challenges)
+        .zip(gemini_evaluations)
+        .zip(power_one_minus_u)
+        .zip(denominator_inverses)
+        .rev()
     {
-        let batched_eval_round_acc = challenge_power * &batched_eval_accumulator * &two
-            - &(gemini_evaluation * &(challenge_power * &(&one - u) - u));
+        let product = challenge_power * &batched_eval_accumulator;
+        let batched_eval_round_acc =
+            &product + &product - &(gemini_evaluation * &(power_one_minus_u - u));
         batched_eval_accumulator = batched_eval_round_acc * denominator_inverse;
         *fold_pos = batched_eval_accumulator.clone();
     }
@@ -208,12 +209,15 @@ pub(crate) fn batch_opening_claim(
     let fold_end = 2 * log_n + 1;
     let mut denominators = Fr::zero_array::<MAX_INVERSIONS>(env);
     denominators[0] = tp.gemini_r.clone();
-    for ((denominator, challenge_power), u) in denominators[1..1 + log_n]
+    let mut power_one_minus_u = Fr::zero_array(env);
+    for (((denominator, product), challenge_power), u) in denominators[1..1 + log_n]
         .iter_mut()
+        .zip(&mut power_one_minus_u)
         .zip(&squares)
         .zip(&tp.sumcheck_u_challenges)
     {
-        *denominator = challenge_power * &(&one - u) + u;
+        *product = challenge_power * &(&one - u);
+        *denominator = &*product + u;
     }
     for (denominator, square) in denominators[1 + log_n..fold_end]
         .iter_mut()
@@ -301,8 +305,8 @@ pub(crate) fn batch_opening_claim(
         batched_evaluation,
         &proof.gemini_a_evaluations,
         &squares,
+        &power_one_minus_u,
         &inverted[1..1 + log_n],
-        log_n,
     );
 
     let mut constant_term_accumulator = &fold_pos_evaluations[0] * &pos_inverted_denominator;
@@ -544,6 +548,45 @@ mod tests {
                     *commitment,
                     "{name} commitment {k}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn fold_evaluations_match_bb() {
+        for (fixture_flavour, circuit) in FixtureFlavour::all()
+            .into_iter()
+            .flat_map(|flavour| circuits().into_iter().map(move |c| (flavour, c)))
+        {
+            let env = Env::default();
+            let f = Fixture::load(&circuit, fixture_flavour);
+            let r = &f.bb_values;
+            let log_n = r.log_n();
+            let name = format!("{fixture_flavour:?} {circuit}");
+            let fr = |w: &Word| Fr::from_array(&env, w);
+            let (proof, tp, _) = reference_inputs(&env, &f, fixture_flavour.into());
+
+            let one = Fr::one(&env);
+            let u = &tp.sumcheck_u_challenges;
+            let squares = compute_squares(&env, &tp.gemini_r, log_n);
+            let power_one_minus_u = array::from_fn(|i| &squares[i] * &(&one - &u[i]));
+            let inverses: Vec<Fr> = (0..log_n)
+                .map(|i| (&power_one_minus_u[i] + &u[i]).inverse())
+                .collect();
+            let fold_pos = compute_fold_pos_evaluations(
+                &env,
+                u,
+                fr(&r.word("shplemini.batchedEvaluation")),
+                &proof.gemini_a_evaluations,
+                &squares,
+                &power_one_minus_u,
+                &inverses,
+            );
+
+            let expected = r.words("shplemini.foldPosEvaluations");
+            assert_eq!(expected.len(), log_n, "{name}");
+            for (k, expected) in expected.iter().enumerate() {
+                assert_eq!(fold_pos[k], fr(expected), "{name} fold {k}");
             }
         }
     }
