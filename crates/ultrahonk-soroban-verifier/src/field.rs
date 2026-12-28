@@ -64,6 +64,14 @@ impl Fr {
     }
 
     #[inline(always)]
+    pub(crate) fn subgroup_size_inv(env: &Env) -> Self {
+        Self(Bn254Fr::from_bytes(bytesn!(
+            &env,
+            0x3033ea246e506e898e97f570caffd704cb0bb460313fb720b29e139e5c100001
+        )))
+    }
+
+    #[inline(always)]
     pub(crate) fn minus_one(env: &Env) -> Self {
         Self(Bn254Fr::from_bytes(bytesn!(
             &env,
@@ -247,6 +255,15 @@ mod tests {
             let expected = Fr(Bn254Fr::from_bytes(BytesN::from_array(&env, &word)));
             assert_eq!(Fr::from_array(&env, &word), expected, "{word:02x?}");
         }
+    }
+
+    #[test]
+    fn subgroup_size_inv_inverts_the_subgroup_size() {
+        let env = Env::default();
+        assert_eq!(
+            Fr::from_u64(&env, 256) * Fr::subgroup_size_inv(&env),
+            Fr::one(&env)
+        );
     }
 
     #[test]

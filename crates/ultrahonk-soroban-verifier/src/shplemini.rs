@@ -139,7 +139,7 @@ fn consistency_evals(
         challenge_poly_eval = challenge_poly_eval + &(lagrange * inverse);
     }
 
-    let numerator = &vanishing_poly_eval * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+    let numerator = &vanishing_poly_eval * &Fr::subgroup_size_inv(env);
     Ok(ConsistencyEvals {
         challenge_poly_eval: challenge_poly_eval * &numerator,
         lagrange_first: &inverted[0] * &numerator,
