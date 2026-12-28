@@ -17,6 +17,7 @@ use soroban_sdk::Env;
 
 const MAX_MSM_SIZE: usize = Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N);
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
+const MAX_CHALLENGE_POLY_TERMS: usize = challenge_poly_terms(CONST_PROOF_SIZE_LOG_N);
 // bb v6.1.0: honk_zk_contract.hpp, SUBGROUP_GENERATOR and SUBGROUP_GENERATOR_INVERSE
 const SUBGROUP_GENERATOR: Word = [
     0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
@@ -75,6 +76,78 @@ fn compute_fold_pos_evaluations(
     fold_pos_evaluations
 }
 
+/// Non-zero Lagrange coefficients of the challenge polynomial: a leading one, then the
+/// powers of each round's challenge. The other coefficients, up to `SUBGROUP_SIZE`, are zero.
+const fn challenge_poly_terms(log_n: usize) -> usize {
+    1 + LIBRA_UNIVARIATES_LENGTH * log_n
+}
+
+/// Evaluations at `gemini_r` that the consistency check combines, under bb's names.
+#[derive(Debug, PartialEq)]
+struct ConsistencyEvals {
+    vanishing_poly_eval: Fr,
+    challenge_poly_eval: Fr,
+    lagrange_first: Fr,
+    lagrange_last: Fr,
+}
+
+/// Computes the evaluations at `gemini_r`. Rejects a `gemini_r` in the subgroup, so no
+/// denominator is zero.
+// bb v6.1.0: honk_zk_contract.hpp, checkEvalsConsistency, up to lagrangeLast
+fn consistency_evals(
+    env: &Env,
+    gemini_r: &Fr,
+    u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
+    log_n: usize,
+) -> Result<ConsistencyEvals, VerifyError> {
+    let one = Fr::one(env);
+    let vanishing_poly_eval = gemini_r.pow(SUBGROUP_SIZE as u64) - &one;
+    if vanishing_poly_eval.is_zero() {
+        return Err(VerifyError::GeminiChallengeInSubgroup);
+    }
+
+    let terms = challenge_poly_terms(log_n.min(CONST_PROOF_SIZE_LOG_N));
+    let mut challenge_poly_lagrange = Fr::zero_array::<MAX_CHALLENGE_POLY_TERMS>(env);
+    challenge_poly_lagrange[0] = one.clone();
+    for (chunk, u) in challenge_poly_lagrange[1..terms]
+        .as_chunks_mut::<LIBRA_UNIVARIATES_LENGTH>()
+        .0
+        .iter_mut()
+        .zip(u_challenges)
+    {
+        chunk[0] = one.clone();
+        for idx in 1..LIBRA_UNIVARIATES_LENGTH {
+            chunk[idx] = &chunk[idx - 1] * u;
+        }
+    }
+
+    // The last denominator follows the others, at index `terms`. The subgroup's order is
+    // SUBGROUP_SIZE, so its root power g^-(SUBGROUP_SIZE - 1) is g.
+    let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
+    let mut root_power = one.clone();
+    let mut denominators = Fr::zero_array::<{ MAX_CHALLENGE_POLY_TERMS + 1 }>(env);
+    for denominator in &mut denominators[..terms] {
+        *denominator = &root_power * gemini_r - &one;
+        root_power = root_power * &generator_inverse;
+    }
+    denominators[terms] = Fr::from_array(env, &SUBGROUP_GENERATOR) * gemini_r - &one;
+    let mut inverted = Fr::zero_array::<{ MAX_CHALLENGE_POLY_TERMS + 1 }>(env);
+    batch_inverse(&denominators[..=terms], &mut inverted[..=terms])
+        .map_err(|_| VerifyError::ConsistencyCheckFailed)?;
+    let mut challenge_poly_eval = Fr::zero(env);
+    for (lagrange, inverse) in challenge_poly_lagrange[..terms].iter().zip(&inverted) {
+        challenge_poly_eval = challenge_poly_eval + &(lagrange * inverse);
+    }
+
+    let numerator = &vanishing_poly_eval * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+    Ok(ConsistencyEvals {
+        challenge_poly_eval: challenge_poly_eval * &numerator,
+        lagrange_first: &inverted[0] * &numerator,
+        lagrange_last: &inverted[terms] * &numerator,
+        vanishing_poly_eval,
+    })
+}
+
 // bb v6.1.0: honk_zk_contract.hpp, checkEvalsConsistency
 fn check_evals_consistency(
     env: &Env,
@@ -84,46 +157,14 @@ fn check_evals_consistency(
     libra_eval: &Fr,
     log_n: usize,
 ) -> Result<(), VerifyError> {
-    let one = Fr::one(env);
-    let vanishing_poly_eval = gemini_r.pow(SUBGROUP_SIZE as u64) - &one;
-    if vanishing_poly_eval.is_zero() {
-        return Err(VerifyError::GeminiChallengeInSubgroup);
-    }
-
-    let mut challenge_poly_lagrange = Fr::zero_array::<SUBGROUP_SIZE>(env);
-    challenge_poly_lagrange[0] = one.clone();
-    for (chunk, u) in challenge_poly_lagrange[1..]
-        .as_chunks_mut::<LIBRA_UNIVARIATES_LENGTH>()
-        .0
-        .iter_mut()
-        .zip(u_challenges)
-        .take(log_n)
-    {
-        chunk[0] = one.clone();
-        for idx in 1..LIBRA_UNIVARIATES_LENGTH {
-            chunk[idx] = &chunk[idx - 1] * u;
-        }
-    }
+    let ConsistencyEvals {
+        vanishing_poly_eval,
+        challenge_poly_eval,
+        lagrange_first,
+        lagrange_last,
+    } = consistency_evals(env, gemini_r, u_challenges, log_n)?;
 
     let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
-    let mut root_power = one.clone();
-    let mut denominators = Fr::zero_array::<SUBGROUP_SIZE>(env);
-    for denominator in &mut denominators {
-        *denominator = &root_power * gemini_r - &one;
-        root_power = root_power * &generator_inverse;
-    }
-    let mut inverted = Fr::zero_array::<SUBGROUP_SIZE>(env);
-    batch_inverse(&denominators, &mut inverted).map_err(|_| VerifyError::ConsistencyCheckFailed)?;
-    let mut challenge_poly_eval = Fr::zero(env);
-    for (lagrange, inverse) in challenge_poly_lagrange.iter().zip(&inverted) {
-        challenge_poly_eval = challenge_poly_eval + &(lagrange * inverse);
-    }
-
-    let numerator = &vanishing_poly_eval * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
-    let challenge_poly_eval = challenge_poly_eval * &numerator;
-    let lagrange_first = &inverted[0] * &numerator;
-    let lagrange_last = &inverted[SUBGROUP_SIZE - 1] * &numerator;
-
     let mut diff = &lagrange_first * &libra_poly_evals[2];
     diff = diff
         + &((gemini_r - &generator_inverse)
@@ -896,6 +937,100 @@ mod tests {
         assert_eq!(g * &h, Fr::one(&env));
     }
 
+    /// bb's `checkEvalsConsistency` up to `lagrangeLast`, over the whole subgroup and with
+    /// one inversion for each denominator.
+    fn consistency_evals_over_subgroup(
+        env: &Env,
+        r: &Fr,
+        u: &[Fr; CONST_PROOF_SIZE_LOG_N],
+        log_n: usize,
+    ) -> ConsistencyEvals {
+        let one = Fr::one(env);
+        let mut coefficients = Fr::zero_array::<SUBGROUP_SIZE>(env);
+        coefficients[0] = one.clone();
+        for (round, u) in u[..log_n].iter().enumerate() {
+            let first = 1 + LIBRA_UNIVARIATES_LENGTH * round;
+            coefficients[first] = one.clone();
+            for i in first + 1..first + LIBRA_UNIVARIATES_LENGTH {
+                coefficients[i] = &coefficients[i - 1] * u;
+            }
+        }
+
+        let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
+        let mut root_power = one.clone();
+        let mut sum = Fr::zero(env);
+        let inverses: [Fr; SUBGROUP_SIZE] = array::from_fn(|i| {
+            let inverse = (&root_power * r - &one).inverse();
+            sum = &sum + &(&coefficients[i] * &inverse);
+            root_power = &root_power * &generator_inverse;
+            inverse
+        });
+
+        let vanishing_poly_eval = r.pow(SUBGROUP_SIZE as u64) - &one;
+        let numerator = &vanishing_poly_eval * &Fr::from_u64(env, SUBGROUP_SIZE as u64).inverse();
+        ConsistencyEvals {
+            challenge_poly_eval: sum * &numerator,
+            lagrange_first: &inverses[0] * &numerator,
+            lagrange_last: &inverses[SUBGROUP_SIZE - 1] * &numerator,
+            vanishing_poly_eval,
+        }
+    }
+
+    /// The denominators that `consistency_evals` leaves out change none of its results, for
+    /// every circuit size.
+    #[test]
+    fn consistency_evals_equal_those_over_the_whole_subgroup() {
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        // Powers of 5 with large exponents, which spread over the whole field.
+        let mut exponent = 1 << 60;
+        let mut next = || {
+            exponent += 1;
+            Fr::from_u64(&env, 5).pow(exponent)
+        };
+        let small = |x: u64| Fr::from_u64(&env, x);
+        for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
+            let random_u: [Fr; CONST_PROOF_SIZE_LOG_N] = array::from_fn(|_| next());
+            for (r, u) in [
+                (next(), random_u.clone()),
+                (small(0), random_u.clone()),
+                (small(2), random_u),
+                (next(), Fr::zero_array(&env)),
+                (next(), array::from_fn(|_| small(1))),
+            ] {
+                assert_eq!(
+                    consistency_evals(&env, &r, &u, log_n),
+                    Ok(consistency_evals_over_subgroup(&env, &r, &u, log_n)),
+                    "log n {log_n}, r {r:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn consistency_evals_match_bb() {
+        for circuit in circuits() {
+            let env = Env::default();
+            let f = Fixture::load(&circuit, FixtureFlavour::Zk);
+            let (_, tp, _) = reference_inputs(&env, &f, Flavour::Zk);
+            let bb = |name: &str| {
+                let word = f.bb_values.word(&format!("shplemini.consistency.{name}"));
+                Fr::from_array(&env, &word)
+            };
+            let log_n = f.bb_values.log_n();
+            assert_eq!(
+                consistency_evals(&env, &tp.gemini_r, &tp.sumcheck_u_challenges, log_n),
+                Ok(ConsistencyEvals {
+                    vanishing_poly_eval: bb("vanishingPolyEval"),
+                    challenge_poly_eval: bb("challengePolyEval"),
+                    lagrange_first: bb("lagrangeFirst"),
+                    lagrange_last: bb("lagrangeLast"),
+                }),
+                "{circuit}"
+            );
+        }
+    }
+
     #[test]
     fn evals_consistency_holds_for_bb_proofs() {
         for circuit in circuits() {
@@ -949,18 +1084,16 @@ mod tests {
     #[test]
     fn gemini_challenge_in_subgroup_is_rejected() {
         let env = Env::default();
-        let h = Fr::from_array(&env, &SUBGROUP_GENERATOR_INVERSE);
-        for (name, r) in [
-            ("1", Fr::one(&env)),
-            ("g", h.inverse()),
-            ("g^-1", h),
-            ("-1", Fr::minus_one(&env)),
-        ] {
-            let zero = Fr::zero_array(&env);
+        env.cost_estimate().budget().reset_unlimited();
+        let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
+        let zero = Fr::zero_array(&env);
+        // With log n 5 the check leaves out the denominators of most of these.
+        for i in 0..SUBGROUP_SIZE {
+            let r = g.pow(i as u64);
             assert_eq!(
                 check_evals_consistency(&env, &zero, &r, &Fr::zero_array(&env), &zero[0], 5),
                 Err(VerifyError::GeminiChallengeInSubgroup),
-                "r = {name}"
+                "r = g^{i}"
             );
         }
     }
