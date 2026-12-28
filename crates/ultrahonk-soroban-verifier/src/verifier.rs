@@ -35,11 +35,12 @@ pub enum VkLoadError {
     InvalidPoint = 9103,
 }
 
-/// Why a proof was rejected.
+/// Why a proof or batch was rejected.
 ///
-/// The variants up to [`Self::PointAtInfinity`] report malformed input and
-/// the ones after it report a failed check. Each of bb's Solidity errors that
-/// can be reached from a proof has a counterpart here, named in its comment.
+/// [`Self::ProofLength`] through [`Self::PointAtInfinity`] and [`Self::InvalidBatch`]
+/// report malformed input. The other variants report failed checks.
+/// Each of bb's Solidity errors that can be reached from a proof has a
+/// counterpart here, named in its comment.
 // Contracts expose these numbers to clients: never renumber or reuse one, here or in `VkLoadError`.
 #[contracterror]
 #[repr(u32)]
@@ -84,6 +85,8 @@ pub enum VerifyError {
     /// The batch opening or the final pairing check failed.
     // bb v6.1.0: honk_contract.hpp, Errors.ShpleminiFailed
     ShpleminiFailed = 9211,
+    /// The batch is empty or an element could not be decoded as a [`BatchItem`].
+    InvalidBatch = 9212,
 }
 
 /// Conversion from the test-utils `VerifyError`, which is a separate type
@@ -104,8 +107,17 @@ impl From<ultrahonk_test_utils::VerifyError> for VerifyError {
             FixtureVerifyError::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
             FixtureVerifyError::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
             FixtureVerifyError::ShpleminiFailed => Self::ShpleminiFailed,
+            FixtureVerifyError::InvalidBatch => Self::InvalidBatch,
         }
     }
+}
+
+/// A proof and its own public inputs, encoded as for [`UltraHonkVerifier::verify`].
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BatchItem {
+    pub proof: Bytes,
+    pub public_inputs: Bytes,
 }
 
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
@@ -176,6 +188,28 @@ impl UltraHonkVerifier {
     // bb v6.1.0: honk_contract.hpp, $VK_HASH
     pub fn vk_hash(&self) -> [u8; 32] {
         self.vk_hash.to_bytes()
+    }
+
+    /// Verify a batch of proofs against the loaded key. All of them must have
+    /// this verifier's flavour. The batch succeeds only if every proof is valid
+    /// for its own public inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VerifyError::InvalidBatch`] for an empty batch or an element
+    /// that fails to decode as a [`BatchItem`]. For an invalid proof, returns
+    /// the error that [`Self::verify`] gives for that proof. The error
+    /// does not say which proof it belongs to. If several proofs are invalid, do
+    /// not rely on which of their errors is returned.
+    pub fn verify_batch(&self, items: &soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
+        if items.is_empty() {
+            return Err(VerifyError::InvalidBatch);
+        }
+        for item in items.try_iter() {
+            let item = item.map_err(|_| VerifyError::InvalidBatch)?;
+            self.verify(&item.proof, &item.public_inputs)?;
+        }
+        Ok(())
     }
 
     /// Verify a proof against the loaded key.

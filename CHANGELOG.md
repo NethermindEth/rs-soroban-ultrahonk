@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added `verify_batch` to the verifier and the contract. Each `BatchItem` pairs
+  a proof with its public inputs. All proofs must use the same key and flavour.
+- Added `VerifyError::InvalidBatch` (9212) for empty batches and elements that
+  cannot be decoded as `BatchItem`. Downstream code that matches `VerifyError`
+  exhaustively needs a new arm.
+
 ## 0.2.0-beta.1 (2026-12-22)
 
 The verifier now targets Noir 1.0.0 and Barretenberg 6.1.0. Existing

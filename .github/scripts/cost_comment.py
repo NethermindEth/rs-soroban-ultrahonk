@@ -1,7 +1,9 @@
 """Renders the contract cost comment of a PR.
 
 Usage: cost_comment.py <head.tsv> [<base.tsv>] [--head-failed] [--base-failed]
-Each line: circuit, flavour, result, deploy instructions, verify instructions, tab-separated.
+Each line: circuit, flavour, result, deploy instructions, verify instructions and the
+instructions one more proof adds to a batch, tab-separated. The last may be missing, because
+the test of an older base branch does not measure it.
 Prints the comment on stdout: one table row per circuit, ZK costs in extra columns.
 Exits 1 for a failed or incomplete measurement or a cost rise above LIMIT_PCT.
 """
@@ -12,17 +14,21 @@ from pathlib import Path
 MARKER = "<!-- verify-proof-costs -->"
 LIMIT_PCT = 5.0
 ASK = "If that is intended, say why in the PR."
-COLUMNS = ("deploy", "verify")
+COLUMNS = ("deploy", "verify", "batch")
+NO_COST = "–"
 
 
 def load(path):
     rows = {}
     with open(path) as f:
         for line in f:
-            circuit, flavour, result, deploy, verify = line.rstrip("\n").split("\t")
+            circuit, flavour, result, deploy, verify, *batch = line.rstrip("\n").split("\t")
+            if len(batch) > 1:
+                raise ValueError(f"Too many columns for {circuit} {flavour}")
             if (circuit, flavour) in rows:
                 raise ValueError(f"Duplicate measurement for {circuit} {flavour}")
-            rows[circuit, flavour] = (result, int(deploy), int(verify))
+            extra = int(batch[0]) if batch else None
+            rows[circuit, flavour] = (result, int(deploy), int(verify), extra)
     return rows
 
 
@@ -47,19 +53,19 @@ def changes(head, base):
         if result != "Ok" or not old or old[0] != "Ok":
             continue
         for i, (new, prev) in enumerate(zip(costs, old[1:])):
-            if new != prev:
+            if None not in (new, prev) and new != prev:
                 out[key, i] = (new - prev) / prev * 100
     return out
 
 
 def proof_cells(key, head, base, delta):
     if key not in head:
-        return ["–", "–"]
+        return [NO_COST] * len(COLUMNS)
     result, *costs = head[key]
     if result != "Ok":
         old = base.get(key)
-        return [millions(costs[0]), f"{old[0] if old else '?'} → {result}"]
-    cells = [millions(cost) for cost in costs]
+        return [millions(costs[0]), f"{old[0] if old else '?'} → {result}", NO_COST]
+    cells = [NO_COST if cost is None else millions(cost) for cost in costs]
     for i in range(len(costs)):
         if (key, i) in delta:
             cells[i] += f" ({signed(delta[key, i])})"
@@ -70,8 +76,11 @@ def table(keys, head, base, delta):
     """One row per circuit of `keys`; ZK columns appear when any head proof is ZK."""
     flavours = ("NonZk", "Zk") if any(f == "Zk" for _, f in head) else ("NonZk",)
     zk = len(flavours) - 1
-    lines = ["| Circuit | Deploy (Δ) | Verify (Δ) |" + " ZK deploy (Δ) | ZK verify (Δ) |" * zk]
-    lines.append("|---|--:|--:|" + "--:|--:|" * zk)
+    lines = [
+        "| Circuit | Deploy (Δ) | Verify (Δ) | +1 in batch (Δ) |"
+        + " ZK deploy (Δ) | ZK verify (Δ) | ZK +1 in batch (Δ) |" * zk
+    ]
+    lines.append("|---|" + "--:|" * len(COLUMNS) * len(flavours))
 
     def verify_cost(circuit):
         return (head.get((circuit, "NonZk")) or head[circuit, "Zk"])[2]

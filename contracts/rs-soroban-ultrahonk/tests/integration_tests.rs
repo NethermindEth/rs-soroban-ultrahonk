@@ -3,11 +3,12 @@ use soroban_sdk::testutils::cost_estimate::{
     InvocationResourceLimits, NetworkInvocationResourceLimits,
 };
 use soroban_sdk::xdr::ContractCostType;
-use soroban_sdk::{symbol_short, Bytes, Env, InvokeError};
+use soroban_sdk::{symbol_short, Bytes, Env, IntoVal, InvokeError, TryFromVal};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::sync::LazyLock;
+use ultrahonk_soroban_verifier::BatchItem;
 use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WORD};
 
 fn register_client<'a>(
@@ -128,9 +129,10 @@ fn verify_proof_fits_the_mainnet_limits() {
     println!("{}", table.join("\n"));
 }
 
-/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, with
-/// limits off. With `$COSTS_OUT` set, writes one `circuit flavour result deploy verify` row
-/// of instructions per proof there.
+/// Measures the deploy and `verify_proof` calls of every proof in the optimised Wasm, and what
+/// one more copy of it adds to a `verify_batch` call, with limits off. With `$COSTS_OUT` set,
+/// writes one `circuit flavour result deploy verify extra_in_batch` row of instructions per
+/// proof there.
 #[test]
 #[ignore = "cost measurement; the Costs job runs it"]
 fn verify_proof_costs() {
@@ -147,21 +149,38 @@ fn verify_proof_costs() {
             let result = client.try_verify_proof(&public_inputs, &proof);
             let verify = env.cost_estimate().resources();
 
-            let outcome = match &result {
+            let mut outcome = match &result {
                 Ok(Ok(())) => "Ok".to_owned(),
                 Err(Ok(e)) => format!("{e:?}"),
                 other => format!("{other:?}"),
             };
+            // Three proofs minus two leaves out what a batch pays once.
+            let mut batch = |n: usize| {
+                let item = BatchItem {
+                    proof: proof.clone(),
+                    public_inputs: public_inputs.clone(),
+                };
+                let items = soroban_sdk::Vec::from_iter(&env, std::iter::repeat_n(item, n));
+                let result = client.try_verify_batch(&items);
+                if outcome == "Ok" && result != Ok(Ok(())) {
+                    outcome = format!("batch of {n}: {result:?}");
+                }
+                env.cost_estimate().resources().instructions
+            };
+            let extra = batch(3) - batch(2);
             if outcome != "Ok" {
                 failures.push(format!("{flavour:?} {name}: {outcome}"));
             }
             let (d, v) = (deploy.instructions, verify.instructions);
             println!(
                 "{flavour:?} {name}: deploy {d} instructions, {} memory bytes; \
-                 verify {v} instructions, {} memory bytes",
+                 verify {v} instructions, {} memory bytes; \
+                 one more proof in a batch {extra} instructions",
                 deploy.mem_bytes, verify.mem_bytes
             );
-            rows.push_str(&format!("{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\n"));
+            rows.push_str(&format!(
+                "{name}\t{flavour:?}\t{outcome}\t{d}\t{v}\t{extra}\n"
+            ));
         }
     }
 
@@ -350,4 +369,112 @@ fn verify_proof_with_mutated_proof_fails() {
 #[test]
 fn verify_proof_with_mutated_zk_proof_fails() {
     assert_mutated_proof_fails(Flavour::Zk);
+}
+
+#[test]
+fn batch_rejects_invalid_items_at_either_position() {
+    for flavour in Flavour::all() {
+        let env = Env::default();
+        env.cost_estimate().disable_resource_limits();
+        let (proof, vk, public_inputs) = Fixture::load_default(flavour).into_bytes(&env);
+        let id = env.register(WASM.as_slice(), (vk, flavour));
+        let client = UltraHonkVerifierContractClient::new(&env, &id);
+        let mut items = soroban_sdk::Vec::new(&env);
+        assert_eq!(
+            client.try_verify_batch(&items),
+            Err(Ok(VerifyError::InvalidBatch))
+        );
+        let valid = BatchItem {
+            proof,
+            public_inputs,
+        };
+        let empty_proof = BatchItem {
+            proof: Bytes::new(&env),
+            ..valid.clone()
+        };
+        items.push_back(empty_proof.clone());
+        assert_eq!(
+            client.try_verify_batch(&items),
+            Err(Ok(VerifyError::ProofLength))
+        );
+        items.push_back(valid.clone());
+        assert_eq!(
+            client.try_verify_batch(&items),
+            Err(Ok(VerifyError::ProofLength))
+        );
+        items.set(0, valid.clone());
+        client.verify_batch(&items);
+
+        let mut raw = items.to_vals();
+        raw.set(1, 1u32.into_val(&env));
+        let malformed = soroban_sdk::Vec::<BatchItem>::try_from_val(&env, raw.as_val()).unwrap();
+        assert_eq!(
+            client.try_verify_batch(&malformed),
+            Err(Ok(VerifyError::InvalidBatch))
+        );
+
+        items.set(1, empty_proof);
+        assert_eq!(
+            client.try_verify_batch(&items),
+            Err(Ok(VerifyError::ProofLength))
+        );
+        items.set(
+            1,
+            BatchItem {
+                public_inputs: Bytes::from_slice(&env, &[1]),
+                ..valid
+            },
+        );
+        assert_eq!(
+            client.try_verify_batch(&items),
+            Err(Ok(VerifyError::PublicInputsLength))
+        );
+    }
+}
+
+#[test]
+#[ignore = "sequential batch cost comparison in optimized Wasm"]
+fn sequential_batch_costs() {
+    let limits = InvocationResourceLimits::mainnet();
+    println!("batch_csv,circuit,flavour,n,single_calls_cpu,batch_cpu,single_calls_mem,batch_mem,single_calls_fee,batch_fee,cpu_per_proof,fee_per_proof,cpu_saved_pct,within_cpu_memory");
+    for flavour in Flavour::all() {
+        for name in circuits() {
+            let env = Env::default();
+            env.cost_estimate().disable_resource_limits();
+            let (proof, vk, public_inputs) = Fixture::load(&name, flavour).into_bytes(&env);
+            let id = env.register(WASM.as_slice(), (vk, flavour));
+            let client = UltraHonkVerifierContractClient::new(&env, &id);
+            let mut items = soroban_sdk::Vec::new(&env);
+            let (mut cpu, mut mem, mut fee) = (0, 0, 0);
+            for n in 1..=16 {
+                client.verify_proof(&public_inputs, &proof);
+                let single = env.cost_estimate().resources();
+                cpu += single.instructions;
+                mem += single.mem_bytes;
+                fee += env.cost_estimate().fee().total;
+                items.push_back(BatchItem {
+                    proof: proof.clone(),
+                    public_inputs: public_inputs.clone(),
+                });
+                client.verify_batch(&items);
+                let used = env.cost_estimate().resources();
+                let batch_fee = env.cost_estimate().fee().total;
+                assert!(
+                    env.cost_estimate()
+                        .budget()
+                        .tracker(ContractCostType::WasmInsnExec)
+                        .iterations
+                        > 0
+                );
+                let fits =
+                    used.instructions <= limits.instructions && used.mem_bytes <= limits.mem_bytes;
+                println!("batch_csv,{name},{flavour:?},{n},{cpu},{},{mem},{},{fee},{batch_fee},{:.1},{:.2},{:.3},{fits}",
+                    used.instructions, used.mem_bytes, used.instructions as f64 / n as f64,
+                    batch_fee as f64 / n as f64, 100.0*(1.0-used.instructions as f64/cpu as f64));
+                if !fits {
+                    break;
+                }
+            }
+        }
+    }
 }
