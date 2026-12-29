@@ -495,41 +495,48 @@ fn scale_and_batch_subrelations(
         .iter()
         .skip(1)
         .zip(subrelation_challenges)
+        .filter(|(e, _)| !e.is_zero())
         .fold(evaluations[0].clone(), |acc, (e, a)| acc + e * a)
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
 pub(crate) fn accumulate_relation_evaluations(
     env: &Env,
-    purported_evaluations: &[Fr; NUMBER_OF_ENTITIES],
+    p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
     alphas: &[Fr; NUMBER_OF_ALPHAS],
     pow_partial_eval: Fr,
 ) -> Fr {
     let mut evaluations = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(env);
     let domain_sep = &pow_partial_eval;
-    let poseidon_internal_diag = Fr::internal_matrix_diagonal(env);
 
-    accumulate_arithmetic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_permutation_relation(purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_log_derivative_lookup_relation(
-        purported_evaluations,
-        rp,
-        &mut evaluations,
-        domain_sep,
-    );
-    accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_rom_logup_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_nnf_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_poseidon_internal_relation(
-        purported_evaluations,
-        &mut evaluations,
-        domain_sep,
-        &poseidon_internal_diag,
-    );
+    accumulate_arithmetic_relation(env, p, &mut evaluations, domain_sep);
+    accumulate_permutation_relation(p, rp, &mut evaluations, domain_sep);
+    // Lookup slots 3 to 5 can contribute even when QLookup is zero.
+    accumulate_log_derivative_lookup_relation(p, rp, &mut evaluations, domain_sep);
+
+    // Each selector multiplies every slot in its group. Leave inactive slots at zero
+    // so the remaining slots keep their original alpha challenges.
+    if !p[Wire::QRange].is_zero() {
+        accumulate_delta_range_relation(env, p, &mut evaluations, domain_sep);
+    }
+    if !p[Wire::QElliptic].is_zero() {
+        accumulate_elliptic_relation(env, p, &mut evaluations, domain_sep);
+    }
+    if !p[Wire::QMemory].is_zero() {
+        accumulate_memory_relation(env, p, rp, &mut evaluations, domain_sep);
+        accumulate_rom_logup_relation(env, p, rp, &mut evaluations, domain_sep);
+    }
+    if !p[Wire::QNnf].is_zero() {
+        accumulate_nnf_relation(env, p, &mut evaluations, domain_sep);
+    }
+    if !p[Wire::QPoseidon2External].is_zero() {
+        accumulate_poseidon_external_relation(p, &mut evaluations, domain_sep);
+    }
+    if !p[Wire::QPoseidon2Internal].is_zero() {
+        let diag = Fr::internal_matrix_diagonal(env);
+        accumulate_poseidon_internal_relation(p, &mut evaluations, domain_sep, &diag);
+    }
 
     scale_and_batch_subrelations(&evaluations, alphas)
 }
@@ -651,6 +658,49 @@ mod tests {
             }
             for (k, seen) in non_zero.into_iter().enumerate() {
                 assert!(seen, "{flavour:?} slot {k} is zero on every circuit");
+            }
+        }
+    }
+
+    #[test]
+    fn inactive_selectors_skip_work_and_preserve_alpha_positions() {
+        use soroban_sdk::xdr::ContractCostType::Bn254FrMul;
+
+        for flavour in FixtureFlavour::all() {
+            let env = Env::default();
+            let fixture = Fixture::load("coverage", flavour);
+            let (p, rp, pow) = inputs(&env, &fixture, flavour.into());
+            let alphas = alphas(&env, &fixture.bb_values);
+            let expected = fixture.bb_values.words("sumcheck.subrelations");
+            let multiplications = || env.cost_estimate().budget().tracker(Bn254FrMul).iterations;
+            let evaluate = |p: &[Fr; NUMBER_OF_ENTITIES]| {
+                let before = multiplications();
+                let sum = accumulate_relation_evaluations(&env, p, &rp, &alphas, pow.clone());
+                (sum, multiplications() - before)
+            };
+            let (full_sum, full_muls) = evaluate(&p);
+
+            for (selector, slots) in [
+                (Wire::QRange, 8..12),
+                (Wire::QElliptic, 12..14),
+                (Wire::QMemory, 14..22),
+                (Wire::QNnf, 22..23),
+                (Wire::QPoseidon2External, 23..27),
+                (Wire::QPoseidon2Internal, 27..31),
+            ] {
+                assert!(!p[selector].is_zero());
+                let mut changed = p.clone();
+                changed[selector] = Fr::zero(&env);
+                let (sum, muls) = evaluate(&changed);
+                // The group itself must save work beyond the final alpha products.
+                assert!(
+                    muls + (slots.len() as u64) < full_muls,
+                    "{flavour:?} {selector:?}"
+                );
+                let expected_sum = slots.fold(full_sum.clone(), |acc, i| {
+                    acc - Fr::from_array(&env, &expected[i]) * &alphas[i - 1]
+                });
+                assert_eq!(sum, expected_sum, "{flavour:?} {selector:?}");
             }
         }
     }
