@@ -44,13 +44,9 @@ pub(crate) const LHS_G2_BYTES: [u8; 128] = [
 
 /// Multi-scalar multiplication on G1: ∑ sᵢ·Cᵢ
 ///
-/// Thin shim over the host-native `Bn254::g1_msm` which dispatches to a
-/// Pippenger-style multi-scalar multiplication in a single host boundary
-/// crossing. Zero-scalar terms are filtered out before the host call because
-/// the `Bn254G1Msm` budget cost is charged per input term — skipping them
-/// trims both compute and metered budget. Falls back to the point at infinity
-/// for empty input because the host's `bn254_g1_msm` returns `InvalidInput`
-/// on empty vectors.
+/// The host charges per term, so skip zero scalars and points at infinity.
+/// Both contribute the identity. If no terms remain, return the identity
+/// directly because the host rejects empty vectors.
 ///
 /// bb v6.1.0: honk_contract.hpp, batchMul
 #[inline(always)]
@@ -63,10 +59,11 @@ pub(crate) fn g1_msm(
         return Err("msm len mismatch");
     }
     let zero = Fr::zero(env);
+    let infinity = G1Point::infinity(env);
     let mut vp: Vec<Bn254G1Affine> = Vec::new(env);
     let mut vs: Vec<Bn254Fr> = Vec::new(env);
     for (c, s) in coms.iter().zip(scalars.iter()) {
-        if *s == zero {
+        if *s == zero || *c == infinity {
             continue;
         }
         vp.push_back(c.0.clone());
@@ -81,6 +78,7 @@ pub(crate) fn g1_msm(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use soroban_sdk::xdr::ContractCostType::Bn254G1Msm;
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -124,6 +122,35 @@ mod tests {
         let without = g1_msm(&env, &[g], &[three]).expect("equal lengths");
         assert_eq!(G1Point(with_zero).to_bytes(), expected);
         assert_eq!(G1Point(without).to_bytes(), expected);
+    }
+
+    #[test]
+    fn g1_msm_skips_points_at_infinity() {
+        let env = Env::default();
+        let g = G1Point::generator(&env);
+        let points = [g.clone(), G1Point::infinity(&env), g.clone(), g.clone()];
+        let scalars = [1, 5, 2, 0].map(|s| Fr::from_u64(&env, s));
+        let three = Fr::from_u64(&env, 3);
+        let expected = env.crypto().bn254().g1_mul(g.as_bn254(), &three.0);
+
+        let sum = g1_msm(&env, &points, &scalars).expect("equal lengths");
+        assert_eq!(sum, expected);
+        let msm = env.cost_estimate().budget().tracker(Bn254G1Msm);
+        assert_eq!(msm.iterations, 1);
+        assert_eq!(msm.inputs, Some(2));
+    }
+
+    #[test]
+    fn g1_msm_with_only_points_at_infinity_skips_host_call() {
+        let env = Env::default();
+        let infinity = G1Point::infinity(&env);
+        let points = [infinity.clone(), infinity.clone()];
+        let scalars = [Fr::one(&env), Fr::from_u64(&env, 2)];
+
+        let sum = g1_msm(&env, &points, &scalars).expect("equal lengths");
+        assert_eq!(sum, infinity.0);
+        let msm = env.cost_estimate().budget().tracker(Bn254G1Msm);
+        assert_eq!(msm.iterations, 0);
     }
 
     #[test]
