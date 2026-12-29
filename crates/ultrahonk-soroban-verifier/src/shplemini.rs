@@ -1,3 +1,6 @@
+mod batch;
+pub(crate) use batch::OpeningBatch;
+
 use core::array;
 
 use crate::{
@@ -32,6 +35,7 @@ pub(crate) struct BatchOpeningClaim {
     commitments: [G1Point; MAX_MSM_SIZE],
     scalars: [Fr; MAX_MSM_SIZE],
     len: usize,
+    vk_start: usize,
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, computeSquares
@@ -264,7 +268,8 @@ pub(crate) fn batch_opening_claim(
         batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
         batching_challenge = batching_challenge * &tp.rho;
     }
-    let shifted_commitments_start = 1 + masking + Wire::Wl.index();
+    let vk_start = 1 + masking;
+    let shifted_commitments_start = vk_start + Wire::Wl.index();
     for (scalar, evaluation) in scalars
         [shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
         .iter_mut()
@@ -278,21 +283,18 @@ pub(crate) fn batch_opening_claim(
     if let Some(zk) = zk {
         commitments[1] = zk.gemini_masking_poly.clone();
     }
-    commitments[1 + masking..=masking + NUMBER_OF_PRECOMPUTED_ENTITIES]
+    commitments[vk_start..vk_start + NUMBER_OF_PRECOMPUTED_ENTITIES]
         .clone_from_slice(&vk.commitments);
-    for (commitment, point) in commitments[1 + masking + Wire::Wl.index()..]
-        .iter_mut()
-        .zip([
-            &proof.w1,
-            &proof.w2,
-            &proof.w3,
-            &proof.w4,
-            &proof.z_perm,
-            &proof.lookup_inverses,
-            &proof.lookup_read_counts,
-            &proof.lookup_read_tags,
-        ])
-    {
+    for (commitment, point) in commitments[shifted_commitments_start..].iter_mut().zip([
+        &proof.w1,
+        &proof.w2,
+        &proof.w3,
+        &proof.w4,
+        &proof.z_perm,
+        &proof.lookup_inverses,
+        &proof.lookup_read_counts,
+        &proof.lookup_read_tags,
+    ]) {
         *commitment = point.clone();
     }
 
@@ -384,6 +386,7 @@ pub(crate) fn batch_opening_claim(
         commitments,
         scalars,
         len: flavour.msm_size(log_n),
+        vk_start,
     })
 }
 

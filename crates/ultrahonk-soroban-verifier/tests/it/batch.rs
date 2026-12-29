@@ -46,22 +46,42 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
-            let pairings = || {
-                harness
-                    .env
-                    .cost_estimate()
-                    .budget()
-                    .tracker(ContractCostType::Bn254Pairing)
-                    .iterations
-            };
-            let before = pairings();
+            let calls = |ty| harness.env.cost_estimate().budget().tracker(ty).iterations;
+            let before = calls(ContractCostType::Bn254Pairing);
+            let msms = calls(ContractCostType::Bn254G1Msm);
             assert_eq!(
                 verify_batch(&harness, &[item; 3]),
                 Ok(()),
                 "{name} {flavour:?}"
             );
-            assert_eq!(pairings() - before, 1, "{name} {flavour:?}");
+            assert_eq!(
+                calls(ContractCostType::Bn254Pairing) - before,
+                1,
+                "{name} {flavour:?}"
+            );
+            let expected = if name == RECURSIVE_CIRCUIT { 5 } else { 2 };
+            assert_eq!(
+                calls(ContractCostType::Bn254G1Msm) - msms,
+                expected,
+                "{name} {flavour:?}"
+            );
         }
+    }
+}
+
+#[test]
+fn two_ordinary_proofs_use_one_msm_and_one_quotient_multiplication() {
+    use ContractCostType::{Bn254G1Add, Bn254G1Msm, Bn254G1Mul, Bn254Pairing};
+    for flavour in Flavour::all() {
+        let h = Harness::default(flavour);
+        let item: Item = (&h.fixture.proof, &h.fixture.public_inputs);
+        let counts = || {
+            [Bn254G1Msm, Bn254G1Mul, Bn254G1Add, Bn254Pairing]
+                .map(|ty| h.env.cost_estimate().budget().tracker(ty).iterations)
+        };
+        let before = counts();
+        assert_eq!(verify_batch(&h, &[item; 2]), Ok(()));
+        assert_eq!(counts(), before.map(|n| n + 1));
     }
 }
 

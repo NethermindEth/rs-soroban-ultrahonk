@@ -11,6 +11,10 @@
   flavour, batch size and ordered proofs with their public inputs. This adds
   one hash per proof for batches of two or more. A single proof goes through
   `verify` directly.
+- Proofs in a batch now share the opening MSM when none carries pairing
+  points. Across 17 circuit and flavour combinations with distinct proofs,
+  this reduced CPU instructions by 13.3% for two proofs and 20.7% for the
+  fourth proof. A batch with any carried pair keeps separate openings.
 
 ## 0.2.0-beta.1 (2026-12-22)
 

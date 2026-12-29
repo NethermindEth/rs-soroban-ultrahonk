@@ -213,9 +213,9 @@ pub(crate) fn combine_limbs(lo: &Word, hi: &Word) -> Word {
 /// within its width is below the scalar-field modulus, which makes it a
 /// canonical scalar as well: `Fr::from_array` keeps it as it is.
 ///
-/// A point at infinity is accepted here. [`load_proof`] and
-/// [`fold_pairing_points`](crate::pairing::fold_pairing_points) each apply
-/// their own rule to it.
+/// This decoder accepts points at infinity. [`load_proof`] rejects a pair
+/// with exactly one such point. Two points at infinity encode the default
+/// pair, so the verifier skips the recursive fold.
 ///
 /// # Errors
 ///
