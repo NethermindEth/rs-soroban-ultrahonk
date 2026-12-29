@@ -66,38 +66,81 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
 }
 
 // A recursive proof needs a hash for its fold even when verified in a batch.
-// Only the batch challenge adds a hash beyond the individual verifications.
+// A multi-proof batch adds one hash per item and one for the root.
 #[test]
 fn a_batch_preserves_each_proofs_hashes() {
     for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             let hashes = || {
-                harness
+                let tracker = harness
                     .env
                     .cost_estimate()
                     .budget()
-                    .tracker(ContractCostType::ComputeKeccak256Hash)
-                    .iterations
+                    .tracker(ContractCostType::ComputeKeccak256Hash);
+                (tracker.iterations, tracker.inputs.unwrap())
             };
             let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
             let proof = harness.bytes(item.0);
             let inputs = harness.bytes(item.1);
             let before = hashes();
             assert_eq!(harness.verifier.verify(&proof, &inputs), Ok(()));
-            let single = hashes() - before;
+            let after = hashes();
+            let single = (after.0 - before.0, after.1 - before.1);
 
             let items = [item; 3];
             for n in 1..=items.len() {
                 let before = hashes();
                 assert_eq!(verify_batch(&harness, &items[..n]), Ok(()));
+                let after = hashes();
+                let n = n as u64;
+                let (count, bytes) = if n == 1 {
+                    (0, 0)
+                } else {
+                    let leaf = 9 + 4 + u64::from(inputs.len()) + u64::from(proof.len());
+                    let root = 15 + 32 + 1 + 4 + 32 * n;
+                    (n + 1, n * leaf + root)
+                };
                 assert_eq!(
-                    hashes() - before,
-                    n as u64 * single + u64::from(n > 1),
+                    (after.0 - before.0, after.1 - before.1),
+                    (n * single.0 + count, n * single.1 + bytes),
                     "{name} {flavour:?} batch of {n}"
                 );
             }
         }
+    }
+}
+
+#[test]
+fn a_bad_length_stops_the_batch_before_any_opening() {
+    let h = Harness::default(Flavour::NonZk);
+    let proof = &h.fixture.proof;
+    let inputs = &h.fixture.public_inputs;
+    let good: Item = (proof, inputs);
+    let oversized = vec![0; proof.len() * 2];
+    let malformed = with_bytes(proof, 0, &[0xff; 32]);
+    let malformed_error = h.verify_proof(&malformed);
+    let calls = |ty| h.env.cost_estimate().budget().tracker(ty).iterations;
+    for (bad, expected) in [
+        (
+            (oversized.as_slice(), inputs.as_slice()),
+            VerifyError::ProofLength,
+        ),
+        (
+            (proof.as_slice(), oversized.as_slice()),
+            VerifyError::PublicInputsLength,
+        ),
+        (
+            (malformed.as_slice(), oversized.as_slice()),
+            malformed_error,
+        ),
+    ] {
+        let hashes = calls(ContractCostType::ComputeKeccak256Hash);
+        let msms = calls(ContractCostType::Bn254G1Msm);
+        assert_eq!(verify_batch(&h, &[good, bad]), Err(expected));
+        // Only the first item was hashed.
+        assert_eq!(calls(ContractCostType::ComputeKeccak256Hash) - hashes, 1);
+        assert_eq!(calls(ContractCostType::Bn254G1Msm), msms);
     }
 }
 

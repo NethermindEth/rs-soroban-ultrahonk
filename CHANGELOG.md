@@ -7,6 +7,10 @@
 - Added `VerifyError::InvalidBatch` (9212) for empty batches and elements that
   cannot be decoded as `BatchItem`. Downstream code that matches `VerifyError`
   exhaustively needs a new arm.
+- Batch verification now derives the pairing weights from the key hash,
+  flavour, batch size and ordered proofs with their public inputs. This adds
+  one hash per proof for batches of two or more. A single proof goes through
+  `verify` directly.
 
 ## 0.2.0-beta.1 (2026-12-22)
 

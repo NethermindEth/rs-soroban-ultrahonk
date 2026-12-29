@@ -74,11 +74,49 @@ that it stored itself.
 
 ## Verifying a batch
 
-bb's Solidity verifiers check one proof at a time. `UltraHonkVerifier::verify_batch`
-runs every check of `verify` on each proof, apart from the pairing check, which the
-proofs share.
+bb's Solidity verifiers check one proof at a time. `verify_batch` rejects an
+empty batch and calls `verify` for a single item. For two or more items, it
+derives the weights before the opening MSMs. It still computes each opening
+and folds any carried pair exactly as `verify` does. Only the final pairing
+check is shared.
 
-| Where | bb 6.1 | This crate | Why the result is the same | Test |
+| Where | bb 6.1 | This crate | What justifies the change | Test |
 | --- | --- | --- | --- | --- |
-| The pairing check of a batch | Each call to `verify` ends with its own `pairing(P0, P1)`. bb's recursive verifier combines several pairs in `aggregate_multiple` (`stdlib/primitives/pairing_points.hpp`), with separate 128-bit challenges hashed from all the pairs. | `pairing::PairingBatch` folds each proof's own pairing points as `verify` does. It hashes all the folded pairs to a challenge c, multiplies pair i, counted from 0, by c^i and runs one pairing check on the sums. A batch of one proof uses no challenge and makes the same check as `verify`. | Valid pairs always pass. If one of n ≥ 2 pairs is invalid, at most n − 1 of the r possible values of c let the batch pass, and c is not known until every pair is fixed. A uniform challenge gives an upper bound of (n − 1) / r per distinct batch of pairs, where r is the scalar-field modulus. This is an estimate when reducing a Keccak-256 digest modulo r. For one proof they never differ. The documentation of `PairingBatch` has the argument. | `batch_weights_are_powers_of_the_challenge`, `valid_pairs_pass_with_one_pairing_check`, `an_invalid_pair_is_rejected_at_every_position`, `opposite_errors_are_rejected`, `an_error_fitted_to_the_challenge_is_rejected`, `the_batch_challenge_hashes_every_point_in_order` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs`, plus `tests/it/batch.rs` |
-| The error of a batch | Not applicable. | The pairing check runs after every other check of every proof, and its failure gives `ShpleminiFailed` without saying which proof is invalid. | The batch is rejected either way. With several invalid proofs, only the error can differ from the one that verifying them in order would give first. | `an_invalid_proof_is_rejected_at_every_position` in `tests/it/batch.rs` |
+| Batch weights | bb's recursive `aggregate_multiple` in [pairing_points.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/stdlib/primitives/pairing_points.hpp#L94) derives separate 128-bit challenges from all the pairs. | `batch_challenge` hashes the ordered inputs that determine the pairs. `PairingBatch` uses successive powers of the result. | The full proof binds the KZG quotient, which comes after the last challenge of the per-proof transcript. The argument below assumes a random oracle. | `batch_challenge_matches_independent_vectors`, `batch_challenge_binds_the_key_and_ordered_items` and `an_error_fitted_to_the_challenge_is_rejected` in `src/verifier.rs` |
+| Pairing check | Each proof ends with its own `pairing(P0, P1)`. | Two MSMs combine the folded pairs, one for each side. Both use the same weights. | Bilinearity preserves every valid batch. The bound below covers an invalid pair. | `batch_points_weight_both_of_bbs_folded_points` in `src/verifier.rs`, `both_aggregates_match_individual_multiplications` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs` |
+| Error order | Not applicable. | The first pass decodes items and checks lengths before hashing each item. The second pass runs all per-proof checks. A failed final pairing returns `ShpleminiFailed`. | A malformed proof still takes precedence over a public-input length error in the same item. When several items are invalid, the first error can differ from verifying them in sequence. | `a_bad_length_stops_the_batch_before_any_opening` and `an_invalid_proof_is_rejected_at_every_position` in `tests/it/batch.rs` |
+
+### Batch challenge encoding
+
+Let `H` be Keccak-256 and `||` denote byte concatenation. The tags are raw
+ASCII without a terminator. Both the public-input byte length and the item
+count `n` are big-endian u32 values. The flavour is one byte, 0 for non-ZK
+and 1 for ZK. The key hash is the existing 32-byte big-endian
+`UltraHonkVerifier::vk_hash()`, already reduced modulo the scalar-field
+order `r`. Each leaf is a full 32-byte digest.
+
+```text
+leaf[i] = H("UH-ITEM-1" || len(public_inputs[i]) || public_inputs[i] || proof[i])
+c = H("UH-OPEN-BATCH-1" || vk_hash || flavour || n || leaf[0] || ... || leaf[n-1]) mod r
+weight[i] = c^i, for i = 0, ..., n-1
+```
+
+The public-input length fixes the boundary with the proof, which fills the
+rest of the leaf input. The root lists every digest in order, including
+duplicates. Interpret the root digest as a big-endian integer. The first
+weight is always one.
+
+### What the bound covers
+
+For a fixed key and flavour, each item determines one pairing equation
+after the recursive fold, independently of `c`. If any of the `n` equations
+fails, the combined error is a nonzero polynomial of degree at most `n - 1`.
+It vanishes at most `n - 1` times in the scalar field. See
+[`PairingBatch`](src/pairing.rs) for the group argument.
+
+A uniform field challenge gives a bound of `(n - 1) / r`. In the random
+oracle model, at most six 256-bit digests reduce to any one residue. For
+`q` distinct root queries over batches of at most `N` proofs, including the
+verifier's query, the bound is `6 q (N - 1) / 2^256` plus the probability of
+a collision in a leaf or reduced key hash. The bound assumes the application
+fixes a trusted key. It covers only the extra risk of combining the equations.
