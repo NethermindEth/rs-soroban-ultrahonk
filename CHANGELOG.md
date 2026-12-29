@@ -7,6 +7,9 @@
 - Added `VerifyError::InvalidBatch` (9212) for empty batches and elements that
   cannot be decoded as `BatchItem`. Downstream code that matches `VerifyError`
   exhaustively needs a new arm.
+- Reduced the cost of single and batch verification. Sumcheck skips range,
+  elliptic, memory, non-native field and Poseidon2 relations when their
+  selectors evaluate to zero.
 
 ## 0.2.0-beta.1 (2026-12-22)
 
