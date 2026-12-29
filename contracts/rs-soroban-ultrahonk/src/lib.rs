@@ -82,10 +82,11 @@ impl UltraHonkVerifierContract {
     /// Verify a batch of proofs against the stored key and flavour. The batch
     /// succeeds only if every proof is valid for its own public inputs.
     ///
-    /// Two or more proofs share one pairing check, over a random combination of
-    /// their pairing points. See [`UltraHonkVerifier::verify_batch`] for the small
-    /// probability that it accepts an invalid batch. A batch of one proof makes
-    /// the same checks as [`Self::verify_proof`].
+    /// Two or more proofs share one pairing check. By default, each proof
+    /// folds in any pairing points it carries. The opt-in Cargo feature
+    /// `experimental-recursive-batch` weights each carried pair separately.
+    /// See [`UltraHonkVerifier::verify_batch`] for the bounds on false
+    /// acceptance. A batch of one uses the same checks as `verify_proof`.
     ///
     /// # Errors
     ///

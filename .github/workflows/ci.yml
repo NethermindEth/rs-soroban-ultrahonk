@@ -196,3 +196,6 @@ jobs:
 
       - name: Run integration tests
         run: RUST_TEST_THREADS=1 cargo test -p rs-soroban-ultrahonk --test integration_tests -- --nocapture
+
+      - name: Test optimized contract Wasm with experimental recursive batches
+        run: cargo test -p rs-soroban-ultrahonk --locked --features experimental-recursive-batch --test integration_tests

@@ -8,6 +8,8 @@ use ultrahonk_test_utils::{
     RECURSIVE_CIRCUIT,
 };
 
+const DIRECT_RECURSION: bool = cfg!(feature = "experimental-recursive-batch");
+
 /// A proof and its public inputs.
 pub(super) type Item<'a> = (&'a [u8], &'a [u8]);
 
@@ -60,7 +62,11 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
                 1,
                 "{name} {flavour:?}"
             );
-            let expected = if name == RECURSIVE_CIRCUIT { 5 } else { 2 };
+            let expected = if name == RECURSIVE_CIRCUIT && !DIRECT_RECURSION {
+                5
+            } else {
+                2
+            };
             assert_eq!(
                 calls(ContractCostType::Bn254G1Msm) - msms,
                 expected,
@@ -127,10 +133,10 @@ fn ordinary_batches_pay_for_the_key_and_generator_only_once() {
     }
 }
 
-// A recursive proof needs a hash for its fold even when verified in a batch.
+// Only the folded schedule hashes a recursion separator in a multi-proof batch.
 // A multi-proof batch adds one hash per item and one for the root.
 #[test]
-fn a_batch_preserves_each_proofs_hashes() {
+fn a_batch_hashes_the_transcripts_and_the_selected_schedule() {
     for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
@@ -156,6 +162,13 @@ fn a_batch_preserves_each_proofs_hashes() {
                 assert_eq!(verify_batch(&harness, &items[..n]), Ok(()));
                 let after = hashes();
                 let n = n as u64;
+                let skips_fold = n > 1 && name == RECURSIVE_CIRCUIT && DIRECT_RECURSION;
+                let (per_proof, input_bytes) = if skips_fold {
+                    // A separator hashes four uncompressed G1 points.
+                    (single.0 - 1, single.1 - 4 * 64)
+                } else {
+                    single
+                };
                 let (count, bytes) = if n == 1 {
                     (0, 0)
                 } else {
@@ -165,7 +178,7 @@ fn a_batch_preserves_each_proofs_hashes() {
                 };
                 assert_eq!(
                     (after.0 - before.0, after.1 - before.1),
-                    (n * single.0 + count, n * single.1 + bytes),
+                    (n * per_proof + count, n * input_bytes + bytes),
                     "{name} {flavour:?} batch of {n}"
                 );
             }

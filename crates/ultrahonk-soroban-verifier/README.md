@@ -71,24 +71,34 @@ cannot be decoded as a `BatchItem` returns `VerifyError::InvalidBatch`.
 Two or more proofs share a pairing check. If no proof carries pairing
 points, they also share the opening multi-scalar multiplication (MSM).
 The verifier combines the coefficients for each key commitment and the
-generator across proofs. If any proof carries a pair, the verifier computes
-each opening separately so it can derive the recursion separator before
-combining the pairs.
+generator across proofs. By default, a batch with any carried pair needs
+separate openings. The verifier uses each recursive proof's opening to
+derive its recursion separator before combining the pairs.
 
 The verifier derives the weights for the shared check from the key hash,
 flavour, batch size and ordered proofs with their public inputs. Each proof
 includes its KZG quotient. A single proof uses no batch weights.
 
-Valid pairs always pass. For `n` pairs with at least one invalid pair, a
-uniform field challenge gives a false acceptance bound of `(n - 1) / r`,
-where `r` is the scalar-field modulus. With Keccak-256 modelled as a random
-oracle, reducing the digest gives a bound of `6 * (n - 1) / 2^256` per
+### Recursive batches
+
+By default a batch of `n` proofs checks `m = n` pairing equations after
+folding. The opt-in Cargo feature `experimental-recursive-batch` lets the
+verifier share the opening MSM across recursive and mixed batches too.
+Each proof contributes its opening, followed immediately by its carried
+pair if present. With `k` carried pairs the batch checks `m = n + k`
+equations. A batch of one always uses the original recursive fold.
+
+**Batch verification awaits independent cryptographic review.**
+Enabling the feature on the contract forwards it to the verifier.
+An all-features build enables it too. Leave it off to keep the default
+fold. The build determines how the verifier handles carried pairs.
+
+For `m` fixed equations with at least one invalid equation, a uniform
+field challenge gives a false acceptance bound of `(m - 1) / r`, where
+`r` is the scalar-field modulus. With Keccak-256 modelled as a random
+oracle, reducing the digest gives a bound of `6 * (m - 1) / 2^256` per
 distinct root query, assuming no key or item hash collisions. See the
 [encoding and assumptions](DEVIATIONS.md#batch-challenge-encoding).
-
-**This combination has not been reviewed by a cryptographer.** The argument for
-it is in the documentation of `PairingBatch` in
-[`src/pairing.rs`](./src/pairing.rs).
 
 An error does not say which proof was invalid. To find out, verify the proofs
 one by one.

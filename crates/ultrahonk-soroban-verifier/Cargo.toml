@@ -15,6 +15,9 @@ include = ["/Cargo.toml", "/src/**", "/README.md", "/LICENSE-MIT", "/LICENSE-APA
 [package.metadata.docs.rs]
 targets = ["x86_64-unknown-linux-gnu"]
 
+[features]
+experimental-recursive-batch = []
+
 [dependencies]
 soroban-sdk = { workspace = true }
 

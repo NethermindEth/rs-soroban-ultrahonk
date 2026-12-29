@@ -14,7 +14,12 @@
 - Proofs in a batch now share the opening MSM when none carries pairing
   points. Across 17 circuit and flavour combinations with distinct proofs,
   this reduced CPU instructions by 13.3% for two proofs and 20.7% for the
-  fourth proof. A batch with any carried pair keeps separate openings.
+  fourth proof. By default, a batch with any carried pair keeps separate
+  openings.
+- Added the opt-in `experimental-recursive-batch` feature to the verifier
+  and contract. It shares the opening MSM across recursive and mixed batches
+  by giving each carried pair a separate weight. The new schedule uses its
+  own hash domain and awaits independent review. Single proofs are unchanged.
 
 ## 0.2.0-beta.1 (2026-12-22)
 

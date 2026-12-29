@@ -5,9 +5,9 @@ for `UltraKeccakFlavor` and `UltraKeccakZKFlavor`. The reference templates
 are [honk_contract.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp)
 and [honk_zk_contract.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_zk_contract.hpp).
 
-Both verifiers accept the same proofs for the same circuit, key and flavour. They
-can reject a proof with different errors. A difference that is not listed here is
-a bug.
+For a given circuit, key and flavour, single-proof verification accepts the
+same proofs as bb. The errors can differ. A difference that is not listed
+here is a bug.
 
 ## Reading the verification key
 
@@ -77,23 +77,25 @@ that it stored itself.
 bb's Solidity verifiers check one proof at a time. `verify_batch` rejects an
 empty batch and calls `verify` for a single item. For two or more items, it
 derives the weights before evaluating any opening and checks one pairing
-for the batch. The proofs also share the opening MSM when each proof
-starts with eight zero limbs.
+for the batch. The default build shares the opening MSM when every proof
+starts with eight zero limbs. The opt-in `experimental-recursive-batch`
+feature also shares it when any proof carries pairing points.
 
 | Where | bb 6.1 | This crate | What justifies the change | Test |
 | --- | --- | --- | --- | --- |
 | Batch weights | bb's recursive `aggregate_multiple` in [pairing_points.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/stdlib/primitives/pairing_points.hpp#L94) derives separate 128-bit challenges from all the pairs. | `prepare_batch` hashes the ordered inputs that determine the pairs. Both paths use successive powers of the result. | The full proof binds the KZG quotient, which comes after the last challenge of the per-proof transcript. The argument below assumes a random oracle. | `batch_challenge_matches_independent_vectors`, `batch_challenge_binds_the_key_and_ordered_items` and `an_error_fitted_to_the_challenge_is_rejected` in `src/verifier.rs` |
 | Shared opening | Each proof has its own `batchMul`. | `OpeningBatch` combines coefficients for the key commitments and generator. One MSM gives the weighted sum of the first points. | Distributivity gives the same sum for both flavours. The opening claim still checks ZK consistency. | `distinct_openings_match_in_both_orders` in `src/verifier.rs`, `shared_openings_match_individual_sums_at_every_log_n` and `opposite_weights_cancel_the_shared_coefficients` in `src/shplemini/batch.rs` |
-| Pairing check | Each proof ends with its own `pairing(P0, P1)`. | Both sides use the same weights. When any proof carries pairing points, each proof keeps its own opening and fold, then two MSMs combine the resulting pairs. | Bilinearity preserves every valid batch. The bound below covers an invalid pair. | `batch_points_weight_both_of_bbs_folded_points` in `src/verifier.rs`, `both_aggregates_match_individual_multiplications` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs` |
+| Pairing check | Each proof ends with its own `pairing(P0, P1)`. | By default, if any proof carries pairing points, each proof keeps its own opening and fold. Two MSMs combine the resulting pairs with the same weights on both sides. | Bilinearity preserves every valid batch. The bound below covers an invalid pair. | `batch_points_match_bbs_equations_in_order` in `src/verifier.rs`, `both_aggregates_match_individual_multiplications` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs` |
+| Experimental recursive batch | The recursion separator depends on the evaluated opening. | Each non-default carried pair contributes a separate equation immediately after its opening. | The new domain fixes the equation order before weighting. The argument below awaits independent review. | `shared_openings_include_each_carried_equation_in_order` and `shared_openings_reject_a_bad_carried_pair_at_each_position` in `src/pairing.rs` |
 | Error order | Not applicable. | The first pass decodes items and checks lengths before hashing each item. The second pass runs all per-proof checks. A failed final pairing returns `ShpleminiFailed`. | A malformed proof still takes precedence over a public-input length error in the same item. When several items are invalid, the first error can differ from verifying them in sequence. | `a_bad_length_stops_the_batch_before_any_opening` and `an_invalid_proof_is_rejected_at_every_position` in `tests/it/batch.rs` |
 
 ### Shared opening
 
 The first pass checks proof lengths before inspecting the eight leading
-limbs. Any nonzero byte selects separate openings for the entire batch.
-The recursion separator depends on the evaluated opening pair, so a
-carried pair needs that result before the fold. Both paths still parse
-every proof and run the per-proof transcript, sumcheck and opening checks.
+limbs. By default, any nonzero byte selects separate openings for the
+entire batch. Both builds parse each proof in full, validate the limbs
+and points, and check the transcript, sumcheck and opening claim.
+An object with just one point at infinity is invalid.
 
 For a batch without carried pairs, let `s[i,j]` be the scalar of term `j`
 in proof `i`, with commitment `C[i,j]` and proof weight `w[i]`. Write `S`
@@ -109,11 +111,37 @@ B = sum over i of w[i] * (-kzg_quotient[i])
 The 28 key commitments start at index 1 for non-ZK and 2 for ZK. The
 generator is at `claim.len - 2`. Every other term stays separate, even if
 two commitments happen to be equal. Zero scalars and points at infinity
-contribute the identity. Batches of two compute B with a multiplication
-and an addition because the first weight is one. Larger batches use a
-second MSM. For both flavours and every supported circuit size, the tests
+contribute the identity. With two equations, B needs one multiplication
+and one addition because the first weight is one. With three or more,
+B uses a second MSM.
+
+For both flavours and every supported circuit size, the tests
 compare A and B with the weighted sums of two, three and four distinct
 synthetic openings evaluated individually.
+
+### Experimental recursive batches
+
+Barretenberg 6.1.0 derives the recursion separator from the carried pair
+and the evaluated opening in both [non-ZK](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_contract.hpp#L2119)
+and [ZK](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/dsl/acir_proofs/honk_zk_contract.hpp#L2269)
+verification. The default batch therefore needs each opening before it
+can fold in the carried pair.
+
+With `experimental-recursive-batch`, a batch of at least two proofs
+assigns the next power of `c` to each opening and one more to each
+non-default carried pair. For example, if only the middle proof of
+three carries a pair, the four terms on each side are
+
+```text
+opening[0] + c * opening[1] + c^2 * carried[1] + c^3 * opening[2]
+```
+
+Use the opening weights in the formulas for A and B above. Add each
+weighted carried P0 to A and its P1 to B with the same weight. The
+carried P1 already has its sign. Only the opening's KZG quotient is
+negated. No recursion separator enters this schedule. Tests compare
+both sums against the individual openings before the fold and the
+carried points recorded by bb. The folded sums need not match.
 
 ### Batch challenge encoding
 
@@ -126,26 +154,40 @@ order `r`. Each leaf is a full 32-byte digest.
 
 ```text
 leaf[i] = H("UH-ITEM-1" || len(public_inputs[i]) || public_inputs[i] || proof[i])
-c = H("UH-OPEN-BATCH-1" || vk_hash || flavour || n || leaf[0] || ... || leaf[n-1]) mod r
-weight[i] = c^i, for i = 0, ..., n-1
+c = H(tag || vk_hash || flavour || n || leaf[0] || ... || leaf[n-1]) mod r
+weight[j] = c^j, for equation j = 0, ..., m-1
 ```
 
-The public-input length fixes the boundary with the proof, which fills the
-rest of the leaf input. The root lists every digest in order, including
-duplicates. Interpret the root digest as a big-endian integer. The first
-weight is always one.
+| Schedule | Root tag | Equations |
+| --- | --- | --- |
+| Default build, or no carried pairs in either build | `UH-OPEN-BATCH-1` | `m = n`, one pair per proof after any fold |
+| Experimental build with `k > 0` carried pairs | `UH-OPEN-BATCH-2` | `m = n + k`, each carried pair follows its opening |
+
+The public-input length fixes the boundary with the proof. Each proof
+includes all eight pairing limbs and the final KZG quotient. The root
+lists the leaves in order, including duplicates. The tag and proof bytes
+therefore determine the equation count and order without a separate
+encoding of `k`. Interpret the digest as a big-endian integer before
+reduction. The first weight is one.
 
 ### What the bound covers
 
-For a fixed key and flavour, each item determines one pairing equation
-after the recursive fold, independently of `c`. If any of the `n` equations
-fails, the combined error is a nonzero polynomial of degree at most `n - 1`.
-It vanishes at most `n - 1` times in the scalar field. See
-[`PairingBatch`](src/pairing.rs) for the group argument.
+Fix a trusted key and flavour. The per-proof transcript and the carried
+points are independent of `c`. The default fold also uses no `c`. Each of
+the `m` equations uses the same two G2 points. Write its pairing product
+as `g^d[j]` in the target group of prime order `r`. By bilinearity the
+combined product has exponent `sum(d[j] * c^j)`. If every equation holds,
+every coefficient is zero. If any fails, this polynomial is nonzero and
+has at most `m - 1` roots in the scalar field.
 
-A uniform field challenge gives a bound of `(n - 1) / r`. In the random
-oracle model, at most six 256-bit digests reduce to any one residue. For
-`q` distinct root queries over batches of at most `N` proofs, including the
-verifier's query, the bound is `6 q (N - 1) / 2^256` plus the probability of
-a collision in a leaf or reduced key hash. The bound assumes the application
-fixes a trusted key. It covers only the extra risk of combining the equations.
+A uniform field challenge gives a bound of `(m - 1) / r`. At most six
+256-bit digests reduce to any residue. Modelling Keccak-256 as a random
+oracle, for `q` distinct root queries across both domains with at most
+`M` equations each, the bound is `6 q (M - 1) / 2^256` plus the probability
+of a collision in a leaf or reduced key hash. Count the verifier's query
+too. For at most `N` proofs the experimental schedule has `M <= 2N`.
+
+This bound covers aggregation of the specified equations. The default
+schedule relies on the recursive fold within each proof. The experimental
+schedule requires the opening and carried equations to hold separately.
+Independent review of this change is still pending.

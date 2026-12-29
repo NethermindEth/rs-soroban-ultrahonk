@@ -57,8 +57,15 @@
 //!
 //! # `no_std`
 //!
-//! The crate is `no_std`, never allocates and has no Cargo features, so it
-//! needs no global allocator and no `alloc` feature on the Soroban SDK.
+//! The crate is `no_std` and never allocates, so it needs no global allocator
+//! and no `alloc` feature on the Soroban SDK.
+//!
+//! # Cargo features
+//!
+//! `experimental-recursive-batch` is off by default. For batches of two or
+//! more proofs, it lets [`UltraHonkVerifier::verify_batch`] share the opening
+//! MSM by giving each carried pair its own weight. Single proofs keep the
+//! recursive fold. The experimental schedule awaits independent review.
 
 mod ec;
 mod field;
