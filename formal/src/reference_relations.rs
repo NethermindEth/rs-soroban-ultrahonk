@@ -12,10 +12,7 @@ use core::ops::{Add, Mul, Sub};
 use crypto_bigint::U256;
 
 pub const NUMBER_OF_SUBRELATIONS: usize = 31;
-
-/// Powers of alpha that batch the subrelations: `alpha, ..., alpha^30`.
-pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
-
+pub const NUMBER_OF_ALPHAS: usize = 30;
 pub const NUMBER_OF_ENTITIES: usize = 41;
 
 /// A field element: a value below r. Every constructor keeps it below r.
@@ -26,6 +23,14 @@ pub const NUMBER_OF_ENTITIES: usize = 41;
 pub struct Zr(pub U256);
 
 impl Zr {
+    pub fn zero() -> Self {
+        Self(U256::from_words([0, 0, 0, 0]))
+    }
+
+    pub fn zero_array<const N: usize>() -> [Self; N] {
+        core::array::repeat(Self::zero())
+    }
+
     pub fn one() -> Self {
         Self(U256::from_words([1, 0, 0, 0]))
     }
@@ -76,42 +81,46 @@ impl Zr {
         ]))
     }
 
-    pub fn zero() -> Self {
-        Self(Bn254Fr::from_u256(U256::from_u32(0)))
-    }
-
-    pub fn zero_array<const N: usize>() -> [Self; N] {
-        repeat(Self::zero())
-    }
-
-    /// Diagonal of the Poseidon2 internal-round matrix — Poseidon2, not the
-    /// original Poseidon: the two use different round matrices. Consumed by
-    /// `relations.rs::accumulate_poseidon_internal_relation`.
-    ///
-    /// BB: `relations/poseidon2_internal_relation.hpp`
+    /// develop `Fr::internal_matrix_diagonal`.
     pub fn internal_matrix_diagonal() -> [Self; 4] {
         [
-            Self(Bn254Fr::from_bytes(bytesn!(
-                &env,
-                0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7
-            ))),
-            Self(Bn254Fr::from_bytes(bytesn!(
-                &env,
-                0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b
-            ))),
-            Self(Bn254Fr::from_bytes(bytesn!(
-                &env,
-                0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15
-            ))),
-            Self(Bn254Fr::from_bytes(bytesn!(
-                &env,
-                0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b
-            ))),
+            Self(U256::from_words([
+                0xb568_21fd_19d3_b6e7,
+                0x0d03_f989_29ca_1d7f,
+                0x04b1_e03b_4bd9_490c,
+                0x10dc_6e9c_006e_a38b,
+            ])),
+            Self(U256::from_words([
+                0xa86b_38cf_b45a_740b,
+                0x99df_9756_d4dd_9b84,
+                0x0149_b3d0_a30b_3bb5,
+                0x0c28_145b_6a44_df3e,
+            ])),
+            Self(U256::from_words([
+                0x7006_7d00_141c_ac15,
+                0xb21f_75bb_60e3_5961,
+                0xb2c7_645a_5039_2798,
+                0x0054_4b83_3879_1518,
+            ])),
+            Self(U256::from_words([
+                0x13bc_5344_33ee_428b,
+                0x52e1_05a3_b8fa_8526,
+                0x2e2e_82eb_1227_89e3,
+                0x222c_0117_5718_386f,
+            ])),
         ]
     }
 
+    /// develop `Fr::pow`.
+    // differs: `exp` multiplications; develop asks the host.
     pub fn pow(&self, exp: u64) -> Self {
-        Self(self.0.pow(exp))
+        let mut acc = Self::one();
+        let mut i = 0;
+        while i < exp {
+            acc = Self(mul_mod(&acc.0, &self.0));
+            i += 1;
+        }
+        acc
     }
 }
 
@@ -168,6 +177,10 @@ pub mod wire {
     pub const Q_ARITH: usize = 21;
     pub const Q_RANGE: usize = 22;
     pub const Q_ELLIPTIC: usize = 23;
+    pub const Q_MEMORY: usize = 24;
+    pub const Q_NNF: usize = 25;
+    pub const Q_POSEIDON2_EXTERNAL: usize = 26;
+    pub const Q_POSEIDON2_INTERNAL: usize = 27;
     pub const WL: usize = 28;
     pub const WR: usize = 29;
     pub const WO: usize = 30;
@@ -402,7 +415,7 @@ pub fn accumulate_elliptic_relation(p: &Evaluations, evals: &mut Subrelations, d
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateMemoryRelation
-fn accumulate_memory_relation(
+pub fn accumulate_memory_relation(
     p: &Evaluations,
     rp: &RelationParameters,
     evals: &mut Subrelations,
@@ -477,7 +490,7 @@ fn accumulate_memory_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRomLogupRelation
-fn accumulate_rom_logup_relation(
+pub fn accumulate_rom_logup_relation(
     p: &Evaluations,
     rp: &RelationParameters,
     evals: &mut Subrelations,
@@ -508,8 +521,9 @@ fn accumulate_rom_logup_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateNnfRelation
-fn accumulate_nnf_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
-    let limb_size = Zr(Bn254Fr::from_u256(U256::from_u128(1 << 68)));
+pub fn accumulate_nnf_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
+    // differs: `1 << 68` as 64-bit words, least significant first, for develop's `from_u128`.
+    let limb_size = Zr(U256::from_words([0, 0x10, 0, 0]));
     let sublimb_shift = Zr::from_u64(1 << 14);
 
     let wl = &p[WL];
@@ -561,7 +575,7 @@ fn accumulate_nnf_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
-fn accumulate_poseidon_external_relation(
+pub fn accumulate_poseidon_external_relation(
     p: &Evaluations,
     evals: &mut Subrelations,
     domain_sep: &Zr,
@@ -610,7 +624,7 @@ fn accumulate_poseidon_external_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonInternalRelation
-fn accumulate_poseidon_internal_relation(
+pub fn accumulate_poseidon_internal_relation(
     p: &Evaluations,
     evals: &mut Subrelations,
     domain_sep: &Zr,
@@ -641,21 +655,25 @@ fn accumulate_poseidon_internal_relation(
     evals[30] = (w4 - w4_shift) * q_poseidon_dom;
 }
 
+/// develop's `fold` from `evaluations[0]`, over `evaluations[1..]` zipped with the 30
+/// challenges.
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, scaleAndBatchSubrelations
-fn scale_and_batch_subrelations(
-    evaluations: &[Zr; NUMBER_OF_SUBRELATIONS],
+pub fn scale_and_batch_subrelations(
+    evaluations: &Subrelations,
     subrelation_challenges: &[Zr; NUMBER_OF_ALPHAS],
 ) -> Zr {
-    evaluations
-        .iter()
-        .skip(1)
-        .zip(subrelation_challenges)
-        .fold(evaluations[0].clone(), |acc, (e, a)| acc + e * a)
+    let mut acc = evaluations[0].clone();
+    let mut i = 0;
+    while i < NUMBER_OF_ALPHAS {
+        acc = acc + &evaluations[i + 1] * &subrelation_challenges[i];
+        i += 1;
+    }
+    acc
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
 pub fn accumulate_relation_evaluations(
-    purported_evaluations: &[Zr; NUMBER_OF_ENTITIES],
+    purported_evaluations: &Evaluations,
     rp: &RelationParameters,
     alphas: &[Zr; NUMBER_OF_ALPHAS],
     pow_partial_eval: Zr,
