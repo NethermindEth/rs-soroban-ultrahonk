@@ -15,9 +15,7 @@ use crate::reference::reduce;
 use crypto_bigint::U256;
 
 pub const GROUP_ELEMENT_SIZE: usize = 64;
-
-/// A 32-byte big-endian word, as bb writes field elements, coordinates and header integers.
-pub type Word = [u8; FIELD_ELEMENT_SIZE];
+pub type Point = [u8; GROUP_ELEMENT_SIZE];
 
 /// The number that 32 big-endian bytes hold.
 pub fn be_number(word: &[u8; 32]) -> U256 {

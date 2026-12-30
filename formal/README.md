@@ -4,7 +4,8 @@ One claim, `check_mul` (`src/field_checks.rs`), says that our multiplication of 
 elements equals crypto-bigint's, for every two 32-byte inputs. `check_mul_holds`
 (`lean/FieldProof/ClaimsField.lean`) proves it.
 
-`ultrahonk-core` also holds the other parts of the optimised verifier. No claim covers them yet.
+`ultrahonk-core` also holds the other parts of the optimised verifier, and `src/host_log.rs` the host that
+both verifiers will run on. No claim covers them yet.
 
 Charon and Aeneas translate this crate and `ultrahonk-core` to Lean. The gate ([The gate](#the-gate))
 writes the statement `∀ inputs, field_checks.check_mul inputs = ok true`, and `lake comparator`
@@ -24,6 +25,7 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `src/field_checks.rs` | `check_mul` says what its doc comment says. |
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_transcript.rs` | `decode` reads 32 big-endian bytes as a number modulo r. |
+| `src/host_log.rs` | `HostLog` appends one `Call` with every input for each hash, MSM, addition, multiplication and pairing check, and returns the next answer of that kind. `inverse_words` appends to `hints` instead, because the two verifiers ask for different inverses: the references compute each one with crypto-bigint, and the core checks each answer. `Host::g1_msm` panics on lengths that `SorobanHost` or the host refuses. Curve checks are not logged: `Curve::point` and `CurveCheck::is_on_curve` reject exactly the points in `bad`; `same_calls` compares every input of every call. |
 | `crates/ultrahonk-core/src/host.rs` | The `Host` trait: declarations only, no code. |
 | `crates/ultrahonk-core/src/`, except `host.rs` | `check_mul` covers the multiplication in `field.rs`. No claim covers the rest yet. |
 | crypto-bigint 0.5.5 | Its source is translated, not trusted; the reference computes with it. |
