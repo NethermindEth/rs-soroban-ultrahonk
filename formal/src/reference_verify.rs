@@ -28,8 +28,21 @@
 
 use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
+use crate::reference_proof::load_proof;
+use crate::reference_public_inputs::public_inputs_valid;
 use crate::reference_transcript::FIELD_ELEMENT_SIZE;
 use crate::reference_vk::Verifier;
+
+/// develop's `usize::try_from(x)`: `None` when `x` does not fit.
+// differs: a cast that must keep the value; Aeneas has no model of this `try_from`.
+pub fn to_usize(x: u64) -> Option<usize> {
+    let n = x as usize;
+    if n as u64 == x {
+        Some(n)
+    } else {
+        None
+    }
+}
 
 /// The 32 bytes of `bytes` from `start`, for [`whole_words`].
 pub fn word_at(bytes: &[u8], start: usize) -> [u8; FIELD_ELEMENT_SIZE] {
@@ -46,12 +59,18 @@ pub fn word_at(bytes: &[u8], start: usize) -> [u8; FIELD_ELEMENT_SIZE] {
 /// key.
 // differs: develop keeps the flavour in the verifier; here it is the argument `zk`.
 pub fn verify(
-    _host: &mut HostLog,
-    _zk: bool,
-    _verifier: &Verifier,
-    _proof_bytes: &[u8],
-    _public_inputs_bytes: &[u8],
+    host: &mut HostLog,
+    zk: bool,
+    verifier: &Verifier,
+    proof_bytes: &[u8],
+    public_inputs_bytes: &[u8],
 ) -> Result<(), VerifyError> {
-    // No stage yet: the next steps add them here and to the optimised `verify`.
+    let vk = &verifier.vk;
+    let log_n = match to_usize(vk.log_circuit_size) {
+        Some(log_n) => log_n,
+        None => return Err(VerifyError::ProofLength),
+    };
+    let _proof = load_proof(host, zk, log_n, proof_bytes)?;
+    public_inputs_valid(public_inputs_bytes, vk)?;
     Ok(())
 }

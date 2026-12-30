@@ -10,12 +10,14 @@
 //! each loop is a function, because Aeneas translates no return from a nested loop. In those
 //! loops a `match` stands for `?`. Each other change is marked `// differs:`.
 
-use crate::reference::less;
+use crate::reference::{less, R};
 use crate::reference_error::VerifyError;
 use crate::reference_shplemini::P;
 use crate::reference_transcript::{
-    be_number, decode, Point, Reader, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, HIGH_LIMB_BYTES,
-    LOW_LIMB_BYTES, PAIRING_POINTS_SIZE,
+    batched_relation_partial_length, be_number, decode, proof_fields, Point, Proof, Reader,
+    ZkProof, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE, FOLD_COMMS, GROUP_ELEMENT_SIZE,
+    HIGH_LIMB_BYTES, LIBRA_COMMITMENTS, LIBRA_EVALUATIONS, LOW_LIMB_BYTES, NUMBER_OF_ENTITIES,
+    PAIRING_POINTS_SIZE, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
 };
 use crypto_bigint::U256;
 
@@ -65,22 +67,15 @@ pub fn try_from_xy<H: CurveCheck>(
     Ok(pt)
 }
 
-/// A scalar below the scalar-field modulus. `U256::from_array` reduces a
-/// larger value instead of rejecting it, so `v` and `v + r` would give
-/// the same proof; the check here makes the encoding unique.
-// bb v6.1.0: honk_contract.hpp, bytesToFr; honk_zk_contract.hpp, bytesToFr
-fn fr(&mut self) -> Result<U256, VerifyError> {
-    let word = self.word()?;
-    if !fr_is_canonical(word) {
+/// develop `Reader::fr`.
+// differs: `fr_is_canonical` compares numbers, as [`fp_in_range`] does.
+pub fn fr(r: &mut Reader, b: &[u8]) -> Result<U256, VerifyError> {
+    let word = r.word(b);
+    let modulus = R;
+    if !less(&be_number(&word), &modulus) {
         return Err(VerifyError::NonCanonicalField);
     }
-    Ok(U256::from_array(word))
-}
-
-/// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
-#[inline]
-pub fn fr_is_canonical(v: &Word) -> bool {
-    *v < BN254_FR_MODULUS_BE
+    Ok(decode(&word))
 }
 
 /// develop `Reader::g1`.
@@ -91,6 +86,33 @@ pub fn g1<H: CurveCheck>(r: &mut Reader, b: &[u8], host: &H) -> Result<Point, Ve
     match try_from_xy(host, &x, &y) {
         Ok(point) => Ok(point),
         Err(_) => Err(VerifyError::InvalidPoint),
+    }
+}
+
+// differs: `fr_if` and `g1_if` stand for develop's `if let`. An `if` with `?` inside copies the
+// rest of the function into both branches of the translation.
+/// develop `if let Some(zk) = &mut zk { zk.x = r.fr()?; }`: `fr` for a ZK proof; zero, the
+/// initial value, otherwise.
+pub fn fr_if(r: &mut Reader, b: &[u8], zk: bool) -> Result<U256, VerifyError> {
+    if zk {
+        fr(r, b)
+    } else {
+        Ok(U256::ZERO)
+    }
+}
+
+/// develop `if let Some(zk) = &mut zk { zk.x = r.g1()?; }`: `g1` for a ZK proof; the point at
+/// infinity, the initial value, otherwise.
+pub fn g1_if<H: CurveCheck>(
+    r: &mut Reader,
+    b: &[u8],
+    host: &H,
+    zk: bool,
+) -> Result<Point, VerifyError> {
+    if zk {
+        g1(r, b, host)
+    } else {
+        Ok([0u8; GROUP_ELEMENT_SIZE])
     }
 }
 
@@ -166,6 +188,25 @@ pub fn is_infinity(p: &Point) -> bool {
     true
 }
 
+/// develop `load_proof`, the inner loop over one round's coefficients.
+#[allow(clippy::question_mark, reason = "Aeneas translates no `?` in a loop")]
+pub fn read_round(
+    r: &mut Reader,
+    b: &[u8],
+    round: &mut [U256; ZK_BATCHED_RELATION_PARTIAL_LENGTH],
+    zk: bool,
+) -> Result<(), VerifyError> {
+    let mut j = 0;
+    while j < batched_relation_partial_length(zk) {
+        match fr(r, b) {
+            Ok(value) => round[j] = value,
+            Err(e) => return Err(e),
+        }
+        j += 1;
+    }
+    Ok(())
+}
+
 /// develop `load_proof`, the loop that reads the limbs.
 pub fn read_limbs(r: &mut Reader, b: &[u8]) -> [[u8; 32]; PAIRING_POINTS_SIZE] {
     let mut limbs = [[0u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE];
@@ -201,6 +242,25 @@ pub fn decode_limbs(limbs: &[[u8; 32]; PAIRING_POINTS_SIZE]) -> [U256; PAIRING_P
     values
 }
 
+/// develop `load_proof`, a loop that reads `count` scalars into `out`.
+#[allow(clippy::question_mark, reason = "Aeneas translates no `?` in a loop")]
+pub fn read_frs<const N: usize>(
+    r: &mut Reader,
+    b: &[u8],
+    out: &mut [U256; N],
+    count: usize,
+) -> Result<(), VerifyError> {
+    let mut i = 0;
+    while i < count {
+        match fr(r, b) {
+            Ok(value) => out[i] = value,
+            Err(e) => return Err(e),
+        }
+        i += 1;
+    }
+    Ok(())
+}
+
 /// develop `load_proof`, the loop that reads `count` fold commitments into `out`.
 #[allow(clippy::question_mark, reason = "Aeneas translates no `?` in a loop")]
 pub fn read_points<H: CurveCheck, const N: usize>(
@@ -217,6 +277,26 @@ pub fn read_points<H: CurveCheck, const N: usize>(
             Err(e) => return Err(e),
         }
         i += 1;
+    }
+    Ok(())
+}
+
+/// develop `load_proof`, the outer loop over the sumcheck rounds.
+#[allow(clippy::question_mark, reason = "Aeneas translates no `?` in a loop")]
+pub fn read_rounds(
+    r: &mut Reader,
+    b: &[u8],
+    out: &mut [[U256; ZK_BATCHED_RELATION_PARTIAL_LENGTH]; CONST_PROOF_SIZE_LOG_N],
+    log_n: usize,
+    zk: bool,
+) -> Result<(), VerifyError> {
+    let mut round = 0;
+    while round < log_n {
+        match read_round(r, b, &mut out[round], zk) {
+            Ok(()) => {}
+            Err(e) => return Err(e),
+        }
+        round += 1;
     }
     Ok(())
 }
@@ -239,151 +319,122 @@ pub fn read_pairing_object<H: CurveCheck>(
     Ok(decode_limbs(&limbs))
 }
 
-/// Parse a proof of the given flavour for a circuit with `log_n` sumcheck
-/// rounds.
-///
-/// The elements are read in the order bb writes them. A ZK proof has the
-/// Gemini masking commitment after the pairing-point object, the first Libra
-/// commitment and the Libra sum before the sumcheck rounds, the masking
-/// evaluation in front of the entity evaluations, the claimed Libra
-/// evaluation and the other two Libra commitments after them, and the four
-/// Libra polynomial evaluations before the Shplonk quotient.
-///
-/// # Errors
-///
-/// - [`VerifyError::ProofLength`] unless the proof is exactly
-///   [`Flavour::proof_bytes`] long, or when `log_n` is outside
-///   `1..=CONST_PROOF_SIZE_LOG_N`.
-/// - [`VerifyError::LimbOutOfRange`] when a low limb of the pairing-point
-///   object is 2^136 or more, or a high limb 2^120 or more.
-/// - [`VerifyError::NonCanonicalField`] when a scalar is at or above the
-///   scalar-field modulus.
-/// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
-///   base-field modulus or the point is not on the curve. This holds for
-///   the two points of the pairing-point object as well, once their limbs
-///   are put together.
-/// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
-///   infinity. Eight zero limbs encode the default pair and are accepted.
-// bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
-pub fn load_proof(
-    flavour: Flavour,
+/// develop `load_proof`, from the Gemini masking commitment to the Libra sum.
+pub fn read_witnesses<H: CurveCheck>(
+    r: &mut Reader,
+    b: &[u8],
+    host: &H,
+    zk: bool,
+    proof: &mut Proof,
+    extra: &mut ZkProof,
+) -> Result<(), VerifyError> {
+    extra.gemini_masking_poly = g1_if(r, b, host, zk)?;
+    proof.w1 = g1(r, b, host)?;
+    proof.w2 = g1(r, b, host)?;
+    proof.w3 = g1(r, b, host)?;
+    proof.lookup_read_counts = g1(r, b, host)?;
+    proof.lookup_read_tags = g1(r, b, host)?;
+    proof.w4 = g1(r, b, host)?;
+    proof.lookup_inverses = g1(r, b, host)?;
+    proof.z_perm = g1(r, b, host)?;
+    extra.libra_commitments[0] = g1_if(r, b, host, zk)?;
+    extra.libra_sum = fr_if(r, b, zk)?;
+    Ok(())
+}
+
+/// develop `load_proof`, from the sumcheck rounds to the last two Libra commitments.
+pub fn read_sumcheck<H: CurveCheck>(
+    r: &mut Reader,
+    b: &[u8],
+    host: &H,
+    zk: bool,
     log_n: usize,
-    proof_bytes: &Bytes,
+    proof: &mut Proof,
+    extra: &mut ZkProof,
+) -> Result<(), VerifyError> {
+    read_rounds(r, b, &mut proof.sumcheck_univariates, log_n, zk)?;
+    extra.gemini_masking_eval = fr_if(r, b, zk)?;
+    read_frs(r, b, &mut proof.sumcheck_evaluations, NUMBER_OF_ENTITIES)?;
+    extra.libra_evaluation = fr_if(r, b, zk)?;
+    extra.libra_commitments[1] = g1_if(r, b, host, zk)?;
+    extra.libra_commitments[2] = g1_if(r, b, host, zk)?;
+    Ok(())
+}
+
+/// develop `load_proof`, from the Gemini fold commitments to the KZG quotient.
+pub fn read_opening<H: CurveCheck>(
+    r: &mut Reader,
+    b: &[u8],
+    host: &H,
+    zk: bool,
+    log_n: usize,
+    proof: &mut Proof,
+    extra: &mut ZkProof,
+) -> Result<(), VerifyError> {
+    read_points(r, b, host, &mut proof.gemini_fold_comms, log_n - 1)?;
+    read_frs(r, b, &mut proof.gemini_a_evaluations, log_n)?;
+    // differs: a count of zero for a non-ZK proof, for develop's `if let Some(zk)`.
+    let libra_count = if zk { LIBRA_EVALUATIONS } else { 0 };
+    read_frs(r, b, &mut extra.libra_poly_evals, libra_count)?;
+    proof.shplonk_q = g1(r, b, host)?;
+    proof.kzg_quotient = g1(r, b, host)?;
+    Ok(())
+}
+
+/// develop `load_proof`. The arrays start zero and the points at infinity (zero bytes), as
+/// develop's do.
+// differs: develop's `debug_assert!` that no word is left is gone; the length check implies it.
+pub fn load_proof<H: CurveCheck>(
+    host: &H,
+    zk: bool,
+    log_n: usize,
+    proof_bytes: &[u8],
 ) -> Result<Proof, VerifyError> {
-    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n)
-        || proof_bytes.len() as usize != flavour.proof_bytes(log_n)
+    // differs: develop's `(1..=25).contains` as two comparisons.
+    if log_n == 0
+        || log_n > CONST_PROOF_SIZE_LOG_N
+        || proof_bytes.len() != proof_fields(zk, log_n) * FIELD_ELEMENT_SIZE
     {
         return Err(VerifyError::ProofLength);
     }
-    // One host call copies the proof; everything after reads guest memory.
-    let mut buf = [0u8; MAX_PROOF_BYTES];
-    let data = &mut buf[..flavour.proof_bytes(log_n)];
-    proof_bytes.copy_into_slice(data);
-    let mut r = Reader {
-        env,
-        words: data.as_chunks::<FIELD_ELEMENT_SIZE>().0.iter(),
+    let b = proof_bytes;
+    // differs: develop copies the proof out of the host first; here the bytes are read in place.
+    let mut r = Reader { pos: 0 };
+    let infinity = [0u8; GROUP_ELEMENT_SIZE];
+    let zero_univariate = [U256::ZERO; ZK_BATCHED_RELATION_PARTIAL_LENGTH];
+    // differs: the proof is filled in place; develop fills locals and builds it at the end.
+    let mut proof = Proof {
+        pairing_point_object: [U256::ZERO; PAIRING_POINTS_SIZE],
+        w1: infinity,
+        w2: infinity,
+        w3: infinity,
+        w4: infinity,
+        lookup_read_counts: infinity,
+        lookup_read_tags: infinity,
+        lookup_inverses: infinity,
+        z_perm: infinity,
+        sumcheck_univariates: [zero_univariate; CONST_PROOF_SIZE_LOG_N],
+        sumcheck_evaluations: [U256::ZERO; NUMBER_OF_ENTITIES],
+        gemini_fold_comms: [infinity; FOLD_COMMS],
+        gemini_a_evaluations: [U256::ZERO; CONST_PROOF_SIZE_LOG_N],
+        shplonk_q: infinity,
+        kzg_quotient: infinity,
+        zk: None,
+    };
+    // differs: the ZK part is always built, and dropped at the end for a non-ZK proof.
+    let mut extra = ZkProof {
+        gemini_masking_poly: infinity,
+        gemini_masking_eval: U256::ZERO,
+        libra_commitments: [infinity; LIBRA_COMMITMENTS],
+        libra_sum: U256::ZERO,
+        libra_evaluation: U256::ZERO,
+        libra_poly_evals: [U256::ZERO; LIBRA_EVALUATIONS],
     };
 
-    let infinity = Point::infinity();
-    let mut zk = flavour.is_zk().then(|| ZkProof {
-        gemini_masking_poly: infinity.clone(),
-        gemini_masking_eval: U256::zero(),
-        libra_commitments: array::from_fn(|_| infinity.clone()),
-        libra_sum: U256::zero(),
-        libra_evaluation: U256::zero(),
-        libra_poly_evals: U256::zero_array::<LIBRA_EVALUATIONS>(),
-    });
-
-    let mut limbs = [&[0u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE];
-    for limb in &mut limbs {
-        *limb = r.word()?;
-    }
-    let points = pairing_points(limbs)?;
-    let infinity_count = points.iter().filter(|point| *point == &infinity).count();
-    if infinity_count == 1 {
-        return Err(VerifyError::PointAtInfinity);
-    }
-    let pairing_point_object = limbs.map(|limb| U256::from_array(limb));
-
-    if let Some(zk) = &mut zk {
-        zk.gemini_masking_poly = r.g1()?;
-    }
-
-    let w1 = r.g1()?;
-    let w2 = r.g1()?;
-    let w3 = r.g1()?;
-    let lookup_read_counts = r.g1()?;
-    let lookup_read_tags = r.g1()?;
-    let w4 = r.g1()?;
-    let lookup_inverses = r.g1()?;
-    let z_perm = r.g1()?;
-
-    if let Some(zk) = &mut zk {
-        zk.libra_commitments[0] = r.g1()?;
-        zk.libra_sum = r.fr()?;
-    }
-
-    let mut sumcheck_univariates: [_; CONST_PROOF_SIZE_LOG_N] =
-        array::from_fn(|_| U256::zero_array());
-    for round in sumcheck_univariates.iter_mut().take(log_n) {
-        for coefficient in round
-            .iter_mut()
-            .take(flavour.batched_relation_partial_length())
-        {
-            *coefficient = r.fr()?;
-        }
-    }
-
-    if let Some(zk) = &mut zk {
-        zk.gemini_masking_eval = r.fr()?;
-    }
-    let mut sumcheck_evaluations = U256::zero_array::<NUMBER_OF_ENTITIES>();
-    for evaluation in sumcheck_evaluations.iter_mut() {
-        *evaluation = r.fr()?;
-    }
-
-    if let Some(zk) = &mut zk {
-        zk.libra_evaluation = r.fr()?;
-        zk.libra_commitments[1] = r.g1()?;
-        zk.libra_commitments[2] = r.g1()?;
-    }
-
-    let mut gemini_fold_comms: [_; CONST_PROOF_SIZE_LOG_N - 1] =
-        array::from_fn(|_| infinity.clone());
-    for commitment in gemini_fold_comms.iter_mut().take(log_n - 1) {
-        *commitment = r.g1()?;
-    }
-    let mut gemini_a_evaluations = U256::zero_array::<CONST_PROOF_SIZE_LOG_N>();
-    for evaluation in gemini_a_evaluations.iter_mut().take(log_n) {
-        *evaluation = r.fr()?;
-    }
-
-    if let Some(zk) = &mut zk {
-        for evaluation in zk.libra_poly_evals.iter_mut() {
-            *evaluation = r.fr()?;
-        }
-    }
-
-    let shplonk_q = r.g1()?;
-    let kzg_quotient = r.g1()?;
-    debug_assert!(r.words.next().is_none());
-
-    Ok(Proof {
-        pairing_point_object,
-        w1,
-        w2,
-        w3,
-        w4,
-        lookup_read_counts,
-        lookup_read_tags,
-        lookup_inverses,
-        z_perm,
-        sumcheck_univariates,
-        sumcheck_evaluations,
-        gemini_fold_comms,
-        gemini_a_evaluations,
-        shplonk_q,
-        kzg_quotient,
-        zk,
-    })
+    proof.pairing_point_object = read_pairing_object(&mut r, b, host)?;
+    read_witnesses(&mut r, b, host, zk, &mut proof, &mut extra)?;
+    read_sumcheck(&mut r, b, host, zk, log_n, &mut proof, &mut extra)?;
+    read_opening(&mut r, b, host, zk, log_n, &mut proof, &mut extra)?;
+    proof.zk = if zk { Some(extra) } else { None };
+    Ok(proof)
 }

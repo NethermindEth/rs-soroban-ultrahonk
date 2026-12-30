@@ -11,6 +11,8 @@ claim. It is the only claim, and the stages of the verifier are lemmas under it.
 **Both verifiers are still incomplete.** Each one:
 
 - loads, stores and reloads the key
+- parses the proof
+- checks the public inputs
 
 and then accepts. The claim covers the host calls and the errors of those stages. The value that a
 stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
@@ -89,6 +91,8 @@ field of integers modulo r.
 |---|---|
 | Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `Library*` |
 | Key load, store and reload | `Vk*`, `KeyParseStage` |
+| Proof parser | `Parser*`, `ClaimsParser` |
+| Public inputs | `PublicInputs*` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
@@ -97,10 +101,28 @@ does not run them.
 
 ## How the reference differs from develop
 
-Each `reference_*` file marks its changes with `// differs:`. `src/reference_vk.rs`
-needs more than that.
+Each `reference_*` file marks its changes with `// differs:`. Two files need more than that.
 
-| Develop (f5b60dd) | `src/reference_vk.rs` | Why the behaviour is the same |
+`src/reference_proof.rs` is a rewrite by hand of develop's `load_proof` and `pairing_points`, not
+a copy. Only `combine_limbs` is copied literally.
+
+| Develop (f5b60dd) | `src/reference_proof.rs` | Why the behaviour is the same |
+|---|---|---|
+| `Reader::word` returns `ProofLength` past the end | The read panics | The exact length check makes both unreachable; the claim also excludes a panic. |
+| `fr_is_canonical` compares bytes with r, `fp_in_range` with p | Both compare numbers | Same order. |
+| `Fr` is a host value | `Fr` is its canonical number | The claim compares canonical values. |
+| `G1Point::try_from_xy` calls the host's curve check | `CurveCheck`, a claim input | `bad` can match any host check on one proof. |
+| `*point == infinity` compares host objects | Compares the 64 bytes with zero | The infinity point has zero bytes. |
+| `(1..=25).contains(&log_n)` | `log_n == 0 \|\| log_n > 25` | Same set. |
+| Copies the proof into a buffer | Reads the slice directly | Same bytes. |
+| One function with `if let Some(zk)` | Four stages with `fr_if` and `g1_if` | Same reads in the same order. |
+| `for` loops, iterators and closures | `while` loops and small functions | Same reads in the same order. |
+| ZK part created at the start | ZK part filled, then dropped for non-ZK | A non-ZK proof has no ZK part in both. |
+| `debug_assert!` that no word is left | Removed | The exact length check implies it. |
+
+`src/reference_vk.rs`, and `public_inputs_valid` in `src/reference_public_inputs.rs`:
+
+| Develop (f5b60dd) | `src/reference_vk.rs`, `public_inputs_valid` | Why the behaviour is the same |
 |---|---|---|
 | `u64::from_be_bytes` of the last eight bytes of a header word | Lowest 64-bit word of the word's number | The last eight big-endian bytes are that word. |
 | `(1..=25).contains(&n)` | `n == 0 \|\| n > 25` | Same set. |
@@ -108,6 +130,8 @@ needs more than that.
 | `try_from_xy` and Keccak-256 call the host | `HostLog`: `bad` and `digests`, claim inputs | They can match any host on one key. |
 | `Fr` is a host value | `Fr` is its canonical number | The claim compares canonical values. |
 | A stored verifier is three ledger values | `StoredVerifier`, two byte arrays | The flavour is stored and read unchanged. That the ledger returns what it was given is trusted. |
+| Public inputs read from the host 32 words at a time | One slice | Same words in the same order. |
+| `num_public_inputs.checked_sub(8)` | A comparison, then a subtraction | Same rejection below eight. |
 | Array patterns, iterators and closures | `while` loops and word reads | Same reads in the same order. |
 
 ## Trusted base
@@ -117,9 +141,9 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | Item | What to check |
 |---|---|
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
-| `src/reference_public_inputs.rs` | `from_u64` reads a number below 2^64. |
+| `src/reference_public_inputs.rs` | It is develop's check of the public inputs. |
 | `src/reference_transcript.rs` | It has develop's types and constants. |
-| `src/reference_proof.rs` | The readers and the pairing points behave as develop's `load_proof` and `pairing_points`. |
+| `src/reference_proof.rs` | It behaves as develop's `load_proof`, `pairing_points` and `G1Point::try_from_xy`. It is a rewrite by hand, not a copy: [this table](#how-the-reference-differs-from-develop) lists each difference. |
 | `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |
 | `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify` up to the last stage listed at the top of this file: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |
 | `src/reference_vk.rs` | It is develop's `load_vk`, and the reload of a stored key. |
