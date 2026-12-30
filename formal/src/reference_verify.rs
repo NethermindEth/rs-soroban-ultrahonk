@@ -29,7 +29,7 @@
 use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
 use crate::reference_proof::load_proof;
-use crate::reference_public_inputs::public_inputs_valid;
+use crate::reference_public_inputs::{compute_public_input_delta, public_inputs_valid};
 use crate::reference_transcript::{generate_transcript, FIELD_ELEMENT_SIZE};
 use crate::reference_vk::Verifier;
 
@@ -44,22 +44,17 @@ pub fn to_usize(x: u64) -> Option<usize> {
     }
 }
 
-/// Calls `f` with every whole 32-byte word of `bytes`, in order, and stops at
-/// the first error. Bytes after the last whole word are not visited.
-fn for_each_word<E>(bytes: &Bytes, mut f: impl FnMut(&Word) -> Result<(), E>) -> Result<(), E> {
-    let mut buf = [0u8; WORDS_PER_READ * FIELD_ELEMENT_SIZE];
-    let end = bytes.len() - bytes.len() % FIELD_ELEMENT_SIZE as u32;
-    let mut start = 0u32;
-    while start < end {
-        let stop = end.min(start + buf.len() as u32);
-        let chunk = &mut buf[..(stop - start) as usize];
-        bytes.slice(start..stop).copy_into_slice(chunk);
-        for word in chunk.as_chunks::<FIELD_ELEMENT_SIZE>().0 {
-            f(word)?;
-        }
-        start = stop;
+/// develop `for_each_word`: the whole 32-byte words of `bytes`, in order.
+// differs: returns the words; develop passes each to a closure, which Aeneas does not translate.
+pub fn whole_words(bytes: &[u8]) -> Vec<[u8; FIELD_ELEMENT_SIZE]> {
+    let mut words = Vec::new();
+    let count = bytes.len() / FIELD_ELEMENT_SIZE;
+    let mut i = 0;
+    while i < count {
+        words.push(word_at(bytes, i * FIELD_ELEMENT_SIZE));
+        i += 1;
     }
-    Ok(())
+    words
 }
 
 /// The 32 bytes of `bytes` from `start`, for [`whole_words`].
@@ -91,7 +86,14 @@ pub fn verify(
     let proof = load_proof(host, zk, log_n, proof_bytes)?;
     public_inputs_valid(public_inputs_bytes, vk)?;
 
-    let _transcript =
+    let transcript =
         generate_transcript(host, &proof, public_inputs_bytes, &verifier.vk_hash, log_n);
+    let _delta = compute_public_input_delta(
+        &whole_words(public_inputs_bytes),
+        &proof.pairing_point_object,
+        &transcript.rel_params.beta,
+        &transcript.rel_params.gamma,
+        vk.pub_inputs_offset,
+    )?;
     Ok(())
 }

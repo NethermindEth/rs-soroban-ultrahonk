@@ -14,6 +14,7 @@ claim. It is the only claim, and the stages of the verifier are lemmas under it.
 - parses the proof
 - checks the public inputs
 - computes the transcript challenges
+- computes the public-input delta
 
 and then accepts. The claim covers the host calls and the errors of those stages. The value that a
 stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
@@ -93,7 +94,7 @@ field of integers modulo r.
 | Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `Library*` |
 | Key load, store and reload | `Vk*`, `KeyParseStage` |
 | Proof parser | `Parser*`, `ClaimsParser` |
-| Public inputs | `PublicInputs*` |
+| Public inputs and their delta | `PublicInputs*` |
 | Transcript | `Transcript*` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
@@ -143,7 +144,8 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | Item | What to check |
 |---|---|
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
-| `src/reference_public_inputs.rs` | It is develop's check of the public inputs. |
+| `src/reference_sumcheck.rs` | `inverse` is a Fermat inverse, in place of the host's. |
+| `src/reference_public_inputs.rs` | It is develop's `compute_public_input_delta`, with a Fermat inverse in place of the host inverse, and its check of the public inputs. |
 | `src/reference_transcript.rs` | It is develop's `generate_transcript`, with the types and constants it uses. |
 | `src/reference_proof.rs` | It behaves as develop's `load_proof`, `pairing_points` and `G1Point::try_from_xy`. It is a rewrite by hand, not a copy: [this table](#how-the-reference-differs-from-develop) lists each difference. |
 | `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |

@@ -5,16 +5,15 @@
 //! develop's `for` loops over iterators are `while` loops over indices with the same order, for
 //! the translation to Lean. Each other change is marked `// differs:`.
 
-use crate::reference::{less, R};
+use crate::reference::{add_mod, less, mul_mod, sub_mod, R};
 use crate::reference_error::VerifyError;
-use crate::reference_transcript::{be_number, Reader, FIELD_ELEMENT_SIZE};
+use crate::reference_sumcheck::{inverse, is_zero};
+use crate::reference_transcript::{be_number, decode, Reader, FIELD_ELEMENT_SIZE};
 use crate::reference_vk::VerificationKey;
 use crypto_bigint::U256;
 
-/// Added to the public-input offset in the numerator of the public-input
-/// delta.
+/// develop `PERMUTATION_ARGUMENT_VALUE_SEPARATOR`.
 pub const PERMUTATION_ARGUMENT_VALUE_SEPARATOR: u64 = 1 << 28;
-
 /// develop `PAIRING_POINTS_SIZE`: the limbs of the pairing-point object.
 pub const PAIRING_POINTS_SIZE: usize = 8;
 
@@ -54,53 +53,69 @@ pub fn from_u64(x: u64) -> U256 {
     U256::from_words([x, 0, 0, 0])
 }
 
-/// The public-input delta: the factor the permutation argument needs so that
-/// the grand product accounts for the public inputs.
-///
-/// It is a quotient of two products with one factor per public input, the
-/// circuit's inputs first and the eight limbs of the pairing-point object
-/// after them. `offset` is the row of the first public input, which the key
-/// stores and the key loader requires to be 5.
-///
-/// The inputs must have passed [`check_public_inputs`]. An input at or above
-/// the scalar-field modulus would be reduced here, while the transcript
-/// hashes it as written.
-///
-/// # Errors
-///
-/// [`VerifyError::InvertOfZero`] when the denominator is zero.
-// bb v6.1.0: honk_contract.hpp, computePublicInputDelta; honk_zk_contract.hpp, computePublicInputDelta
+/// The running values of develop's loop: both products and both factor offsets.
+pub struct Products {
+    pub numerator: U256,
+    pub denominator: U256,
+    pub numerator_acc: U256,
+    pub denominator_acc: U256,
+}
+
+/// develop's `absorb` closure: one factor per product, then both offsets move by `beta`.
+/// Every value must be below r.
+// differs: a function from the old values to the new; Aeneas translates no closure.
+pub fn absorb(p: Products, beta: &U256, input: &U256) -> Products {
+    Products {
+        numerator: mul_mod(&p.numerator, &add_mod(&p.numerator_acc, input)),
+        denominator: mul_mod(&p.denominator, &add_mod(&p.denominator_acc, input)),
+        numerator_acc: add_mod(&p.numerator_acc, beta),
+        denominator_acc: sub_mod(&p.denominator_acc, beta),
+    }
+}
+
+/// develop's two products: one factor for each input word, in order, then one for each limb
+/// of the pairing-point object. `beta`, `gamma` and each limb must be below r.
+// differs: a function of its own. The inputs are words; develop reads them with `for_each_word`.
+pub fn products(
+    public_inputs: &[[u8; 32]],
+    pairing_point_object: &[U256; PAIRING_POINTS_SIZE],
+    beta: &U256,
+    gamma: &U256,
+    offset: u64,
+) -> Products {
+    let one = U256::from_u32(1);
+    let offset = from_u64(offset);
+    let separator = from_u64(PERMUTATION_ARGUMENT_VALUE_SEPARATOR);
+    let mut p = Products {
+        numerator: one,
+        denominator: one,
+        numerator_acc: add_mod(gamma, &mul_mod(beta, &add_mod(&separator, &offset))),
+        denominator_acc: sub_mod(gamma, &mul_mod(beta, &add_mod(&offset, &one))),
+    };
+    let mut i = 0;
+    while i < public_inputs.len() {
+        p = absorb(p, beta, &decode(&public_inputs[i]));
+        i += 1;
+    }
+    let mut j = 0;
+    while j < PAIRING_POINTS_SIZE {
+        p = absorb(p, beta, &pairing_point_object[j]);
+        j += 1;
+    }
+    p
+}
+
+/// develop `compute_public_input_delta`. `beta`, `gamma` and each limb must be below r.
 pub fn compute_public_input_delta(
-    public_inputs: &Bytes,
+    public_inputs: &[[u8; 32]],
     pairing_point_object: &[U256; PAIRING_POINTS_SIZE],
     beta: &U256,
     gamma: &U256,
     offset: u64,
 ) -> Result<U256, VerifyError> {
-    let offset = U256::from_u64(offset);
-    let separator = U256::from_u64(PERMUTATION_ARGUMENT_VALUE_SEPARATOR);
-    let mut numerator_acc = gamma + beta * (separator + &offset);
-    let mut denominator_acc = gamma - beta * (offset + U256::one());
-
-    let mut numerator = U256::one();
-    let mut denominator = U256::one();
-    let mut absorb = |input: &U256| {
-        numerator = &numerator * (&numerator_acc + input);
-        denominator = &denominator * (&denominator_acc + input);
-        numerator_acc = &numerator_acc + beta;
-        denominator_acc = &denominator_acc - beta;
-    };
-
-    for_each_word(public_inputs, |input| {
-        absorb(&U256::from_array(input));
-        Ok::<(), VerifyError>(())
-    })?;
-    for limb in pairing_point_object {
-        absorb(limb);
-    }
-
-    if denominator.is_zero() {
+    let p = products(public_inputs, pairing_point_object, beta, gamma, offset);
+    if is_zero(&p.denominator) {
         return Err(VerifyError::InvertOfZero);
     }
-    Ok(numerator * denominator.inverse())
+    Ok(mul_mod(&p.numerator, &inverse(&p.denominator)))
 }
