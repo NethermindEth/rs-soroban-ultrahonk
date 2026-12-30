@@ -1,0 +1,3 @@
+# Collapsed in pull request diffs: formal/check.sh regenerates these files, proves them or fails
+# on a change. formal/lean/Challenge.lean stays visible.
+/formal/lean/FieldProof/** linguist-generated
