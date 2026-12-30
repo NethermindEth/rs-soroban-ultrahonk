@@ -44,6 +44,24 @@ pub fn to_usize(x: u64) -> Option<usize> {
     }
 }
 
+/// Calls `f` with every whole 32-byte word of `bytes`, in order, and stops at
+/// the first error. Bytes after the last whole word are not visited.
+fn for_each_word<E>(bytes: &Bytes, mut f: impl FnMut(&Word) -> Result<(), E>) -> Result<(), E> {
+    let mut buf = [0u8; WORDS_PER_READ * FIELD_ELEMENT_SIZE];
+    let end = bytes.len() - bytes.len() % FIELD_ELEMENT_SIZE as u32;
+    let mut start = 0u32;
+    while start < end {
+        let stop = end.min(start + buf.len() as u32);
+        let chunk = &mut buf[..(stop - start) as usize];
+        bytes.slice(start..stop).copy_into_slice(chunk);
+        for word in chunk.as_chunks::<FIELD_ELEMENT_SIZE>().0 {
+            f(word)?;
+        }
+        start = stop;
+    }
+    Ok(())
+}
+
 /// The 32 bytes of `bytes` from `start`, for [`whole_words`].
 pub fn word_at(bytes: &[u8], start: usize) -> [u8; FIELD_ELEMENT_SIZE] {
     let mut word = [0u8; FIELD_ELEMENT_SIZE];
