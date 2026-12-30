@@ -1,0 +1,119 @@
+name: Formal
+
+# Runs formal/check.sh: Rust gates, regeneration with Charon, Aeneas and gen_challenge.sh, and
+# lake comparator in its bwrap sandbox. The checkout is clean, so no proof file is compiled
+# before the comparison. No step uses a cache: a proof file can write to lean/.lake while it
+# compiles, and a cache would carry that into later runs.
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "formal/**"
+      - ".cargo/**"
+      - "rust-toolchain"
+      - "rust-toolchain.toml"
+      - ".github/workflows/formal.yml"
+  pull_request:
+    paths:
+      - "formal/**"
+      - ".cargo/**"
+      - "rust-toolchain"
+      - "rust-toolchain.toml"
+      - ".github/workflows/formal.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formal-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CHARON_TAG: nightly-2026.12.15
+  CHARON_SHA256: d194a74c61dc853043d6f848cf93c39b3ad60739dc6b9d3e430744abb7d5a681
+  AENEAS_TAG: nightly-2026.12.22-6aaefc2
+  AENEAS_SHA256: 58f3b7b8790c33d6bfdf85d30c553b1d1bb53d727aa136b5205d3222369526ba
+  AENEAS_LEAN_SHA256: d1fe339428054b1b8ba112d2ff51c0eef1e530798b763571b710db0641d9d3c2
+  ELAN_VERSION: v4.5.0
+  ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+
+jobs:
+  formal:
+    name: Formal proofs (check.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TOOLS: /home/runner/.cache/formal-tools
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Download Charon and Aeneas
+        run: |
+          mkdir -p "$TOOLS/charon" "$TOOLS/aeneas"
+          curl -fsSL -o charon.tgz \
+            "https://github.com/AeneasVerif/charon/releases/download/$CHARON_TAG/charon-linux-x86_64.tar.gz"
+          curl -fsSL -o aeneas.tgz \
+            "https://github.com/AeneasVerif/aeneas/releases/download/$AENEAS_TAG/aeneas-linux-x86_64.tar.gz"
+          printf '%s  charon.tgz\n%s  aeneas.tgz\n' "$CHARON_SHA256" "$AENEAS_SHA256" | sha256sum -c -
+          tar xzf charon.tgz -C "$TOOLS/charon"
+          tar xzf aeneas.tgz -C "$TOOLS/aeneas" aeneas
+          rm charon.tgz aeneas.tgz
+
+      - name: Install Rust toolchains
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt --no-self-update
+          rustup default stable
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$TOOLS/charon/rust-toolchain")
+          # Without miri, Charon falls back to the default sysroot and writes a different Funs.lean.
+          rustup toolchain install "$channel" --profile minimal \
+            --component rustc-dev,llvm-tools,rust-src,miri --no-self-update
+          echo "CHARON=$TOOLS/charon/charon" >> "$GITHUB_ENV"
+          echo "AENEAS=$TOOLS/aeneas/aeneas" >> "$GITHUB_ENV"
+
+      - name: Install elan and Lean
+        working-directory: formal/lean
+        run: |
+          curl -fsSL -o elan.tgz "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  elan.tgz" | sha256sum -c -
+          tar xzf elan.tgz -C "$TOOLS"
+          rm elan.tgz
+          "$TOOLS/elan-init" -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          ~/.elan/bin/lake --version
+
+      # Clones the pinned packages, then downloads Mathlib's build files from its cache server.
+      - name: Download Mathlib build files
+        working-directory: formal/lean
+        run: |
+          if [ -e lakefile.lean ] || [ -e .lake ]; then
+            echo "formal/lean must not contain lakefile.lean or .lake: Lake would run it before check.sh"
+            exit 1
+          fi
+          lake exe cache get
+
+      # The Aeneas Lean library comes from the same release as the aeneas binary. Lake accepts it
+      # and does not rebuild the library.
+      - name: Install prebuilt Aeneas Lean library
+        working-directory: formal/lean
+        run: |
+          curl -fsSL -o aeneas-lean.tgz "https://github.com/AeneasVerif/aeneas/releases/download/$AENEAS_TAG/lean-build-aeneas-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$AENEAS_LEAN_SHA256  aeneas-lean.tgz" | sha256sum -c -
+          build=.lake/packages/aeneas/backends/lean/.lake/build
+          mkdir -p "$build"
+          tar xzf aeneas-lean.tgz -C "$build"
+          rm aeneas-lean.tgz
+
+      # lake comparator sandboxes the build with bwrap, which needs unprivileged user namespaces.
+      # Ubuntu 24.04 restricts them through AppArmor by default.
+      - name: Install bubblewrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / --unshare-all true
+
+      - name: Run formal/check.sh
+        run: bash formal/check.sh
