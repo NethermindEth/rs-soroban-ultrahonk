@@ -14,6 +14,7 @@ use crate::reference_transcript::Point;
 use crypto_bigint::U256;
 
 pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+
 /// The BN254 base-field modulus p, least significant word first (SDK 30.0.0 `bn254.rs`,
 /// `BN254_MODULUS`).
 pub const P: U256 = U256::from_words([
@@ -29,4 +30,37 @@ pub struct VerificationKey {
     pub num_public_inputs: u64,
     pub pub_inputs_offset: u64,
     pub commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
+}
+
+/// Montgomery batch inversion: compute all inverses of `vals[..n]` using a
+/// single field inversion + 3*(n-1) multiplications, writing results into `out`.
+/// Both `vals` and `out` must have the same length.
+/// Returns an error if any element is zero (the product is non-invertible).
+pub fn batch_inverse(vals: &[U256], out: &mut [U256]) -> Result<(), &'static str> {
+    let n = vals.len();
+    assert_eq!(n, out.len(), "batch_inverse: len mismatch");
+
+    if n == 0 {
+        return Ok(());
+    }
+
+    // 1) Build prefix products in `out`: out[i] = vals[0] * vals[1] * ... * vals[i]
+    out[0] = vals[0].clone();
+    for i in 1..n {
+        out[i] = &out[i - 1] * &vals[i];
+    }
+
+    // 2) Invert the total product
+    if out[n - 1].is_zero() {
+        return Err("denominator is zero");
+    }
+    let mut inv_acc = out[n - 1].inverse();
+
+    // 3) Sweep back to recover individual inverses
+    for i in (1..n).rev() {
+        out[i] = &inv_acc * &out[i - 1];
+        inv_acc = inv_acc * &vals[i];
+    }
+    out[0] = inv_acc;
+    Ok(())
 }
