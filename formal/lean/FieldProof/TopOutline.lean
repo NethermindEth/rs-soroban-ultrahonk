@@ -128,6 +128,12 @@ def checkName : ultrahonk_core.CheckError → reference_error.VerifyError
   | .ConsistencyCheckFailed => .ConsistencyCheckFailed
   | .ShpleminiFailed => .ShpleminiFailed
 
+/-- The outcome of the core's pairing fold, as the core's `verify` ends on it. -/
+def foldOut : core.result.Result Bool ultrahonk_core.proof.ProofError → Out
+  | .Ok true => .accept
+  | .Ok false => .err .ShpleminiFailed
+  | .Err e => .err (errName (proofErr e))
+
 /-- The outcome of a develop verifier result. -/
 def refOut : core.result.Result Unit reference_error.VerifyError → Out
   | .Ok () => .accept
@@ -301,6 +307,15 @@ structure Stages where
       reference_shplemini.verify_shplemini l2 rp w.vk (refWithDelta tp' d') ⦃ b theirs =>
         Joined cp.kzg_quotient l1 l2 a ours b theirs ∧ Frame l1 ours ∧
           Small ours (B + 1000) ⦄ ⦄
+  /-- Pairing fold (`Fold.fold_stage`, ced886c), from two logs. -/
+  fold : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (B : ℕ), Small l1 B → B ≤ 10000 →
+    ∀ zk n pf cp rp, ProofRel zk n pf cp rp → ∀ p0 p1 : Pt,
+    ultrahonk_core.pairing.fold_and_check_pairing HI l1 cp.pairing_point_object p0 p1
+      ⦃ a ours =>
+      reference_pairing.fold_and_check_pairing l2 rp.pairing_point_object p0 p1 ⦃ b theirs =>
+        SameLog ours theirs ∧ ours.hints = l1.hints ∧
+        (∃ C, ours.calls.val = l1.calls.val ++ C ∧ theirs.calls.val = l2.calls.val ++ C) ∧
+        foldOut a = refOut b ⦄ ⦄
 
 /-! ### Small facts -/
 
@@ -549,7 +564,23 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
   obtain ⟨p1, hb3, hneg⟩ := hsr
   subst hb3
   simp only [hneg, bind_ok, bind_tc_ok, core.result.Result.Insts.CoreOpsTry.branch]
-  simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
-  exact ⟨H ++ H2, hhs, fun _ => ⟨by rw [hsl.eq.2.2.2], rfl⟩, fun hg => (hg good_all).elim⟩
+  -- Pairing fold.
+  obtain ⟨⟨a4, lf⟩, hfa, hf2⟩ := spec_ex (S.fold ls ls' hsl (1 + 1000 + 1000 + 1000) hsms
+    (by norm_num) zk _ proof cp rp hp3 p0 p1)
+  obtain ⟨⟨b4, lf'⟩, hfb, hsf, hfh, -, hfo⟩ := spec_ex hf2
+  simp only [hfa, hfb, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  have hhf : lf.hints.val = l1.hints.val ++ (H ++ H2) := by rw [hfh, hhs]
+  cases a4 with
+  | Err e =>
+    simp only [from_proof, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+      core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨H ++ H2, hhf, fun _ => ⟨by rw [hsf.eq.2.2.2], by rw [← hfo]; rfl⟩,
+      fun hg => (hg good_all).elim⟩
+  | Ok bb =>
+    cases bb <;> simp only [bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+      core.result.Result.Insts.CoreOpsTry.branch, ite_true, ite_false, Bool.false_eq_true] <;>
+      exact ⟨H ++ H2, hhf, fun _ => ⟨by rw [hsf.eq.2.2.2], by rw [← hfo]; rfl⟩,
+        fun hg => (hg good_all).elim⟩
 
 end TopOutline

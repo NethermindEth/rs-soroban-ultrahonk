@@ -44,6 +44,7 @@ theorem idx (a : Ops) (i : Usize) (h : i.val < a.val.length) (x : Array U32 9#us
     (hx : x = a.val[i.val]) : x = a.val[i.val]! := by
   rw [hx, getElem!_pos a.val i.val h]
 
+
 /-- `(2^29 - 1)^2` times 9: what one product adds to a column at most. -/
 def P9 : ℕ := 9 * (536870911 * 536870911)
 

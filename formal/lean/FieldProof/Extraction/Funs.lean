@@ -5261,6 +5261,516 @@ def Shared0Plain.Insts.CoreOpsArithNegPlain.neg
   let a ← ultrahonk_core.field.mont.sub ultrahonk_core.field.mont.ZERO self
   ok a
 
+/-- [ultrahonk_core::types::PAIRING_POINTS_SIZE]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 32:0-32:36
+    Name pattern: [ultrahonk_core::types::PAIRING_POINTS_SIZE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::PAIRING_POINTS_SIZE"]
+def ultrahonk_core.types.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
+
+/-- [ultrahonk_core::pairing::pairing_points_are_default]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 23:4-30:1
+    Name pattern: [ultrahonk_core::pairing::pairing_points_are_default]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::pairing::pairing_points_are_default"]
+def ultrahonk_core.pairing.pairing_points_are_default_loop.body
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < ultrahonk_core.types.PAIRING_POINTS_SIZE
+  then
+    let f ← Array.index_usize pairing_point_object i
+    let b ← ultrahonk_core.field.Fr.is_zero f
+    if b
+    then let i1 ← i + 1#usize
+         ok (cont i1)
+    else ok (done false)
+  else ok (done true)
+
+/-- [ultrahonk_core::pairing::pairing_points_are_default]: loop 0:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 23:4-30:1
+    Name pattern: [ultrahonk_core::pairing::pairing_points_are_default]
+    Visibility: public -/
+@[rust_loop, rust_fun "ultrahonk_core::pairing::pairing_points_are_default"]
+def ultrahonk_core.pairing.pairing_points_are_default_loop
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => ultrahonk_core.pairing.pairing_points_are_default_loop.body
+      pairing_point_object i1)
+    i
+
+/-- [ultrahonk_core::pairing::pairing_points_are_default]:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 21:0-21:91
+    Name pattern: [ultrahonk_core::pairing::pairing_points_are_default]
+    Visibility: public -/
+@[reducible, rust_fun "ultrahonk_core::pairing::pairing_points_are_default"]
+def ultrahonk_core.pairing.pairing_points_are_default
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize) :
+  Result Bool
+  := do
+  ultrahonk_core.pairing.pairing_points_are_default_loop pairing_point_object
+    0#usize
+
+/-- [ultrahonk_core::pairing::limb_words]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 36:4-39:5
+    Name pattern: [ultrahonk_core::pairing::limb_words] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::pairing::limb_words"]
+def ultrahonk_core.pairing.limb_words_loop.body
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (words : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U8 32#usize) 8#usize) × Std.Usize)
+    (Array (Array Std.U8 32#usize) 8#usize))
+  := do
+  if i < ultrahonk_core.types.PAIRING_POINTS_SIZE
+  then
+    let f ← Array.index_usize pairing_point_object i
+    let a ← ultrahonk_core.field.Fr.to_bytes f
+    let a1 ← Array.update words i a
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done words)
+
+/-- [ultrahonk_core::pairing::limb_words]: loop 0:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 36:4-39:5
+    Name pattern: [ultrahonk_core::pairing::limb_words] -/
+@[rust_loop, rust_fun "ultrahonk_core::pairing::limb_words"]
+def ultrahonk_core.pairing.limb_words_loop
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (words : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (Array (Array Std.U8 32#usize) 8#usize)
+  := do
+  loop
+    (fun (words1, i1) => ultrahonk_core.pairing.limb_words_loop.body
+      pairing_point_object words1 i1)
+    (words, i)
+
+/-- [ultrahonk_core::pairing::limb_words]:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 33:0-33:94
+    Name pattern: [ultrahonk_core::pairing::limb_words] -/
+@[rust_fun "ultrahonk_core::pairing::limb_words"]
+def ultrahonk_core.pairing.limb_words
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize) :
+  Result (Array (Array Std.U8 32#usize) 8#usize)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  let words := Array.repeat 8#usize a
+  ultrahonk_core.pairing.limb_words_loop pairing_point_object words 0#usize
+
+/-- [ultrahonk_core::pairing::recursion_separator::G]
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 56:4-56:18
+    Name pattern: [ultrahonk_core::pairing::recursion_separator::G] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::pairing::recursion_separator::G"]
+def ultrahonk_core.pairing.recursion_separator.G : Std.Usize := 64#usize
+
+/-- [ultrahonk_core::pairing::recursion_separator]:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 49:0-55:7
+    Name pattern: [ultrahonk_core::pairing::recursion_separator]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::pairing::recursion_separator"]
+def ultrahonk_core.pairing.recursion_separator
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (proof_p0 : Clause0_Clause0_Point)
+  (proof_p1 : Clause0_Clause0_Point) (p0 : Clause0_Clause0_Point)
+  (p1 : Clause0_Clause0_Point) :
+  Result (ultrahonk_core.field.Fr × H)
+  := do
+  let elements := Array.repeat 256#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) elements
+      { «end» := ultrahonk_core.pairing.recursion_separator.G }
+  let a ← hostHostInst.point_bytes host proof_p0
+  let s1 ← lift (Array.to_slice a)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let elements1 := index_mut_back s2
+  let i ← 2#usize * ultrahonk_core.pairing.recursion_separator.G
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) elements1
+      { start := ultrahonk_core.pairing.recursion_separator.G, «end» := i }
+  let a1 ← hostHostInst.point_bytes host proof_p1
+  let s4 ← lift (Array.to_slice a1)
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  let elements2 := index_mut_back1 s5
+  let i1 ← 3#usize * ultrahonk_core.pairing.recursion_separator.G
+  let (s6, index_mut_back2) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) elements2
+      { start := i, «end» := i1 }
+  let a2 ← hostHostInst.point_bytes host p0
+  let s7 ← lift (Array.to_slice a2)
+  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
+  let elements3 := index_mut_back2 s8
+  let (s9, index_mut_back3) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) elements3
+      { start := i1 }
+  let a3 ← hostHostInst.point_bytes host p1
+  let s10 ← lift (Array.to_slice a3)
+  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
+  let elements4 := index_mut_back3 s11
+  let s12 ← lift (Array.to_slice elements4)
+  let (a4, host1) ← hostHostInst.keccak host s12
+  let f ← ultrahonk_core.field.Fr.from_array a4
+  ok (f, host1)
+
+/-- [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 34:0-34:35
+    Name pattern: [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::FIELD_ELEMENT_SIZE"]
+def ultrahonk_core.types.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
+
+/-- [ultrahonk_core::proof::limb_fits]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 265:4-272:1
+    Name pattern: [ultrahonk_core::proof::limb_fits] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::proof::limb_fits"]
+def ultrahonk_core.proof.limb_fits_loop.body
+  (limb : Array Std.U8 32#usize) (width : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i ← ultrahonk_core.types.FIELD_ELEMENT_SIZE - width
+  if j < i
+  then
+    let i1 ← Array.index_usize limb j
+    if i1 != 0#u8
+    then ok (done false)
+    else let j1 ← j + 1#usize
+         ok (cont j1)
+  else ok (done true)
+
+/-- [ultrahonk_core::proof::limb_fits]: loop 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 265:4-272:1
+    Name pattern: [ultrahonk_core::proof::limb_fits] -/
+@[rust_loop, rust_fun "ultrahonk_core::proof::limb_fits"]
+def ultrahonk_core.proof.limb_fits_loop
+  (limb : Array Std.U8 32#usize) (width : Std.Usize) (j : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun j1 => ultrahonk_core.proof.limb_fits_loop.body limb width j1)
+    j
+
+/-- [ultrahonk_core::proof::limb_fits]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 263:0-263:47
+    Name pattern: [ultrahonk_core::proof::limb_fits] -/
+@[reducible, rust_fun "ultrahonk_core::proof::limb_fits"]
+def ultrahonk_core.proof.limb_fits
+  (limb : Array Std.U8 32#usize) (width : Std.Usize) : Result Bool := do
+  ultrahonk_core.proof.limb_fits_loop limb width 0#usize
+
+/-- [ultrahonk_core::proof::HIGH_LIMB_BYTES]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 28:0-28:28
+    Name pattern: [ultrahonk_core::proof::HIGH_LIMB_BYTES] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::proof::HIGH_LIMB_BYTES"]
+def ultrahonk_core.proof.HIGH_LIMB_BYTES : Std.Usize := 15#usize
+
+/-- [ultrahonk_core::proof::LOW_LIMB_BYTES]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 26:0-26:27
+    Name pattern: [ultrahonk_core::proof::LOW_LIMB_BYTES] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::proof::LOW_LIMB_BYTES"]
+def ultrahonk_core.proof.LOW_LIMB_BYTES : Std.Usize := 17#usize
+
+/-- [ultrahonk_core::proof::combine_limbs]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 239:0-239:50
+    Name pattern: [ultrahonk_core::proof::combine_limbs]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::proof::combine_limbs"]
+def ultrahonk_core.proof.combine_limbs
+  (lo : Array Std.U8 32#usize) (hi : Array Std.U8 32#usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let out := Array.repeat 32#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+      { «end» := ultrahonk_core.proof.HIGH_LIMB_BYTES }
+  let i ←
+    ultrahonk_core.types.FIELD_ELEMENT_SIZE -
+      ultrahonk_core.proof.HIGH_LIMB_BYTES
+  let s1 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) hi
+      { start := i }
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let out1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out1
+      { start := ultrahonk_core.proof.HIGH_LIMB_BYTES }
+  let i1 ←
+    ultrahonk_core.types.FIELD_ELEMENT_SIZE -
+      ultrahonk_core.proof.LOW_LIMB_BYTES
+  let s4 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) lo
+      { start := i1 }
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  ok (index_mut_back1 s5)
+
+/-- [ultrahonk_core::proof::is_below]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 203:0-203:48
+    Name pattern: [ultrahonk_core::proof::is_below] -/
+@[rust_fun "ultrahonk_core::proof::is_below"]
+def ultrahonk_core.proof.is_below
+  (v : Array Std.U8 32#usize) (modulus : Array Std.U64 4#usize) :
+  Result Bool
+  := do
+  let w ← ultrahonk_core.field.be_words v
+  let i ← Array.index_usize w 3#usize
+  let i1 ← Array.index_usize modulus 3#usize
+  if i != i1
+  then ok (i < i1)
+  else
+    let i2 ← Array.index_usize w 2#usize
+    let i3 ← Array.index_usize modulus 2#usize
+    if i2 != i3
+    then ok (i2 < i3)
+    else
+      let i4 ← Array.index_usize w 1#usize
+      let i5 ← Array.index_usize modulus 1#usize
+      if i4 != i5
+      then ok (i4 < i5)
+      else
+        let i6 ← Array.index_usize w 0#usize
+        let i7 ← Array.index_usize modulus 0#usize
+        ok (i6 < i7)
+
+/-- [ultrahonk_core::proof::P_WORDS]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 39:0-39:23
+    Name pattern: [ultrahonk_core::proof::P_WORDS] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::proof::P_WORDS"]
+def ultrahonk_core.proof.P_WORDS : Array Std.U64 4#usize :=
+  Array.make 4#usize [
+    4332616871279656263#u64, 10917124144477883021#u64,
+    13281191951274694749#u64, 3486998266802970665#u64
+    ]
+
+/-- [ultrahonk_core::proof::checked_point]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 228:0-228:81
+    Name pattern: [ultrahonk_core::proof::checked_point]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::proof::checked_point"]
+def ultrahonk_core.proof.checked_point
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (x : Array Std.U8 32#usize)
+  (y : Array Std.U8 32#usize) :
+  Result (Option Clause0_Point)
+  := do
+  let b ← ultrahonk_core.proof.is_below x ultrahonk_core.proof.P_WORDS
+  if b
+  then
+    let b1 ← ultrahonk_core.proof.is_below y ultrahonk_core.proof.P_WORDS
+    if b1
+    then CurveInst.point curve x y
+    else ok none
+  else ok none
+
+/-- [ultrahonk_core::proof::pairing_point]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 247:0-253:33
+    Name pattern: [ultrahonk_core::proof::pairing_point] -/
+@[rust_fun "ultrahonk_core::proof::pairing_point"]
+def ultrahonk_core.proof.pairing_point
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (x_lo : Array Std.U8 32#usize)
+  (x_hi : Array Std.U8 32#usize) (y_lo : Array Std.U8 32#usize)
+  (y_hi : Array Std.U8 32#usize) :
+  Result (core.result.Result Clause0_Point ultrahonk_core.proof.ProofError)
+  := do
+  let x ← ultrahonk_core.proof.combine_limbs x_lo x_hi
+  let y ← ultrahonk_core.proof.combine_limbs y_lo y_hi
+  let o ← ultrahonk_core.proof.checked_point CurveInst curve x y
+  match o with
+  | none =>
+    ok (core.result.Result.Err ultrahonk_core.proof.ProofError.InvalidPoint)
+  | some point => ok (core.result.Result.Ok point)
+
+/-- [ultrahonk_core::proof::pairing_points]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 291:4-305:1
+    Name pattern: [ultrahonk_core::proof::pairing_points]
+    Visibility: public -/
+@[rust_loop_body, rust_fun "ultrahonk_core::proof::pairing_points"]
+def ultrahonk_core.proof.pairing_points_loop.body
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result (Array Clause0_Point
+    2#usize) ultrahonk_core.proof.ProofError))
+  := do
+  if i < ultrahonk_core.types.PAIRING_POINTS_SIZE
+  then
+    let i1 ← i % 2#usize
+    let width ←
+      if i1 = 0#usize
+      then ok ultrahonk_core.proof.LOW_LIMB_BYTES
+      else ok ultrahonk_core.proof.HIGH_LIMB_BYTES
+    let a ← Array.index_usize limbs i
+    let b ← ultrahonk_core.proof.limb_fits a width
+    if b
+    then let i2 ← i + 1#usize
+         ok (cont i2)
+    else
+      ok (done (core.result.Result.Err
+        ultrahonk_core.proof.ProofError.LimbOutOfRange))
+  else
+    let a ← Array.index_usize limbs 0#usize
+    let a1 ← Array.index_usize limbs 1#usize
+    let a2 ← Array.index_usize limbs 2#usize
+    let a3 ← Array.index_usize limbs 3#usize
+    let r ← ultrahonk_core.proof.pairing_point CurveInst curve a a1 a2 a3
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let a4 ← Array.index_usize limbs 4#usize
+      let a5 ← Array.index_usize limbs 5#usize
+      let a6 ← Array.index_usize limbs 6#usize
+      let a7 ← Array.index_usize limbs 7#usize
+      let r1 ← ultrahonk_core.proof.pairing_point CurveInst curve a4 a5 a6 a7
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (done (core.result.Result.Ok (Array.make 2#usize [ val, val1 ])))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Array Clause0_Point 2#usize) (core.convert.FromSame
+            ultrahonk_core.proof.ProofError) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Array Clause0_Point 2#usize) (core.convert.FromSame
+          ultrahonk_core.proof.ProofError) residual
+      ok (done r1)
+
+/-- [ultrahonk_core::proof::pairing_points]: loop 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 291:4-305:1
+    Name pattern: [ultrahonk_core::proof::pairing_points]
+    Visibility: public -/
+@[rust_loop, rust_fun "ultrahonk_core::proof::pairing_points"]
+def ultrahonk_core.proof.pairing_points_loop
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
+  (i : Std.Usize) :
+  Result (core.result.Result (Array Clause0_Point 2#usize)
+    ultrahonk_core.proof.ProofError)
+  := do
+  loop
+    (fun i1 => ultrahonk_core.proof.pairing_points_loop.body CurveInst curve
+      limbs i1)
+    i
+
+/-- [ultrahonk_core::proof::pairing_points]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 286:0-289:38
+    Name pattern: [ultrahonk_core::proof::pairing_points]
+    Visibility: public -/
+@[reducible, rust_fun "ultrahonk_core::proof::pairing_points"]
+def ultrahonk_core.proof.pairing_points
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
+  :
+  Result (core.result.Result (Array Clause0_Point 2#usize)
+    ultrahonk_core.proof.ProofError)
+  := do
+  ultrahonk_core.proof.pairing_points_loop CurveInst curve limbs 0#usize
+
+/-- [ultrahonk_core::pairing::fold_pairing_points]:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 77:0-82:45
+    Name pattern: [ultrahonk_core::pairing::fold_pairing_points]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::pairing::fold_pairing_points"]
+def ultrahonk_core.pairing.fold_pairing_points
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H)
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (p0 : Clause0_Clause0_Point) (p1 : Clause0_Clause0_Point) :
+  Result ((core.result.Result (Clause0_Clause0_Point × Clause0_Clause0_Point)
+    ultrahonk_core.proof.ProofError) × H)
+  := do
+  let a ← ultrahonk_core.pairing.limb_words pairing_point_object
+  let r ←
+    ultrahonk_core.proof.pairing_points hostHostInst.proofCurveInst host a
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let proof_p0 ← Array.index_usize val 0#usize
+    let proof_p1 ← Array.index_usize val 1#usize
+    let b ← hostHostInst.proofCurveInst.is_infinity host proof_p0
+    if b
+    then
+      ok (core.result.Result.Err
+        ultrahonk_core.proof.ProofError.PointAtInfinity, host)
+    else
+      let b1 ← hostHostInst.proofCurveInst.is_infinity host proof_p1
+      if b1
+      then
+        ok (core.result.Result.Err
+          ultrahonk_core.proof.ProofError.PointAtInfinity, host)
+      else
+        let (separator, host1) ←
+          ultrahonk_core.pairing.recursion_separator hostHostInst host proof_p0
+            proof_p1 p0 p1
+        let p ← ultrahonk_core.field.Fr.to_plain separator
+        let separator1 ← hostHostInst.scalar host1 p
+        let (product0, host2) ← hostHostInst.g1_mul host1 p0 separator1
+        let (folded0, host3) ← hostHostInst.g1_add host2 product0 proof_p0
+        let (product1, host4) ← hostHostInst.g1_mul host3 p1 separator1
+        let (folded1, host5) ← hostHostInst.g1_add host4 product1 proof_p1
+        ok (core.result.Result.Ok (folded0, folded1), host5)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Clause0_Clause0_Point × Clause0_Clause0_Point) (core.convert.FromSame
+        ultrahonk_core.proof.ProofError) residual
+    ok (r1, host)
+
+/-- [ultrahonk_core::pairing::fold_and_check_pairing]:
+    Source: 'crates/ultrahonk-core/src/pairing.rs', lines 109:0-114:29
+    Name pattern: [ultrahonk_core::pairing::fold_and_check_pairing]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::pairing::fold_and_check_pairing"]
+def ultrahonk_core.pairing.fold_and_check_pairing
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H)
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (p0 : Clause0_Clause0_Point) (p1 : Clause0_Clause0_Point) :
+  Result ((core.result.Result Bool ultrahonk_core.proof.ProofError) × H)
+  := do
+  let b ←
+    ultrahonk_core.pairing.pairing_points_are_default pairing_point_object
+  if b
+  then
+    let (b1, host1) ← hostHostInst.pairing_check host p0 p1
+    ok (core.result.Result.Ok b1, host1)
+  else
+    let (r, host1) ←
+      ultrahonk_core.pairing.fold_pairing_points hostHostInst host
+        pairing_point_object p0 p1
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (p01, p11) := val
+      let (b1, host2) ← hostHostInst.pairing_check host1 p01 p11
+      ok (core.result.Result.Ok b1, host2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Bool (core.convert.FromSame ultrahonk_core.proof.ProofError) residual
+      ok (r1, host1)
+
 /-- [ultrahonk_core::point::FP_MODULUS_BE]
     Source: 'crates/ultrahonk-core/src/point.rs', lines 6:0-6:29
     Name pattern: [ultrahonk_core::point::FP_MODULUS_BE]
@@ -5329,20 +5839,6 @@ def ultrahonk_core.point.negate_y
   then ok y
   else ultrahonk_core.point.negate_y_loop y y 0#u16 32#usize
 
-/-- [ultrahonk_core::proof::LOW_LIMB_BYTES]
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 26:0-26:27
-    Name pattern: [ultrahonk_core::proof::LOW_LIMB_BYTES] -/
-@[global_simps, irreducible, rust_const
-  "ultrahonk_core::proof::LOW_LIMB_BYTES"]
-def ultrahonk_core.proof.LOW_LIMB_BYTES : Std.Usize := 17#usize
-
-/-- [ultrahonk_core::proof::HIGH_LIMB_BYTES]
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 28:0-28:28
-    Name pattern: [ultrahonk_core::proof::HIGH_LIMB_BYTES] -/
-@[global_simps, irreducible, rust_const
-  "ultrahonk_core::proof::HIGH_LIMB_BYTES"]
-def ultrahonk_core.proof.HIGH_LIMB_BYTES : Std.Usize := 15#usize
-
 /-- [ultrahonk_core::proof::R_WORDS]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 31:0-31:23
     Name pattern: [ultrahonk_core::proof::R_WORDS] -/
@@ -5351,16 +5847,6 @@ def ultrahonk_core.proof.R_WORDS : Array Std.U64 4#usize :=
   Array.make 4#usize [
     4891460686036598785#u64, 2896914383306846353#u64, 13281191951274694749#u64,
     3486998266802970665#u64
-    ]
-
-/-- [ultrahonk_core::proof::P_WORDS]
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 39:0-39:23
-    Name pattern: [ultrahonk_core::proof::P_WORDS] -/
-@[global_simps, irreducible, rust_const "ultrahonk_core::proof::P_WORDS"]
-def ultrahonk_core.proof.P_WORDS : Array Std.U64 4#usize :=
-  Array.make 4#usize [
-    4332616871279656263#u64, 10917124144477883021#u64,
-    13281191951274694749#u64, 3486998266802970665#u64
     ]
 
 /-- [ultrahonk_core::proof::{ultrahonk_core::proof::ZkProof<P>}::empty]:
@@ -5457,14 +5943,6 @@ def ultrahonk_core.proof.batched_relation_partial_length
   "ultrahonk_core::types::LIBRA_EVALUATIONS"]
 def ultrahonk_core.types.LIBRA_EVALUATIONS : Std.Usize := 4#usize
 
-/-- [ultrahonk_core::types::PAIRING_POINTS_SIZE]
-    Source: 'crates/ultrahonk-core/src/types.rs', lines 32:0-32:36
-    Name pattern: [ultrahonk_core::types::PAIRING_POINTS_SIZE]
-    Visibility: public -/
-@[global_simps, irreducible, rust_const
-  "ultrahonk_core::types::PAIRING_POINTS_SIZE"]
-def ultrahonk_core.types.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
-
 /-- [ultrahonk_core::types::LIBRA_COMMITMENTS]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 29:0-29:34
     Name pattern: [ultrahonk_core::types::LIBRA_COMMITMENTS]
@@ -5539,34 +6017,6 @@ def ultrahonk_core.proof.proof_fields
     i13 + 2#usize
   else ok common
 
-/-- [ultrahonk_core::proof::is_below]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 203:0-203:48
-    Name pattern: [ultrahonk_core::proof::is_below] -/
-@[rust_fun "ultrahonk_core::proof::is_below"]
-def ultrahonk_core.proof.is_below
-  (v : Array Std.U8 32#usize) (modulus : Array Std.U64 4#usize) :
-  Result Bool
-  := do
-  let w ← ultrahonk_core.field.be_words v
-  let i ← Array.index_usize w 3#usize
-  let i1 ← Array.index_usize modulus 3#usize
-  if i != i1
-  then ok (i < i1)
-  else
-    let i2 ← Array.index_usize w 2#usize
-    let i3 ← Array.index_usize modulus 2#usize
-    if i2 != i3
-    then ok (i2 < i3)
-    else
-      let i4 ← Array.index_usize w 1#usize
-      let i5 ← Array.index_usize modulus 1#usize
-      if i4 != i5
-      then ok (i4 < i5)
-      else
-        let i6 ← Array.index_usize w 0#usize
-        let i7 ← Array.index_usize modulus 0#usize
-        ok (i6 < i7)
-
 /-- [ultrahonk_core::proof::fr_is_canonical]:
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 220:0-220:40
     Name pattern: [ultrahonk_core::proof::fr_is_canonical]
@@ -5575,217 +6025,6 @@ def ultrahonk_core.proof.is_below
 def ultrahonk_core.proof.fr_is_canonical
   (v : Array Std.U8 32#usize) : Result Bool := do
   ultrahonk_core.proof.is_below v ultrahonk_core.proof.R_WORDS
-
-/-- [ultrahonk_core::proof::checked_point]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 228:0-228:81
-    Name pattern: [ultrahonk_core::proof::checked_point]
-    Visibility: public -/
-@[rust_fun "ultrahonk_core::proof::checked_point"]
-def ultrahonk_core.proof.checked_point
-  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
-  C Clause0_Point) (curve : C) (x : Array Std.U8 32#usize)
-  (y : Array Std.U8 32#usize) :
-  Result (Option Clause0_Point)
-  := do
-  let b ← ultrahonk_core.proof.is_below x ultrahonk_core.proof.P_WORDS
-  if b
-  then
-    let b1 ← ultrahonk_core.proof.is_below y ultrahonk_core.proof.P_WORDS
-    if b1
-    then CurveInst.point curve x y
-    else ok none
-  else ok none
-
-/-- [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
-    Source: 'crates/ultrahonk-core/src/types.rs', lines 34:0-34:35
-    Name pattern: [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
-    Visibility: public -/
-@[global_simps, irreducible, rust_const
-  "ultrahonk_core::types::FIELD_ELEMENT_SIZE"]
-def ultrahonk_core.types.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
-
-/-- [ultrahonk_core::proof::combine_limbs]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 239:0-239:50
-    Name pattern: [ultrahonk_core::proof::combine_limbs]
-    Visibility: public -/
-@[rust_fun "ultrahonk_core::proof::combine_limbs"]
-def ultrahonk_core.proof.combine_limbs
-  (lo : Array Std.U8 32#usize) (hi : Array Std.U8 32#usize) :
-  Result (Array Std.U8 32#usize)
-  := do
-  let out := Array.repeat 32#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
-      { «end» := ultrahonk_core.proof.HIGH_LIMB_BYTES }
-  let i ←
-    ultrahonk_core.types.FIELD_ELEMENT_SIZE -
-      ultrahonk_core.proof.HIGH_LIMB_BYTES
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) hi
-      { start := i }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let out1 := index_mut_back s2
-  let (s3, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out1
-      { start := ultrahonk_core.proof.HIGH_LIMB_BYTES }
-  let i1 ←
-    ultrahonk_core.types.FIELD_ELEMENT_SIZE -
-      ultrahonk_core.proof.LOW_LIMB_BYTES
-  let s4 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) lo
-      { start := i1 }
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  ok (index_mut_back1 s5)
-
-/-- [ultrahonk_core::proof::pairing_point]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 247:0-253:33
-    Name pattern: [ultrahonk_core::proof::pairing_point] -/
-@[rust_fun "ultrahonk_core::proof::pairing_point"]
-def ultrahonk_core.proof.pairing_point
-  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
-  C Clause0_Point) (curve : C) (x_lo : Array Std.U8 32#usize)
-  (x_hi : Array Std.U8 32#usize) (y_lo : Array Std.U8 32#usize)
-  (y_hi : Array Std.U8 32#usize) :
-  Result (core.result.Result Clause0_Point ultrahonk_core.proof.ProofError)
-  := do
-  let x ← ultrahonk_core.proof.combine_limbs x_lo x_hi
-  let y ← ultrahonk_core.proof.combine_limbs y_lo y_hi
-  let o ← ultrahonk_core.proof.checked_point CurveInst curve x y
-  match o with
-  | none =>
-    ok (core.result.Result.Err ultrahonk_core.proof.ProofError.InvalidPoint)
-  | some point => ok (core.result.Result.Ok point)
-
-/-- [ultrahonk_core::proof::limb_fits]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 265:4-272:1
-    Name pattern: [ultrahonk_core::proof::limb_fits] -/
-@[rust_loop_body, rust_fun "ultrahonk_core::proof::limb_fits"]
-def ultrahonk_core.proof.limb_fits_loop.body
-  (limb : Array Std.U8 32#usize) (width : Std.Usize) (j : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  let i ← ultrahonk_core.types.FIELD_ELEMENT_SIZE - width
-  if j < i
-  then
-    let i1 ← Array.index_usize limb j
-    if i1 != 0#u8
-    then ok (done false)
-    else let j1 ← j + 1#usize
-         ok (cont j1)
-  else ok (done true)
-
-/-- [ultrahonk_core::proof::limb_fits]: loop 0:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 265:4-272:1
-    Name pattern: [ultrahonk_core::proof::limb_fits] -/
-@[rust_loop, rust_fun "ultrahonk_core::proof::limb_fits"]
-def ultrahonk_core.proof.limb_fits_loop
-  (limb : Array Std.U8 32#usize) (width : Std.Usize) (j : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun j1 => ultrahonk_core.proof.limb_fits_loop.body limb width j1)
-    j
-
-/-- [ultrahonk_core::proof::limb_fits]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 263:0-263:47
-    Name pattern: [ultrahonk_core::proof::limb_fits] -/
-@[reducible, rust_fun "ultrahonk_core::proof::limb_fits"]
-def ultrahonk_core.proof.limb_fits
-  (limb : Array Std.U8 32#usize) (width : Std.Usize) : Result Bool := do
-  ultrahonk_core.proof.limb_fits_loop limb width 0#usize
-
-/-- [ultrahonk_core::proof::pairing_points]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 291:4-305:1
-    Name pattern: [ultrahonk_core::proof::pairing_points]
-    Visibility: public -/
-@[rust_loop_body, rust_fun "ultrahonk_core::proof::pairing_points"]
-def ultrahonk_core.proof.pairing_points_loop.body
-  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
-  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow Std.Usize (core.result.Result (Array Clause0_Point
-    2#usize) ultrahonk_core.proof.ProofError))
-  := do
-  if i < ultrahonk_core.types.PAIRING_POINTS_SIZE
-  then
-    let i1 ← i % 2#usize
-    let width ←
-      if i1 = 0#usize
-      then ok ultrahonk_core.proof.LOW_LIMB_BYTES
-      else ok ultrahonk_core.proof.HIGH_LIMB_BYTES
-    let a ← Array.index_usize limbs i
-    let b ← ultrahonk_core.proof.limb_fits a width
-    if b
-    then let i2 ← i + 1#usize
-         ok (cont i2)
-    else
-      ok (done (core.result.Result.Err
-        ultrahonk_core.proof.ProofError.LimbOutOfRange))
-  else
-    let a ← Array.index_usize limbs 0#usize
-    let a1 ← Array.index_usize limbs 1#usize
-    let a2 ← Array.index_usize limbs 2#usize
-    let a3 ← Array.index_usize limbs 3#usize
-    let r ← ultrahonk_core.proof.pairing_point CurveInst curve a a1 a2 a3
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let a4 ← Array.index_usize limbs 4#usize
-      let a5 ← Array.index_usize limbs 5#usize
-      let a6 ← Array.index_usize limbs 6#usize
-      let a7 ← Array.index_usize limbs 7#usize
-      let r1 ← ultrahonk_core.proof.pairing_point CurveInst curve a4 a5 a6 a7
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        ok (done (core.result.Result.Ok (Array.make 2#usize [ val, val1 ])))
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (Array Clause0_Point 2#usize) (core.convert.FromSame
-            ultrahonk_core.proof.ProofError) residual
-        ok (done r2)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Array Clause0_Point 2#usize) (core.convert.FromSame
-          ultrahonk_core.proof.ProofError) residual
-      ok (done r1)
-
-/-- [ultrahonk_core::proof::pairing_points]: loop 0:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 291:4-305:1
-    Name pattern: [ultrahonk_core::proof::pairing_points]
-    Visibility: public -/
-@[rust_loop, rust_fun "ultrahonk_core::proof::pairing_points"]
-def ultrahonk_core.proof.pairing_points_loop
-  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
-  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
-  (i : Std.Usize) :
-  Result (core.result.Result (Array Clause0_Point 2#usize)
-    ultrahonk_core.proof.ProofError)
-  := do
-  loop
-    (fun i1 => ultrahonk_core.proof.pairing_points_loop.body CurveInst curve
-      limbs i1)
-    i
-
-/-- [ultrahonk_core::proof::pairing_points]:
-    Source: 'crates/ultrahonk-core/src/proof.rs', lines 286:0-289:38
-    Name pattern: [ultrahonk_core::proof::pairing_points]
-    Visibility: public -/
-@[reducible, rust_fun "ultrahonk_core::proof::pairing_points"]
-def ultrahonk_core.proof.pairing_points
-  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
-  C Clause0_Point) (curve : C) (limbs : Array (Array Std.U8 32#usize) 8#usize)
-  :
-  Result (core.result.Result (Array Clause0_Point 2#usize)
-    ultrahonk_core.proof.ProofError)
-  := do
-  ultrahonk_core.proof.pairing_points_loop CurveInst curve limbs 0#usize
 
 /-- [ultrahonk_core::proof::limb_values]: loop body 0:
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 311:4-314:5
@@ -10721,7 +10960,7 @@ def ultrahonk_core.transcript.generate_transcript
      }, keccak9)
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 45:4-45:38
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 46:4-46:38
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -10743,7 +10982,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError.from
     ok ultrahonk_core.verify.VerifyError.PointAtInfinity
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 44:0-44:37
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 45:0-45:37
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>"]
@@ -10755,7 +10994,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError :
 }
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 57:4-57:45
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 58:4-58:45
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -10772,7 +11011,7 @@ def
     ok ultrahonk_core.verify.VerifyError.NonCanonicalField
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 56:0-56:44
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 57:0-57:44
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>"]
@@ -10784,7 +11023,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError :
 }
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::CheckError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 66:4-66:38
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 67:4-67:38
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -10804,7 +11043,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError.from
     ok ultrahonk_core.verify.VerifyError.ShpleminiFailed
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::CheckError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 65:0-65:37
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 66:0-66:37
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>"]
@@ -10816,7 +11055,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError :
 }
 
 /-- [ultrahonk_core::verify::generator_bytes]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 77:0-77:48
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 78:0-78:48
     Name pattern: [ultrahonk_core::verify::generator_bytes] -/
 @[rust_fun "ultrahonk_core::verify::generator_bytes"]
 def ultrahonk_core.verify.generator_bytes
@@ -10826,7 +11065,7 @@ def ultrahonk_core.verify.generator_bytes
   Array.update bytes1 63#usize 2#u8
 
 /-- [ultrahonk_core::verify::negate]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 87:0-87:58
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 88:0-88:58
     Name pattern: [ultrahonk_core::verify::negate] -/
 @[rust_fun "ultrahonk_core::verify::negate"]
 def ultrahonk_core.verify.negate
@@ -10855,7 +11094,7 @@ def ultrahonk_core.verify.negate
   hostHostInst.point_from_bytes host bytes1
 
 /-- [ultrahonk_core::verify::sumcheck]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 96:0-96:89
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 97:0-97:89
     Name pattern: [ultrahonk_core::verify::sumcheck] -/
 @[rust_fun "ultrahonk_core::verify::sumcheck"]
 def ultrahonk_core.verify.sumcheck
@@ -10872,7 +11111,7 @@ def ultrahonk_core.verify.sumcheck
     proof.sumcheck_evaluations libra_sum libra_evaluation tp
 
 /-- [ultrahonk_core::verify::verify]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 121:0-127:28
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 122:0-128:28
     Name pattern: [ultrahonk_core::verify::verify]
     Visibility: public -/
 @[rust_fun "ultrahonk_core::verify::verify"]
@@ -10947,11 +11186,28 @@ def ultrahonk_core.verify.verify
                 } generator
             let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
             match cf3 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              let _ ←
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let p1 ←
                 ultrahonk_core.verify.negate hostHostInst host3
                   proof1.kzg_quotient
-              ok (core.result.Result.Ok (), host3)
+              let (r4, host4) ←
+                ultrahonk_core.pairing.fold_and_check_pairing hostHostInst
+                  host3 proof1.pairing_point_object val p1
+              let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+              match cf4 with
+              | core.ops.control_flow.ControlFlow.Continue val1 =>
+                if val1
+                then ok (core.result.Result.Ok (), host4)
+                else
+                  ok (core.result.Result.Err
+                    ultrahonk_core.verify.VerifyError.ShpleminiFailed, host4)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r5 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Unit
+                    ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError
+                    residual
+                ok (r5, host4)
             | core.ops.control_flow.ControlFlow.Break residual =>
               let r4 ←
                 core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -11494,7 +11750,7 @@ def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
 def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
 
 /-- [field_proof::reference_verify::word_at]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 66:4-69:5
+    Source: 'src/reference_verify.rs', lines 67:4-70:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.word_at_loop.body
@@ -11513,7 +11769,7 @@ def reference_verify.word_at_loop.body
   else ok (done word)
 
 /-- [field_proof::reference_verify::word_at]: loop 0:
-    Source: 'src/reference_verify.rs', lines 66:4-69:5
+    Source: 'src/reference_verify.rs', lines 67:4-70:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.word_at_loop
@@ -11527,7 +11783,7 @@ def reference_verify.word_at_loop
     (word, i)
 
 /-- [field_proof::reference_verify::word_at]:
-    Source: 'src/reference_verify.rs', lines 63:0-71:1
+    Source: 'src/reference_verify.rs', lines 64:0-72:1
     Visibility: public -/
 def reference_verify.word_at
   (bytes : Slice Std.U8) (start : Std.Usize) :
@@ -13091,28 +13347,230 @@ def reference_error.VerifyError.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := reference_error.VerifyError.Insts.CoreCloneClone
 }
 
-/-- [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}::clone]:
-    Source: 'src/reference_proof.rs', lines 33:9-33:14
+/-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
+    Source: 'src/reference_transcript.rs', lines 25:0-25:41
     Visibility: public -/
-def reference_proof.PointError.Insts.CoreCloneClone.clone
-  (self : reference_proof.PointError) : Result reference_proof.PointError := do
-  ok self
+@[global_simps, irreducible]
+def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
 
-/-- Trait implementation: [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}]
-    Source: 'src/reference_proof.rs', lines 33:9-33:14 -/
-@[reducible]
-def reference_proof.PointError.Insts.CoreCloneClone : core.clone.Clone
-  reference_proof.PointError := {
-  clone := reference_proof.PointError.Insts.CoreCloneClone.clone
-}
+/-- [field_proof::reference_pairing::pairing_points_are_default]: loop body 0:
+    Source: 'src/reference_pairing.rs', lines 22:4-29:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_pairing.pairing_points_are_default_loop.body
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let u ← Array.index_usize pairing_point_object i
+    let b ← reference_sumcheck.is_zero u
+    if b
+    then let i1 ← i + 1#usize
+         ok (cont i1)
+    else ok (done false)
+  else ok (done true)
 
-/-- Trait implementation: [field_proof::reference_proof::{impl core::marker::Copy for field_proof::reference_proof::PointError}]
-    Source: 'src/reference_proof.rs', lines 33:16-33:20 -/
+/-- [field_proof::reference_pairing::pairing_points_are_default]: loop 0:
+    Source: 'src/reference_pairing.rs', lines 22:4-29:1
+    Visibility: public -/
+@[rust_loop]
+def reference_pairing.pairing_points_are_default_loop
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => reference_pairing.pairing_points_are_default_loop.body
+      pairing_point_object i1)
+    i
+
+/-- [field_proof::reference_pairing::pairing_points_are_default]:
+    Source: 'src/reference_pairing.rs', lines 19:0-29:1
+    Visibility: public -/
 @[reducible]
-def reference_proof.PointError.Insts.CoreMarkerCopy : core.marker.Copy
-  reference_proof.PointError := {
-  cloneInst := reference_proof.PointError.Insts.CoreCloneClone
-}
+def reference_pairing.pairing_points_are_default
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) :
+  Result Bool
+  := do
+  reference_pairing.pairing_points_are_default_loop pairing_point_object
+    0#usize
+
+/-- [field_proof::reference_transcript::encode]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.encode_loop.body
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← i / 8#usize
+    let i2 ← 3#usize - i1
+    let word ← Array.index_usize words i2
+    let i3 ← i % 8#usize
+    let i4 ← 8#usize * i3
+    let i5 ← 56#usize - i4
+    let i6 ← word >>> i5
+    let i7 ← lift (UScalar.cast .U8 i6)
+    let a ← Array.update out i i7
+    let i8 ← i + 1#usize
+    ok (cont (a, i8))
+  else ok (done out)
+
+/-- [field_proof::reference_transcript::encode]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.encode_loop
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_transcript.encode_loop.body words out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_transcript::encode]:
+    Source: 'src/reference_transcript.rs', lines 44:0-54:1
+    Visibility: public -/
+def reference_transcript.encode
+  (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
+  let words ← crypto_bigint.uint.Uint.to_words x
+  let out := Array.repeat 32#usize 0#u8
+  reference_transcript.encode_loop words out 0#usize
+
+/-- [field_proof::reference_pairing::limb_bytes]: loop body 0:
+    Source: 'src/reference_pairing.rs', lines 36:4-39:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_pairing.limb_bytes_loop.body
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (bytes : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U8 32#usize) 8#usize) × Std.Usize)
+    (Array (Array Std.U8 32#usize) 8#usize))
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let u ← Array.index_usize pairing_point_object i
+    let a ← reference_transcript.encode u
+    let a1 ← Array.update bytes i a
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done bytes)
+
+/-- [field_proof::reference_pairing::limb_bytes]: loop 0:
+    Source: 'src/reference_pairing.rs', lines 36:4-39:5
+    Visibility: public -/
+@[rust_loop]
+def reference_pairing.limb_bytes_loop
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (bytes : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (Array (Array Std.U8 32#usize) 8#usize)
+  := do
+  loop
+    (fun (bytes1, i1) => reference_pairing.limb_bytes_loop.body
+      pairing_point_object bytes1 i1)
+    (bytes, i)
+
+/-- [field_proof::reference_pairing::limb_bytes]:
+    Source: 'src/reference_pairing.rs', lines 32:0-41:1
+    Visibility: public -/
+def reference_pairing.limb_bytes
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) :
+  Result (Array (Array Std.U8 32#usize) 8#usize)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  let bytes := Array.repeat 8#usize a
+  reference_pairing.limb_bytes_loop pairing_point_object bytes 0#usize
+
+/-- [field_proof::reference_transcript::HIGH_LIMB_BYTES]
+    Source: 'src/reference_transcript.rs', lines 33:0-33:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.HIGH_LIMB_BYTES : Std.Usize := 15#usize
+
+/-- [field_proof::reference_transcript::LOW_LIMB_BYTES]
+    Source: 'src/reference_transcript.rs', lines 31:0-31:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.LOW_LIMB_BYTES : Std.Usize := 17#usize
+
+/-- [field_proof::reference_proof::any_nonzero]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 147:4-154:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.any_nonzero_loop.body
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if j < «end»
+  then
+    let i ← Array.index_usize limb j
+    if i != 0#u8
+    then ok (done true)
+    else let j1 ← j + 1#usize
+         ok (cont j1)
+  else ok (done false)
+
+/-- [field_proof::reference_proof::any_nonzero]: loop 0:
+    Source: 'src/reference_proof.rs', lines 147:4-154:1
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.any_nonzero_loop
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun j1 => reference_proof.any_nonzero_loop.body limb «end» j1)
+    j
+
+/-- [field_proof::reference_proof::any_nonzero]:
+    Source: 'src/reference_proof.rs', lines 145:0-154:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.any_nonzero
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) : Result Bool := do
+  reference_proof.any_nonzero_loop limb «end» 0#usize
+
+/-- [field_proof::reference_proof::combine_limbs]:
+    Source: 'src/reference_proof.rs', lines 121:0-126:1
+    Visibility: public -/
+def reference_proof.combine_limbs
+  (lo : Array Std.U8 32#usize) (hi : Array Std.U8 32#usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let out := Array.repeat 32#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+      { «end» := reference_transcript.HIGH_LIMB_BYTES }
+  let i ←
+    reference_transcript.FIELD_ELEMENT_SIZE -
+      reference_transcript.HIGH_LIMB_BYTES
+  let s1 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) hi
+      { start := i }
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let out1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out1
+      { start := reference_transcript.HIGH_LIMB_BYTES }
+  let i1 ←
+    reference_transcript.FIELD_ELEMENT_SIZE -
+      reference_transcript.LOW_LIMB_BYTES
+  let s4 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) lo
+      { start := i1 }
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  ok (index_mut_back1 s5)
 
 /-- [field_proof::reference_proof::from_xy]:
     Source: 'src/reference_proof.rs', lines 47:0-52:1
@@ -13163,174 +13621,6 @@ def reference_proof.try_from_xy
   else
     ok (core.result.Result.Err reference_proof.PointError.CoordinateOutOfRange)
 
-/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 152:8-155:9
-    Visibility: public -/
-@[rust_loop_body]
-def reference_transcript.Reader.word_loop.body
-  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
-  (out : Array Std.U8 32#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize)
-    (reference_transcript.Reader × (Array Std.U8 32#usize)))
-  := do
-  if i < 32#usize
-  then
-    let i1 ← self.pos + i
-    let i2 ← Slice.index_usize bytes i1
-    let a ← Array.update out i i2
-    let i3 ← i + 1#usize
-    ok (cont (a, i3))
-  else ok (done (self, out))
-
-/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 152:8-155:9
-    Visibility: public -/
-@[rust_loop]
-def reference_transcript.Reader.word_loop
-  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
-  (out : Array Std.U8 32#usize) (i : Std.Usize) :
-  Result (reference_transcript.Reader × (Array Std.U8 32#usize))
-  := do
-  loop
-    (fun (out1, i1) => reference_transcript.Reader.word_loop.body self bytes
-      out1 i1)
-    (out, i)
-
-/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
-    Source: 'src/reference_transcript.rs', lines 149:4-158:5
-    Visibility: public -/
-def reference_transcript.Reader.word
-  (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
-  Result ((Array Std.U8 32#usize) × reference_transcript.Reader)
-  := do
-  let out := Array.repeat 32#usize 0#u8
-  let (self1, out1) ←
-    reference_transcript.Reader.word_loop self bytes out 0#usize
-  let i ← self1.pos + reference_transcript.FIELD_ELEMENT_SIZE
-  ok (out1, { pos := i })
-
-/-- [field_proof::reference_transcript::decode]:
-    Source: 'src/reference_transcript.rs', lines 70:0-72:1
-    Visibility: public -/
-def reference_transcript.decode
-  (word : Array Std.U8 32#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let u ← reference_transcript.be_number word
-  reference.reduce u
-
-/-- [field_proof::reference_proof::fr]:
-    Source: 'src/reference_proof.rs', lines 72:0-79:1
-    Visibility: public -/
-def reference_proof.fr
-  (r : reference_transcript.Reader) (b : Slice Std.U8) :
-  Result ((core.result.Result (crypto_bigint.uint.Uint 4#usize)
-    reference_error.VerifyError) × reference_transcript.Reader)
-  := do
-  let (word, r1) ← reference_transcript.Reader.word r b
-  let modulus ← reference.R
-  let u ← reference_transcript.be_number word
-  let b1 ← reference.less u modulus
-  if b1
-  then
-    let u1 ← reference_transcript.decode word
-    ok (core.result.Result.Ok u1, r1)
-  else
-    ok (core.result.Result.Err reference_error.VerifyError.NonCanonicalField,
-      r1)
-
-/-- [field_proof::reference_proof::g1]:
-    Source: 'src/reference_proof.rs', lines 82:0-90:1
-    Visibility: public -/
-def reference_proof.g1
-  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
-  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) :
-  Result ((core.result.Result (Array Std.U8 64#usize)
-    reference_error.VerifyError) × reference_transcript.Reader)
-  := do
-  let (x, r1) ← reference_transcript.Reader.word r b
-  let (y, r2) ← reference_transcript.Reader.word r1 b
-  let r3 ← reference_proof.try_from_xy CurveCheckInst host x y
-  match r3 with
-  | core.result.Result.Ok point => ok (core.result.Result.Ok point, r2)
-  | core.result.Result.Err _ =>
-    ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint, r2)
-
-/-- [field_proof::reference_proof::fr_if]:
-    Source: 'src/reference_proof.rs', lines 96:0-102:1
-    Visibility: public -/
-def reference_proof.fr_if
-  (r : reference_transcript.Reader) (b : Slice Std.U8) (zk : Bool) :
-  Result ((core.result.Result (crypto_bigint.uint.Uint 4#usize)
-    reference_error.VerifyError) × reference_transcript.Reader)
-  := do
-  if zk
-  then reference_proof.fr r b
-  else
-    let u ← crypto_bigint.uint.Uint.ZERO 4#usize
-    ok (core.result.Result.Ok u, r)
-
-/-- [field_proof::reference_proof::g1_if]:
-    Source: 'src/reference_proof.rs', lines 106:0-117:1
-    Visibility: public -/
-def reference_proof.g1_if
-  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
-  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) (zk : Bool) :
-  Result ((core.result.Result (Array Std.U8 64#usize)
-    reference_error.VerifyError) × reference_transcript.Reader)
-  := do
-  if zk
-  then reference_proof.g1 CurveCheckInst r b host
-  else let a := Array.repeat 64#usize 0#u8
-       ok (core.result.Result.Ok a, r)
-
-/-- [field_proof::reference_transcript::HIGH_LIMB_BYTES]
-    Source: 'src/reference_transcript.rs', lines 33:0-33:38
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference_transcript.HIGH_LIMB_BYTES : Std.Usize := 15#usize
-
-/-- [field_proof::reference_transcript::LOW_LIMB_BYTES]
-    Source: 'src/reference_transcript.rs', lines 31:0-31:37
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference_transcript.LOW_LIMB_BYTES : Std.Usize := 17#usize
-
-/-- [field_proof::reference_proof::combine_limbs]:
-    Source: 'src/reference_proof.rs', lines 121:0-126:1
-    Visibility: public -/
-def reference_proof.combine_limbs
-  (lo : Array Std.U8 32#usize) (hi : Array Std.U8 32#usize) :
-  Result (Array Std.U8 32#usize)
-  := do
-  let out := Array.repeat 32#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
-      { «end» := reference_transcript.HIGH_LIMB_BYTES }
-  let i ←
-    reference_transcript.FIELD_ELEMENT_SIZE -
-      reference_transcript.HIGH_LIMB_BYTES
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) hi
-      { start := i }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let out1 := index_mut_back s2
-  let (s3, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out1
-      { start := reference_transcript.HIGH_LIMB_BYTES }
-  let i1 ←
-    reference_transcript.FIELD_ELEMENT_SIZE -
-      reference_transcript.LOW_LIMB_BYTES
-  let s4 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) lo
-      { start := i1 }
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  ok (index_mut_back1 s5)
-
 /-- [field_proof::reference_proof::point]:
     Source: 'src/reference_proof.rs', lines 130:0-142:1
     Visibility: public -/
@@ -13354,49 +13644,6 @@ def reference_proof.point
   | core.result.Result.Ok point => ok (core.result.Result.Ok point)
   | core.result.Result.Err _ =>
     ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint)
-
-/-- [field_proof::reference_proof::any_nonzero]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 147:4-154:1
-    Visibility: public -/
-@[rust_loop_body]
-def reference_proof.any_nonzero_loop.body
-  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  if j < «end»
-  then
-    let i ← Array.index_usize limb j
-    if i != 0#u8
-    then ok (done true)
-    else let j1 ← j + 1#usize
-         ok (cont j1)
-  else ok (done false)
-
-/-- [field_proof::reference_proof::any_nonzero]: loop 0:
-    Source: 'src/reference_proof.rs', lines 147:4-154:1
-    Visibility: public -/
-@[rust_loop]
-def reference_proof.any_nonzero_loop
-  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun j1 => reference_proof.any_nonzero_loop.body limb «end» j1)
-    j
-
-/-- [field_proof::reference_proof::any_nonzero]:
-    Source: 'src/reference_proof.rs', lines 145:0-154:1
-    Visibility: public -/
-@[reducible]
-def reference_proof.any_nonzero
-  (limb : Array Std.U8 32#usize) («end» : Std.Usize) : Result Bool := do
-  reference_proof.any_nonzero_loop limb «end» 0#usize
-
-/-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
-    Source: 'src/reference_transcript.rs', lines 25:0-25:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
 
 /-- [field_proof::reference_proof::pairing_points]: loop body 0:
     Source: 'src/reference_proof.rs', lines 162:4-176:1
@@ -13474,6 +13721,66 @@ def reference_proof.pairing_points
   := do
   reference_proof.pairing_points_loop CurveCheckInst host limbs 0#usize
 
+/-- [field_proof::reference_pairing::pairing_points_to_g1]:
+    Source: 'src/reference_pairing.rs', lines 44:0-51:1
+    Visibility: public -/
+def reference_pairing.pairing_points_to_g1
+  (host : host_log.HostLog)
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) :
+  Result (core.result.Result ((Array Std.U8 64#usize) × (Array Std.U8
+    64#usize)) reference_error.VerifyError)
+  := do
+  let bytes ← reference_pairing.limb_bytes pairing_point_object
+  let r ←
+    reference_proof.pairing_points
+      host_log.HostLog.Insts.Field_proofReference_proofCurveCheck host bytes
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let a ← Array.index_usize val 0#usize
+    let a1 ← Array.index_usize val 1#usize
+    ok (core.result.Result.Ok (a, a1))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      ((Array Std.U8 64#usize) × (Array Std.U8 64#usize))
+      (core.convert.FromSame reference_error.VerifyError) residual
+
+/-- [field_proof::reference_transcript::decode]:
+    Source: 'src/reference_transcript.rs', lines 70:0-72:1
+    Visibility: public -/
+def reference_transcript.decode
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference_transcript.be_number word
+  reference.reduce u
+
+/-- [field_proof::reference_pairing::recursion_separator]:
+    Source: 'src/reference_pairing.rs', lines 54:0-71:1
+    Visibility: public -/
+def reference_pairing.recursion_separator
+  (host : host_log.HostLog) (proof_p0 : Array Std.U8 64#usize)
+  (proof_p1 : Array Std.U8 64#usize) (p0 : Array Std.U8 64#usize)
+  (p1 : Array Std.U8 64#usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × host_log.HostLog)
+  := do
+  let s ← lift (Array.to_slice proof_p0)
+  let elements ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s
+  let s1 ← lift (Array.to_slice proof_p1)
+  let elements1 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 elements s1
+  let s2 ← lift (Array.to_slice p0)
+  let elements2 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 elements1 s2
+  let s3 ← lift (Array.to_slice p1)
+  let elements3 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 elements2 s3
+  let (digest, host1) ← host_log.HostLog.keccak_vec host elements3
+  let u ← reference_transcript.decode digest
+  ok (u, host1)
+
 /-- [field_proof::reference_transcript::GROUP_ELEMENT_SIZE]
     Source: 'src/reference_transcript.rs', lines 29:0-29:41
     Visibility: public -/
@@ -13513,6 +13820,227 @@ def reference_proof.is_infinity_loop
 @[reducible]
 def reference_proof.is_infinity (p : Array Std.U8 64#usize) : Result Bool := do
   reference_proof.is_infinity_loop p 0#usize
+
+/-- [field_proof::reference_pairing::fold_pairing_points]:
+    Source: 'src/reference_pairing.rs', lines 74:0-97:1
+    Visibility: public -/
+def reference_pairing.fold_pairing_points
+  (host : host_log.HostLog)
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (p0 : Array Std.U8 64#usize) (p1 : Array Std.U8 64#usize) :
+  Result ((core.result.Result ((Array Std.U8 64#usize) × (Array Std.U8
+    64#usize)) reference_error.VerifyError) × host_log.HostLog)
+  := do
+  let b ← reference_pairing.pairing_points_are_default pairing_point_object
+  if b
+  then ok (core.result.Result.Ok (p0, p1), host)
+  else
+    let r ← reference_pairing.pairing_points_to_g1 host pairing_point_object
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (proof_p0, proof_p1) := val
+      let b1 ← reference_proof.is_infinity proof_p0
+      if b1
+      then
+        ok (core.result.Result.Err reference_error.VerifyError.PointAtInfinity,
+          host)
+      else
+        let b2 ← reference_proof.is_infinity proof_p1
+        if b2
+        then
+          ok (core.result.Result.Err
+            reference_error.VerifyError.PointAtInfinity, host)
+        else
+          let (separator, host1) ←
+            reference_pairing.recursion_separator host proof_p0 proof_p1 p0 p1
+          let (product0, host2) ←
+            host_log.HostLog.mul_u256 host1 p0 separator
+          let (folded0, host3) ←
+            host_log.HostLog.add_points host2 product0 proof_p0
+          let (product1, host4) ←
+            host_log.HostLog.mul_u256 host3 p1 separator
+          let (folded1, host5) ←
+            host_log.HostLog.add_points host4 product1 proof_p1
+          ok (core.result.Result.Ok (folded0, folded1), host5)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          ((Array Std.U8 64#usize) × (Array Std.U8 64#usize))
+          (core.convert.FromSame reference_error.VerifyError) residual
+      ok (r1, host)
+
+/-- [field_proof::reference_pairing::pairing_check]:
+    Source: 'src/reference_pairing.rs', lines 102:0-104:1
+    Visibility: public -/
+def reference_pairing.pairing_check
+  (host : host_log.HostLog) (p0 : Array Std.U8 64#usize)
+  (p1 : Array Std.U8 64#usize) :
+  Result (Bool × host_log.HostLog)
+  := do
+  host_log.HostLog.pairing_points host p0 p1
+
+/-- [field_proof::reference_pairing::fold_and_check_pairing]:
+    Source: 'src/reference_pairing.rs', lines 107:0-119:1
+    Visibility: public -/
+def reference_pairing.fold_and_check_pairing
+  (host : host_log.HostLog)
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (p0 : Array Std.U8 64#usize) (p1 : Array Std.U8 64#usize) :
+  Result ((core.result.Result Unit reference_error.VerifyError) ×
+    host_log.HostLog)
+  := do
+  let (r, host1) ←
+    reference_pairing.fold_pairing_points host pairing_point_object p0 p1
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (p01, p11) := val
+    let (b, host2) ← reference_pairing.pairing_check host1 p01 p11
+    if b
+    then ok (core.result.Result.Ok (), host2)
+    else
+      ok (core.result.Result.Err reference_error.VerifyError.ShpleminiFailed,
+        host2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Unit (core.convert.FromSame reference_error.VerifyError) residual
+    ok (r1, host1)
+
+/-- [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}::clone]:
+    Source: 'src/reference_proof.rs', lines 33:9-33:14
+    Visibility: public -/
+def reference_proof.PointError.Insts.CoreCloneClone.clone
+  (self : reference_proof.PointError) : Result reference_proof.PointError := do
+  ok self
+
+/-- Trait implementation: [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}]
+    Source: 'src/reference_proof.rs', lines 33:9-33:14 -/
+@[reducible]
+def reference_proof.PointError.Insts.CoreCloneClone : core.clone.Clone
+  reference_proof.PointError := {
+  clone := reference_proof.PointError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [field_proof::reference_proof::{impl core::marker::Copy for field_proof::reference_proof::PointError}]
+    Source: 'src/reference_proof.rs', lines 33:16-33:20 -/
+@[reducible]
+def reference_proof.PointError.Insts.CoreMarkerCopy : core.marker.Copy
+  reference_proof.PointError := {
+  cloneInst := reference_proof.PointError.Insts.CoreCloneClone
+}
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 152:8-155:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.Reader.word_loop.body
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
+  (out : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize)
+    (reference_transcript.Reader × (Array Std.U8 32#usize)))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← self.pos + i
+    let i2 ← Slice.index_usize bytes i1
+    let a ← Array.update out i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done (self, out))
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 152:8-155:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.Reader.word_loop
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
+  (out : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (reference_transcript.Reader × (Array Std.U8 32#usize))
+  := do
+  loop
+    (fun (out1, i1) => reference_transcript.Reader.word_loop.body self bytes
+      out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
+    Source: 'src/reference_transcript.rs', lines 149:4-158:5
+    Visibility: public -/
+def reference_transcript.Reader.word
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × reference_transcript.Reader)
+  := do
+  let out := Array.repeat 32#usize 0#u8
+  let (self1, out1) ←
+    reference_transcript.Reader.word_loop self bytes out 0#usize
+  let i ← self1.pos + reference_transcript.FIELD_ELEMENT_SIZE
+  ok (out1, { pos := i })
+
+/-- [field_proof::reference_proof::fr]:
+    Source: 'src/reference_proof.rs', lines 72:0-79:1
+    Visibility: public -/
+def reference_proof.fr
+  (r : reference_transcript.Reader) (b : Slice Std.U8) :
+  Result ((core.result.Result (crypto_bigint.uint.Uint 4#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  let (word, r1) ← reference_transcript.Reader.word r b
+  let modulus ← reference.R
+  let u ← reference_transcript.be_number word
+  let b1 ← reference.less u modulus
+  if b1
+  then
+    let u1 ← reference_transcript.decode word
+    ok (core.result.Result.Ok u1, r1)
+  else
+    ok (core.result.Result.Err reference_error.VerifyError.NonCanonicalField,
+      r1)
+
+/-- [field_proof::reference_proof::g1]:
+    Source: 'src/reference_proof.rs', lines 82:0-90:1
+    Visibility: public -/
+def reference_proof.g1
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) :
+  Result ((core.result.Result (Array Std.U8 64#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  let (x, r1) ← reference_transcript.Reader.word r b
+  let (y, r2) ← reference_transcript.Reader.word r1 b
+  let r3 ← reference_proof.try_from_xy CurveCheckInst host x y
+  match r3 with
+  | core.result.Result.Ok point => ok (core.result.Result.Ok point, r2)
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint, r2)
+
+/-- [field_proof::reference_proof::fr_if]:
+    Source: 'src/reference_proof.rs', lines 96:0-102:1
+    Visibility: public -/
+def reference_proof.fr_if
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (zk : Bool) :
+  Result ((core.result.Result (crypto_bigint.uint.Uint 4#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  if zk
+  then reference_proof.fr r b
+  else
+    let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+    ok (core.result.Result.Ok u, r)
+
+/-- [field_proof::reference_proof::g1_if]:
+    Source: 'src/reference_proof.rs', lines 106:0-117:1
+    Visibility: public -/
+def reference_proof.g1_if
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) (zk : Bool) :
+  Result ((core.result.Result (Array Std.U8 64#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  if zk
+  then reference_proof.g1 CurveCheckInst r b host
+  else let a := Array.repeat 64#usize 0#u8
+       ok (core.result.Result.Ok a, r)
 
 /-- [field_proof::reference_transcript::ZK_BATCHED_RELATION_PARTIAL_LENGTH]
     Source: 'src/reference_transcript.rs', lines 21:0-21:56
@@ -17467,53 +17995,6 @@ def reference_shplemini.g1_msm
     let s1 := alloc.vec.Vec.deref vs
     host_log.HostLog.msm_u256 host s s1
 
-/-- [field_proof::reference_transcript::encode]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 48:4-52:5
-    Visibility: public -/
-@[rust_loop_body]
-def reference_transcript.encode_loop.body
-  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 32#usize
-  then
-    let i1 ← i / 8#usize
-    let i2 ← 3#usize - i1
-    let word ← Array.index_usize words i2
-    let i3 ← i % 8#usize
-    let i4 ← 8#usize * i3
-    let i5 ← 56#usize - i4
-    let i6 ← word >>> i5
-    let i7 ← lift (UScalar.cast .U8 i6)
-    let a ← Array.update out i i7
-    let i8 ← i + 1#usize
-    ok (cont (a, i8))
-  else ok (done out)
-
-/-- [field_proof::reference_transcript::encode]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 48:4-52:5
-    Visibility: public -/
-@[rust_loop]
-def reference_transcript.encode_loop
-  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (out1, i1) => reference_transcript.encode_loop.body words out1 i1)
-    (out, i)
-
-/-- [field_proof::reference_transcript::encode]:
-    Source: 'src/reference_transcript.rs', lines 44:0-54:1
-    Visibility: public -/
-def reference_transcript.encode
-  (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
-  let words ← crypto_bigint.uint.Uint.to_words x
-  let out := Array.repeat 32#usize 0#u8
-  reference_transcript.encode_loop words out 0#usize
-
 /-- [field_proof::reference_shplemini::negate]: loop body 0:
     Source: 'src/reference_shplemini.rs', lines 611:4-614:5
     Visibility: public -/
@@ -19100,7 +19581,7 @@ def reference_transcript.generate_transcript
      }, keccak9)
 
 /-- [field_proof::reference_verify::to_usize]:
-    Source: 'src/reference_verify.rs', lines 40:0-47:1
+    Source: 'src/reference_verify.rs', lines 41:0-48:1
     Visibility: public -/
 def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   let n ← lift (UScalar.cast .Usize x)
@@ -19110,7 +19591,7 @@ def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   else ok none
 
 /-- [field_proof::reference_verify::whole_words]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 55:4-58:5
+    Source: 'src/reference_verify.rs', lines 56:4-59:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.whole_words_loop.body
@@ -19129,7 +19610,7 @@ def reference_verify.whole_words_loop.body
   else ok (done words)
 
 /-- [field_proof::reference_verify::whole_words]: loop 0:
-    Source: 'src/reference_verify.rs', lines 55:4-58:5
+    Source: 'src/reference_verify.rs', lines 56:4-59:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.whole_words_loop
@@ -19143,7 +19624,7 @@ def reference_verify.whole_words_loop
     (words, i)
 
 /-- [field_proof::reference_verify::whole_words]:
-    Source: 'src/reference_verify.rs', lines 51:0-60:1
+    Source: 'src/reference_verify.rs', lines 52:0-61:1
     Visibility: public -/
 def reference_verify.whole_words
   (bytes : Slice Std.U8) : Result (alloc.vec.Vec (Array Std.U8 32#usize)) := do
@@ -19153,7 +19634,7 @@ def reference_verify.whole_words
     32#usize)) count 0#usize
 
 /-- [field_proof::reference_verify::verify]:
-    Source: 'src/reference_verify.rs', lines 76:0-104:1
+    Source: 'src/reference_verify.rs', lines 77:0-105:1
     Visibility: public -/
 def reference_verify.verify
   (host : host_log.HostLog) (zk : Bool) (verifier : reference_vk.Verifier)
@@ -19214,8 +19695,10 @@ def reference_verify.verify
                 }
             let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
             match cf4 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              ok (core.result.Result.Ok (), host2)
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              let (p0, p1) := val2
+              reference_pairing.fold_and_check_pairing host2
+                val.pairing_point_object p0 p1
             | core.ops.control_flow.ControlFlow.Break residual =>
               let r5 ←
                 core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

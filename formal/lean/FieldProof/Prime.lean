@@ -77,6 +77,7 @@ theorem prime_of_cert (p g : ℕ) (L : List (ℕ × ℕ)) (hp : 1 < p) (hsize : 
     rw [zmod_pow_eq_one_iff hp, ← powMod_eq _ _ _ (hlt _ (Nat.div_le_self _ _))] at h
     exact hnot x hx h
 
+
 /-! Certificates for the prime factors above `2 · 10^6`, smallest first. -/
 
 -- `decide` on `powMod` unfolds about 256 nested steps.
@@ -156,3 +157,6 @@ theorem r_prime : Nat.Prime r :=
     (by decide) (by decide)
 
 instance fact_r_prime : Fact (Nat.Prime r) := ⟨r_prime⟩
+
+/-- `ZMod r` is a field through `fact_r_prime`. -/
+example : Field (ZMod r) := inferInstance

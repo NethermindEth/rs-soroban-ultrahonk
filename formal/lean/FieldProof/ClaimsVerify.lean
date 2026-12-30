@@ -1,8 +1,8 @@
 import FieldProof.TopCheck
 import FieldProof.StageFields
-import FieldProof.TopTranscript
 import FieldProof.SumcheckStageTop
 import FieldProof.ShpleminiStage
+import FieldProof.StageFold
 /-! The claim of `src/verify_checks.rs`: the optimised verifier equals develop's, for every input.
 `stages` holds the lemma of every stage, and `check_verify_of_stages` joins them. -/
 set_option exponentiation.threshold 600
@@ -68,6 +68,7 @@ def stages : Stages where
   delta := TopTx.delta
   sumcheck := sumcheck_field
   shplemini := shplemini_field
+  fold := fold_field ProofRel fun _ _ _ _ _ ⟨⟨_, L, _, hc, hr⟩, _⟩ => ⟨L, hc, hr⟩
 
 end StageRels
 

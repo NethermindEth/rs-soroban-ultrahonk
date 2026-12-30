@@ -408,6 +408,14 @@ end points
 
 theorem msmSize_pos : 0 < msmSize s := by unfold msmSize; split <;> omega
 
+/-- The first term is `(shplonk_q, 1)`. -/
+theorem terms_head (p : Points) : (terms s p).head? = some (p.q, 1) := by
+  unfold terms
+  obtain ⟨m, hm⟩ : ∃ m, msmSize s = m + 1 :=
+    ⟨msmSize s - 1, by have := msmSize_pos s; omega⟩
+  rw [hm, List.range_succ_eq_map]
+  simp [point, scalar]
+
 /-- The filtered terms start with `(shplonk_q, 1)`, so they are never empty. -/
 theorem msmTerms_head (p : Points) : (msmTerms s p).head? = some (p.q, 1) := by
   unfold msmTerms terms
@@ -429,5 +437,17 @@ theorem claim_ok (p : Points) (ts : List (Point × F)) (h : claim s p = .ok ts) 
   split_ifs at h
   · split at h <;> first | (cases h; rfl) | cases h
   · cases h; rfl
+
+/-- A successful `run` gives `msmTerms`, which is never empty. -/
+theorem run_ok (p : Points) (ts : List (Point × F)) (h : run s p = .ok ts) :
+    ts = msmTerms s p ∧ ts ≠ [] := by
+  unfold run at h
+  cases hc : claim s p with
+  | error e => rw [hc] at h; cases h
+  | ok xs =>
+    rw [hc] at h
+    cases h
+    rw [claim_ok s p xs hc]
+    exact ⟨rfl, msmTerms_ne_nil s p⟩
 
 end Shplemini

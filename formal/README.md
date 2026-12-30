@@ -86,7 +86,7 @@ field of integers modulo r.
 | Transcript | `Transcript*` |
 | Relations and sumcheck | `Rel*`, `Sumcheck*`, `BatchInverse` |
 | ZK consistency check and Shplemini | `Consistency*`, `Shplemini*` |
-| Pairing fold and final check | |
+| Pairing fold and final check | `Fold*`, `ClaimsPairing`, `StageFold` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the

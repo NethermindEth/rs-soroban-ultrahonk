@@ -1,7 +1,5 @@
 import FieldProof.Library
-import FieldProof.CarryArith
-import FieldProof.CarryCmp
-import FieldProof.CarryWords
+import FieldProof.Carry
 import FieldProof.Products
 import FieldProof.Extraction.Funs
 /-! Constants of crypto-bigint, and arithmetic modulo `r` that the proofs share. -/

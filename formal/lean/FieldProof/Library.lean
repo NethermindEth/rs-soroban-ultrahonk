@@ -60,6 +60,10 @@ theorem r_pos : r ≠ 0 := by unfold r; norm_num
   rw [words_of_u256, hz 0 (by omega), hz 1 (by omega), hz 2 (by omega), hz 3 (by omega)]
   simp [W, r, Array.make]
 
+theorem valN_succ'(a : Array U32 9#usize) (n : ℕ) :
+    valN a (n+1) = valN a n + limb a n * 2^(29*n) := by
+  simp [valN, Finset.sum_range_succ]
+
 theorem less_spec (x y : U4) : reference.less x y ⦃ b => (b = true ↔ u256 x < u256 y) ⦄ := by
   unfold reference.less crypto_bigint.limb.Limb.ZERO
   step with sbb_spec x y 0#u64 mask_zero as ⟨z, l, hl, h⟩

@@ -390,7 +390,7 @@ structure ultrahonk_core.transcript.Keccak (Self : Type _) where
 def ultrahonk_core.transcript.Words := Slice Std.U8
 
 /-- [ultrahonk_core::verify::VerifyError]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 19:0-19:20
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 20:0-20:20
     Name pattern: [ultrahonk_core::verify::VerifyError]
     Visibility: public -/
 @[discriminant isize, rust_type "ultrahonk_core::verify::VerifyError"]
