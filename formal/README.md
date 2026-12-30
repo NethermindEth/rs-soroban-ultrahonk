@@ -4,6 +4,8 @@ One claim, `check_mul` (`src/field_checks.rs`), says that our multiplication of 
 elements equals crypto-bigint's, for every two 32-byte inputs. `check_mul_holds`
 (`lean/FieldProof/ClaimsField.lean`) proves it.
 
+`ultrahonk-core` also holds the other parts of the optimised verifier. No claim covers them yet.
+
 Charon and Aeneas translate this crate and `ultrahonk-core` to Lean. The gate ([The gate](#the-gate))
 writes the statement `∀ inputs, field_checks.check_mul inputs = ok true`, and `lake comparator`
 fails unless `check_mul_holds` proves exactly that with no axiom outside the three standard
@@ -22,6 +24,8 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `src/field_checks.rs` | `check_mul` says what its doc comment says. |
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_transcript.rs` | `decode` reads 32 big-endian bytes as a number modulo r. |
+| `crates/ultrahonk-core/src/host.rs` | The `Host` trait: declarations only, no code. |
+| `crates/ultrahonk-core/src/`, except `host.rs` | `check_mul` covers the multiplication in `field.rs`. No claim covers the rest yet. |
 | crypto-bigint 0.5.5 | Its source is translated, not trusted; the reference computes with it. |
 | `check.sh`, `gen_challenge.sh`, jq 1.7 or later | The gate, and the statement of each claim, as [The gate](#the-gate) says. |
 | `lean/lakefile.toml` | The build. It decides what `Challenge` and `FieldProof` are. |
@@ -136,7 +140,7 @@ on Linux (`.github/workflows/formal.yml`) is authoritative.
 |---|---|
 | `src/field_checks.rs` | Every change. `check_mul` must say what its doc comment says. |
 | `src/reference*.rs` | Every change. Each must be the develop code or the crypto-bigint call it names. |
-| `crates/ultrahonk-core/src/field.rs`, `crates/ultrahonk-core/src/field/mont.rs` | When they change. |
+| `crates/ultrahonk-core/src/*.rs`, `crates/ultrahonk-core/src/field/mont.rs` | When they change. |
 | `Cargo.toml`, `Cargo.lock`, `src/lib.rs`, `crates/ultrahonk-core/Cargo.toml` | When they change. |
 | `check.sh`, `gen_challenge.sh` | When they change. |
 | `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain` | When they change. |
