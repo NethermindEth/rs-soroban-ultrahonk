@@ -2273,8 +2273,76 @@ def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul
   let a ← ultrahonk_core.field.mont.mont_mul self rhs
   ok a
 
+/-- [ultrahonk_core::types::NUMBER_UNSHIFTED]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 44:0-44:33
+    Name pattern: [ultrahonk_core::types::NUMBER_UNSHIFTED]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUMBER_UNSHIFTED"]
+def ultrahonk_core.types.NUMBER_UNSHIFTED : Std.Usize := 36#usize
+
+/-- [ultrahonk_core::types::NUM_MASKING_POLYNOMIALS]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 24:0-24:40
+    Name pattern: [ultrahonk_core::types::NUM_MASKING_POLYNOMIALS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUM_MASKING_POLYNOMIALS"]
+def ultrahonk_core.types.NUM_MASKING_POLYNOMIALS : Std.Usize := 1#usize
+
+/-- [ultrahonk_core::types::NUMBER_UNSHIFTED_ZK]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 46:0-46:36
+    Name pattern: [ultrahonk_core::types::NUMBER_UNSHIFTED_ZK]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUMBER_UNSHIFTED_ZK"]
+def ultrahonk_core.types.NUMBER_UNSHIFTED_ZK : Result Std.Usize :=
+  ultrahonk_core.types.NUMBER_UNSHIFTED +
+    ultrahonk_core.types.NUM_MASKING_POLYNOMIALS
+
+/-- [ultrahonk_core::types::LIBRA_COMMITMENTS]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 29:0-29:34
+    Name pattern: [ultrahonk_core::types::LIBRA_COMMITMENTS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::LIBRA_COMMITMENTS"]
+def ultrahonk_core.types.LIBRA_COMMITMENTS : Std.Usize := 3#usize
+
+/-- [ultrahonk_core::types::msm_size]:
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 71:0-71:54
+    Name pattern: [ultrahonk_core::types::msm_size]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::types::msm_size"]
+def ultrahonk_core.types.msm_size
+  (zk : Bool) (log_n : Std.Usize) : Result Std.Usize := do
+  if zk
+  then
+    let i ← ultrahonk_core.types.NUMBER_UNSHIFTED_ZK
+    let i1 ← i + log_n
+    let i2 ← i1 + ultrahonk_core.types.LIBRA_COMMITMENTS
+    i2 + 2#usize
+  else let i ← ultrahonk_core.types.NUMBER_UNSHIFTED + log_n
+       i + 2#usize
+
+/-- [ultrahonk_core::types::CONST_PROOF_SIZE_LOG_N]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 14:0-14:39
+    Name pattern: [ultrahonk_core::types::CONST_PROOF_SIZE_LOG_N]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::CONST_PROOF_SIZE_LOG_N"]
+def ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+
+/-- [ultrahonk_core::shplemini::MAX_MSM_SIZE]
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 25:0-25:29
+    Name pattern: [ultrahonk_core::shplemini::MAX_MSM_SIZE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::shplemini::MAX_MSM_SIZE"]
+def ultrahonk_core.shplemini.MAX_MSM_SIZE : Result Std.Usize :=
+  ultrahonk_core.types.msm_size true
+    ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
+
 /-- [field_proof::reference_transcript::be_number]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 24:4-29:5
+    Source: 'src/reference_transcript.rs', lines 38:4-43:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.be_number_loop.body
@@ -2296,7 +2364,7 @@ def reference_transcript.be_number_loop.body
   else ok (done n)
 
 /-- [field_proof::reference_transcript::be_number]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 24:4-29:5
+    Source: 'src/reference_transcript.rs', lines 38:4-43:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.be_number_loop
@@ -2309,7 +2377,7 @@ def reference_transcript.be_number_loop
     (n, i)
 
 /-- [field_proof::reference_transcript::be_number]:
-    Source: 'src/reference_transcript.rs', lines 21:0-31:1
+    Source: 'src/reference_transcript.rs', lines 35:0-45:1
     Visibility: public -/
 def reference_transcript.be_number
   (word : Array Std.U8 32#usize) :
@@ -2341,7 +2409,7 @@ def reference.reduce
   ok u1
 
 /-- [field_proof::reference_transcript::decode]:
-    Source: 'src/reference_transcript.rs', lines 34:0-36:1
+    Source: 'src/reference_transcript.rs', lines 48:0-50:1
     Visibility: public -/
 def reference_transcript.decode
   (word : Array Std.U8 32#usize) :
@@ -2403,14 +2471,14 @@ def field_checks.check_mul
   reference.same u2 expected
 
 /-- [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Answers<'a>}::clone]:
-    Source: 'src/host_log.rs', lines 40:9-40:14
+    Source: 'src/host_log.rs', lines 48:9-48:14
     Visibility: public -/
 def host_log.Answers.Insts.CoreCloneClone.clone
   (self : host_log.Answers) : Result host_log.Answers := do
   ok self
 
 /-- Trait implementation: [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Answers<'a>}]
-    Source: 'src/host_log.rs', lines 40:9-40:14 -/
+    Source: 'src/host_log.rs', lines 48:9-48:14 -/
 @[reducible]
 def host_log.Answers.Insts.CoreCloneClone : core.clone.Clone host_log.Answers
   := {
@@ -2418,7 +2486,7 @@ def host_log.Answers.Insts.CoreCloneClone : core.clone.Clone host_log.Answers
 }
 
 /-- Trait implementation: [field_proof::host_log::{impl core::marker::Copy for field_proof::host_log::Answers<'a>}]
-    Source: 'src/host_log.rs', lines 40:16-40:20 -/
+    Source: 'src/host_log.rs', lines 48:16-48:20 -/
 @[reducible]
 def host_log.Answers.Insts.CoreMarkerCopy : core.marker.Copy host_log.Answers
   := {
@@ -2426,14 +2494,14 @@ def host_log.Answers.Insts.CoreMarkerCopy : core.marker.Copy host_log.Answers
 }
 
 /-- [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Bytes64}::clone]:
-    Source: 'src/host_log.rs', lines 67:9-67:14
+    Source: 'src/host_log.rs', lines 75:9-75:14
     Visibility: public -/
 def host_log.Bytes64.Insts.CoreCloneClone.clone
   (self : host_log.Bytes64) : Result host_log.Bytes64 := do
   ok self
 
 /-- Trait implementation: [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Bytes64}]
-    Source: 'src/host_log.rs', lines 67:9-67:14 -/
+    Source: 'src/host_log.rs', lines 75:9-75:14 -/
 @[reducible]
 def host_log.Bytes64.Insts.CoreCloneClone : core.clone.Clone host_log.Bytes64
   := {
@@ -2441,15 +2509,224 @@ def host_log.Bytes64.Insts.CoreCloneClone : core.clone.Clone host_log.Bytes64
 }
 
 /-- Trait implementation: [field_proof::host_log::{impl core::marker::Copy for field_proof::host_log::Bytes64}]
-    Source: 'src/host_log.rs', lines 67:16-67:20 -/
+    Source: 'src/host_log.rs', lines 75:16-75:20 -/
 @[reducible]
 def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
   := {
   cloneInst := host_log.Bytes64.Insts.CoreCloneClone
 }
 
+/-- [field_proof::reference_transcript::FIELD_ELEMENT_SIZE]
+    Source: 'src/reference_transcript.rs', lines 17:0-17:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
+
+/-- [field_proof::reference_verify::word_at]: loop body 0:
+    Source: 'src/reference_verify.rs', lines 35:4-38:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_verify.word_at_loop.body
+  (bytes : Slice Std.U8) (start : Std.Usize) (word : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < reference_transcript.FIELD_ELEMENT_SIZE
+  then
+    let i1 ← start + i
+    let i2 ← Slice.index_usize bytes i1
+    let a ← Array.update word i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done word)
+
+/-- [field_proof::reference_verify::word_at]: loop 0:
+    Source: 'src/reference_verify.rs', lines 35:4-38:5
+    Visibility: public -/
+@[rust_loop]
+def reference_verify.word_at_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) (word : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (word1, i1) => reference_verify.word_at_loop.body bytes start word1
+      i1)
+    (word, i)
+
+/-- [field_proof::reference_verify::word_at]:
+    Source: 'src/reference_verify.rs', lines 32:0-40:1
+    Visibility: public -/
+def reference_verify.word_at
+  (bytes : Slice Std.U8) (start : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let word := Array.repeat 32#usize 0#u8
+  reference_verify.word_at_loop bytes start word 0#usize
+
+/-- [field_proof::reference_shplemini::P]
+    Source: 'src/reference_shplemini.rs', lines 17:0-22:3
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_shplemini.P : Result (crypto_bigint.uint.Uint 4#usize) :=
+  crypto_bigint.uint.Uint.from_words
+    (Array.make 4#usize [
+      4332616871279656263#u64, 10917124144477883021#u64,
+      13281191951274694749#u64, 3486998266802970665#u64
+      ])
+
+/-- [field_proof::reference_proof::fp_in_range]:
+    Source: 'src/reference_proof.rs', lines 37:0-40:1
+    Visibility: public -/
+def reference_proof.fp_in_range (v : Array Std.U8 32#usize) : Result Bool := do
+  let modulus ← reference_shplemini.P
+  let u ← reference_transcript.be_number v
+  reference.less u modulus
+
+/-- [field_proof::host_log::coordinates_in_range]:
+    Source: 'src/host_log.rs', lines 79:0-81:1
+    Visibility: public -/
+def host_log.coordinates_in_range
+  (point : Array Std.U8 64#usize) : Result Bool := do
+  let s ← lift (Array.to_slice point)
+  let a ← reference_verify.word_at s 0#usize
+  let b ← reference_proof.fp_in_range a
+  if b
+  then
+    let s1 ← lift (Array.to_slice point)
+    let a1 ← reference_verify.word_at s1 32#usize
+    reference_proof.fp_in_range a1
+  else ok false
+
+/-- [field_proof::host_log::same_point]: loop body 0:
+    Source: 'src/host_log.rs', lines 324:4-331:1
+    Visibility: public -/
+@[rust_loop_body]
+def host_log.same_point_loop.body
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < 64#usize
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok (done false)
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else ok (done true)
+
+/-- [field_proof::host_log::same_point]: loop 0:
+    Source: 'src/host_log.rs', lines 324:4-331:1
+    Visibility: public -/
+@[rust_loop]
+def host_log.same_point_loop
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => host_log.same_point_loop.body a b i1)
+    i
+
+/-- [field_proof::host_log::same_point]:
+    Source: 'src/host_log.rs', lines 322:0-331:1
+    Visibility: public -/
+@[reducible]
+def host_log.same_point
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
+  host_log.same_point_loop a b 0#usize
+
+/-- [field_proof::host_log::good]: loop body 0:
+    Source: 'src/host_log.rs', lines 88:4-95:1
+    Visibility: public -/
+@[rust_loop_body]
+def host_log.good_loop.body
+  (bad : Slice (Array Std.U8 64#usize)) (p : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i1 := Slice.len bad
+  if i < i1
+  then
+    let a ← Slice.index_usize bad i
+    let b ← host_log.same_point a p
+    if b
+    then ok (done false)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done true)
+
+/-- [field_proof::host_log::good]: loop 0:
+    Source: 'src/host_log.rs', lines 88:4-95:1
+    Visibility: public -/
+@[rust_loop]
+def host_log.good_loop
+  (bad : Slice (Array Std.U8 64#usize)) (p : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => host_log.good_loop.body bad p i1)
+    i
+
+/-- [field_proof::host_log::good]:
+    Source: 'src/host_log.rs', lines 85:0-95:1
+    Visibility: public -/
+def host_log.good
+  (bad : Slice (Array Std.U8 64#usize)) (p : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let b ← host_log.coordinates_in_range p
+  massert b
+  host_log.good_loop bad p 0#usize
+
+/-- [field_proof::host_log::join]: loop body 0:
+    Source: 'src/host_log.rs', lines 101:4-105:5
+    Visibility: public -/
+@[rust_loop_body]
+def host_log.join_loop.body
+  (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize)
+  (p : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← Array.index_usize x i
+    let p1 ← Array.update p i i1
+    let i2 ← Array.index_usize y i
+    let i3 ← 32#usize + i
+    let a ← Array.update p1 i3 i2
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done p)
+
+/-- [field_proof::host_log::join]: loop 0:
+    Source: 'src/host_log.rs', lines 101:4-105:5
+    Visibility: public -/
+@[rust_loop]
+def host_log.join_loop
+  (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize)
+  (p : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (p1, i1) => host_log.join_loop.body x y p1 i1)
+    (p, i)
+
+/-- [field_proof::host_log::join]:
+    Source: 'src/host_log.rs', lines 98:0-107:1
+    Visibility: public -/
+def host_log.join
+  (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let p := Array.repeat 64#usize 0#u8
+  host_log.join_loop x y p 0#usize
+
 /-- [field_proof::host_log::digest_at]:
-    Source: 'src/host_log.rs', lines 71:0-77:1 -/
+    Source: 'src/host_log.rs', lines 110:0-116:1 -/
 def host_log.digest_at
   (a : Slice (Array Std.U8 32#usize)) (i : Std.Usize) :
   Result (Array Std.U8 32#usize)
@@ -2460,14 +2737,14 @@ def host_log.digest_at
   else ok (Array.repeat 32#usize 0#u8)
 
 /-- [field_proof::host_log::words]:
-    Source: 'src/host_log.rs', lines 80:0-82:1
+    Source: 'src/host_log.rs', lines 119:0-121:1
     Visibility: public -/
 def host_log.words
   (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U64 4#usize) := do
   crypto_bigint.uint.Uint.to_words x
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::new]:
-    Source: 'src/host_log.rs', lines 86:4-97:5
+    Source: 'src/host_log.rs', lines 125:4-136:5
     Visibility: public -/
 def host_log.HostLog.new
   (bad : Slice (Array Std.U8 64#usize)) (public_inputs : Slice Std.U8)
@@ -2487,7 +2764,7 @@ def host_log.HostLog.new
     }
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::keccak_vec]:
-    Source: 'src/host_log.rs', lines 100:4-105:5
+    Source: 'src/host_log.rs', lines 139:4-144:5
     Visibility: public -/
 def host_log.HostLog.keccak_vec
   (self : host_log.HostLog) (data : alloc.vec.Vec Std.U8) :
@@ -2499,7 +2776,7 @@ def host_log.HostLog.keccak_vec
   ok (d, { self with calls := v, digests_used := i })
 
 /-- [field_proof::host_log::same_words]:
-    Source: 'src/host_log.rs', lines 201:0-203:1
+    Source: 'src/host_log.rs', lines 349:0-351:1
     Visibility: public -/
 def host_log.same_words
   (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) : Result Bool := do
@@ -2523,7 +2800,7 @@ def host_log.same_words
   else ok false
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::inverse_words]:
-    Source: 'src/host_log.rs', lines 109:4-114:5
+    Source: 'src/host_log.rs', lines 148:4-153:5
     Visibility: public -/
 def host_log.HostLog.inverse_words
   (self : host_log.HostLog) (x : Array Std.U64 4#usize) :
@@ -2538,7 +2815,7 @@ def host_log.HostLog.inverse_words
   ok (d, { self with hints := v })
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::next_point]:
-    Source: 'src/host_log.rs', lines 117:4-125:5 -/
+    Source: 'src/host_log.rs', lines 156:4-164:5 -/
 def host_log.HostLog.next_point
   (self : host_log.HostLog) :
   Result ((Array Std.U8 64#usize) × host_log.HostLog)
@@ -2554,7 +2831,7 @@ def host_log.HostLog.next_point
     ok (a, { self with points_used := i })
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::msm_vec]:
-    Source: 'src/host_log.rs', lines 128:4-131:5
+    Source: 'src/host_log.rs', lines 167:4-170:5
     Visibility: public -/
 def host_log.HostLog.msm_vec
   (self : host_log.HostLog) (points : alloc.vec.Vec (Array Std.U8 64#usize))
@@ -2565,7 +2842,7 @@ def host_log.HostLog.msm_vec
   host_log.HostLog.next_point { self with calls := v }
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::add_points]:
-    Source: 'src/host_log.rs', lines 134:4-137:5
+    Source: 'src/host_log.rs', lines 173:4-176:5
     Visibility: public -/
 def host_log.HostLog.add_points
   (self : host_log.HostLog) (a : Array Std.U8 64#usize)
@@ -2576,7 +2853,7 @@ def host_log.HostLog.add_points
   host_log.HostLog.next_point { self with calls := v }
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::mul_words]:
-    Source: 'src/host_log.rs', lines 140:4-143:5
+    Source: 'src/host_log.rs', lines 179:4-182:5
     Visibility: public -/
 def host_log.HostLog.mul_words
   (self : host_log.HostLog) (point : Array Std.U8 64#usize)
@@ -2587,7 +2864,7 @@ def host_log.HostLog.mul_words
   host_log.HostLog.next_point { self with calls := v }
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::pairing_points]:
-    Source: 'src/host_log.rs', lines 146:4-151:5
+    Source: 'src/host_log.rs', lines 185:4-190:5
     Visibility: public -/
 def host_log.HostLog.pairing_points
   (self : host_log.HostLog) (p0 : Array Std.U8 64#usize)
@@ -2604,7 +2881,7 @@ def host_log.HostLog.pairing_points
   else ok (false, { self with calls := v, pairings_used := i })
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::msm_u256]: loop body 0:
-    Source: 'src/host_log.rs', lines 159:8-163:9
+    Source: 'src/host_log.rs', lines 198:8-202:9
     Visibility: public -/
 @[rust_loop_body]
 def host_log.HostLog.msm_u256_loop.body
@@ -2629,7 +2906,7 @@ def host_log.HostLog.msm_u256_loop.body
   else ok (done (ps, ss))
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::msm_u256]: loop 0:
-    Source: 'src/host_log.rs', lines 159:8-163:9
+    Source: 'src/host_log.rs', lines 198:8-202:9
     Visibility: public -/
 @[rust_loop]
 def host_log.HostLog.msm_u256_loop
@@ -2646,7 +2923,7 @@ def host_log.HostLog.msm_u256_loop
     (ps, ss, i)
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::msm_u256]:
-    Source: 'src/host_log.rs', lines 155:4-165:5
+    Source: 'src/host_log.rs', lines 194:4-204:5
     Visibility: public -/
 def host_log.HostLog.msm_u256
   (self : host_log.HostLog) (points : Slice (Array Std.U8 64#usize))
@@ -2659,7 +2936,7 @@ def host_log.HostLog.msm_u256
   host_log.HostLog.msm_vec self ps ss
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::mul_u256]:
-    Source: 'src/host_log.rs', lines 168:4-170:5
+    Source: 'src/host_log.rs', lines 207:4-209:5
     Visibility: public -/
 def host_log.HostLog.mul_u256
   (self : host_log.HostLog) (point : Array Std.U8 64#usize)
@@ -2669,46 +2946,299 @@ def host_log.HostLog.mul_u256
   let a ← host_log.words scalar
   host_log.HostLog.mul_words self point a
 
-/-- [field_proof::host_log::same_point]: loop body 0:
-    Source: 'src/host_log.rs', lines 176:4-183:1
+/-- [field_proof::host_log::{impl field_proof::reference_proof::CurveCheck for field_proof::host_log::HostLog<'_0>}::is_on_curve]:
+    Source: 'src/host_log.rs', lines 213:4-215:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Field_proofReference_proofCurveCheck.is_on_curve
+  (self : host_log.HostLog) (point : Array Std.U8 64#usize) : Result Bool := do
+  host_log.good self.bad point
+
+/-- Trait implementation: [field_proof::host_log::{impl field_proof::reference_proof::CurveCheck for field_proof::host_log::HostLog<'_0>}]
+    Source: 'src/host_log.rs', lines 212:0-216:1 -/
+@[reducible]
+def host_log.HostLog.Insts.Field_proofReference_proofCurveCheck :
+  reference_proof.CurveCheck host_log.HostLog := {
+  is_on_curve :=
+    host_log.HostLog.Insts.Field_proofReference_proofCurveCheck.is_on_curve
+}
+
+/-- [field_proof::host_log::{impl ultrahonk_core::proof::Curve<field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::is_infinity]:
+    Source: 'src/host_log.rs', lines 230:4-232:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64.is_infinity
+  (self : host_log.HostLog) (point : host_log.Bytes64) : Result Bool := do
+  let a := Array.repeat 64#usize 0#u8
+  host_log.same_point point a
+
+/-- [field_proof::host_log::{impl ultrahonk_core::proof::Curve<field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::point]:
+    Source: 'src/host_log.rs', lines 221:4-228:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64.point
+  (self : host_log.HostLog) (x : Array Std.U8 32#usize)
+  (y : Array Std.U8 32#usize) :
+  Result (Option host_log.Bytes64)
+  := do
+  let p ← host_log.join x y
+  let b ← host_log.good self.bad p
+  if b
+  then ok (some p)
+  else ok none
+
+/-- Trait implementation: [field_proof::host_log::{impl ultrahonk_core::proof::Curve<field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}]
+    Source: 'src/host_log.rs', lines 218:0-233:1 -/
+@[reducible]
+def host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64 :
+  ultrahonk_core.proof.Curve host_log.HostLog host_log.Bytes64 := {
+  corecloneCloneInst := host_log.Bytes64.Insts.CoreCloneClone
+  point := host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64.point
+  is_infinity :=
+    host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64.is_infinity
+}
+
+/-- [field_proof::host_log::{impl ultrahonk_core::public_inputs::PublicInputs for field_proof::host_log::HostLog<'_0>}::read]:
+    Source: 'src/host_log.rs', lines 242:4-245:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs.read
+  (self : host_log.HostLog) (start : Std.Usize) (out : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i := Slice.len out
+  let stop ← start + i
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) self.public_inputs { start, «end» := stop }
+  core.slice.Slice.copy_from_slice core.marker.CopyU8 out s
+
+/-- [field_proof::host_log::{impl ultrahonk_core::public_inputs::PublicInputs for field_proof::host_log::HostLog<'_0>}::byte_len]:
+    Source: 'src/host_log.rs', lines 238:4-240:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs.byte_len
+  (self : host_log.HostLog) : Result Std.Usize := do
+  ok (Slice.len self.public_inputs)
+
+/-- Trait implementation: [field_proof::host_log::{impl ultrahonk_core::public_inputs::PublicInputs for field_proof::host_log::HostLog<'_0>}]
+    Source: 'src/host_log.rs', lines 237:0-246:1 -/
+@[reducible]
+def host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs :
+  ultrahonk_core.public_inputs.PublicInputs host_log.HostLog := {
+  byte_len :=
+    host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs.byte_len
+  read := host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs.read
+}
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::keccak]:
+    Source: 'src/host_log.rs', lines 278:4-282:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.keccak
+  (self : host_log.HostLog) (data : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × host_log.HostLog)
+  := do
+  let v ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) data
+  host_log.HostLog.keccak_vec self v
+
+/-- [field_proof::host_log::{impl ultrahonk_core::transcript::Keccak for field_proof::host_log::HostLog<'_0>}::hash]:
+    Source: 'src/host_log.rs', lines 258:4-260:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak.hash
+  (self : host_log.HostLog) (data : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × host_log.HostLog)
+  := do
+  host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.keccak self
+    data
+
+/-- [field_proof::host_log::{impl ultrahonk_core::transcript::Keccak for field_proof::host_log::HostLog<'_0>}::hash_first]:
+    Source: 'src/host_log.rs', lines 250:4-256:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak.hash_first
+  (self : host_log.HostLog) (vk_hash : Array Std.U8 32#usize)
+  (tail : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × host_log.HostLog)
+  := do
+  let s ← lift (Array.to_slice vk_hash)
+  let data ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s
+  let data1 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 data self.public_inputs
+  let data2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 data1 tail
+  host_log.HostLog.keccak_vec self data2
+
+/-- Trait implementation: [field_proof::host_log::{impl ultrahonk_core::transcript::Keccak for field_proof::host_log::HostLog<'_0>}]
+    Source: 'src/host_log.rs', lines 248:0-261:1 -/
+@[reducible]
+def host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak :
+  ultrahonk_core.transcript.Keccak host_log.HostLog := {
+  hash_first :=
+    host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak.hash_first
+  hash := host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak.hash
+}
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::pairing_check]:
+    Source: 'src/host_log.rs', lines 316:4-318:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.pairing_check
+  (self : host_log.HostLog) (p0 : host_log.Bytes64) (p1 : host_log.Bytes64) :
+  Result (Bool × host_log.HostLog)
+  := do
+  host_log.HostLog.pairing_points self p0 p1
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::g1_mul]:
+    Source: 'src/host_log.rs', lines 312:4-314:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_mul
+  (self : host_log.HostLog) (point : host_log.Bytes64)
+  (scalar : Array Std.U64 4#usize) :
+  Result (host_log.Bytes64 × host_log.HostLog)
+  := do
+  let (a, self1) ← host_log.HostLog.mul_words self point scalar
+  ok (a, self1)
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::g1_add]:
+    Source: 'src/host_log.rs', lines 308:4-310:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_add
+  (self : host_log.HostLog) (a : host_log.Bytes64) (b : host_log.Bytes64) :
+  Result (host_log.Bytes64 × host_log.HostLog)
+  := do
+  let (a1, self1) ← host_log.HostLog.add_points self a b
+  ok (a1, self1)
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::g1_msm]: loop body 0:
+    Source: 'src/host_log.rs', lines 300:8-304:9
     Visibility: public -/
 @[rust_loop_body]
-def host_log.same_point_loop.body
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
+def
+  host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm_loop.body
+  (points : Slice host_log.Bytes64)
+  (scalars : Slice ultrahonk_core.field.Plain) (n : Std.Usize)
+  (ps : alloc.vec.Vec (Array Std.U8 64#usize))
+  (ss : alloc.vec.Vec (Array Std.U64 4#usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Array Std.U8 64#usize)) ×
+    (alloc.vec.Vec (Array Std.U64 4#usize)) × Std.Usize) ((alloc.vec.Vec
+    (Array Std.U8 64#usize)) × (alloc.vec.Vec (Array Std.U64 4#usize))))
   := do
-  if i < 64#usize
+  if i < n
   then
-    let i1 ← Array.index_usize a i
-    let i2 ← Array.index_usize b i
-    if i1 != i2
-    then ok (done false)
-    else let i3 ← i + 1#usize
-         ok (cont i3)
-  else ok (done true)
+    let b ← Slice.index_usize points i
+    let ps1 ← alloc.vec.Vec.push ps b
+    let p ← Slice.index_usize scalars i
+    let a ← ultrahonk_core.field.Plain.to_words p
+    let ss1 ← alloc.vec.Vec.push ss a
+    let i1 ← i + 1#usize
+    ok (cont (ps1, ss1, i1))
+  else ok (done (ps, ss))
 
-/-- [field_proof::host_log::same_point]: loop 0:
-    Source: 'src/host_log.rs', lines 176:4-183:1
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::g1_msm]: loop 0:
+    Source: 'src/host_log.rs', lines 300:8-304:9
     Visibility: public -/
 @[rust_loop]
-def host_log.same_point_loop
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
-  Result Bool
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm_loop
+  (points : Slice host_log.Bytes64)
+  (scalars : Slice ultrahonk_core.field.Plain) (n : Std.Usize)
+  (ps : alloc.vec.Vec (Array Std.U8 64#usize))
+  (ss : alloc.vec.Vec (Array Std.U64 4#usize)) (i : Std.Usize) :
+  Result ((alloc.vec.Vec (Array Std.U8 64#usize)) × (alloc.vec.Vec (Array
+    Std.U64 4#usize)))
   := do
   loop
-    (fun i1 => host_log.same_point_loop.body a b i1)
-    i
+    (fun (ps1, ss1, i1) =>
+      host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm_loop.body
+      points scalars n ps1 ss1 i1)
+    (ps, ss, i)
 
-/-- [field_proof::host_log::same_point]:
-    Source: 'src/host_log.rs', lines 174:0-183:1
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::g1_msm]:
+    Source: 'src/host_log.rs', lines 291:4-306:5
     Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm
+  (self : host_log.HostLog) (points : Slice host_log.Bytes64)
+  (scalars : Slice ultrahonk_core.field.Plain) :
+  Result (host_log.Bytes64 × host_log.HostLog)
+  := do
+  let n := Slice.len points
+  let i := Slice.len scalars
+  massert (n = i)
+  massert (n != 0#usize)
+  let i1 ← ultrahonk_core.shplemini.MAX_MSM_SIZE
+  massert (n <= i1)
+  let (ps, ss) ←
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm_loop
+      points scalars n (alloc.vec.Vec.new (Array Std.U8 64#usize))
+      (alloc.vec.Vec.new (Array Std.U64 4#usize)) 0#usize
+  let (a, self1) ← host_log.HostLog.msm_vec self ps ss
+  ok (a, self1)
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::fr_inverse]:
+    Source: 'src/host_log.rs', lines 285:4-287:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.fr_inverse
+  (self : host_log.HostLog) (x : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.field.Fr × host_log.HostLog)
+  := do
+  let p ← ultrahonk_core.field.Fr.to_plain x
+  let a ← ultrahonk_core.field.Plain.to_words p
+  let (a1, self1) ← host_log.HostLog.inverse_words self a
+  let f ← ultrahonk_core.field.Fr.from_array a1
+  ok (f, self1)
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::point_from_bytes]:
+    Source: 'src/host_log.rs', lines 274:4-276:5
+    Visibility: public -/
+def
+  host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.point_from_bytes
+  (self : host_log.HostLog) (bytes : Array Std.U8 64#usize) :
+  Result host_log.Bytes64
+  := do
+  ok bytes
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::point_bytes]:
+    Source: 'src/host_log.rs', lines 270:4-272:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.point_bytes
+  (self : host_log.HostLog) (point : host_log.Bytes64) :
+  Result (Array Std.U8 64#usize)
+  := do
+  ok point
+
+/-- [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}::scalar]:
+    Source: 'src/host_log.rs', lines 266:4-268:5
+    Visibility: public -/
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.scalar
+  (self : host_log.HostLog) (s : ultrahonk_core.field.Plain) :
+  Result (Array Std.U64 4#usize)
+  := do
+  ultrahonk_core.field.Plain.to_words s
+
+/-- Trait implementation: [field_proof::host_log::{impl ultrahonk_core::host::Host<[u64; 4usize], field_proof::host_log::Bytes64> for field_proof::host_log::HostLog<'_0>}]
+    Source: 'src/host_log.rs', lines 263:0-319:1 -/
 @[reducible]
-def host_log.same_point
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
-  host_log.same_point_loop a b 0#usize
+def host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64 :
+  ultrahonk_core.host.Host host_log.HostLog (Array Std.U64 4#usize)
+  host_log.Bytes64 := {
+  proofCurveInst := host_log.HostLog.Insts.Ultrahonk_coreProofCurveBytes64
+  scalar :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.scalar
+  point_bytes :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.point_bytes
+  point_from_bytes :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.point_from_bytes
+  keccak :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.keccak
+  fr_inverse :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.fr_inverse
+  g1_msm :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_msm
+  g1_add :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_add
+  g1_mul :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.g1_mul
+  pairing_check :=
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.pairing_check
+}
 
 /-- [field_proof::host_log::same_bytes]: loop body 0:
-    Source: 'src/host_log.rs', lines 191:4-198:1
+    Source: 'src/host_log.rs', lines 339:4-346:1
     Visibility: public -/
 @[rust_loop_body]
 def host_log.same_bytes_loop.body
@@ -2727,7 +3257,7 @@ def host_log.same_bytes_loop.body
   else ok (done true)
 
 /-- [field_proof::host_log::same_bytes]: loop 0:
-    Source: 'src/host_log.rs', lines 191:4-198:1
+    Source: 'src/host_log.rs', lines 339:4-346:1
     Visibility: public -/
 @[rust_loop]
 def host_log.same_bytes_loop
@@ -2737,7 +3267,7 @@ def host_log.same_bytes_loop
     i
 
 /-- [field_proof::host_log::same_bytes]:
-    Source: 'src/host_log.rs', lines 186:0-198:1
+    Source: 'src/host_log.rs', lines 334:0-346:1
     Visibility: public -/
 def host_log.same_bytes
   (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
@@ -2748,7 +3278,7 @@ def host_log.same_bytes
   else host_log.same_bytes_loop a b 0#usize
 
 /-- [field_proof::host_log::same_point_list]: loop body 0:
-    Source: 'src/host_log.rs', lines 211:4-218:1
+    Source: 'src/host_log.rs', lines 359:4-366:1
     Visibility: public -/
 @[rust_loop_body]
 def host_log.same_point_list_loop.body
@@ -2769,7 +3299,7 @@ def host_log.same_point_list_loop.body
   else ok (done true)
 
 /-- [field_proof::host_log::same_point_list]: loop 0:
-    Source: 'src/host_log.rs', lines 211:4-218:1
+    Source: 'src/host_log.rs', lines 359:4-366:1
     Visibility: public -/
 @[rust_loop]
 def host_log.same_point_list_loop
@@ -2782,7 +3312,7 @@ def host_log.same_point_list_loop
     i
 
 /-- [field_proof::host_log::same_point_list]:
-    Source: 'src/host_log.rs', lines 206:0-218:1
+    Source: 'src/host_log.rs', lines 354:0-366:1
     Visibility: public -/
 def host_log.same_point_list
   (a : Slice (Array Std.U8 64#usize)) (b : Slice (Array Std.U8 64#usize)) :
@@ -2795,7 +3325,7 @@ def host_log.same_point_list
   else host_log.same_point_list_loop a b 0#usize
 
 /-- [field_proof::host_log::same_words_list]: loop body 0:
-    Source: 'src/host_log.rs', lines 226:4-233:1
+    Source: 'src/host_log.rs', lines 374:4-381:1
     Visibility: public -/
 @[rust_loop_body]
 def host_log.same_words_list_loop.body
@@ -2816,7 +3346,7 @@ def host_log.same_words_list_loop.body
   else ok (done true)
 
 /-- [field_proof::host_log::same_words_list]: loop 0:
-    Source: 'src/host_log.rs', lines 226:4-233:1
+    Source: 'src/host_log.rs', lines 374:4-381:1
     Visibility: public -/
 @[rust_loop]
 def host_log.same_words_list_loop
@@ -2829,7 +3359,7 @@ def host_log.same_words_list_loop
     i
 
 /-- [field_proof::host_log::same_words_list]:
-    Source: 'src/host_log.rs', lines 221:0-233:1
+    Source: 'src/host_log.rs', lines 369:0-381:1
     Visibility: public -/
 def host_log.same_words_list
   (a : Slice (Array Std.U64 4#usize)) (b : Slice (Array Std.U64 4#usize)) :
@@ -2842,7 +3372,7 @@ def host_log.same_words_list
   else host_log.same_words_list_loop a b 0#usize
 
 /-- [field_proof::host_log::same_call]:
-    Source: 'src/host_log.rs', lines 236:0-247:1
+    Source: 'src/host_log.rs', lines 384:0-395:1
     Visibility: public -/
 def host_log.same_call
   (a : host_log.Call) (b : host_log.Call) : Result Bool := do
@@ -2908,7 +3438,7 @@ def host_log.same_call
       else ok false
 
 /-- [field_proof::host_log::same_calls]: loop body 0:
-    Source: 'src/host_log.rs', lines 255:4-262:1
+    Source: 'src/host_log.rs', lines 403:4-410:1
     Visibility: public -/
 @[rust_loop_body]
 def host_log.same_calls_loop.body
@@ -2928,7 +3458,7 @@ def host_log.same_calls_loop.body
   else ok (done true)
 
 /-- [field_proof::host_log::same_calls]: loop 0:
-    Source: 'src/host_log.rs', lines 255:4-262:1
+    Source: 'src/host_log.rs', lines 403:4-410:1
     Visibility: public -/
 @[rust_loop]
 def host_log.same_calls_loop
@@ -2940,7 +3470,7 @@ def host_log.same_calls_loop
     i
 
 /-- [field_proof::host_log::same_calls]:
-    Source: 'src/host_log.rs', lines 250:0-262:1
+    Source: 'src/host_log.rs', lines 398:0-410:1
     Visibility: public -/
 def host_log.same_calls
   (a : Slice host_log.Call) (b : Slice host_log.Call) : Result Bool := do
@@ -2970,10 +3500,305 @@ def reference.sub_mod
   let u ← reference.R
   crypto_bigint.uint.sub_mod.Uint.sub_mod x y u
 
+/-- [field_proof::reference_error::{impl core::clone::Clone for field_proof::reference_error::VerifyError}::clone]:
+    Source: 'src/reference_error.rs', lines 6:9-6:14
+    Visibility: public -/
+def reference_error.VerifyError.Insts.CoreCloneClone.clone
+  (self : reference_error.VerifyError) :
+  Result reference_error.VerifyError
+  := do
+  ok self
+
+/-- Trait implementation: [field_proof::reference_error::{impl core::clone::Clone for field_proof::reference_error::VerifyError}]
+    Source: 'src/reference_error.rs', lines 6:9-6:14 -/
+@[reducible]
+def reference_error.VerifyError.Insts.CoreCloneClone : core.clone.Clone
+  reference_error.VerifyError := {
+  clone := reference_error.VerifyError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [field_proof::reference_error::{impl core::marker::Copy for field_proof::reference_error::VerifyError}]
+    Source: 'src/reference_error.rs', lines 6:16-6:20 -/
+@[reducible]
+def reference_error.VerifyError.Insts.CoreMarkerCopy : core.marker.Copy
+  reference_error.VerifyError := {
+  cloneInst := reference_error.VerifyError.Insts.CoreCloneClone
+}
+
+/-- [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}::clone]:
+    Source: 'src/reference_proof.rs', lines 29:9-29:14
+    Visibility: public -/
+def reference_proof.PointError.Insts.CoreCloneClone.clone
+  (self : reference_proof.PointError) : Result reference_proof.PointError := do
+  ok self
+
+/-- Trait implementation: [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}]
+    Source: 'src/reference_proof.rs', lines 29:9-29:14 -/
+@[reducible]
+def reference_proof.PointError.Insts.CoreCloneClone : core.clone.Clone
+  reference_proof.PointError := {
+  clone := reference_proof.PointError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [field_proof::reference_proof::{impl core::marker::Copy for field_proof::reference_proof::PointError}]
+    Source: 'src/reference_proof.rs', lines 29:16-29:20 -/
+@[reducible]
+def reference_proof.PointError.Insts.CoreMarkerCopy : core.marker.Copy
+  reference_proof.PointError := {
+  cloneInst := reference_proof.PointError.Insts.CoreCloneClone
+}
+
+/-- [field_proof::reference_proof::from_xy]:
+    Source: 'src/reference_proof.rs', lines 43:0-48:1
+    Visibility: public -/
+def reference_proof.from_xy
+  (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let bytes := Array.repeat 64#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) bytes
+      { «end» := reference_transcript.FIELD_ELEMENT_SIZE }
+  let s1 ← lift (Array.to_slice x)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let bytes1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) bytes1
+      { start := reference_transcript.FIELD_ELEMENT_SIZE }
+  let s4 ← lift (Array.to_slice y)
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  ok (index_mut_back1 s5)
+
+/-- [field_proof::reference_proof::try_from_xy]:
+    Source: 'src/reference_proof.rs', lines 51:0-64:1
+    Visibility: public -/
+def reference_proof.try_from_xy
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
+  (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize) :
+  Result (core.result.Result (Array Std.U8 64#usize)
+    reference_proof.PointError)
+  := do
+  let b ← reference_proof.fp_in_range x
+  if b
+  then
+    let b1 ← reference_proof.fp_in_range y
+    if b1
+    then
+      let pt ← reference_proof.from_xy x y
+      let b2 ← CurveCheckInst.is_on_curve host pt
+      if b2
+      then ok (core.result.Result.Ok pt)
+      else ok (core.result.Result.Err reference_proof.PointError.NotOnCurve)
+    else
+      ok (core.result.Result.Err
+        reference_proof.PointError.CoordinateOutOfRange)
+  else
+    ok (core.result.Result.Err reference_proof.PointError.CoordinateOutOfRange)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 65:8-68:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.Reader.word_loop.body
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
+  (out : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize)
+    (reference_transcript.Reader × (Array Std.U8 32#usize)))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← self.pos + i
+    let i2 ← Slice.index_usize bytes i1
+    let a ← Array.update out i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done (self, out))
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 65:8-68:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.Reader.word_loop
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8)
+  (out : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (reference_transcript.Reader × (Array Std.U8 32#usize))
+  := do
+  loop
+    (fun (out1, i1) => reference_transcript.Reader.word_loop.body self bytes
+      out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
+    Source: 'src/reference_transcript.rs', lines 62:4-71:5
+    Visibility: public -/
+def reference_transcript.Reader.word
+  (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × reference_transcript.Reader)
+  := do
+  let out := Array.repeat 32#usize 0#u8
+  let (self1, out1) ←
+    reference_transcript.Reader.word_loop self bytes out 0#usize
+  let i ← self1.pos + reference_transcript.FIELD_ELEMENT_SIZE
+  ok (out1, { pos := i })
+
+/-- [field_proof::reference_proof::g1]:
+    Source: 'src/reference_proof.rs', lines 67:0-75:1
+    Visibility: public -/
+def reference_proof.g1
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) :
+  Result ((core.result.Result (Array Std.U8 64#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  let (x, r1) ← reference_transcript.Reader.word r b
+  let (y, r2) ← reference_transcript.Reader.word r1 b
+  let r3 ← reference_proof.try_from_xy CurveCheckInst host x y
+  match r3 with
+  | core.result.Result.Ok point => ok (core.result.Result.Ok point, r2)
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint, r2)
+
 /-- [field_proof::reference_transcript::GROUP_ELEMENT_SIZE]
-    Source: 'src/reference_transcript.rs', lines 17:0-17:41
+    Source: 'src/reference_transcript.rs', lines 18:0-18:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
+
+/-- [field_proof::reference_proof::is_infinity]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 81:4-88:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.is_infinity_loop.body
+  (p : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < reference_transcript.GROUP_ELEMENT_SIZE
+  then
+    let i1 ← Array.index_usize p i
+    if i1 != 0#u8
+    then ok (done false)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done true)
+
+/-- [field_proof::reference_proof::is_infinity]: loop 0:
+    Source: 'src/reference_proof.rs', lines 81:4-88:1
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.is_infinity_loop
+  (p : Array Std.U8 64#usize) (i : Std.Usize) : Result Bool := do
+  loop
+    (fun i1 => reference_proof.is_infinity_loop.body p i1)
+    i
+
+/-- [field_proof::reference_proof::is_infinity]:
+    Source: 'src/reference_proof.rs', lines 79:0-88:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.is_infinity (p : Array Std.U8 64#usize) : Result Bool := do
+  reference_proof.is_infinity_loop p 0#usize
+
+/-- [field_proof::reference_proof::read_points]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 100:4-108:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.read_points_loop.body
+  {H : Type _} {N : Std.Usize} (CurveCheckInst : reference_proof.CurveCheck H)
+  (b : Slice Std.U8) (host : H) (count : Std.Usize)
+  (r : reference_transcript.Reader) (out : Array (Array Std.U8 64#usize) N)
+  (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Reader × (Array (Array Std.U8
+    64#usize) N) × Std.Usize) ((core.result.Result Unit
+    reference_error.VerifyError) × reference_transcript.Reader × (Array
+    (Array Std.U8 64#usize) N)))
+  := do
+  if i < count
+  then
+    let (r1, r2) ← reference_proof.g1 CurveCheckInst r b host
+    match r1 with
+    | core.result.Result.Ok point =>
+      let a ← Array.update out i point
+      let i1 ← i + 1#usize
+      ok (cont (r2, a, i1))
+    | core.result.Result.Err e => ok (done (core.result.Result.Err e, r2, out))
+  else ok (done (core.result.Result.Ok (), r, out))
+
+/-- [field_proof::reference_proof::read_points]: loop 0:
+    Source: 'src/reference_proof.rs', lines 100:4-108:1
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.read_points_loop
+  {H : Type _} {N : Std.Usize} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H)
+  (out : Array (Array Std.U8 64#usize) N) (count : Std.Usize) (i : Std.Usize) :
+  Result ((core.result.Result Unit reference_error.VerifyError) ×
+    reference_transcript.Reader × (Array (Array Std.U8 64#usize) N))
+  := do
+  loop
+    (fun (r1, out1, i1) => reference_proof.read_points_loop.body CurveCheckInst
+      b host count r1 out1 i1)
+    (r, out, i)
+
+/-- [field_proof::reference_proof::read_points]:
+    Source: 'src/reference_proof.rs', lines 92:0-108:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.read_points
+  {H : Type _} {N : Std.Usize} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H)
+  (out : Array (Array Std.U8 64#usize) N) (count : Std.Usize) :
+  Result ((core.result.Result Unit reference_error.VerifyError) ×
+    reference_transcript.Reader × (Array (Array Std.U8 64#usize) N))
+  := do
+  reference_proof.read_points_loop CurveCheckInst r b host out count 0#usize
+
+/-- [field_proof::reference_transcript::encode]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 26:4-30:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.encode_loop.body
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← i / 8#usize
+    let i2 ← 3#usize - i1
+    let word ← Array.index_usize words i2
+    let i3 ← i % 8#usize
+    let i4 ← 8#usize * i3
+    let i5 ← 56#usize - i4
+    let i6 ← word >>> i5
+    let i7 ← lift (UScalar.cast .U8 i6)
+    let a ← Array.update out i i7
+    let i8 ← i + 1#usize
+    ok (cont (a, i8))
+  else ok (done out)
+
+/-- [field_proof::reference_transcript::encode]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 26:4-30:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.encode_loop
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_transcript.encode_loop.body words out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_transcript::encode]:
+    Source: 'src/reference_transcript.rs', lines 22:0-32:1
+    Visibility: public -/
+def reference_transcript.encode
+  (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
+  let words ← crypto_bigint.uint.Uint.to_words x
+  let out := Array.repeat 32#usize 0#u8
+  reference_transcript.encode_loop words out 0#usize
 
 end field_proof

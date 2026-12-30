@@ -56,8 +56,65 @@ def ultrahonk_core.field.Fr := Array Std.U32 9#usize
 @[reducible, rust_type "ultrahonk_core::field::Plain"]
 def ultrahonk_core.field.Plain := Array Std.U32 9#usize
 
+/-- Trait declaration: [ultrahonk_core::proof::Curve]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 47:0-47:15
+    Name pattern: [ultrahonk_core::proof::Curve]
+    Visibility: public -/
+@[rust_trait "ultrahonk_core::proof::Curve"
+  (parentClauses := ["corecloneCloneInst"])]
+structure ultrahonk_core.proof.Curve (Self : Type _) (Self_Point : Type _)
+  where
+  corecloneCloneInst : core.clone.Clone Self_Point
+  point : Self → Array Std.U8 32#usize → Array Std.U8 32#usize → Result
+    (Option Self_Point)
+  is_infinity : Self → Self_Point → Result Bool
+
+/-- Trait declaration: [ultrahonk_core::host::Host]
+    Source: 'crates/ultrahonk-core/src/host.rs', lines 22:0-22:21
+    Name pattern: [ultrahonk_core::host::Host]
+    Visibility: public -/
+@[rust_trait "ultrahonk_core::host::Host"
+  (parentClauses := ["proofCurveInst"])]
+structure ultrahonk_core.host.Host (Self : Type _) (Self_Scalar : Type _)
+  (Self_Clause0_Point : Type _) where
+  proofCurveInst : ultrahonk_core.proof.Curve Self Self_Clause0_Point
+  scalar : Self → ultrahonk_core.field.Plain → Result Self_Scalar
+  point_bytes : Self → Self_Clause0_Point → Result (Array Std.U8 64#usize)
+  point_from_bytes : Self → Array Std.U8 64#usize → Result
+    Self_Clause0_Point
+  keccak : Self → Slice Std.U8 → Result ((Array Std.U8 32#usize) × Self)
+  fr_inverse : Self → ultrahonk_core.field.Fr → Result
+    (ultrahonk_core.field.Fr × Self)
+  g1_msm : Self → Slice Self_Clause0_Point → Slice
+    ultrahonk_core.field.Plain → Result (Self_Clause0_Point × Self)
+  g1_add : Self → Self_Clause0_Point → Self_Clause0_Point → Result
+    (Self_Clause0_Point × Self)
+  g1_mul : Self → Self_Clause0_Point → Self_Scalar → Result
+    (Self_Clause0_Point × Self)
+  pairing_check : Self → Self_Clause0_Point → Self_Clause0_Point → Result
+    (Bool × Self)
+
+/-- Trait declaration: [ultrahonk_core::public_inputs::PublicInputs]
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 22:0-22:22
+    Name pattern: [ultrahonk_core::public_inputs::PublicInputs]
+    Visibility: public -/
+@[rust_trait "ultrahonk_core::public_inputs::PublicInputs"]
+structure ultrahonk_core.public_inputs.PublicInputs (Self : Type _) where
+  byte_len : Self → Result Std.Usize
+  read : Self → Std.Usize → Slice Std.U8 → Result (Slice Std.U8)
+
+/-- Trait declaration: [ultrahonk_core::transcript::Keccak]
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 29:0-29:16
+    Name pattern: [ultrahonk_core::transcript::Keccak]
+    Visibility: public -/
+@[rust_trait "ultrahonk_core::transcript::Keccak"]
+structure ultrahonk_core.transcript.Keccak (Self : Type _) where
+  hash_first : Self → Array Std.U8 32#usize → Slice Std.U8 → Result
+    ((Array Std.U8 32#usize) × Self)
+  hash : Self → Slice Std.U8 → Result ((Array Std.U8 32#usize) × Self)
+
 /-- [field_proof::host_log::Call]
-    Source: 'src/host_log.rs', lines 25:0-36:1
+    Source: 'src/host_log.rs', lines 33:0-44:1
     Visibility: public -/
 @[discriminant isize]
 inductive host_log.Call where
@@ -74,7 +131,7 @@ inductive host_log.Call where
   host_log.Call
 
 /-- [field_proof::host_log::Answers]
-    Source: 'src/host_log.rs', lines 41:0-46:1
+    Source: 'src/host_log.rs', lines 49:0-54:1
     Visibility: public -/
 structure host_log.Answers where
   digests : Slice (Array Std.U8 32#usize)
@@ -83,7 +140,7 @@ structure host_log.Answers where
   pairings : Slice Bool
 
 /-- [field_proof::host_log::HostLog]
-    Source: 'src/host_log.rs', lines 49:0-64:1
+    Source: 'src/host_log.rs', lines 57:0-72:1
     Visibility: public -/
 structure host_log.HostLog where
   bad : Slice (Array Std.U8 64#usize)
@@ -96,9 +153,46 @@ structure host_log.HostLog where
   pairings_used : Std.Usize
 
 /-- [field_proof::host_log::Bytes64]
-    Source: 'src/host_log.rs', lines 68:0-68:30
+    Source: 'src/host_log.rs', lines 76:0-76:30
     Visibility: public -/
 @[reducible]
 def host_log.Bytes64 := Array Std.U8 64#usize
+
+/-- Trait declaration: [field_proof::reference_proof::CurveCheck]
+    Source: 'src/reference_proof.rs', lines 23:0-26:1
+    Visibility: public -/
+structure reference_proof.CurveCheck (Self : Type _) where
+  is_on_curve : Self → Array Std.U8 64#usize → Result Bool
+
+/-- [field_proof::reference_error::VerifyError]
+    Source: 'src/reference_error.rs', lines 7:0-19:1
+    Visibility: public -/
+@[discriminant isize]
+inductive reference_error.VerifyError where
+| ProofLength : reference_error.VerifyError
+| PublicInputsLength : reference_error.VerifyError
+| NonCanonicalField : reference_error.VerifyError
+| LimbOutOfRange : reference_error.VerifyError
+| InvalidPoint : reference_error.VerifyError
+| PointAtInfinity : reference_error.VerifyError
+| InvertOfZero : reference_error.VerifyError
+| SumcheckFailed : reference_error.VerifyError
+| GeminiChallengeInSubgroup : reference_error.VerifyError
+| ConsistencyCheckFailed : reference_error.VerifyError
+| ShpleminiFailed : reference_error.VerifyError
+
+/-- [field_proof::reference_proof::PointError]
+    Source: 'src/reference_proof.rs', lines 30:0-33:1
+    Visibility: public -/
+@[discriminant isize]
+inductive reference_proof.PointError where
+| CoordinateOutOfRange : reference_proof.PointError
+| NotOnCurve : reference_proof.PointError
+
+/-- [field_proof::reference_transcript::Reader]
+    Source: 'src/reference_transcript.rs', lines 54:0-56:1
+    Visibility: public -/
+structure reference_transcript.Reader where
+  pos : Std.Usize
 
 end field_proof
