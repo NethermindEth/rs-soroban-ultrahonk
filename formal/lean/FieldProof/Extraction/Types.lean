@@ -482,13 +482,13 @@ structure reference_public_inputs.Products where
   denominator_acc : crypto_bigint.uint.Uint 4#usize
 
 /-- [field_proof::reference_relations::Zr]
-    Source: 'src/reference_relations.rs', lines 22:0-22:24
+    Source: 'src/reference_relations.rs', lines 23:0-23:24
     Visibility: public -/
 @[reducible]
 def reference_relations.Zr := crypto_bigint.uint.Uint 4#usize
 
 /-- [field_proof::reference_relations::RelationParameters]
-    Source: 'src/reference_relations.rs', lines 146:0-152:1
+    Source: 'src/reference_relations.rs', lines 201:0-207:1
     Visibility: public -/
 structure reference_relations.RelationParameters where
   eta : reference_relations.Zr

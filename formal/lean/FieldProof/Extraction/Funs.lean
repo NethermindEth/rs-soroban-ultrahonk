@@ -8830,14 +8830,20 @@ def reference_public_inputs.compute_public_input_delta
 @[global_simps, irreducible]
 def reference_relations.NUMBER_OF_SUBRELATIONS : Std.Usize := 31#usize
 
+/-- [field_proof::reference_relations::NUMBER_OF_ALPHAS]
+    Source: 'src/reference_relations.rs', lines 15:0-15:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_relations.NUMBER_OF_ALPHAS : Std.Usize := 30#usize
+
 /-- [field_proof::reference_relations::NUMBER_OF_ENTITIES]
-    Source: 'src/reference_relations.rs', lines 15:0-15:41
+    Source: 'src/reference_relations.rs', lines 16:0-16:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.NUMBER_OF_ENTITIES : Std.Usize := 41#usize
 
 /-- [field_proof::reference_relations::{impl core::clone::Clone for field_proof::reference_relations::Zr}::clone]:
-    Source: 'src/reference_relations.rs', lines 21:9-21:14
+    Source: 'src/reference_relations.rs', lines 22:9-22:14
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreCloneClone.clone
   (self : reference_relations.Zr) : Result reference_relations.Zr := do
@@ -8845,15 +8851,31 @@ def reference_relations.Zr.Insts.CoreCloneClone.clone
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::clone::Clone for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 21:9-21:14 -/
+    Source: 'src/reference_relations.rs', lines 22:9-22:14 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreCloneClone : core.clone.Clone
   reference_relations.Zr := {
   clone := reference_relations.Zr.Insts.CoreCloneClone.clone
 }
 
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::zero]:
+    Source: 'src/reference_relations.rs', lines 26:4-28:5
+    Visibility: public -/
+def reference_relations.Zr.zero : Result reference_relations.Zr := do
+  let a := Array.repeat 4#usize 0#u64
+  let u ← crypto_bigint.uint.Uint.from_words a
+  ok u
+
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::zero_array]:
+    Source: 'src/reference_relations.rs', lines 30:4-32:5
+    Visibility: public -/
+def reference_relations.Zr.zero_array
+  (N : Std.Usize) : Result (Array reference_relations.Zr N) := do
+  let z ← reference_relations.Zr.zero
+  ok (Array.repeat N z)
+
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::one]:
-    Source: 'src/reference_relations.rs', lines 25:4-27:5
+    Source: 'src/reference_relations.rs', lines 34:4-36:5
     Visibility: public -/
 def reference_relations.Zr.one : Result reference_relations.Zr := do
   let u ←
@@ -8862,7 +8884,7 @@ def reference_relations.Zr.one : Result reference_relations.Zr := do
   ok u
 
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::from_u64]:
-    Source: 'src/reference_relations.rs', lines 29:4-31:5
+    Source: 'src/reference_relations.rs', lines 38:4-40:5
     Visibility: public -/
 def reference_relations.Zr.from_u64
   (x : Std.U64) : Result reference_relations.Zr := do
@@ -8872,7 +8894,7 @@ def reference_relations.Zr.from_u64
   ok u
 
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::neg_half]:
-    Source: 'src/reference_relations.rs', lines 36:4-43:5
+    Source: 'src/reference_relations.rs', lines 45:4-52:5
     Visibility: public -/
 def reference_relations.Zr.neg_half : Result reference_relations.Zr := do
   let u ←
@@ -8884,7 +8906,7 @@ def reference_relations.Zr.neg_half : Result reference_relations.Zr := do
   ok u
 
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::minus_one]:
-    Source: 'src/reference_relations.rs', lines 46:4-53:5
+    Source: 'src/reference_relations.rs', lines 55:4-62:5
     Visibility: public -/
 def reference_relations.Zr.minus_one : Result reference_relations.Zr := do
   let u ←
@@ -8896,7 +8918,7 @@ def reference_relations.Zr.minus_one : Result reference_relations.Zr := do
   ok u
 
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::minus_two]:
-    Source: 'src/reference_relations.rs', lines 56:4-63:5
+    Source: 'src/reference_relations.rs', lines 65:4-72:5
     Visibility: public -/
 def reference_relations.Zr.minus_two : Result reference_relations.Zr := do
   let u ←
@@ -8908,7 +8930,7 @@ def reference_relations.Zr.minus_two : Result reference_relations.Zr := do
   ok u
 
 /-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::minus_three]:
-    Source: 'src/reference_relations.rs', lines 66:4-73:5
+    Source: 'src/reference_relations.rs', lines 75:4-82:5
     Visibility: public -/
 def reference_relations.Zr.minus_three : Result reference_relations.Zr := do
   let u ←
@@ -8919,8 +8941,80 @@ def reference_relations.Zr.minus_three : Result reference_relations.Zr := do
         ])
   ok u
 
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::internal_matrix_diagonal]:
+    Source: 'src/reference_relations.rs', lines 85:4-112:5
+    Visibility: public -/
+def reference_relations.Zr.internal_matrix_diagonal
+  : Result (Array reference_relations.Zr 4#usize) := do
+  let u ←
+    crypto_bigint.uint.Uint.from_words
+      (Array.make 4#usize [
+        13071735289386612455#u64, 937867514930142591#u64,
+        338297992309721356#u64, 1214967615784395659#u64
+        ])
+  let u1 ←
+    crypto_bigint.uint.Uint.from_words
+      (Array.make 4#usize [
+        12135856085615145995#u64, 11087747206803725188#u64,
+        92802976007797685#u64, 875972510381039422#u64
+        ])
+  let u2 ←
+    crypto_bigint.uint.Uint.from_words
+      (Array.make 4#usize [
+        8072276821399088149#u64, 12835106910674049377#u64,
+        12882375598172350360#u64, 23726925003953432#u64
+        ])
+  let u3 ←
+    crypto_bigint.uint.Uint.from_words
+      (Array.make 4#usize [
+        1422103134736368267#u64, 5972060781611222310#u64,
+        3327741120806881763#u64, 2462344296021899375#u64
+        ])
+  ok (Array.make 4#usize [ u, u1, u2, u3 ])
+
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::pow]: loop body 0:
+    Source: 'src/reference_relations.rs', lines 119:8-122:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_relations.Zr.pow_loop.body
+  (exp : Std.U64) (self : reference_relations.Zr)
+  (acc : reference_relations.Zr) (i : Std.U64) :
+  Result (ControlFlow (reference_relations.Zr × reference_relations.Zr ×
+    Std.U64) reference_relations.Zr)
+  := do
+  if i < exp
+  then
+    let u ← reference.mul_mod acc self
+    let i1 ← i + 1#u64
+    ok (cont (self, u, i1))
+  else ok (done acc)
+
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::pow]: loop 0:
+    Source: 'src/reference_relations.rs', lines 119:8-122:9
+    Visibility: public -/
+@[rust_loop]
+def reference_relations.Zr.pow_loop
+  (self : reference_relations.Zr) (exp : Std.U64)
+  (acc : reference_relations.Zr) (i : Std.U64) :
+  Result reference_relations.Zr
+  := do
+  loop
+    (fun (self1, acc1, i1) => reference_relations.Zr.pow_loop.body exp self1
+      acc1 i1)
+    (self, acc, i)
+
+/-- [field_proof::reference_relations::{field_proof::reference_relations::Zr}::pow]:
+    Source: 'src/reference_relations.rs', lines 116:4-124:5
+    Visibility: public -/
+def reference_relations.Zr.pow
+  (self : reference_relations.Zr) (exp : Std.U64) :
+  Result reference_relations.Zr
+  := do
+  let acc ← reference_relations.Zr.one
+  reference_relations.Zr.pow_loop self exp acc 0#u64
+
 /-- [field_proof::reference_relations::{impl core::ops::arith::Add<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::add]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -8930,7 +9024,7 @@ def reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Add<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithAddZrZr : core.ops.arith.Add
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -8938,7 +9032,7 @@ def reference_relations.Zr.Insts.CoreOpsArithAddZrZr : core.ops.arith.Add
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Add<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::add]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -8948,7 +9042,7 @@ def reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Add<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr :
   core.ops.arith.Add reference_relations.Zr reference_relations.Zr
@@ -8957,7 +9051,7 @@ def reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr :
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Add<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}::add]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25
     Visibility: public -/
 def Shared0Zr.Insts.CoreOpsArithAddZrZr.add
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -8967,7 +9061,7 @@ def Shared0Zr.Insts.CoreOpsArithAddZrZr.add
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Add<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25 -/
 @[reducible]
 def Shared0Zr.Insts.CoreOpsArithAddZrZr : core.ops.arith.Add
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -8975,7 +9069,7 @@ def Shared0Zr.Insts.CoreOpsArithAddZrZr : core.ops.arith.Add
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Add<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}::add]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25
     Visibility: public -/
 def Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -8985,7 +9079,7 @@ def Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Add<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 95:0-95:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 146:0-146:25 -/
 @[reducible]
 def Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr : core.ops.arith.Add
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -8993,7 +9087,7 @@ def Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr : core.ops.arith.Add
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Sub<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::sub]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithSubZrZr.sub
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9003,7 +9097,7 @@ def reference_relations.Zr.Insts.CoreOpsArithSubZrZr.sub
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Sub<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithSubZrZr : core.ops.arith.Sub
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9011,7 +9105,7 @@ def reference_relations.Zr.Insts.CoreOpsArithSubZrZr : core.ops.arith.Sub
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Sub<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::sub]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9021,7 +9115,7 @@ def reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Sub<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr :
   core.ops.arith.Sub reference_relations.Zr reference_relations.Zr
@@ -9030,7 +9124,7 @@ def reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr :
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Sub<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}::sub]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25
     Visibility: public -/
 def Shared0Zr.Insts.CoreOpsArithSubZrZr.sub
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9040,7 +9134,7 @@ def Shared0Zr.Insts.CoreOpsArithSubZrZr.sub
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Sub<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25 -/
 @[reducible]
 def Shared0Zr.Insts.CoreOpsArithSubZrZr : core.ops.arith.Sub
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9048,7 +9142,7 @@ def Shared0Zr.Insts.CoreOpsArithSubZrZr : core.ops.arith.Sub
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Sub<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}::sub]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25
     Visibility: public -/
 def Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9058,7 +9152,7 @@ def Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Sub<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 96:0-96:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 147:0-147:25 -/
 @[reducible]
 def Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr : core.ops.arith.Sub
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9066,7 +9160,7 @@ def Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr : core.ops.arith.Sub
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Mul<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::mul]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9076,7 +9170,7 @@ def reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Mul<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithMulZrZr : core.ops.arith.Mul
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9084,7 +9178,7 @@ def reference_relations.Zr.Insts.CoreOpsArithMulZrZr : core.ops.arith.Mul
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Mul<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}::mul]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25
     Visibility: public -/
 def reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9094,7 +9188,7 @@ def reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Mul<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25 -/
 @[reducible]
 def reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr :
   core.ops.arith.Mul reference_relations.Zr reference_relations.Zr
@@ -9103,7 +9197,7 @@ def reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr :
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Mul<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}::mul]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25
     Visibility: public -/
 def Shared0Zr.Insts.CoreOpsArithMulZrZr.mul
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9113,7 +9207,7 @@ def Shared0Zr.Insts.CoreOpsArithMulZrZr.mul
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Mul<field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_0 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25 -/
 @[reducible]
 def Shared0Zr.Insts.CoreOpsArithMulZrZr : core.ops.arith.Mul
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9121,7 +9215,7 @@ def Shared0Zr.Insts.CoreOpsArithMulZrZr : core.ops.arith.Mul
 }
 
 /-- [field_proof::reference_relations::{impl core::ops::arith::Mul<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}::mul]:
-    Source: 'src/reference_relations.rs', lines 88:12-90:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25
+    Source: 'src/reference_relations.rs', lines 139:12-141:13; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25
     Visibility: public -/
 def Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
   (self : reference_relations.Zr) (rhs : reference_relations.Zr) :
@@ -9131,7 +9225,7 @@ def Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
   ok u
 
 /-- Trait implementation: [field_proof::reference_relations::{impl core::ops::arith::Mul<&'_0 field_proof::reference_relations::Zr, field_proof::reference_relations::Zr> for &'_1 field_proof::reference_relations::Zr}]
-    Source: 'src/reference_relations.rs', lines 85:8-91:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 97:0-97:25 -/
+    Source: 'src/reference_relations.rs', lines 136:8-142:9; this code is generated from a macro invocation at: 'src/reference_relations.rs', lines 148:0-148:25 -/
 @[reducible]
 def Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr : core.ops.arith.Mul
   reference_relations.Zr reference_relations.Zr reference_relations.Zr := {
@@ -9139,229 +9233,253 @@ def Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr : core.ops.arith.Mul
 }
 
 /-- [field_proof::reference_relations::wire::SIGMA1]
-    Source: 'src/reference_relations.rs', lines 105:4-105:32
+    Source: 'src/reference_relations.rs', lines 156:4-156:32
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.SIGMA1 : Std.Usize := 0#usize
 
 /-- [field_proof::reference_relations::wire::SIGMA2]
-    Source: 'src/reference_relations.rs', lines 106:4-106:32
+    Source: 'src/reference_relations.rs', lines 157:4-157:32
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.SIGMA2 : Std.Usize := 1#usize
 
 /-- [field_proof::reference_relations::wire::SIGMA3]
-    Source: 'src/reference_relations.rs', lines 107:4-107:32
+    Source: 'src/reference_relations.rs', lines 158:4-158:32
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.SIGMA3 : Std.Usize := 2#usize
 
 /-- [field_proof::reference_relations::wire::SIGMA4]
-    Source: 'src/reference_relations.rs', lines 108:4-108:32
+    Source: 'src/reference_relations.rs', lines 159:4-159:32
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.SIGMA4 : Std.Usize := 3#usize
 
 /-- [field_proof::reference_relations::wire::ID1]
-    Source: 'src/reference_relations.rs', lines 109:4-109:29
+    Source: 'src/reference_relations.rs', lines 160:4-160:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.ID1 : Std.Usize := 4#usize
 
 /-- [field_proof::reference_relations::wire::ID2]
-    Source: 'src/reference_relations.rs', lines 110:4-110:29
+    Source: 'src/reference_relations.rs', lines 161:4-161:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.ID2 : Std.Usize := 5#usize
 
 /-- [field_proof::reference_relations::wire::ID3]
-    Source: 'src/reference_relations.rs', lines 111:4-111:29
+    Source: 'src/reference_relations.rs', lines 162:4-162:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.ID3 : Std.Usize := 6#usize
 
 /-- [field_proof::reference_relations::wire::ID4]
-    Source: 'src/reference_relations.rs', lines 112:4-112:29
+    Source: 'src/reference_relations.rs', lines 163:4-163:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.ID4 : Std.Usize := 7#usize
 
 /-- [field_proof::reference_relations::wire::LAGRANGE_FIRST]
-    Source: 'src/reference_relations.rs', lines 113:4-113:40
+    Source: 'src/reference_relations.rs', lines 164:4-164:40
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.LAGRANGE_FIRST : Std.Usize := 8#usize
 
 /-- [field_proof::reference_relations::wire::LAGRANGE_LAST]
-    Source: 'src/reference_relations.rs', lines 114:4-114:39
+    Source: 'src/reference_relations.rs', lines 165:4-165:39
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.LAGRANGE_LAST : Std.Usize := 9#usize
 
 /-- [field_proof::reference_relations::wire::Q_LOOKUP]
-    Source: 'src/reference_relations.rs', lines 115:4-115:35
+    Source: 'src/reference_relations.rs', lines 166:4-166:35
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Q_LOOKUP : Std.Usize := 10#usize
 
 /-- [field_proof::reference_relations::wire::TABLE1]
-    Source: 'src/reference_relations.rs', lines 116:4-116:33
+    Source: 'src/reference_relations.rs', lines 167:4-167:33
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.TABLE1 : Std.Usize := 11#usize
 
 /-- [field_proof::reference_relations::wire::TABLE2]
-    Source: 'src/reference_relations.rs', lines 117:4-117:33
+    Source: 'src/reference_relations.rs', lines 168:4-168:33
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.TABLE2 : Std.Usize := 12#usize
 
 /-- [field_proof::reference_relations::wire::TABLE3]
-    Source: 'src/reference_relations.rs', lines 118:4-118:33
+    Source: 'src/reference_relations.rs', lines 169:4-169:33
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.TABLE3 : Std.Usize := 13#usize
 
 /-- [field_proof::reference_relations::wire::TABLE4]
-    Source: 'src/reference_relations.rs', lines 119:4-119:33
+    Source: 'src/reference_relations.rs', lines 170:4-170:33
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.TABLE4 : Std.Usize := 14#usize
 
 /-- [field_proof::reference_relations::wire::QM]
-    Source: 'src/reference_relations.rs', lines 120:4-120:29
+    Source: 'src/reference_relations.rs', lines 171:4-171:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.QM : Std.Usize := 15#usize
 
 /-- [field_proof::reference_relations::wire::QR]
-    Source: 'src/reference_relations.rs', lines 121:4-121:29
+    Source: 'src/reference_relations.rs', lines 172:4-172:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.QR : Std.Usize := 16#usize
 
 /-- [field_proof::reference_relations::wire::QO]
-    Source: 'src/reference_relations.rs', lines 122:4-122:29
+    Source: 'src/reference_relations.rs', lines 173:4-173:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.QO : Std.Usize := 17#usize
 
 /-- [field_proof::reference_relations::wire::QC]
-    Source: 'src/reference_relations.rs', lines 123:4-123:29
+    Source: 'src/reference_relations.rs', lines 174:4-174:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.QC : Std.Usize := 18#usize
 
 /-- [field_proof::reference_relations::wire::QL]
-    Source: 'src/reference_relations.rs', lines 124:4-124:29
+    Source: 'src/reference_relations.rs', lines 175:4-175:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.QL : Std.Usize := 19#usize
 
 /-- [field_proof::reference_relations::wire::Q4]
-    Source: 'src/reference_relations.rs', lines 125:4-125:29
+    Source: 'src/reference_relations.rs', lines 176:4-176:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Q4 : Std.Usize := 20#usize
 
 /-- [field_proof::reference_relations::wire::Q_ARITH]
-    Source: 'src/reference_relations.rs', lines 126:4-126:34
+    Source: 'src/reference_relations.rs', lines 177:4-177:34
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Q_ARITH : Std.Usize := 21#usize
 
 /-- [field_proof::reference_relations::wire::Q_RANGE]
-    Source: 'src/reference_relations.rs', lines 127:4-127:34
+    Source: 'src/reference_relations.rs', lines 178:4-178:34
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Q_RANGE : Std.Usize := 22#usize
 
 /-- [field_proof::reference_relations::wire::Q_ELLIPTIC]
-    Source: 'src/reference_relations.rs', lines 128:4-128:37
+    Source: 'src/reference_relations.rs', lines 179:4-179:37
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Q_ELLIPTIC : Std.Usize := 23#usize
 
+/-- [field_proof::reference_relations::wire::Q_MEMORY]
+    Source: 'src/reference_relations.rs', lines 180:4-180:35
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_relations.wire.Q_MEMORY : Std.Usize := 24#usize
+
+/-- [field_proof::reference_relations::wire::Q_NNF]
+    Source: 'src/reference_relations.rs', lines 181:4-181:32
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_relations.wire.Q_NNF : Std.Usize := 25#usize
+
+/-- [field_proof::reference_relations::wire::Q_POSEIDON2_EXTERNAL]
+    Source: 'src/reference_relations.rs', lines 182:4-182:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_relations.wire.Q_POSEIDON2_EXTERNAL : Std.Usize := 26#usize
+
+/-- [field_proof::reference_relations::wire::Q_POSEIDON2_INTERNAL]
+    Source: 'src/reference_relations.rs', lines 183:4-183:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_relations.wire.Q_POSEIDON2_INTERNAL : Std.Usize := 27#usize
+
 /-- [field_proof::reference_relations::wire::WL]
-    Source: 'src/reference_relations.rs', lines 129:4-129:29
+    Source: 'src/reference_relations.rs', lines 184:4-184:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WL : Std.Usize := 28#usize
 
 /-- [field_proof::reference_relations::wire::WR]
-    Source: 'src/reference_relations.rs', lines 130:4-130:29
+    Source: 'src/reference_relations.rs', lines 185:4-185:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WR : Std.Usize := 29#usize
 
 /-- [field_proof::reference_relations::wire::WO]
-    Source: 'src/reference_relations.rs', lines 131:4-131:29
+    Source: 'src/reference_relations.rs', lines 186:4-186:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WO : Std.Usize := 30#usize
 
 /-- [field_proof::reference_relations::wire::W4]
-    Source: 'src/reference_relations.rs', lines 132:4-132:29
+    Source: 'src/reference_relations.rs', lines 187:4-187:29
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.W4 : Std.Usize := 31#usize
 
 /-- [field_proof::reference_relations::wire::Z_PERM]
-    Source: 'src/reference_relations.rs', lines 133:4-133:33
+    Source: 'src/reference_relations.rs', lines 188:4-188:33
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Z_PERM : Std.Usize := 32#usize
 
 /-- [field_proof::reference_relations::wire::LOOKUP_INVERSES]
-    Source: 'src/reference_relations.rs', lines 134:4-134:42
+    Source: 'src/reference_relations.rs', lines 189:4-189:42
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.LOOKUP_INVERSES : Std.Usize := 33#usize
 
 /-- [field_proof::reference_relations::wire::LOOKUP_READ_COUNTS]
-    Source: 'src/reference_relations.rs', lines 135:4-135:45
+    Source: 'src/reference_relations.rs', lines 190:4-190:45
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.LOOKUP_READ_COUNTS : Std.Usize := 34#usize
 
 /-- [field_proof::reference_relations::wire::LOOKUP_READ_TAGS]
-    Source: 'src/reference_relations.rs', lines 136:4-136:43
+    Source: 'src/reference_relations.rs', lines 191:4-191:43
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.LOOKUP_READ_TAGS : Std.Usize := 35#usize
 
 /-- [field_proof::reference_relations::wire::WL_SHIFT]
-    Source: 'src/reference_relations.rs', lines 137:4-137:35
+    Source: 'src/reference_relations.rs', lines 192:4-192:35
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WL_SHIFT : Std.Usize := 36#usize
 
 /-- [field_proof::reference_relations::wire::WR_SHIFT]
-    Source: 'src/reference_relations.rs', lines 138:4-138:35
+    Source: 'src/reference_relations.rs', lines 193:4-193:35
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WR_SHIFT : Std.Usize := 37#usize
 
 /-- [field_proof::reference_relations::wire::WO_SHIFT]
-    Source: 'src/reference_relations.rs', lines 139:4-139:35
+    Source: 'src/reference_relations.rs', lines 194:4-194:35
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.WO_SHIFT : Std.Usize := 38#usize
 
 /-- [field_proof::reference_relations::wire::W4_SHIFT]
-    Source: 'src/reference_relations.rs', lines 140:4-140:35
+    Source: 'src/reference_relations.rs', lines 195:4-195:35
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.W4_SHIFT : Std.Usize := 39#usize
 
 /-- [field_proof::reference_relations::wire::Z_PERM_SHIFT]
-    Source: 'src/reference_relations.rs', lines 141:4-141:39
+    Source: 'src/reference_relations.rs', lines 196:4-196:39
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_relations.wire.Z_PERM_SHIFT : Std.Usize := 40#usize
 
 /-- [field_proof::reference_relations::accumulate_arithmetic_relation]:
-    Source: 'src/reference_relations.rs', lines 157:0-187:1
+    Source: 'src/reference_relations.rs', lines 212:0-242:1
     Visibility: public -/
 def reference_relations.accumulate_arithmetic_relation
   (p : Array reference_relations.Zr 41#usize)
@@ -9426,7 +9544,7 @@ def reference_relations.accumulate_arithmetic_relation
   Array.update evals1 7#usize accum4
 
 /-- [field_proof::reference_relations::accumulate_permutation_relation]:
-    Source: 'src/reference_relations.rs', lines 190:0-236:1
+    Source: 'src/reference_relations.rs', lines 245:0-291:1
     Visibility: public -/
 def reference_relations.accumulate_permutation_relation
   (p : Array reference_relations.Zr 41#usize)
@@ -9516,7 +9634,7 @@ def reference_relations.accumulate_permutation_relation
   Array.update evals2 2#usize z44
 
 /-- [field_proof::reference_relations::accumulate_log_derivative_lookup_relation]:
-    Source: 'src/reference_relations.rs', lines 239:0-276:1
+    Source: 'src/reference_relations.rs', lines 294:0-331:1
     Visibility: public -/
 def reference_relations.accumulate_log_derivative_lookup_relation
   (p : Array reference_relations.Zr 41#usize)
@@ -9608,7 +9726,7 @@ def reference_relations.accumulate_log_derivative_lookup_relation
   Array.update evals2 5#usize z43
 
 /-- [field_proof::reference_relations::accumulate_delta_range_relation]: loop body 1:
-    Source: 'src/reference_relations.rs', lines 301:8-304:9
+    Source: 'src/reference_relations.rs', lines 356:8-359:9
     Visibility: public -/
 @[rust_loop_body]
 def reference_relations.accumulate_delta_range_relation_loop0_loop0.body
@@ -9629,7 +9747,7 @@ def reference_relations.accumulate_delta_range_relation_loop0_loop0.body
   else ok (done acc)
 
 /-- [field_proof::reference_relations::accumulate_delta_range_relation]: loop 1:
-    Source: 'src/reference_relations.rs', lines 301:8-304:9
+    Source: 'src/reference_relations.rs', lines 356:8-359:9
     Visibility: public -/
 @[rust_loop]
 def reference_relations.accumulate_delta_range_relation_loop0_loop0
@@ -9645,7 +9763,7 @@ def reference_relations.accumulate_delta_range_relation_loop0_loop0
     (acc, n)
 
 /-- [field_proof::reference_relations::accumulate_delta_range_relation]: loop body 0:
-    Source: 'src/reference_relations.rs', lines 298:4-307:5
+    Source: 'src/reference_relations.rs', lines 353:4-362:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_relations.accumulate_delta_range_relation_loop0.body
@@ -9673,7 +9791,7 @@ def reference_relations.accumulate_delta_range_relation_loop0.body
   else ok (done evals)
 
 /-- [field_proof::reference_relations::accumulate_delta_range_relation]: loop 0:
-    Source: 'src/reference_relations.rs', lines 298:4-307:5
+    Source: 'src/reference_relations.rs', lines 353:4-362:5
     Visibility: public -/
 @[rust_loop]
 def reference_relations.accumulate_delta_range_relation_loop0
@@ -9690,7 +9808,7 @@ def reference_relations.accumulate_delta_range_relation_loop0
     (evals, i)
 
 /-- [field_proof::reference_relations::accumulate_delta_range_relation]:
-    Source: 'src/reference_relations.rs', lines 279:0-308:1
+    Source: 'src/reference_relations.rs', lines 334:0-363:1
     Visibility: public -/
 def reference_relations.accumulate_delta_range_relation
   (p : Array reference_relations.Zr 41#usize)
@@ -9719,12 +9837,12 @@ def reference_relations.accumulate_delta_range_relation
     0#usize
 
 /-- [field_proof::reference_relations::accumulate_elliptic_relation::B_NEG]
-    Source: 'src/reference_relations.rs', lines 339:4-339:26 -/
+    Source: 'src/reference_relations.rs', lines 394:4-394:26 -/
 @[global_simps, irreducible]
 def reference_relations.accumulate_elliptic_relation.B_NEG : Std.U64 := 17#u64
 
 /-- [field_proof::reference_relations::accumulate_elliptic_relation]:
-    Source: 'src/reference_relations.rs', lines 311:0-360:1
+    Source: 'src/reference_relations.rs', lines 366:0-415:1
     Visibility: public -/
 def reference_relations.accumulate_elliptic_relation
   (p : Array reference_relations.Zr 41#usize)
@@ -9827,6 +9945,575 @@ def reference_relations.accumulate_elliptic_relation
       double_factor
   let z29 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z27 z28
   Array.update evals1 13#usize z29
+
+/-- [field_proof::reference_relations::accumulate_memory_relation]:
+    Source: 'src/reference_relations.rs', lines 418:0-490:1
+    Visibility: public -/
+def reference_relations.accumulate_memory_relation
+  (p : Array reference_relations.Zr 41#usize)
+  (rp : reference_relations.RelationParameters)
+  (evals : Array reference_relations.Zr 31#usize)
+  (domain_sep : reference_relations.Zr) :
+  Result (Array reference_relations.Zr 31#usize)
+  := do
+  let one ← reference_relations.Zr.one
+  let minus_one ← reference_relations.Zr.minus_one
+  let wl ← Array.index_usize p reference_relations.wire.WL
+  let wr ← Array.index_usize p reference_relations.wire.WR
+  let wo ← Array.index_usize p reference_relations.wire.WO
+  let w4 ← Array.index_usize p reference_relations.wire.W4
+  let wl_shift ← Array.index_usize p reference_relations.wire.WL_SHIFT
+  let wr_shift ← Array.index_usize p reference_relations.wire.WR_SHIFT
+  let wo_shift ← Array.index_usize p reference_relations.wire.WO_SHIFT
+  let w4_shift ← Array.index_usize p reference_relations.wire.W4_SHIFT
+  let ql ← Array.index_usize p reference_relations.wire.QL
+  let qr ← Array.index_usize p reference_relations.wire.QR
+  let qo ← Array.index_usize p reference_relations.wire.QO
+  let q4 ← Array.index_usize p reference_relations.wire.Q4
+  let qm ← Array.index_usize p reference_relations.wire.QM
+  let qc ← Array.index_usize p reference_relations.wire.QC
+  let q_memory ← Array.index_usize p reference_relations.wire.Q_MEMORY
+  let eta_two ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul rp.eta rp.eta
+  let eta_three ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul eta_two rp.eta
+  let z ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wo eta_three
+  let z1 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wr eta_two
+  let z2 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z z1
+  let z3 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl rp.eta
+  let z4 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z2 z3
+  let partial_record_check ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z4 qc
+  let memory_record_check ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub partial_record_check w4
+  let index_delta ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub wl_shift wl
+  let record_delta ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w4_shift w4
+  let z5 ← Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub index_delta one
+  let index_is_monotonically_increasing ←
+    Shared0Zr.Insts.CoreOpsArithMulZrZr.mul index_delta z5
+  let z6 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul index_delta minus_one
+  let one_minus_index_delta ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z6 one
+  let adjacent_values_match_if_adjacent_indices_match ←
+    Shared0Zr.Insts.CoreOpsArithMulZrZr.mul one_minus_index_delta record_delta
+  let ql_qr ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul ql qr
+  let q_memory_dom ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_memory domain_sep
+  let z7 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      adjacent_values_match_if_adjacent_indices_match ql_qr
+  let z8 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z7 q_memory_dom
+  let evals1 ← Array.update evals 15#usize z8
+  let z9 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      index_is_monotonically_increasing ql_qr
+  let z10 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z9 q_memory_dom
+  let evals2 ← Array.update evals1 16#usize z10
+  let rom_consistency_check_identity ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul memory_record_check ql_qr
+  let access_type ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w4 partial_record_check
+  let z11 ← Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub access_type one
+  let access_check ← Shared0Zr.Insts.CoreOpsArithMulZrZr.mul access_type z11
+  let z12 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wo_shift eta_three
+  let z13 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wr_shift eta_two
+  let z14 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z12 z13
+  let z15 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl_shift rp.eta
+  let z16 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z14 z15
+  let next_gate_access_type ←
+    Shared0Zr.Insts.CoreOpsArithSubZrZr.sub w4_shift z16
+  let value_delta ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub wo_shift wo
+  let z17 ←
+    Shared0Zr.Insts.CoreOpsArithMulZrZr.mul one_minus_index_delta value_delta
+  let z18 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul next_gate_access_type
+      minus_one
+  let z19 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z18 one
+  let
+    adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
+    ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z17 z19
+  let z20 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul next_gate_access_type
+      next_gate_access_type
+  let next_gate_access_type_is_boolean ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub z20
+      next_gate_access_type
+  let z21 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
+      qo
+  let z22 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z21
+      q_memory_dom
+  let evals3 ← Array.update evals2 17#usize z22
+  let z23 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      index_is_monotonically_increasing qo
+  let z24 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z23
+      q_memory_dom
+  let evals4 ← Array.update evals3 18#usize z24
+  let z25 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      next_gate_access_type_is_boolean qo
+  let z26 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z25
+      q_memory_dom
+  let evals5 ← Array.update evals4 19#usize z26
+  let ram_consistency_check_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul access_check qo
+  let timestamp_delta ←
+    Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub wr_shift wr
+  let z27 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul one_minus_index_delta
+      timestamp_delta
+  let ram_timestamp_check_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub z27 wo
+  let z28 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q4 ql
+  let z29 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul
+      ram_timestamp_check_identity z28
+  let z30 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add
+      rom_consistency_check_identity z29
+  let z31 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul qm ql
+  let z32 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul memory_record_check
+      z31
+  let z33 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z30 z32
+  let z34 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z33
+      ram_consistency_check_identity
+  let memory_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z34 q_memory_dom
+  Array.update evals5 14#usize memory_identity
+
+/-- [field_proof::reference_relations::accumulate_rom_logup_relation]:
+    Source: 'src/reference_relations.rs', lines 493:0-521:1
+    Visibility: public -/
+def reference_relations.accumulate_rom_logup_relation
+  (p : Array reference_relations.Zr 41#usize)
+  (rp : reference_relations.RelationParameters)
+  (evals : Array reference_relations.Zr 31#usize)
+  (domain_sep : reference_relations.Zr) :
+  Result (Array reference_relations.Zr 31#usize)
+  := do
+  let one ← reference_relations.Zr.one
+  let wl ← Array.index_usize p reference_relations.wire.WL
+  let wr ← Array.index_usize p reference_relations.wire.WR
+  let wo ← Array.index_usize p reference_relations.wire.WO
+  let w4 ← Array.index_usize p reference_relations.wire.W4
+  let ql ← Array.index_usize p reference_relations.wire.QL
+  let qr ← Array.index_usize p reference_relations.wire.QR
+  let q4 ← Array.index_usize p reference_relations.wire.Q4
+  let qc ← Array.index_usize p reference_relations.wire.QC
+  let q_memory ← Array.index_usize p reference_relations.wire.Q_MEMORY
+  let eta_two ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul rp.eta rp.eta
+  let one_minus_ql ← Shared1Zr.Insts.CoreOpsArithSubShared0ZrZr.sub one ql
+  let q_logup_table ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul qr one_minus_ql
+  let q_logup_read ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q4 one_minus_ql
+  let z ←
+    Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add rp.rom_logup_gamma wl
+  let z1 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wr rp.eta
+  let z2 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z z1
+  let z3 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul qc eta_two
+  let denom ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z2 z3
+  let z4 ←
+    Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add q_logup_table q_logup_read
+  let z5 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul w4 denom
+  let z6 ← reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub z5 one
+  let z7 ← reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z4 z6
+  let z8 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_memory domain_sep
+  let z9 ← reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z7 z8
+  let evals1 ← Array.update evals 20#usize z9
+  let z10 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_logup_table
+      wo
+  let z11 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubZrZr.sub q_logup_read z10
+  let z12 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z11 w4
+  let z13 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z12 q_memory
+  Array.update evals1 21#usize z13
+
+/-- [field_proof::reference_relations::accumulate_nnf_relation]:
+    Source: 'src/reference_relations.rs', lines 524:0-575:1
+    Visibility: public -/
+def reference_relations.accumulate_nnf_relation
+  (p : Array reference_relations.Zr 41#usize)
+  (evals : Array reference_relations.Zr 31#usize)
+  (domain_sep : reference_relations.Zr) :
+  Result (Array reference_relations.Zr 31#usize)
+  := do
+  let u ←
+    crypto_bigint.uint.Uint.from_words
+      (Array.make 4#usize [ 0#u64, 16#u64, 0#u64, 0#u64 ])
+  let i ← 1#u64 <<< 14#i32
+  let sublimb_shift ← reference_relations.Zr.from_u64 i
+  let wl ← Array.index_usize p reference_relations.wire.WL
+  let wr ← Array.index_usize p reference_relations.wire.WR
+  let wo ← Array.index_usize p reference_relations.wire.WO
+  let w4 ← Array.index_usize p reference_relations.wire.W4
+  let wl_shift ← Array.index_usize p reference_relations.wire.WL_SHIFT
+  let wr_shift ← Array.index_usize p reference_relations.wire.WR_SHIFT
+  let wo_shift ← Array.index_usize p reference_relations.wire.WO_SHIFT
+  let w4_shift ← Array.index_usize p reference_relations.wire.W4_SHIFT
+  let qr ← Array.index_usize p reference_relations.wire.QR
+  let qo ← Array.index_usize p reference_relations.wire.QO
+  let q4 ← Array.index_usize p reference_relations.wire.Q4
+  let qm ← Array.index_usize p reference_relations.wire.QM
+  let q_nnf ← Array.index_usize p reference_relations.wire.Q_NNF
+  let z ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl wr_shift
+  let z1 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl_shift wr
+  let limb_subproduct ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z z1
+  let z2 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl w4
+  let z3 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wr wo
+  let z4 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z2 z3
+  let non_native_field_gate_2 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub z4 wo_shift
+  let z5 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      non_native_field_gate_2 u
+  let z6 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub z5 w4_shift
+  let non_native_field_gate_21 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z6
+      limb_subproduct
+  let non_native_field_gate_22 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      non_native_field_gate_21 q4
+  let z7 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul limb_subproduct
+      u
+  let z8 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wl_shift wr_shift
+  let limb_subproduct1 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z7 z8
+  let z9 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wo w4
+  let z10 ← Shared0Zr.Insts.CoreOpsArithSubZrZr.sub limb_subproduct1 z9
+  let non_native_field_gate_1 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z10 qo
+  let z11 ←
+    Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add limb_subproduct1 w4
+  let z12 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wo_shift w4_shift
+  let z13 ← reference_relations.Zr.Insts.CoreOpsArithSubZrZr.sub z11 z12
+  let non_native_field_gate_3 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z13 qm
+  let z14 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add
+      non_native_field_gate_1 non_native_field_gate_22
+  let z15 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add z14
+      non_native_field_gate_3
+  let non_native_field_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z15 qr
+  let z16 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wr_shift sublimb_shift
+  let limb_accumulator_1 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z16 wl_shift
+  let z17 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_1 sublimb_shift
+  let limb_accumulator_11 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z17 wo
+  let z18 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_11 sublimb_shift
+  let limb_accumulator_12 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z18 wr
+  let z19 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_12 sublimb_shift
+  let limb_accumulator_13 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z19 wl
+  let z20 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
+      limb_accumulator_13 w4
+  let limb_accumulator_14 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z20 q4
+  let z21 ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul wo_shift sublimb_shift
+  let limb_accumulator_2 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z21 wr_shift
+  let z22 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_2 sublimb_shift
+  let limb_accumulator_21 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z22 wl_shift
+  let z23 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_21 sublimb_shift
+  let limb_accumulator_22 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z23 w4
+  let z24 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul
+      limb_accumulator_22 sublimb_shift
+  let limb_accumulator_23 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z24 wo
+  let z25 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub
+      limb_accumulator_23 w4_shift
+  let limb_accumulator_24 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z25 qm
+  let z26 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add limb_accumulator_14
+      limb_accumulator_24
+  let limb_accumulator_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z26 qo
+  let z27 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add
+      non_native_field_identity limb_accumulator_identity
+  let z28 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_nnf domain_sep
+  let nnf_identity ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z27 z28
+  Array.update evals 22#usize nnf_identity
+
+/-- [field_proof::reference_relations::accumulate_poseidon_external_relation]:
+    Source: 'src/reference_relations.rs', lines 578:0-624:1
+    Visibility: public -/
+def reference_relations.accumulate_poseidon_external_relation
+  (p : Array reference_relations.Zr 41#usize)
+  (evals : Array reference_relations.Zr 31#usize)
+  (domain_sep : reference_relations.Zr) :
+  Result (Array reference_relations.Zr 31#usize)
+  := do
+  let wl ← Array.index_usize p reference_relations.wire.WL
+  let ql ← Array.index_usize p reference_relations.wire.QL
+  let wr ← Array.index_usize p reference_relations.wire.WR
+  let qr ← Array.index_usize p reference_relations.wire.QR
+  let wo ← Array.index_usize p reference_relations.wire.WO
+  let qo ← Array.index_usize p reference_relations.wire.QO
+  let w4 ← Array.index_usize p reference_relations.wire.W4
+  let q4 ← Array.index_usize p reference_relations.wire.Q4
+  let wl_shift ← Array.index_usize p reference_relations.wire.WL_SHIFT
+  let wr_shift ← Array.index_usize p reference_relations.wire.WR_SHIFT
+  let wo_shift ← Array.index_usize p reference_relations.wire.WO_SHIFT
+  let w4_shift ← Array.index_usize p reference_relations.wire.W4_SHIFT
+  let q_poseidon ←
+    Array.index_usize p reference_relations.wire.Q_POSEIDON2_EXTERNAL
+  let s1 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wl ql
+  let s2 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wr qr
+  let s3 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wo qo
+  let s4 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add w4 q4
+  let u1_ext ← reference_relations.Zr.pow s1 5#u64
+  let u2_ext ← reference_relations.Zr.pow s2 5#u64
+  let u3_ext ← reference_relations.Zr.pow s3 5#u64
+  let u4_ext ← reference_relations.Zr.pow s4 5#u64
+  let t0 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add u1_ext u2_ext
+  let t1 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add u3_ext u4_ext
+  let z ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add u2_ext u2_ext
+  let t2 ← reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z t1
+  let z1 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add u4_ext u4_ext
+  let t3 ← reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z1 t0
+  let v4 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add t1 t1
+  let z2 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add v4 v4
+  let v41 ← reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z2 t3
+  let v2 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add t0 t0
+  let z3 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add v2 v2
+  let v21 ← reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z3 t2
+  let v1 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add t3 v21
+  let v3 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add t2 v41
+  let q_poseidon_dom ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_poseidon domain_sep
+  let z4 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub v1 wl_shift
+  let z5 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z4
+      q_poseidon_dom
+  let evals1 ← Array.update evals 23#usize z5
+  let z6 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub v21 wr_shift
+  let z7 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z6
+      q_poseidon_dom
+  let evals2 ← Array.update evals1 24#usize z7
+  let z8 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub v3 wo_shift
+  let z9 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z8
+      q_poseidon_dom
+  let evals3 ← Array.update evals2 25#usize z9
+  let z10 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub v41 w4_shift
+  let z11 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z10 q_poseidon_dom
+  Array.update evals3 26#usize z11
+
+/-- [field_proof::reference_relations::accumulate_poseidon_internal_relation]:
+    Source: 'src/reference_relations.rs', lines 627:0-656:1
+    Visibility: public -/
+def reference_relations.accumulate_poseidon_internal_relation
+  (p : Array reference_relations.Zr 41#usize)
+  (evals : Array reference_relations.Zr 31#usize)
+  (domain_sep : reference_relations.Zr)
+  (diag : Array reference_relations.Zr 4#usize) :
+  Result (Array reference_relations.Zr 31#usize)
+  := do
+  let wl ← Array.index_usize p reference_relations.wire.WL
+  let ql ← Array.index_usize p reference_relations.wire.QL
+  let z ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add wl ql
+  let u1_int ← reference_relations.Zr.pow z 5#u64
+  let u2_int ← Array.index_usize p reference_relations.wire.WR
+  let u3_int ← Array.index_usize p reference_relations.wire.WO
+  let u4_int ← Array.index_usize p reference_relations.wire.W4
+  let wl_shift ← Array.index_usize p reference_relations.wire.WL_SHIFT
+  let wr_shift ← Array.index_usize p reference_relations.wire.WR_SHIFT
+  let wo_shift ← Array.index_usize p reference_relations.wire.WO_SHIFT
+  let w4_shift ← Array.index_usize p reference_relations.wire.W4_SHIFT
+  let q_poseidon ←
+    Array.index_usize p reference_relations.wire.Q_POSEIDON2_INTERNAL
+  let q_poseidon_dom ←
+    Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul q_poseidon domain_sep
+  let z1 ← Shared1Zr.Insts.CoreOpsArithAddShared0ZrZr.add u1_int u2_int
+  let z2 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z1 u3_int
+  let u_sum ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z2 u4_int
+  let z3 ← Array.index_usize diag 0#usize
+  let z4 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul u1_int z3
+  let w1 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z4 u_sum
+  let z5 ← Array.index_usize diag 1#usize
+  let z6 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul u2_int z5
+  let w2 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z6 u_sum
+  let z7 ← Array.index_usize diag 2#usize
+  let z8 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul u3_int z7
+  let w3 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z8 u_sum
+  let z9 ← Array.index_usize diag 3#usize
+  let z10 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul u4_int z9
+  let w4 ←
+    reference_relations.Zr.Insts.CoreOpsArithAddShared0ZrZr.add z10 u_sum
+  let z11 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w1 wl_shift
+  let z12 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z11
+      q_poseidon_dom
+  let evals1 ← Array.update evals 27#usize z12
+  let z13 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w2 wr_shift
+  let z14 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z13
+      q_poseidon_dom
+  let evals2 ← Array.update evals1 28#usize z14
+  let z15 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w3 wo_shift
+  let z16 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z15
+      q_poseidon_dom
+  let evals3 ← Array.update evals2 29#usize z16
+  let z17 ←
+    reference_relations.Zr.Insts.CoreOpsArithSubShared0ZrZr.sub w4 w4_shift
+  let z18 ←
+    reference_relations.Zr.Insts.CoreOpsArithMulZrZr.mul z17 q_poseidon_dom
+  Array.update evals3 30#usize z18
+
+/-- [field_proof::reference_relations::scale_and_batch_subrelations]: loop body 0:
+    Source: 'src/reference_relations.rs', lines 667:4-670:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_relations.scale_and_batch_subrelations_loop.body
+  (evaluations : Array reference_relations.Zr 31#usize)
+  (subrelation_challenges : Array reference_relations.Zr 30#usize)
+  (acc : reference_relations.Zr) (i : Std.Usize) :
+  Result (ControlFlow (reference_relations.Zr × Std.Usize)
+    reference_relations.Zr)
+  := do
+  if i < reference_relations.NUMBER_OF_ALPHAS
+  then
+    let i1 ← i + 1#usize
+    let z ← Array.index_usize evaluations i1
+    let z1 ← Array.index_usize subrelation_challenges i
+    let z2 ← Shared1Zr.Insts.CoreOpsArithMulShared0ZrZr.mul z z1
+    let acc1 ← reference_relations.Zr.Insts.CoreOpsArithAddZrZr.add acc z2
+    ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::reference_relations::scale_and_batch_subrelations]: loop 0:
+    Source: 'src/reference_relations.rs', lines 667:4-670:5
+    Visibility: public -/
+@[rust_loop]
+def reference_relations.scale_and_batch_subrelations_loop
+  (evaluations : Array reference_relations.Zr 31#usize)
+  (subrelation_challenges : Array reference_relations.Zr 30#usize)
+  (acc : reference_relations.Zr) (i : Std.Usize) :
+  Result reference_relations.Zr
+  := do
+  loop
+    (fun (acc1, i1) =>
+      reference_relations.scale_and_batch_subrelations_loop.body evaluations
+      subrelation_challenges acc1 i1)
+    (acc, i)
+
+/-- [field_proof::reference_relations::scale_and_batch_subrelations]:
+    Source: 'src/reference_relations.rs', lines 661:0-672:1
+    Visibility: public -/
+def reference_relations.scale_and_batch_subrelations
+  (evaluations : Array reference_relations.Zr 31#usize)
+  (subrelation_challenges : Array reference_relations.Zr 30#usize) :
+  Result reference_relations.Zr
+  := do
+  let z ← Array.index_usize evaluations 0#usize
+  let acc ← reference_relations.Zr.Insts.CoreCloneClone.clone z
+  reference_relations.scale_and_batch_subrelations_loop evaluations
+    subrelation_challenges acc 0#usize
+
+/-- [field_proof::reference_relations::accumulate_relation_evaluations]:
+    Source: 'src/reference_relations.rs', lines 675:0-707:1
+    Visibility: public -/
+def reference_relations.accumulate_relation_evaluations
+  (purported_evaluations : Array reference_relations.Zr 41#usize)
+  (rp : reference_relations.RelationParameters)
+  (alphas : Array reference_relations.Zr 30#usize)
+  (pow_partial_eval : reference_relations.Zr) :
+  Result reference_relations.Zr
+  := do
+  let evaluations ← reference_relations.Zr.zero_array 31#usize
+  let poseidon_internal_diag ←
+    reference_relations.Zr.internal_matrix_diagonal
+  let evaluations1 ←
+    reference_relations.accumulate_arithmetic_relation purported_evaluations
+      evaluations pow_partial_eval
+  let evaluations2 ←
+    reference_relations.accumulate_permutation_relation purported_evaluations
+      rp evaluations1 pow_partial_eval
+  let evaluations3 ←
+    reference_relations.accumulate_log_derivative_lookup_relation
+      purported_evaluations rp evaluations2 pow_partial_eval
+  let evaluations4 ←
+    reference_relations.accumulate_delta_range_relation purported_evaluations
+      evaluations3 pow_partial_eval
+  let evaluations5 ←
+    reference_relations.accumulate_elliptic_relation purported_evaluations
+      evaluations4 pow_partial_eval
+  let evaluations6 ←
+    reference_relations.accumulate_memory_relation purported_evaluations rp
+      evaluations5 pow_partial_eval
+  let evaluations7 ←
+    reference_relations.accumulate_rom_logup_relation purported_evaluations rp
+      evaluations6 pow_partial_eval
+  let evaluations8 ←
+    reference_relations.accumulate_nnf_relation purported_evaluations
+      evaluations7 pow_partial_eval
+  let evaluations9 ←
+    reference_relations.accumulate_poseidon_external_relation
+      purported_evaluations evaluations8 pow_partial_eval
+  let evaluations10 ←
+    reference_relations.accumulate_poseidon_internal_relation
+      purported_evaluations evaluations9 pow_partial_eval
+      poseidon_internal_diag
+  reference_relations.scale_and_batch_subrelations evaluations10 alphas
 
 /-- [field_proof::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES]
     Source: 'src/reference_shplemini.rs', lines 16:0-16:53
