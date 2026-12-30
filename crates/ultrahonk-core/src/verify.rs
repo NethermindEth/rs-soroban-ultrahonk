@@ -2,10 +2,12 @@
 
 use crate::field::{Fr, Plain};
 use crate::host::Host;
-use crate::proof::{load_proof, Proof, ProofError};
+use crate::point::negate_y;
+use crate::proof::{load_proof, Proof, ProofError, Word};
 use crate::public_inputs::{
     check_public_inputs, compute_public_input_delta, PublicInputs, PublicInputsError,
 };
+use crate::shplemini::verify_shplemini;
 use crate::sumcheck::verify_sumcheck;
 use crate::transcript::{generate_transcript, Keccak};
 use crate::types::{Transcript, CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
@@ -71,6 +73,25 @@ impl From<CheckError> for VerifyError {
     }
 }
 
+/// The bytes of the G1 generator `(1, 2)`.
+fn generator_bytes() -> [u8; GROUP_ELEMENT_SIZE] {
+    let mut bytes = [0u8; GROUP_ELEMENT_SIZE];
+    bytes[31] = 1;
+    bytes[63] = 2;
+    bytes
+}
+
+/// `-point`. The `y` coordinate of `point` must be below `p`, as the parser's point check
+/// ensures.
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, negateInplace
+fn negate<H: Host>(host: &H, point: &H::Point) -> H::Point {
+    let mut bytes = host.point_bytes(point);
+    let mut y: Word = [0; 32];
+    y.copy_from_slice(&bytes[32..]);
+    bytes[32..].copy_from_slice(&negate_y(&y));
+    host.point_from_bytes(&bytes)
+}
+
 /// [`verify_sumcheck`] of a parsed proof.
 fn sumcheck<P>(proof: &Proof<P>, tp: &Transcript, log_n: usize) -> Result<(), CheckError> {
     let zero = Fr::ZERO;
@@ -127,5 +148,15 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
     };
 
     sumcheck(&proof, &tp, log_n)?;
+    let generator = host.point_from_bytes(&generator_bytes());
+    let _p0 = verify_shplemini(
+        host,
+        &proof,
+        vk.log_circuit_size,
+        &vk.commitments,
+        &tp,
+        &generator,
+    )?;
+    let _p1 = negate(host, &proof.kzg_quotient);
     Ok(())
 }
