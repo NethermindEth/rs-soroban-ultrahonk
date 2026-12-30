@@ -274,7 +274,7 @@ structure host_log.HostLog where
 def host_log.Bytes64 := Array Std.U8 64#usize
 
 /-- Trait declaration: [field_proof::reference_proof::CurveCheck]
-    Source: 'src/reference_proof.rs', lines 23:0-26:1
+    Source: 'src/reference_proof.rs', lines 25:0-28:1
     Visibility: public -/
 structure reference_proof.CurveCheck (Self : Type _) where
   is_on_curve : Self → Array Std.U8 64#usize → Result Bool
@@ -297,7 +297,7 @@ inductive reference_error.VerifyError where
 | ShpleminiFailed : reference_error.VerifyError
 
 /-- [field_proof::reference_proof::PointError]
-    Source: 'src/reference_proof.rs', lines 30:0-33:1
+    Source: 'src/reference_proof.rs', lines 32:0-35:1
     Visibility: public -/
 @[discriminant isize]
 inductive reference_proof.PointError where
@@ -305,7 +305,7 @@ inductive reference_proof.PointError where
 | NotOnCurve : reference_proof.PointError
 
 /-- [field_proof::reference_transcript::Reader]
-    Source: 'src/reference_transcript.rs', lines 56:0-58:1
+    Source: 'src/reference_transcript.rs', lines 60:0-62:1
     Visibility: public -/
 structure reference_transcript.Reader where
   pos : Std.Usize

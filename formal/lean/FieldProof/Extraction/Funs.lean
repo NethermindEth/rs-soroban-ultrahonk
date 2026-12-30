@@ -1359,6 +1359,28 @@ def crypto_bigint.uint.sub_mod.Uint.sub_mod
   let u ← crypto_bigint.uint.bit_and.Uint.bitand p mask
   crypto_bigint.uint.add.Uint.wrapping_add out u
 
+/-- [crypto_bigint::uint::{impl core::clone::Clone for crypto_bigint::uint::Uint<LIMBS>}::clone]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 72:15-72:20
+    Name pattern: [crypto_bigint::uint::{core::clone::Clone<crypto_bigint::uint::Uint<@LIMBS>>}::clone]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::{core::clone::Clone<crypto_bigint::uint::Uint<@LIMBS>>}::clone"]
+def crypto_bigint.uint.Uint.Insts.CoreCloneClone.clone
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  ok self
+
+/-- Trait implementation: [crypto_bigint::uint::{impl core::clone::Clone for crypto_bigint::uint::Uint<LIMBS>}]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 72:15-72:20
+    Name pattern: [core::clone::Clone<crypto_bigint::uint::Uint<@LIMBS>>] -/
+@[reducible, rust_trait_impl
+  "core::clone::Clone<crypto_bigint::uint::Uint<@LIMBS>>"]
+def crypto_bigint.uint.Uint.Insts.CoreCloneClone (LIMBS : Std.Usize) :
+  core.clone.Clone (crypto_bigint.uint.Uint LIMBS) := {
+  clone := crypto_bigint.uint.Uint.Insts.CoreCloneClone.clone
+}
+
 /-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::ONE]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 83:4-83:23
     Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::ONE]
@@ -3164,7 +3186,7 @@ def reference_verify.word_at
   reference_verify.word_at_loop bytes start word 0#usize
 
 /-- [field_proof::reference_transcript::be_number]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 40:4-45:5
+    Source: 'src/reference_transcript.rs', lines 44:4-49:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.be_number_loop.body
@@ -3186,7 +3208,7 @@ def reference_transcript.be_number_loop.body
   else ok (done n)
 
 /-- [field_proof::reference_transcript::be_number]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 40:4-45:5
+    Source: 'src/reference_transcript.rs', lines 44:4-49:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.be_number_loop
@@ -3199,7 +3221,7 @@ def reference_transcript.be_number_loop
     (n, i)
 
 /-- [field_proof::reference_transcript::be_number]:
-    Source: 'src/reference_transcript.rs', lines 37:0-47:1
+    Source: 'src/reference_transcript.rs', lines 41:0-51:1
     Visibility: public -/
 def reference_transcript.be_number
   (word : Array Std.U8 32#usize) :
@@ -3231,7 +3253,7 @@ def reference.less
   ok (l != 0#u64)
 
 /-- [field_proof::reference_proof::fp_in_range]:
-    Source: 'src/reference_proof.rs', lines 37:0-40:1
+    Source: 'src/reference_proof.rs', lines 39:0-42:1
     Visibility: public -/
 def reference_proof.fp_in_range (v : Array Std.U8 32#usize) : Result Bool := do
   let modulus ← reference_shplemini.P
@@ -4227,14 +4249,14 @@ def reference_error.VerifyError.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}::clone]:
-    Source: 'src/reference_proof.rs', lines 29:9-29:14
+    Source: 'src/reference_proof.rs', lines 31:9-31:14
     Visibility: public -/
 def reference_proof.PointError.Insts.CoreCloneClone.clone
   (self : reference_proof.PointError) : Result reference_proof.PointError := do
   ok self
 
 /-- Trait implementation: [field_proof::reference_proof::{impl core::clone::Clone for field_proof::reference_proof::PointError}]
-    Source: 'src/reference_proof.rs', lines 29:9-29:14 -/
+    Source: 'src/reference_proof.rs', lines 31:9-31:14 -/
 @[reducible]
 def reference_proof.PointError.Insts.CoreCloneClone : core.clone.Clone
   reference_proof.PointError := {
@@ -4242,7 +4264,7 @@ def reference_proof.PointError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [field_proof::reference_proof::{impl core::marker::Copy for field_proof::reference_proof::PointError}]
-    Source: 'src/reference_proof.rs', lines 29:16-29:20 -/
+    Source: 'src/reference_proof.rs', lines 31:16-31:20 -/
 @[reducible]
 def reference_proof.PointError.Insts.CoreMarkerCopy : core.marker.Copy
   reference_proof.PointError := {
@@ -4250,7 +4272,7 @@ def reference_proof.PointError.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [field_proof::reference_proof::from_xy]:
-    Source: 'src/reference_proof.rs', lines 43:0-48:1
+    Source: 'src/reference_proof.rs', lines 45:0-50:1
     Visibility: public -/
 def reference_proof.from_xy
   (x : Array Std.U8 32#usize) (y : Array Std.U8 32#usize) :
@@ -4273,7 +4295,7 @@ def reference_proof.from_xy
   ok (index_mut_back1 s5)
 
 /-- [field_proof::reference_proof::try_from_xy]:
-    Source: 'src/reference_proof.rs', lines 51:0-64:1
+    Source: 'src/reference_proof.rs', lines 53:0-66:1
     Visibility: public -/
 def reference_proof.try_from_xy
   {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
@@ -4299,7 +4321,7 @@ def reference_proof.try_from_xy
     ok (core.result.Result.Err reference_proof.PointError.CoordinateOutOfRange)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 67:8-70:9
+    Source: 'src/reference_transcript.rs', lines 71:8-74:9
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.Reader.word_loop.body
@@ -4318,7 +4340,7 @@ def reference_transcript.Reader.word_loop.body
   else ok (done (self, out))
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 67:8-70:9
+    Source: 'src/reference_transcript.rs', lines 71:8-74:9
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.Reader.word_loop
@@ -4332,7 +4354,7 @@ def reference_transcript.Reader.word_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
-    Source: 'src/reference_transcript.rs', lines 64:4-73:5
+    Source: 'src/reference_transcript.rs', lines 68:4-77:5
     Visibility: public -/
 def reference_transcript.Reader.word
   (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
@@ -4345,7 +4367,7 @@ def reference_transcript.Reader.word
   ok (out1, { pos := i })
 
 /-- [field_proof::reference_proof::g1]:
-    Source: 'src/reference_proof.rs', lines 67:0-75:1
+    Source: 'src/reference_proof.rs', lines 69:0-77:1
     Visibility: public -/
 def reference_proof.g1
   {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
@@ -4361,8 +4383,79 @@ def reference_proof.g1
   | core.result.Result.Err _ =>
     ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint, r2)
 
+/-- [field_proof::reference_transcript::HIGH_LIMB_BYTES]
+    Source: 'src/reference_transcript.rs', lines 24:0-24:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.HIGH_LIMB_BYTES : Std.Usize := 15#usize
+
+/-- [field_proof::reference_transcript::LOW_LIMB_BYTES]
+    Source: 'src/reference_transcript.rs', lines 22:0-22:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.LOW_LIMB_BYTES : Std.Usize := 17#usize
+
+/-- [field_proof::reference_proof::combine_limbs]:
+    Source: 'src/reference_proof.rs', lines 81:0-86:1
+    Visibility: public -/
+def reference_proof.combine_limbs
+  (lo : Array Std.U8 32#usize) (hi : Array Std.U8 32#usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let out := Array.repeat 32#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+      { «end» := reference_transcript.HIGH_LIMB_BYTES }
+  let i ←
+    reference_transcript.FIELD_ELEMENT_SIZE -
+      reference_transcript.HIGH_LIMB_BYTES
+  let s1 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) hi
+      { start := i }
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let out1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) out1
+      { start := reference_transcript.HIGH_LIMB_BYTES }
+  let i1 ←
+    reference_transcript.FIELD_ELEMENT_SIZE -
+      reference_transcript.LOW_LIMB_BYTES
+  let s4 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) lo
+      { start := i1 }
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  ok (index_mut_back1 s5)
+
+/-- [field_proof::reference_proof::point]:
+    Source: 'src/reference_proof.rs', lines 90:0-102:1
+    Visibility: public -/
+def reference_proof.point
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) (first : Std.Usize) :
+  Result (core.result.Result (Array Std.U8 64#usize)
+    reference_error.VerifyError)
+  := do
+  let a ← Array.index_usize limbs first
+  let i ← first + 1#usize
+  let a1 ← Array.index_usize limbs i
+  let x ← reference_proof.combine_limbs a a1
+  let i1 ← first + 2#usize
+  let a2 ← Array.index_usize limbs i1
+  let i2 ← first + 3#usize
+  let a3 ← Array.index_usize limbs i2
+  let y ← reference_proof.combine_limbs a2 a3
+  let r ← reference_proof.try_from_xy CurveCheckInst host x y
+  match r with
+  | core.result.Result.Ok point => ok (core.result.Result.Ok point)
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint)
+
 /-- [field_proof::reference_proof::any_nonzero]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 80:4-87:1
+    Source: 'src/reference_proof.rs', lines 107:4-114:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_proof.any_nonzero_loop.body
@@ -4379,7 +4472,7 @@ def reference_proof.any_nonzero_loop.body
   else ok (done false)
 
 /-- [field_proof::reference_proof::any_nonzero]: loop 0:
-    Source: 'src/reference_proof.rs', lines 80:4-87:1
+    Source: 'src/reference_proof.rs', lines 107:4-114:1
     Visibility: public -/
 @[rust_loop]
 def reference_proof.any_nonzero_loop
@@ -4391,12 +4484,94 @@ def reference_proof.any_nonzero_loop
     j
 
 /-- [field_proof::reference_proof::any_nonzero]:
-    Source: 'src/reference_proof.rs', lines 78:0-87:1
+    Source: 'src/reference_proof.rs', lines 105:0-114:1
     Visibility: public -/
 @[reducible]
 def reference_proof.any_nonzero
   (limb : Array Std.U8 32#usize) («end» : Std.Usize) : Result Bool := do
   reference_proof.any_nonzero_loop limb «end» 0#usize
+
+/-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
+    Source: 'src/reference_transcript.rs', lines 18:0-18:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
+
+/-- [field_proof::reference_proof::pairing_points]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 122:4-136:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.pairing_points_loop.body
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (core.result.Result (Array (Array Std.U8
+    64#usize) 2#usize) reference_error.VerifyError))
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let i1 ← i % 2#usize
+    let width ←
+      if i1 = 0#usize
+      then ok reference_transcript.LOW_LIMB_BYTES
+      else ok reference_transcript.HIGH_LIMB_BYTES
+    let a ← Array.index_usize limbs i
+    let i2 ← reference_transcript.FIELD_ELEMENT_SIZE - width
+    let b ← reference_proof.any_nonzero a i2
+    if b
+    then
+      ok (done (core.result.Result.Err
+        reference_error.VerifyError.LimbOutOfRange))
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else
+    let r ← reference_proof.point CurveCheckInst host limbs 0#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let r1 ← reference_proof.point CurveCheckInst host limbs 4#usize
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (done (core.result.Result.Ok (Array.make 2#usize [ val, val1 ])))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Array (Array Std.U8 64#usize) 2#usize) (core.convert.FromSame
+            reference_error.VerifyError) residual
+        ok (done r2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Array (Array Std.U8 64#usize) 2#usize) (core.convert.FromSame
+          reference_error.VerifyError) residual
+      ok (done r1)
+
+/-- [field_proof::reference_proof::pairing_points]: loop 0:
+    Source: 'src/reference_proof.rs', lines 122:4-136:1
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.pairing_points_loop
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (core.result.Result (Array (Array Std.U8 64#usize) 2#usize)
+    reference_error.VerifyError)
+  := do
+  loop
+    (fun i1 => reference_proof.pairing_points_loop.body CurveCheckInst host
+      limbs i1)
+    i
+
+/-- [field_proof::reference_proof::pairing_points]:
+    Source: 'src/reference_proof.rs', lines 117:0-136:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.pairing_points
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H) (host : H)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) :
+  Result (core.result.Result (Array (Array Std.U8 64#usize) 2#usize)
+    reference_error.VerifyError)
+  := do
+  reference_proof.pairing_points_loop CurveCheckInst host limbs 0#usize
 
 /-- [field_proof::reference_transcript::GROUP_ELEMENT_SIZE]
     Source: 'src/reference_transcript.rs', lines 20:0-20:41
@@ -4405,7 +4580,7 @@ def reference_proof.any_nonzero
 def reference_transcript.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
 
 /-- [field_proof::reference_proof::is_infinity]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 93:4-100:1
+    Source: 'src/reference_proof.rs', lines 142:4-149:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_proof.is_infinity_loop.body
@@ -4422,7 +4597,7 @@ def reference_proof.is_infinity_loop.body
   else ok (done true)
 
 /-- [field_proof::reference_proof::is_infinity]: loop 0:
-    Source: 'src/reference_proof.rs', lines 93:4-100:1
+    Source: 'src/reference_proof.rs', lines 142:4-149:1
     Visibility: public -/
 @[rust_loop]
 def reference_proof.is_infinity_loop
@@ -4432,14 +4607,156 @@ def reference_proof.is_infinity_loop
     i
 
 /-- [field_proof::reference_proof::is_infinity]:
-    Source: 'src/reference_proof.rs', lines 91:0-100:1
+    Source: 'src/reference_proof.rs', lines 140:0-149:1
     Visibility: public -/
 @[reducible]
 def reference_proof.is_infinity (p : Array Std.U8 64#usize) : Result Bool := do
   reference_proof.is_infinity_loop p 0#usize
 
+/-- [field_proof::reference_proof::read_limbs]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 155:4-158:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.read_limbs_loop.body
+  (b : Slice Std.U8) (r : reference_transcript.Reader)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Reader × (Array (Array Std.U8
+    32#usize) 8#usize) × Std.Usize) ((Array (Array Std.U8 32#usize) 8#usize)
+    × reference_transcript.Reader))
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let (a, r1) ← reference_transcript.Reader.word r b
+    let a1 ← Array.update limbs i a
+    let i1 ← i + 1#usize
+    ok (cont (r1, a1, i1))
+  else ok (done (limbs, r))
+
+/-- [field_proof::reference_proof::read_limbs]: loop 0:
+    Source: 'src/reference_proof.rs', lines 155:4-158:5
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.read_limbs_loop
+  (r : reference_transcript.Reader) (b : Slice Std.U8)
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) (i : Std.Usize) :
+  Result ((Array (Array Std.U8 32#usize) 8#usize) ×
+    reference_transcript.Reader)
+  := do
+  loop
+    (fun (r1, limbs1, i1) => reference_proof.read_limbs_loop.body b r1 limbs1
+      i1)
+    (r, limbs, i)
+
+/-- [field_proof::reference_proof::read_limbs]:
+    Source: 'src/reference_proof.rs', lines 152:0-160:1
+    Visibility: public -/
+def reference_proof.read_limbs
+  (r : reference_transcript.Reader) (b : Slice Std.U8) :
+  Result ((Array (Array Std.U8 32#usize) 8#usize) ×
+    reference_transcript.Reader)
+  := do
+  let a := Array.repeat 32#usize 0#u8
+  let limbs := Array.repeat 8#usize a
+  reference_proof.read_limbs_loop r b limbs 0#usize
+
+/-- [field_proof::reference_proof::count_infinity]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 166:4-171:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.count_infinity_loop.body
+  (points : Array (Array Std.U8 64#usize) 2#usize) (count : Std.Usize)
+  (k : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  if k < 2#usize
+  then
+    let a ← Array.index_usize points k
+    let b ← reference_proof.is_infinity a
+    let count1 ← if b
+                   then count + 1#usize
+                   else ok count
+    let k1 ← k + 1#usize
+    ok (cont (count1, k1))
+  else ok (done count)
+
+/-- [field_proof::reference_proof::count_infinity]: loop 0:
+    Source: 'src/reference_proof.rs', lines 166:4-171:5
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.count_infinity_loop
+  (points : Array (Array Std.U8 64#usize) 2#usize) (count : Std.Usize)
+  (k : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun (count1, k1) => reference_proof.count_infinity_loop.body points count1
+      k1)
+    (count, k)
+
+/-- [field_proof::reference_proof::count_infinity]:
+    Source: 'src/reference_proof.rs', lines 163:0-173:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.count_infinity
+  (points : Array (Array Std.U8 64#usize) 2#usize) : Result Std.Usize := do
+  reference_proof.count_infinity_loop points 0#usize 0#usize
+
+/-- [field_proof::reference_transcript::decode]:
+    Source: 'src/reference_transcript.rs', lines 54:0-56:1
+    Visibility: public -/
+def reference_transcript.decode
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference_transcript.be_number word
+  reference.reduce u
+
+/-- [field_proof::reference_proof::decode_limbs]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 179:4-182:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.decode_limbs_loop.body
+  (limbs : Array (Array Std.U8 32#usize) 8#usize)
+  (values : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 8#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 8#usize))
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let a ← Array.index_usize limbs i
+    let u ← reference_transcript.decode a
+    let a1 ← Array.update values i u
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done values)
+
+/-- [field_proof::reference_proof::decode_limbs]: loop 0:
+    Source: 'src/reference_proof.rs', lines 179:4-182:5
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.decode_limbs_loop
+  (limbs : Array (Array Std.U8 32#usize) 8#usize)
+  (values : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  := do
+  loop
+    (fun (values1, i1) => reference_proof.decode_limbs_loop.body limbs values1
+      i1)
+    (values, i)
+
+/-- [field_proof::reference_proof::decode_limbs]:
+    Source: 'src/reference_proof.rs', lines 176:0-184:1
+    Visibility: public -/
+def reference_proof.decode_limbs
+  (limbs : Array (Array Std.U8 32#usize) 8#usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let values := Array.repeat 8#usize u
+  reference_proof.decode_limbs_loop limbs values 0#usize
+
 /-- [field_proof::reference_proof::read_points]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 112:4-120:1
+    Source: 'src/reference_proof.rs', lines 196:4-204:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_proof.read_points_loop.body
@@ -4464,7 +4781,7 @@ def reference_proof.read_points_loop.body
   else ok (done (core.result.Result.Ok (), r, out))
 
 /-- [field_proof::reference_proof::read_points]: loop 0:
-    Source: 'src/reference_proof.rs', lines 112:4-120:1
+    Source: 'src/reference_proof.rs', lines 196:4-204:1
     Visibility: public -/
 @[rust_loop]
 def reference_proof.read_points_loop
@@ -4480,7 +4797,7 @@ def reference_proof.read_points_loop
     (r, out, i)
 
 /-- [field_proof::reference_proof::read_points]:
-    Source: 'src/reference_proof.rs', lines 104:0-120:1
+    Source: 'src/reference_proof.rs', lines 188:0-204:1
     Visibility: public -/
 @[reducible]
 def reference_proof.read_points
@@ -4491,6 +4808,35 @@ def reference_proof.read_points
     reference_transcript.Reader × (Array (Array Std.U8 64#usize) N))
   := do
   reference_proof.read_points_loop CurveCheckInst r b host out count 0#usize
+
+/-- [field_proof::reference_proof::read_pairing_object]:
+    Source: 'src/reference_proof.rs', lines 210:0-222:1
+    Visibility: public -/
+def reference_proof.read_pairing_object
+  {H : Type _} (CurveCheckInst : reference_proof.CurveCheck H)
+  (r : reference_transcript.Reader) (b : Slice Std.U8) (host : H) :
+  Result ((core.result.Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+    reference_error.VerifyError) × reference_transcript.Reader)
+  := do
+  let (limbs, r1) ← reference_proof.read_limbs r b
+  let r2 ← reference_proof.pairing_points CurveCheckInst host limbs
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let infinity_count ← reference_proof.count_infinity val
+    if infinity_count = 1#usize
+    then
+      ok (core.result.Result.Err reference_error.VerifyError.PointAtInfinity,
+        r1)
+    else
+      let a ← reference_proof.decode_limbs limbs
+      ok (core.result.Result.Ok a, r1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r3 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+        (core.convert.FromSame reference_error.VerifyError) residual
+    ok (r3, r1)
 
 /-- [field_proof::reference_public_inputs::from_u64]:
     Source: 'src/reference_public_inputs.rs', lines 11:0-13:1
@@ -4512,14 +4858,8 @@ def reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
 @[global_simps, irreducible]
 def reference_transcript.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
 
-/-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
-    Source: 'src/reference_transcript.rs', lines 18:0-18:41
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
-
 /-- [field_proof::reference_transcript::encode]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 28:4-32:5
+    Source: 'src/reference_transcript.rs', lines 32:4-36:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.encode_loop.body
@@ -4544,7 +4884,7 @@ def reference_transcript.encode_loop.body
   else ok (done out)
 
 /-- [field_proof::reference_transcript::encode]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 28:4-32:5
+    Source: 'src/reference_transcript.rs', lines 32:4-36:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.encode_loop
@@ -4557,23 +4897,13 @@ def reference_transcript.encode_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::encode]:
-    Source: 'src/reference_transcript.rs', lines 24:0-34:1
+    Source: 'src/reference_transcript.rs', lines 28:0-38:1
     Visibility: public -/
 def reference_transcript.encode
   (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
   let words ← crypto_bigint.uint.Uint.to_words x
   let out := Array.repeat 32#usize 0#u8
   reference_transcript.encode_loop words out 0#usize
-
-/-- [field_proof::reference_transcript::decode]:
-    Source: 'src/reference_transcript.rs', lines 50:0-52:1
-    Visibility: public -/
-def reference_transcript.decode
-  (word : Array Std.U8 32#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let u ← reference_transcript.be_number word
-  reference.reduce u
 
 /-- [field_proof::reference_verify::verify]:
     Source: 'src/reference_verify.rs', lines 48:0-57:1
