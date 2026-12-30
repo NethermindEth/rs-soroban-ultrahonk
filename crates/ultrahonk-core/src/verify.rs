@@ -4,7 +4,7 @@ use crate::field::Fr;
 use crate::host::Host;
 use crate::proof::{load_proof, Proof, ProofError};
 use crate::public_inputs::{check_public_inputs, PublicInputs, PublicInputsError};
-use crate::transcript::Keccak;
+use crate::transcript::{generate_transcript, Keccak};
 use crate::types::{CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
 use crate::vk::VerificationKey;
 use crate::CheckError;
@@ -80,7 +80,7 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
     host: &mut H,
     zk: bool,
     vk: &VerificationKey<H::Point>,
-    _vk_hash: &Fr,
+    vk_hash: &Fr,
     proof_bytes: &[u8],
 ) -> Result<(), VerifyError> {
     // Checked before the cast, which would drop the high bits on a 32-bit target.
@@ -92,5 +92,7 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
     let mut proof = Proof::empty(&infinity);
     load_proof(host, zk, log_n, proof_bytes, &mut proof)?;
     check_public_inputs(host, vk.num_public_inputs)?;
+
+    let _tp = generate_transcript(host, zk, proof_bytes, vk_hash, log_n);
     Ok(())
 }
