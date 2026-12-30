@@ -47,6 +47,20 @@ theorem one_F : crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32 ⦃ z =>
     rw [hz]; exact ⟨by simp; unfold r; norm_num, by simp⟩
 
 -- The input bounds stay in the statement for callers; `mul_mod` does not need `hp` or `hu`.
+set_option linter.unusedVariables false in
+/-- `partially_evaluate_pow` computes `powNext` in `F`. -/
+theorem ref_pow_spec (g p u : U4) (hg : u256 g < r) (hp : u256 p < r) (hu : u256 u < r) :
+    reference_sumcheck.partially_evaluate_pow g p u ⦃ z => u256 z < r ∧
+      (u256 z : F) = powNext (u256 g : F) (u256 p : F) (u256 u : F) ⦄ := by
+  unfold reference_sumcheck.partially_evaluate_pow
+  apply spec_bind one_F; rintro o ⟨ho, ho'⟩
+  apply spec_bind (sub_mod_F g o hg ho); rintro a ⟨ha, ha'⟩
+  apply spec_bind (mul_mod_F u a); rintro b ⟨hb, hb'⟩
+  apply spec_bind (add_mod_F o b ho hb); rintro c ⟨hc, hc'⟩
+  apply spec_mono (mul_mod_F p c); rintro z ⟨hz, hz'⟩
+  refine ⟨hz, ?_⟩
+  rw [hz', hc', hb', ha', ho', powNext]
+
 /-- `2^261` is not zero in `F`. -/
 theorem Rm_ne : Rm ≠ 0 := by
   unfold Rm
@@ -54,6 +68,18 @@ theorem Rm_ne : Rm ≠ 0 := by
   have : ((2 : ℕ) : F) ≠ 0 := by
     rw [Ne, ZMod.natCast_eq_zero_iff]; unfold r; norm_num
   simpa using this
+
+/-- Setting entry `i` of an array of library integers leaves every other entry. -/
+theorem get_set_ne {n : Usize} (a : Array U4 n) (i : Usize) (x : U4) (k : ℕ) (h : k ≠ i.val) :
+    (a.set i x).val[k]! = a.val[k]! := by
+  have := Array.getElem!_Nat_set_ne a i k x (by omega)
+  rw [Array.getElem!_Nat_eq, Array.getElem!_Nat_eq] at this
+  exact this
+
+/-- Setting entry `i` of an array of library integers puts `x` there. -/
+theorem get_set_eq {n : Usize} (a : Array U4 n) (i : Usize) (x : U4) (h : i.val < n.val) :
+    (a.set i x).val[i.val]! = x := by
+  simp [h]
 
 /-- Word `k` of `r - 2`, least significant first. -/
 def Ew (k : ℕ) : ℕ :=

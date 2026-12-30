@@ -92,12 +92,12 @@ field of integers modulo r.
 
 | Stage | Lean files in `lean/FieldProof/` |
 |---|---|
-| Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `Library*` |
+| Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `ClaimsPow`, `ClaimsSop`, `Library*` |
 | Key load, store and reload | `Vk*`, `KeyParseStage` |
 | Proof parser | `Parser*`, `ClaimsParser` |
 | Public inputs and their delta | `PublicInputs*` |
 | Transcript | `Transcript*` |
-| Relations and sumcheck | `Rel*`, `Sumcheck*` |
+| Relations and sumcheck | `Rel*`, `Sumcheck*`, `BatchInverse` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the

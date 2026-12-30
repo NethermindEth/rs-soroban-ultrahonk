@@ -1,9 +1,11 @@
 import FieldProof.ShpleminiDefs
 import FieldProof.TranscriptBytes
-import FieldProof.ClaimsBase
+import FieldProof.ClaimsSop
 import FieldProof.ParserCore
 import FieldProof.TranscriptReader
 import FieldProof.ShpleminiCoreOps
+import FieldProof.ClaimsBase
+import FieldProof.ClaimsPow
 import FieldProof.SumcheckDefs
 import FieldProof.Mathlib
 import FieldProof.SumcheckRef

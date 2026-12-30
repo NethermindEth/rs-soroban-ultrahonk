@@ -1,5 +1,7 @@
 import FieldProof.ShpleminiCoreInv
 import FieldProof.ClaimsBase
+import FieldProof.ClaimsPow
+import FieldProof.ClaimsSop
 import FieldProof.SumcheckDefs
 import FieldProof.Mathlib
 import FieldProof.SumcheckRef

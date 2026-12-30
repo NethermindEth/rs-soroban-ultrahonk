@@ -21,6 +21,78 @@ set_option maxRecDepth 2048
 
 namespace field_proof
 
+/-- [core::num::{i32}::wrapping_neg]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2503:8-2503:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 437:4-456:5
+    Name pattern: [core::num::{i32}::wrapping_neg]
+    Visibility: public -/
+@[rust_fun "core::num::{i32}::wrapping_neg"]
+def core.num.I32.wrapping_neg (self : Std.I32) : Result Std.I32 := do
+  ok (core.num.I32.wrapping_sub 0#i32 self)
+
+/-- [core::num::{i32}::is_negative]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 3850:8-3850:46; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 437:4-456:5
+    Name pattern: [core::num::{i32}::is_negative]
+    Visibility: public -/
+@[rust_fun "core::num::{i32}::is_negative"]
+def core.num.I32.is_negative (self : Std.I32) : Result Bool := do
+  ok (self < 0#i32)
+
+/-- [core::num::{i32}::wrapping_abs]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2601:8-2601:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 437:4-456:5
+    Name pattern: [core::num::{i32}::wrapping_abs]
+    Visibility: public -/
+@[rust_fun "core::num::{i32}::wrapping_abs"]
+def core.num.I32.wrapping_abs (self : Std.I32) : Result Std.I32 := do
+  let b ← core.num.I32.is_negative self
+  if b
+  then core.num.I32.wrapping_neg self
+  else ok self
+
+/-- [core::num::{i32}::unsigned_abs]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2625:8-2625:53; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 437:4-456:5
+    Name pattern: [core::num::{i32}::unsigned_abs]
+    Visibility: public -/
+@[rust_fun "core::num::{i32}::unsigned_abs"]
+def core.num.I32.unsigned_abs (self : Std.I32) : Result Std.U32 := do
+  let i ← core.num.I32.wrapping_abs self
+  ok (IScalar.hcast .U32 i)
+
+/-- [core::num::{i64}::wrapping_neg]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2503:8-2503:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 462:4-481:5
+    Name pattern: [core::num::{i64}::wrapping_neg]
+    Visibility: public -/
+@[rust_fun "core::num::{i64}::wrapping_neg"]
+def core.num.I64.wrapping_neg (self : Std.I64) : Result Std.I64 := do
+  ok (core.num.I64.wrapping_sub 0#i64 self)
+
+/-- [core::num::{i64}::is_negative]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 3850:8-3850:46; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 462:4-481:5
+    Name pattern: [core::num::{i64}::is_negative]
+    Visibility: public -/
+@[rust_fun "core::num::{i64}::is_negative"]
+def core.num.I64.is_negative (self : Std.I64) : Result Bool := do
+  ok (self < 0#i64)
+
+/-- [core::num::{i64}::wrapping_abs]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2601:8-2601:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 462:4-481:5
+    Name pattern: [core::num::{i64}::wrapping_abs]
+    Visibility: public -/
+@[rust_fun "core::num::{i64}::wrapping_abs"]
+def core.num.I64.wrapping_abs (self : Std.I64) : Result Std.I64 := do
+  let b ← core.num.I64.is_negative self
+  if b
+  then core.num.I64.wrapping_neg self
+  else ok self
+
+/-- [core::num::{i64}::unsigned_abs]:
+    Source: '/rustc/library/core/src/num/int_macros.rs', lines 2625:8-2625:53; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 462:4-481:5
+    Name pattern: [core::num::{i64}::unsigned_abs]
+    Visibility: public -/
+@[rust_fun "core::num::{i64}::unsigned_abs"]
+def core.num.I64.unsigned_abs (self : Std.I64) : Result Std.U64 := do
+  let i ← core.num.I64.wrapping_abs self
+  ok (IScalar.hcast .U64 i)
+
 /-- [core::num::{u64}::wrapping_neg]:
     Source: '/rustc/library/core/src/num/uint_macros.rs', lines 2955:8-2955:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 1331:4-1355:5
     Name pattern: [core::num::{u64}::wrapping_neg]
@@ -1520,6 +1592,17 @@ def ultrahonk_core.field.mont.TWO_R : Array Std.U32 9#usize :=
     95846785#u32, 21873282#u32, 481840232#u32, 6342812#u32
     ]
 
+/-- [ultrahonk_core::field::mont::FOUR_R_SPREAD]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 90:0-90:26
+    Name pattern: [ultrahonk_core::field::mont::FOUR_R_SPREAD] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::mont::FOUR_R_SPREAD"]
+def ultrahonk_core.field.mont.FOUR_R_SPREAD : Array Std.U32 9#usize :=
+  Array.make 9#usize [
+    536870916#u32, 1010741885#u32, 963678530#u32, 1061307340#u32,
+    907495947#u32, 728564481#u32, 580617475#u32, 963680463#u32, 12685624#u32
+    ]
+
 /-- [ultrahonk_core::field::mont::M0]
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 102:0-102:13
     Name pattern: [ultrahonk_core::field::mont::M0] -/
@@ -2003,6 +2086,96 @@ def ultrahonk_core.field.mont.sub
   let m1 ← ultrahonk_core.field.mont.sub_loop mask m 0#usize
   ultrahonk_core.field.mont.adc d m1
 
+/-- [ultrahonk_core::field::mont::add_lazy]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 314:4-317:5
+    Name pattern: [ultrahonk_core::field::mont::add_lazy] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::add_lazy"]
+def ultrahonk_core.field.mont.add_lazy_loop.body
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (s : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.Usize) (Array Std.U32
+    9#usize))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    let i3 ← lift (core.num.U32.wrapping_add i1 i2)
+    let a1 ← Array.update s i i3
+    let i4 ← i + 1#usize
+    ok (cont (a1, i4))
+  else ok (done s)
+
+/-- [ultrahonk_core::field::mont::add_lazy]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 314:4-317:5
+    Name pattern: [ultrahonk_core::field::mont::add_lazy] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::add_lazy"]
+def ultrahonk_core.field.mont.add_lazy_loop
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (s : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (s1, i1) => ultrahonk_core.field.mont.add_lazy_loop.body a b s1 i1)
+    (s, i)
+
+/-- [ultrahonk_core::field::mont::add_lazy]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 311:0-311:59
+    Name pattern: [ultrahonk_core::field::mont::add_lazy] -/
+@[rust_fun "ultrahonk_core::field::mont::add_lazy"]
+def ultrahonk_core.field.mont.add_lazy
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let s := Array.repeat 9#usize 0#u32
+  ultrahonk_core.field.mont.add_lazy_loop a b s 0#usize
+
+/-- [ultrahonk_core::field::mont::sub_lazy]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 326:4-330:5
+    Name pattern: [ultrahonk_core::field::mont::sub_lazy] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::sub_lazy"]
+def ultrahonk_core.field.mont.sub_lazy_loop.body
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (d : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.Usize) (Array Std.U32
+    9#usize))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize ultrahonk_core.field.mont.FOUR_R_SPREAD i
+    let i3 ← Array.index_usize b i
+    let i4 ← lift (core.num.U32.wrapping_sub i2 i3)
+    let i5 ← lift (core.num.U32.wrapping_add i1 i4)
+    let a1 ← Array.update d i i5
+    let i6 ← i + 1#usize
+    ok (cont (a1, i6))
+  else ok (done d)
+
+/-- [ultrahonk_core::field::mont::sub_lazy]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 326:4-330:5
+    Name pattern: [ultrahonk_core::field::mont::sub_lazy] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::sub_lazy"]
+def ultrahonk_core.field.mont.sub_lazy_loop
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (d : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (d1, i1) => ultrahonk_core.field.mont.sub_lazy_loop.body a b d1 i1)
+    (d, i)
+
+/-- [ultrahonk_core::field::mont::sub_lazy]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 323:0-323:59
+    Name pattern: [ultrahonk_core::field::mont::sub_lazy] -/
+@[rust_fun "ultrahonk_core::field::mont::sub_lazy"]
+def ultrahonk_core.field.mont.sub_lazy
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let d := Array.repeat 9#usize 0#u32
+  ultrahonk_core.field.mont.sub_lazy_loop a b d 0#usize
+
 /-- [ultrahonk_core::field::mont::mont_mul_inline]:
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 338:0-338:66
     Name pattern: [ultrahonk_core::field::mont::mont_mul_inline] -/
@@ -2221,6 +2394,1030 @@ def ultrahonk_core.field.mont.mont_mul
   Result (Array Std.U32 9#usize)
   := do
   ultrahonk_core.field.mont.mont_mul_inline a b
+
+/-- [ultrahonk_core::field::mont::mont_sqr]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 402:0-402:48
+    Name pattern: [ultrahonk_core::field::mont::mont_sqr] -/
+@[rust_fun "ultrahonk_core::field::mont::mont_sqr"]
+def ultrahonk_core.field.mont.mont_sqr
+  (a : Array Std.U32 9#usize) : Result (Array Std.U32 9#usize) := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let d0 ← a0 <<< 1#i32
+  let d1 ← a11 <<< 1#i32
+  let d2 ← a2 <<< 1#i32
+  let d3 ← a3 <<< 1#i32
+  let d4 ← a4 <<< 1#i32
+  let d5 ← a5 <<< 1#i32
+  let d6 ← a6 <<< 1#i32
+  let d7 ← a7 <<< 1#i32
+  let t ← lift (core.num.U64.wrapping_mul a0 a0)
+  let (q0, c) ← ultrahonk_core.field.mont.reduce_column t
+  let i ← ultrahonk_core.field.mont.mac c d0 a11
+  let i1 ← ultrahonk_core.field.mont.M1
+  let t1 ← ultrahonk_core.field.mont.mac i q0 i1
+  let (q1, c1) ← ultrahonk_core.field.mont.reduce_column t1
+  let i2 ← ultrahonk_core.field.mont.mac c1 d0 a2
+  let i3 ← ultrahonk_core.field.mont.mac i2 a11 a11
+  let i4 ← ultrahonk_core.field.mont.M2
+  let i5 ← ultrahonk_core.field.mont.mac i3 q0 i4
+  let t2 ← ultrahonk_core.field.mont.mac i5 q1 i1
+  let (q2, c2) ← ultrahonk_core.field.mont.reduce_column t2
+  let i6 ← ultrahonk_core.field.mont.mac c2 d0 a3
+  let i7 ← ultrahonk_core.field.mont.mac i6 d1 a2
+  let i8 ← ultrahonk_core.field.mont.M3
+  let i9 ← ultrahonk_core.field.mont.mac i7 q0 i8
+  let i10 ← ultrahonk_core.field.mont.mac i9 q1 i4
+  let t3 ← ultrahonk_core.field.mont.mac i10 q2 i1
+  let (q3, c3) ← ultrahonk_core.field.mont.reduce_column t3
+  let i11 ← ultrahonk_core.field.mont.mac c3 d0 a4
+  let i12 ← ultrahonk_core.field.mont.mac i11 d1 a3
+  let i13 ← ultrahonk_core.field.mont.mac i12 a2 a2
+  let i14 ← ultrahonk_core.field.mont.M4
+  let i15 ← ultrahonk_core.field.mont.mac i13 q0 i14
+  let i16 ← ultrahonk_core.field.mont.mac i15 q1 i8
+  let i17 ← ultrahonk_core.field.mont.mac i16 q2 i4
+  let t4 ← ultrahonk_core.field.mont.mac i17 q3 i1
+  let (q4, c4) ← ultrahonk_core.field.mont.reduce_column t4
+  let i18 ← ultrahonk_core.field.mont.mac c4 d0 a5
+  let i19 ← ultrahonk_core.field.mont.mac i18 d1 a4
+  let i20 ← ultrahonk_core.field.mont.mac i19 d2 a3
+  let i21 ← ultrahonk_core.field.mont.M5
+  let i22 ← ultrahonk_core.field.mont.mac i20 q0 i21
+  let i23 ← ultrahonk_core.field.mont.mac i22 q1 i14
+  let i24 ← ultrahonk_core.field.mont.mac i23 q2 i8
+  let i25 ← ultrahonk_core.field.mont.mac i24 q3 i4
+  let t5 ← ultrahonk_core.field.mont.mac i25 q4 i1
+  let (q5, c5) ← ultrahonk_core.field.mont.reduce_column t5
+  let i26 ← ultrahonk_core.field.mont.mac c5 d0 a6
+  let i27 ← ultrahonk_core.field.mont.mac i26 d1 a5
+  let i28 ← ultrahonk_core.field.mont.mac i27 d2 a4
+  let i29 ← ultrahonk_core.field.mont.mac i28 a3 a3
+  let i30 ← ultrahonk_core.field.mont.M6
+  let i31 ← ultrahonk_core.field.mont.mac i29 q0 i30
+  let i32 ← ultrahonk_core.field.mont.mac i31 q1 i21
+  let i33 ← ultrahonk_core.field.mont.mac i32 q2 i14
+  let i34 ← ultrahonk_core.field.mont.mac i33 q3 i8
+  let i35 ← ultrahonk_core.field.mont.mac i34 q4 i4
+  let t6 ← ultrahonk_core.field.mont.mac i35 q5 i1
+  let (q6, c6) ← ultrahonk_core.field.mont.reduce_column t6
+  let i36 ← ultrahonk_core.field.mont.mac c6 d0 a7
+  let i37 ← ultrahonk_core.field.mont.mac i36 d1 a6
+  let i38 ← ultrahonk_core.field.mont.mac i37 d2 a5
+  let i39 ← ultrahonk_core.field.mont.mac i38 d3 a4
+  let i40 ← ultrahonk_core.field.mont.M7
+  let i41 ← ultrahonk_core.field.mont.mac i39 q0 i40
+  let i42 ← ultrahonk_core.field.mont.mac i41 q1 i30
+  let i43 ← ultrahonk_core.field.mont.mac i42 q2 i21
+  let i44 ← ultrahonk_core.field.mont.mac i43 q3 i14
+  let i45 ← ultrahonk_core.field.mont.mac i44 q4 i8
+  let i46 ← ultrahonk_core.field.mont.mac i45 q5 i4
+  let t7 ← ultrahonk_core.field.mont.mac i46 q6 i1
+  let (q7, c7) ← ultrahonk_core.field.mont.reduce_column t7
+  let i47 ← ultrahonk_core.field.mont.mac c7 d0 a8
+  let i48 ← ultrahonk_core.field.mont.mac i47 d1 a7
+  let i49 ← ultrahonk_core.field.mont.mac i48 d2 a6
+  let i50 ← ultrahonk_core.field.mont.mac i49 d3 a5
+  let i51 ← ultrahonk_core.field.mont.mac i50 a4 a4
+  let i52 ← ultrahonk_core.field.mont.M8
+  let i53 ← ultrahonk_core.field.mont.mac i51 q0 i52
+  let i54 ← ultrahonk_core.field.mont.mac i53 q1 i40
+  let i55 ← ultrahonk_core.field.mont.mac i54 q2 i30
+  let i56 ← ultrahonk_core.field.mont.mac i55 q3 i21
+  let i57 ← ultrahonk_core.field.mont.mac i56 q4 i14
+  let i58 ← ultrahonk_core.field.mont.mac i57 q5 i8
+  let i59 ← ultrahonk_core.field.mont.mac i58 q6 i4
+  let t8 ← ultrahonk_core.field.mont.mac i59 q7 i1
+  let (q8, c8) ← ultrahonk_core.field.mont.reduce_column t8
+  let i60 ← ultrahonk_core.field.mont.mac c8 d1 a8
+  let i61 ← ultrahonk_core.field.mont.mac i60 d2 a7
+  let i62 ← ultrahonk_core.field.mont.mac i61 d3 a6
+  let i63 ← ultrahonk_core.field.mont.mac i62 d4 a5
+  let i64 ← ultrahonk_core.field.mont.mac i63 q1 i52
+  let i65 ← ultrahonk_core.field.mont.mac i64 q2 i40
+  let i66 ← ultrahonk_core.field.mont.mac i65 q3 i30
+  let i67 ← ultrahonk_core.field.mont.mac i66 q4 i21
+  let i68 ← ultrahonk_core.field.mont.mac i67 q5 i14
+  let i69 ← ultrahonk_core.field.mont.mac i68 q6 i8
+  let i70 ← ultrahonk_core.field.mont.mac i69 q7 i4
+  let t9 ← ultrahonk_core.field.mont.mac i70 q8 i1
+  let (o0, c9) ← ultrahonk_core.field.mont.split t9
+  let i71 ← ultrahonk_core.field.mont.mac c9 d2 a8
+  let i72 ← ultrahonk_core.field.mont.mac i71 d3 a7
+  let i73 ← ultrahonk_core.field.mont.mac i72 d4 a6
+  let i74 ← ultrahonk_core.field.mont.mac i73 a5 a5
+  let i75 ← ultrahonk_core.field.mont.mac i74 q2 i52
+  let i76 ← ultrahonk_core.field.mont.mac i75 q3 i40
+  let i77 ← ultrahonk_core.field.mont.mac i76 q4 i30
+  let i78 ← ultrahonk_core.field.mont.mac i77 q5 i21
+  let i79 ← ultrahonk_core.field.mont.mac i78 q6 i14
+  let i80 ← ultrahonk_core.field.mont.mac i79 q7 i8
+  let t10 ← ultrahonk_core.field.mont.mac i80 q8 i4
+  let (o1, c10) ← ultrahonk_core.field.mont.split t10
+  let i81 ← ultrahonk_core.field.mont.mac c10 d3 a8
+  let i82 ← ultrahonk_core.field.mont.mac i81 d4 a7
+  let i83 ← ultrahonk_core.field.mont.mac i82 d5 a6
+  let i84 ← ultrahonk_core.field.mont.mac i83 q3 i52
+  let i85 ← ultrahonk_core.field.mont.mac i84 q4 i40
+  let i86 ← ultrahonk_core.field.mont.mac i85 q5 i30
+  let i87 ← ultrahonk_core.field.mont.mac i86 q6 i21
+  let i88 ← ultrahonk_core.field.mont.mac i87 q7 i14
+  let t11 ← ultrahonk_core.field.mont.mac i88 q8 i8
+  let (o2, c11) ← ultrahonk_core.field.mont.split t11
+  let i89 ← ultrahonk_core.field.mont.mac c11 d4 a8
+  let i90 ← ultrahonk_core.field.mont.mac i89 d5 a7
+  let i91 ← ultrahonk_core.field.mont.mac i90 a6 a6
+  let i92 ← ultrahonk_core.field.mont.mac i91 q4 i52
+  let i93 ← ultrahonk_core.field.mont.mac i92 q5 i40
+  let i94 ← ultrahonk_core.field.mont.mac i93 q6 i30
+  let i95 ← ultrahonk_core.field.mont.mac i94 q7 i21
+  let t12 ← ultrahonk_core.field.mont.mac i95 q8 i14
+  let (o3, c12) ← ultrahonk_core.field.mont.split t12
+  let i96 ← ultrahonk_core.field.mont.mac c12 d5 a8
+  let i97 ← ultrahonk_core.field.mont.mac i96 d6 a7
+  let i98 ← ultrahonk_core.field.mont.mac i97 q5 i52
+  let i99 ← ultrahonk_core.field.mont.mac i98 q6 i40
+  let i100 ← ultrahonk_core.field.mont.mac i99 q7 i30
+  let t13 ← ultrahonk_core.field.mont.mac i100 q8 i21
+  let (o4, c13) ← ultrahonk_core.field.mont.split t13
+  let i101 ← ultrahonk_core.field.mont.mac c13 d6 a8
+  let i102 ← ultrahonk_core.field.mont.mac i101 a7 a7
+  let i103 ← ultrahonk_core.field.mont.mac i102 q6 i52
+  let i104 ← ultrahonk_core.field.mont.mac i103 q7 i40
+  let t14 ← ultrahonk_core.field.mont.mac i104 q8 i30
+  let (o5, c14) ← ultrahonk_core.field.mont.split t14
+  let i105 ← ultrahonk_core.field.mont.mac c14 d7 a8
+  let i106 ← ultrahonk_core.field.mont.mac i105 q7 i52
+  let t15 ← ultrahonk_core.field.mont.mac i106 q8 i40
+  let (o6, c15) ← ultrahonk_core.field.mont.split t15
+  let i107 ← ultrahonk_core.field.mont.mac c15 a8 a8
+  let t16 ← ultrahonk_core.field.mont.mac i107 q8 i52
+  let (o7, c16) ← ultrahonk_core.field.mont.split t16
+  let i108 ← lift (UScalar.cast .U32 c16)
+  ok (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i108 ])
+
+/-- [ultrahonk_core::field::mont::mont_mul_add]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 460:0-460:85
+    Name pattern: [ultrahonk_core::field::mont::mont_mul_add] -/
+@[rust_fun "ultrahonk_core::field::mont::mont_mul_add"]
+def ultrahonk_core.field.mont.mont_mul_add
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (c : Array Std.U32 9#usize) (d : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let a9 ← ultrahonk_core.field.mont.widen b
+  let b0 ← Array.index_usize a9 0#usize
+  let b1 ← Array.index_usize a9 1#usize
+  let b2 ← Array.index_usize a9 2#usize
+  let b3 ← Array.index_usize a9 3#usize
+  let b4 ← Array.index_usize a9 4#usize
+  let b5 ← Array.index_usize a9 5#usize
+  let b6 ← Array.index_usize a9 6#usize
+  let b7 ← Array.index_usize a9 7#usize
+  let b8 ← Array.index_usize a9 8#usize
+  let a10 ← ultrahonk_core.field.mont.widen c
+  let e0 ← Array.index_usize a10 0#usize
+  let e1 ← Array.index_usize a10 1#usize
+  let e2 ← Array.index_usize a10 2#usize
+  let e3 ← Array.index_usize a10 3#usize
+  let e4 ← Array.index_usize a10 4#usize
+  let e5 ← Array.index_usize a10 5#usize
+  let e6 ← Array.index_usize a10 6#usize
+  let e7 ← Array.index_usize a10 7#usize
+  let e8 ← Array.index_usize a10 8#usize
+  let a12 ← ultrahonk_core.field.mont.widen d
+  let d0 ← Array.index_usize a12 0#usize
+  let d1 ← Array.index_usize a12 1#usize
+  let d2 ← Array.index_usize a12 2#usize
+  let d3 ← Array.index_usize a12 3#usize
+  let d4 ← Array.index_usize a12 4#usize
+  let d5 ← Array.index_usize a12 5#usize
+  let d6 ← Array.index_usize a12 6#usize
+  let d7 ← Array.index_usize a12 7#usize
+  let d8 ← Array.index_usize a12 8#usize
+  let i ← lift (core.num.U64.wrapping_mul a0 b0)
+  let t ← ultrahonk_core.field.mont.mac i e0 d0
+  let (q0, c1) ← ultrahonk_core.field.mont.reduce_column t
+  let i1 ← ultrahonk_core.field.mont.mac c1 a0 b1
+  let i2 ← ultrahonk_core.field.mont.mac i1 a11 b0
+  let i3 ← ultrahonk_core.field.mont.mac i2 e0 d1
+  let i4 ← ultrahonk_core.field.mont.mac i3 e1 d0
+  let i5 ← ultrahonk_core.field.mont.M1
+  let t1 ← ultrahonk_core.field.mont.mac i4 q0 i5
+  let (q1, c2) ← ultrahonk_core.field.mont.reduce_column t1
+  let i6 ← ultrahonk_core.field.mont.mac c2 a0 b2
+  let i7 ← ultrahonk_core.field.mont.mac i6 a11 b1
+  let i8 ← ultrahonk_core.field.mont.mac i7 a2 b0
+  let i9 ← ultrahonk_core.field.mont.mac i8 e0 d2
+  let i10 ← ultrahonk_core.field.mont.mac i9 e1 d1
+  let i11 ← ultrahonk_core.field.mont.mac i10 e2 d0
+  let i12 ← ultrahonk_core.field.mont.M2
+  let i13 ← ultrahonk_core.field.mont.mac i11 q0 i12
+  let t2 ← ultrahonk_core.field.mont.mac i13 q1 i5
+  let (q2, c3) ← ultrahonk_core.field.mont.reduce_column t2
+  let i14 ← ultrahonk_core.field.mont.mac c3 a0 b3
+  let i15 ← ultrahonk_core.field.mont.mac i14 a11 b2
+  let i16 ← ultrahonk_core.field.mont.mac i15 a2 b1
+  let i17 ← ultrahonk_core.field.mont.mac i16 a3 b0
+  let i18 ← ultrahonk_core.field.mont.mac i17 e0 d3
+  let i19 ← ultrahonk_core.field.mont.mac i18 e1 d2
+  let i20 ← ultrahonk_core.field.mont.mac i19 e2 d1
+  let i21 ← ultrahonk_core.field.mont.mac i20 e3 d0
+  let i22 ← ultrahonk_core.field.mont.M3
+  let i23 ← ultrahonk_core.field.mont.mac i21 q0 i22
+  let i24 ← ultrahonk_core.field.mont.mac i23 q1 i12
+  let t3 ← ultrahonk_core.field.mont.mac i24 q2 i5
+  let (q3, c4) ← ultrahonk_core.field.mont.reduce_column t3
+  let i25 ← ultrahonk_core.field.mont.mac c4 a0 b4
+  let i26 ← ultrahonk_core.field.mont.mac i25 a11 b3
+  let i27 ← ultrahonk_core.field.mont.mac i26 a2 b2
+  let i28 ← ultrahonk_core.field.mont.mac i27 a3 b1
+  let i29 ← ultrahonk_core.field.mont.mac i28 a4 b0
+  let i30 ← ultrahonk_core.field.mont.mac i29 e0 d4
+  let i31 ← ultrahonk_core.field.mont.mac i30 e1 d3
+  let i32 ← ultrahonk_core.field.mont.mac i31 e2 d2
+  let i33 ← ultrahonk_core.field.mont.mac i32 e3 d1
+  let i34 ← ultrahonk_core.field.mont.mac i33 e4 d0
+  let i35 ← ultrahonk_core.field.mont.M4
+  let i36 ← ultrahonk_core.field.mont.mac i34 q0 i35
+  let i37 ← ultrahonk_core.field.mont.mac i36 q1 i22
+  let i38 ← ultrahonk_core.field.mont.mac i37 q2 i12
+  let t4 ← ultrahonk_core.field.mont.mac i38 q3 i5
+  let (q4, c5) ← ultrahonk_core.field.mont.reduce_column t4
+  let i39 ← ultrahonk_core.field.mont.mac c5 a0 b5
+  let i40 ← ultrahonk_core.field.mont.mac i39 a11 b4
+  let i41 ← ultrahonk_core.field.mont.mac i40 a2 b3
+  let i42 ← ultrahonk_core.field.mont.mac i41 a3 b2
+  let i43 ← ultrahonk_core.field.mont.mac i42 a4 b1
+  let i44 ← ultrahonk_core.field.mont.mac i43 a5 b0
+  let i45 ← ultrahonk_core.field.mont.mac i44 e0 d5
+  let i46 ← ultrahonk_core.field.mont.mac i45 e1 d4
+  let i47 ← ultrahonk_core.field.mont.mac i46 e2 d3
+  let i48 ← ultrahonk_core.field.mont.mac i47 e3 d2
+  let i49 ← ultrahonk_core.field.mont.mac i48 e4 d1
+  let i50 ← ultrahonk_core.field.mont.mac i49 e5 d0
+  let i51 ← ultrahonk_core.field.mont.M5
+  let i52 ← ultrahonk_core.field.mont.mac i50 q0 i51
+  let i53 ← ultrahonk_core.field.mont.mac i52 q1 i35
+  let i54 ← ultrahonk_core.field.mont.mac i53 q2 i22
+  let i55 ← ultrahonk_core.field.mont.mac i54 q3 i12
+  let t5 ← ultrahonk_core.field.mont.mac i55 q4 i5
+  let (q5, c6) ← ultrahonk_core.field.mont.reduce_column t5
+  let i56 ← ultrahonk_core.field.mont.mac c6 a0 b6
+  let i57 ← ultrahonk_core.field.mont.mac i56 a11 b5
+  let i58 ← ultrahonk_core.field.mont.mac i57 a2 b4
+  let i59 ← ultrahonk_core.field.mont.mac i58 a3 b3
+  let i60 ← ultrahonk_core.field.mont.mac i59 a4 b2
+  let i61 ← ultrahonk_core.field.mont.mac i60 a5 b1
+  let i62 ← ultrahonk_core.field.mont.mac i61 a6 b0
+  let i63 ← ultrahonk_core.field.mont.mac i62 e0 d6
+  let i64 ← ultrahonk_core.field.mont.mac i63 e1 d5
+  let i65 ← ultrahonk_core.field.mont.mac i64 e2 d4
+  let i66 ← ultrahonk_core.field.mont.mac i65 e3 d3
+  let i67 ← ultrahonk_core.field.mont.mac i66 e4 d2
+  let i68 ← ultrahonk_core.field.mont.mac i67 e5 d1
+  let i69 ← ultrahonk_core.field.mont.mac i68 e6 d0
+  let i70 ← ultrahonk_core.field.mont.M6
+  let i71 ← ultrahonk_core.field.mont.mac i69 q0 i70
+  let i72 ← ultrahonk_core.field.mont.mac i71 q1 i51
+  let i73 ← ultrahonk_core.field.mont.mac i72 q2 i35
+  let i74 ← ultrahonk_core.field.mont.mac i73 q3 i22
+  let i75 ← ultrahonk_core.field.mont.mac i74 q4 i12
+  let t6 ← ultrahonk_core.field.mont.mac i75 q5 i5
+  let (q6, c7) ← ultrahonk_core.field.mont.reduce_column t6
+  let i76 ← ultrahonk_core.field.mont.mac c7 a0 b7
+  let i77 ← ultrahonk_core.field.mont.mac i76 a11 b6
+  let i78 ← ultrahonk_core.field.mont.mac i77 a2 b5
+  let i79 ← ultrahonk_core.field.mont.mac i78 a3 b4
+  let i80 ← ultrahonk_core.field.mont.mac i79 a4 b3
+  let i81 ← ultrahonk_core.field.mont.mac i80 a5 b2
+  let i82 ← ultrahonk_core.field.mont.mac i81 a6 b1
+  let i83 ← ultrahonk_core.field.mont.mac i82 a7 b0
+  let i84 ← ultrahonk_core.field.mont.mac i83 e0 d7
+  let i85 ← ultrahonk_core.field.mont.mac i84 e1 d6
+  let i86 ← ultrahonk_core.field.mont.mac i85 e2 d5
+  let i87 ← ultrahonk_core.field.mont.mac i86 e3 d4
+  let i88 ← ultrahonk_core.field.mont.mac i87 e4 d3
+  let i89 ← ultrahonk_core.field.mont.mac i88 e5 d2
+  let i90 ← ultrahonk_core.field.mont.mac i89 e6 d1
+  let i91 ← ultrahonk_core.field.mont.mac i90 e7 d0
+  let i92 ← ultrahonk_core.field.mont.M7
+  let i93 ← ultrahonk_core.field.mont.mac i91 q0 i92
+  let i94 ← ultrahonk_core.field.mont.mac i93 q1 i70
+  let i95 ← ultrahonk_core.field.mont.mac i94 q2 i51
+  let i96 ← ultrahonk_core.field.mont.mac i95 q3 i35
+  let i97 ← ultrahonk_core.field.mont.mac i96 q4 i22
+  let i98 ← ultrahonk_core.field.mont.mac i97 q5 i12
+  let t7 ← ultrahonk_core.field.mont.mac i98 q6 i5
+  let (q7, c8) ← ultrahonk_core.field.mont.reduce_column t7
+  let i99 ← ultrahonk_core.field.mont.mac c8 a0 b8
+  let i100 ← ultrahonk_core.field.mont.mac i99 a11 b7
+  let i101 ← ultrahonk_core.field.mont.mac i100 a2 b6
+  let i102 ← ultrahonk_core.field.mont.mac i101 a3 b5
+  let i103 ← ultrahonk_core.field.mont.mac i102 a4 b4
+  let i104 ← ultrahonk_core.field.mont.mac i103 a5 b3
+  let i105 ← ultrahonk_core.field.mont.mac i104 a6 b2
+  let i106 ← ultrahonk_core.field.mont.mac i105 a7 b1
+  let i107 ← ultrahonk_core.field.mont.mac i106 a8 b0
+  let i108 ← ultrahonk_core.field.mont.mac i107 e0 d8
+  let i109 ← ultrahonk_core.field.mont.mac i108 e1 d7
+  let i110 ← ultrahonk_core.field.mont.mac i109 e2 d6
+  let i111 ← ultrahonk_core.field.mont.mac i110 e3 d5
+  let i112 ← ultrahonk_core.field.mont.mac i111 e4 d4
+  let i113 ← ultrahonk_core.field.mont.mac i112 e5 d3
+  let i114 ← ultrahonk_core.field.mont.mac i113 e6 d2
+  let i115 ← ultrahonk_core.field.mont.mac i114 e7 d1
+  let i116 ← ultrahonk_core.field.mont.mac i115 e8 d0
+  let i117 ← ultrahonk_core.field.mont.M8
+  let i118 ← ultrahonk_core.field.mont.mac i116 q0 i117
+  let i119 ← ultrahonk_core.field.mont.mac i118 q1 i92
+  let i120 ← ultrahonk_core.field.mont.mac i119 q2 i70
+  let i121 ← ultrahonk_core.field.mont.mac i120 q3 i51
+  let i122 ← ultrahonk_core.field.mont.mac i121 q4 i35
+  let i123 ← ultrahonk_core.field.mont.mac i122 q5 i22
+  let i124 ← ultrahonk_core.field.mont.mac i123 q6 i12
+  let t8 ← ultrahonk_core.field.mont.mac i124 q7 i5
+  let (q8, c9) ← ultrahonk_core.field.mont.reduce_column t8
+  let i125 ← ultrahonk_core.field.mont.mac c9 a11 b8
+  let i126 ← ultrahonk_core.field.mont.mac i125 a2 b7
+  let i127 ← ultrahonk_core.field.mont.mac i126 a3 b6
+  let i128 ← ultrahonk_core.field.mont.mac i127 a4 b5
+  let i129 ← ultrahonk_core.field.mont.mac i128 a5 b4
+  let i130 ← ultrahonk_core.field.mont.mac i129 a6 b3
+  let i131 ← ultrahonk_core.field.mont.mac i130 a7 b2
+  let i132 ← ultrahonk_core.field.mont.mac i131 a8 b1
+  let i133 ← ultrahonk_core.field.mont.mac i132 e1 d8
+  let i134 ← ultrahonk_core.field.mont.mac i133 e2 d7
+  let i135 ← ultrahonk_core.field.mont.mac i134 e3 d6
+  let i136 ← ultrahonk_core.field.mont.mac i135 e4 d5
+  let i137 ← ultrahonk_core.field.mont.mac i136 e5 d4
+  let i138 ← ultrahonk_core.field.mont.mac i137 e6 d3
+  let i139 ← ultrahonk_core.field.mont.mac i138 e7 d2
+  let i140 ← ultrahonk_core.field.mont.mac i139 e8 d1
+  let i141 ← ultrahonk_core.field.mont.mac i140 q1 i117
+  let i142 ← ultrahonk_core.field.mont.mac i141 q2 i92
+  let i143 ← ultrahonk_core.field.mont.mac i142 q3 i70
+  let i144 ← ultrahonk_core.field.mont.mac i143 q4 i51
+  let i145 ← ultrahonk_core.field.mont.mac i144 q5 i35
+  let i146 ← ultrahonk_core.field.mont.mac i145 q6 i22
+  let i147 ← ultrahonk_core.field.mont.mac i146 q7 i12
+  let t9 ← ultrahonk_core.field.mont.mac i147 q8 i5
+  let (o0, c10) ← ultrahonk_core.field.mont.split t9
+  let i148 ← ultrahonk_core.field.mont.mac c10 a2 b8
+  let i149 ← ultrahonk_core.field.mont.mac i148 a3 b7
+  let i150 ← ultrahonk_core.field.mont.mac i149 a4 b6
+  let i151 ← ultrahonk_core.field.mont.mac i150 a5 b5
+  let i152 ← ultrahonk_core.field.mont.mac i151 a6 b4
+  let i153 ← ultrahonk_core.field.mont.mac i152 a7 b3
+  let i154 ← ultrahonk_core.field.mont.mac i153 a8 b2
+  let i155 ← ultrahonk_core.field.mont.mac i154 e2 d8
+  let i156 ← ultrahonk_core.field.mont.mac i155 e3 d7
+  let i157 ← ultrahonk_core.field.mont.mac i156 e4 d6
+  let i158 ← ultrahonk_core.field.mont.mac i157 e5 d5
+  let i159 ← ultrahonk_core.field.mont.mac i158 e6 d4
+  let i160 ← ultrahonk_core.field.mont.mac i159 e7 d3
+  let i161 ← ultrahonk_core.field.mont.mac i160 e8 d2
+  let i162 ← ultrahonk_core.field.mont.mac i161 q2 i117
+  let i163 ← ultrahonk_core.field.mont.mac i162 q3 i92
+  let i164 ← ultrahonk_core.field.mont.mac i163 q4 i70
+  let i165 ← ultrahonk_core.field.mont.mac i164 q5 i51
+  let i166 ← ultrahonk_core.field.mont.mac i165 q6 i35
+  let i167 ← ultrahonk_core.field.mont.mac i166 q7 i22
+  let t10 ← ultrahonk_core.field.mont.mac i167 q8 i12
+  let (o1, c11) ← ultrahonk_core.field.mont.split t10
+  let i168 ← ultrahonk_core.field.mont.mac c11 a3 b8
+  let i169 ← ultrahonk_core.field.mont.mac i168 a4 b7
+  let i170 ← ultrahonk_core.field.mont.mac i169 a5 b6
+  let i171 ← ultrahonk_core.field.mont.mac i170 a6 b5
+  let i172 ← ultrahonk_core.field.mont.mac i171 a7 b4
+  let i173 ← ultrahonk_core.field.mont.mac i172 a8 b3
+  let i174 ← ultrahonk_core.field.mont.mac i173 e3 d8
+  let i175 ← ultrahonk_core.field.mont.mac i174 e4 d7
+  let i176 ← ultrahonk_core.field.mont.mac i175 e5 d6
+  let i177 ← ultrahonk_core.field.mont.mac i176 e6 d5
+  let i178 ← ultrahonk_core.field.mont.mac i177 e7 d4
+  let i179 ← ultrahonk_core.field.mont.mac i178 e8 d3
+  let i180 ← ultrahonk_core.field.mont.mac i179 q3 i117
+  let i181 ← ultrahonk_core.field.mont.mac i180 q4 i92
+  let i182 ← ultrahonk_core.field.mont.mac i181 q5 i70
+  let i183 ← ultrahonk_core.field.mont.mac i182 q6 i51
+  let i184 ← ultrahonk_core.field.mont.mac i183 q7 i35
+  let t11 ← ultrahonk_core.field.mont.mac i184 q8 i22
+  let (o2, c12) ← ultrahonk_core.field.mont.split t11
+  let i185 ← ultrahonk_core.field.mont.mac c12 a4 b8
+  let i186 ← ultrahonk_core.field.mont.mac i185 a5 b7
+  let i187 ← ultrahonk_core.field.mont.mac i186 a6 b6
+  let i188 ← ultrahonk_core.field.mont.mac i187 a7 b5
+  let i189 ← ultrahonk_core.field.mont.mac i188 a8 b4
+  let i190 ← ultrahonk_core.field.mont.mac i189 e4 d8
+  let i191 ← ultrahonk_core.field.mont.mac i190 e5 d7
+  let i192 ← ultrahonk_core.field.mont.mac i191 e6 d6
+  let i193 ← ultrahonk_core.field.mont.mac i192 e7 d5
+  let i194 ← ultrahonk_core.field.mont.mac i193 e8 d4
+  let i195 ← ultrahonk_core.field.mont.mac i194 q4 i117
+  let i196 ← ultrahonk_core.field.mont.mac i195 q5 i92
+  let i197 ← ultrahonk_core.field.mont.mac i196 q6 i70
+  let i198 ← ultrahonk_core.field.mont.mac i197 q7 i51
+  let t12 ← ultrahonk_core.field.mont.mac i198 q8 i35
+  let (o3, c13) ← ultrahonk_core.field.mont.split t12
+  let i199 ← ultrahonk_core.field.mont.mac c13 a5 b8
+  let i200 ← ultrahonk_core.field.mont.mac i199 a6 b7
+  let i201 ← ultrahonk_core.field.mont.mac i200 a7 b6
+  let i202 ← ultrahonk_core.field.mont.mac i201 a8 b5
+  let i203 ← ultrahonk_core.field.mont.mac i202 e5 d8
+  let i204 ← ultrahonk_core.field.mont.mac i203 e6 d7
+  let i205 ← ultrahonk_core.field.mont.mac i204 e7 d6
+  let i206 ← ultrahonk_core.field.mont.mac i205 e8 d5
+  let i207 ← ultrahonk_core.field.mont.mac i206 q5 i117
+  let i208 ← ultrahonk_core.field.mont.mac i207 q6 i92
+  let i209 ← ultrahonk_core.field.mont.mac i208 q7 i70
+  let t13 ← ultrahonk_core.field.mont.mac i209 q8 i51
+  let (o4, c14) ← ultrahonk_core.field.mont.split t13
+  let i210 ← ultrahonk_core.field.mont.mac c14 a6 b8
+  let i211 ← ultrahonk_core.field.mont.mac i210 a7 b7
+  let i212 ← ultrahonk_core.field.mont.mac i211 a8 b6
+  let i213 ← ultrahonk_core.field.mont.mac i212 e6 d8
+  let i214 ← ultrahonk_core.field.mont.mac i213 e7 d7
+  let i215 ← ultrahonk_core.field.mont.mac i214 e8 d6
+  let i216 ← ultrahonk_core.field.mont.mac i215 q6 i117
+  let i217 ← ultrahonk_core.field.mont.mac i216 q7 i92
+  let t14 ← ultrahonk_core.field.mont.mac i217 q8 i70
+  let (o5, c15) ← ultrahonk_core.field.mont.split t14
+  let i218 ← ultrahonk_core.field.mont.mac c15 a7 b8
+  let i219 ← ultrahonk_core.field.mont.mac i218 a8 b7
+  let i220 ← ultrahonk_core.field.mont.mac i219 e7 d8
+  let i221 ← ultrahonk_core.field.mont.mac i220 e8 d7
+  let i222 ← ultrahonk_core.field.mont.mac i221 q7 i117
+  let t15 ← ultrahonk_core.field.mont.mac i222 q8 i92
+  let (o6, c16) ← ultrahonk_core.field.mont.split t15
+  let i223 ← ultrahonk_core.field.mont.mac c16 a8 b8
+  let i224 ← ultrahonk_core.field.mont.mac i223 e8 d8
+  let t16 ← ultrahonk_core.field.mont.mac i224 q8 i117
+  let (o7, c17) ← ultrahonk_core.field.mont.split t16
+  let i225 ← lift (UScalar.cast .U32 c17)
+  ok (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i225 ])
+
+/-- [ultrahonk_core::field::mont::accumulate]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 529:0-529:70
+    Name pattern: [ultrahonk_core::field::mont::accumulate] -/
+@[rust_fun "ultrahonk_core::field::mont::accumulate"]
+def ultrahonk_core.field.mont.accumulate
+  (s : Array Std.U64 18#usize) (a : Array Std.U32 9#usize)
+  (b : Array Std.U32 9#usize) :
+  Result (Array Std.U64 18#usize)
+  := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let a9 ← ultrahonk_core.field.mont.widen b
+  let b0 ← Array.index_usize a9 0#usize
+  let b1 ← Array.index_usize a9 1#usize
+  let b2 ← Array.index_usize a9 2#usize
+  let b3 ← Array.index_usize a9 3#usize
+  let b4 ← Array.index_usize a9 4#usize
+  let b5 ← Array.index_usize a9 5#usize
+  let b6 ← Array.index_usize a9 6#usize
+  let b7 ← Array.index_usize a9 7#usize
+  let b8 ← Array.index_usize a9 8#usize
+  let i ← Array.index_usize s 0#usize
+  let i1 ← ultrahonk_core.field.mont.mac i a0 b0
+  let i2 ← Array.index_usize s 1#usize
+  let i3 ← ultrahonk_core.field.mont.mac i2 a0 b1
+  let i4 ← ultrahonk_core.field.mont.mac i3 a11 b0
+  let i5 ← Array.index_usize s 2#usize
+  let i6 ← ultrahonk_core.field.mont.mac i5 a0 b2
+  let i7 ← ultrahonk_core.field.mont.mac i6 a11 b1
+  let i8 ← ultrahonk_core.field.mont.mac i7 a2 b0
+  let i9 ← Array.index_usize s 3#usize
+  let i10 ← ultrahonk_core.field.mont.mac i9 a0 b3
+  let i11 ← ultrahonk_core.field.mont.mac i10 a11 b2
+  let i12 ← ultrahonk_core.field.mont.mac i11 a2 b1
+  let i13 ← ultrahonk_core.field.mont.mac i12 a3 b0
+  let i14 ← Array.index_usize s 4#usize
+  let i15 ← ultrahonk_core.field.mont.mac i14 a0 b4
+  let i16 ← ultrahonk_core.field.mont.mac i15 a11 b3
+  let i17 ← ultrahonk_core.field.mont.mac i16 a2 b2
+  let i18 ← ultrahonk_core.field.mont.mac i17 a3 b1
+  let i19 ← ultrahonk_core.field.mont.mac i18 a4 b0
+  let i20 ← Array.index_usize s 5#usize
+  let i21 ← ultrahonk_core.field.mont.mac i20 a0 b5
+  let i22 ← ultrahonk_core.field.mont.mac i21 a11 b4
+  let i23 ← ultrahonk_core.field.mont.mac i22 a2 b3
+  let i24 ← ultrahonk_core.field.mont.mac i23 a3 b2
+  let i25 ← ultrahonk_core.field.mont.mac i24 a4 b1
+  let i26 ← ultrahonk_core.field.mont.mac i25 a5 b0
+  let i27 ← Array.index_usize s 6#usize
+  let i28 ← ultrahonk_core.field.mont.mac i27 a0 b6
+  let i29 ← ultrahonk_core.field.mont.mac i28 a11 b5
+  let i30 ← ultrahonk_core.field.mont.mac i29 a2 b4
+  let i31 ← ultrahonk_core.field.mont.mac i30 a3 b3
+  let i32 ← ultrahonk_core.field.mont.mac i31 a4 b2
+  let i33 ← ultrahonk_core.field.mont.mac i32 a5 b1
+  let i34 ← ultrahonk_core.field.mont.mac i33 a6 b0
+  let i35 ← Array.index_usize s 7#usize
+  let i36 ← ultrahonk_core.field.mont.mac i35 a0 b7
+  let i37 ← ultrahonk_core.field.mont.mac i36 a11 b6
+  let i38 ← ultrahonk_core.field.mont.mac i37 a2 b5
+  let i39 ← ultrahonk_core.field.mont.mac i38 a3 b4
+  let i40 ← ultrahonk_core.field.mont.mac i39 a4 b3
+  let i41 ← ultrahonk_core.field.mont.mac i40 a5 b2
+  let i42 ← ultrahonk_core.field.mont.mac i41 a6 b1
+  let i43 ← ultrahonk_core.field.mont.mac i42 a7 b0
+  let i44 ← Array.index_usize s 8#usize
+  let i45 ← ultrahonk_core.field.mont.mac i44 a0 b8
+  let i46 ← ultrahonk_core.field.mont.mac i45 a11 b7
+  let i47 ← ultrahonk_core.field.mont.mac i46 a2 b6
+  let i48 ← ultrahonk_core.field.mont.mac i47 a3 b5
+  let i49 ← ultrahonk_core.field.mont.mac i48 a4 b4
+  let i50 ← ultrahonk_core.field.mont.mac i49 a5 b3
+  let i51 ← ultrahonk_core.field.mont.mac i50 a6 b2
+  let i52 ← ultrahonk_core.field.mont.mac i51 a7 b1
+  let i53 ← ultrahonk_core.field.mont.mac i52 a8 b0
+  let i54 ← Array.index_usize s 9#usize
+  let i55 ← ultrahonk_core.field.mont.mac i54 a11 b8
+  let i56 ← ultrahonk_core.field.mont.mac i55 a2 b7
+  let i57 ← ultrahonk_core.field.mont.mac i56 a3 b6
+  let i58 ← ultrahonk_core.field.mont.mac i57 a4 b5
+  let i59 ← ultrahonk_core.field.mont.mac i58 a5 b4
+  let i60 ← ultrahonk_core.field.mont.mac i59 a6 b3
+  let i61 ← ultrahonk_core.field.mont.mac i60 a7 b2
+  let i62 ← ultrahonk_core.field.mont.mac i61 a8 b1
+  let i63 ← Array.index_usize s 10#usize
+  let i64 ← ultrahonk_core.field.mont.mac i63 a2 b8
+  let i65 ← ultrahonk_core.field.mont.mac i64 a3 b7
+  let i66 ← ultrahonk_core.field.mont.mac i65 a4 b6
+  let i67 ← ultrahonk_core.field.mont.mac i66 a5 b5
+  let i68 ← ultrahonk_core.field.mont.mac i67 a6 b4
+  let i69 ← ultrahonk_core.field.mont.mac i68 a7 b3
+  let i70 ← ultrahonk_core.field.mont.mac i69 a8 b2
+  let i71 ← Array.index_usize s 11#usize
+  let i72 ← ultrahonk_core.field.mont.mac i71 a3 b8
+  let i73 ← ultrahonk_core.field.mont.mac i72 a4 b7
+  let i74 ← ultrahonk_core.field.mont.mac i73 a5 b6
+  let i75 ← ultrahonk_core.field.mont.mac i74 a6 b5
+  let i76 ← ultrahonk_core.field.mont.mac i75 a7 b4
+  let i77 ← ultrahonk_core.field.mont.mac i76 a8 b3
+  let i78 ← Array.index_usize s 12#usize
+  let i79 ← ultrahonk_core.field.mont.mac i78 a4 b8
+  let i80 ← ultrahonk_core.field.mont.mac i79 a5 b7
+  let i81 ← ultrahonk_core.field.mont.mac i80 a6 b6
+  let i82 ← ultrahonk_core.field.mont.mac i81 a7 b5
+  let i83 ← ultrahonk_core.field.mont.mac i82 a8 b4
+  let i84 ← Array.index_usize s 13#usize
+  let i85 ← ultrahonk_core.field.mont.mac i84 a5 b8
+  let i86 ← ultrahonk_core.field.mont.mac i85 a6 b7
+  let i87 ← ultrahonk_core.field.mont.mac i86 a7 b6
+  let i88 ← ultrahonk_core.field.mont.mac i87 a8 b5
+  let i89 ← Array.index_usize s 14#usize
+  let i90 ← ultrahonk_core.field.mont.mac i89 a6 b8
+  let i91 ← ultrahonk_core.field.mont.mac i90 a7 b7
+  let i92 ← ultrahonk_core.field.mont.mac i91 a8 b6
+  let i93 ← Array.index_usize s 15#usize
+  let i94 ← ultrahonk_core.field.mont.mac i93 a7 b8
+  let i95 ← ultrahonk_core.field.mont.mac i94 a8 b7
+  let i96 ← Array.index_usize s 16#usize
+  let i97 ← ultrahonk_core.field.mont.mac i96 a8 b8
+  let i98 ← Array.index_usize s 17#usize
+  ok
+    (Array.make 18#usize [
+      i1, i4, i8, i13, i19, i26, i34, i43, i53, i62, i70, i77, i83, i88, i92,
+      i95, i97, i98
+      ])
+
+/-- [ultrahonk_core::field::mont::carry]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 561:4-566:5
+    Name pattern: [ultrahonk_core::field::mont::carry] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::carry"]
+def ultrahonk_core.field.mont.carry_loop.body
+  (s : Array Std.U64 18#usize) (out : Array Std.U64 18#usize) (c : Std.U64)
+  (k : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 18#usize) × Std.U64 × Std.Usize)
+    ((Array Std.U64 18#usize) × Std.U64))
+  := do
+  let i ← 2#usize * ultrahonk_core.field.mont.N
+  let i1 ← i - 1#usize
+  if k < i1
+  then
+    let i2 ← Array.index_usize s k
+    let t ← lift (core.num.U64.wrapping_add i2 c)
+    let i3 ← ultrahonk_core.field.mont.MASK
+    let i4 ← lift (t &&& i3)
+    let a ← Array.update out k i4
+    let c1 ← t >>> ultrahonk_core.field.mont.W
+    let k1 ← k + 1#usize
+    ok (cont (a, c1, k1))
+  else ok (done (out, c))
+
+/-- [ultrahonk_core::field::mont::carry]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 561:4-566:5
+    Name pattern: [ultrahonk_core::field::mont::carry] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::carry"]
+def ultrahonk_core.field.mont.carry_loop
+  (s : Array Std.U64 18#usize) (out : Array Std.U64 18#usize) (c : Std.U64)
+  (k : Std.Usize) :
+  Result ((Array Std.U64 18#usize) × Std.U64)
+  := do
+  loop
+    (fun (out1, c1, k1) => ultrahonk_core.field.mont.carry_loop.body s out1 c1
+      k1)
+    (out, c, k)
+
+/-- [ultrahonk_core::field::mont::carry]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 557:0-557:43
+    Name pattern: [ultrahonk_core::field::mont::carry] -/
+@[rust_fun "ultrahonk_core::field::mont::carry"]
+def ultrahonk_core.field.mont.carry
+  (s : Array Std.U64 18#usize) : Result (Array Std.U64 18#usize) := do
+  let out := Array.repeat 18#usize 0#u64
+  let (out1, c) ← ultrahonk_core.field.mont.carry_loop s out 0#u64 0#usize
+  let i ← 2#usize * ultrahonk_core.field.mont.N
+  let i1 ← i - 1#usize
+  let i2 ← Array.index_usize s i1
+  let i3 ← lift (core.num.U64.wrapping_add i2 c)
+  let i4 ← i - 1#usize
+  Array.update out1 i4 i3
+
+/-- [ultrahonk_core::field::mont::TERMS_PER_CARRY]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 573:0-573:39
+    Name pattern: [ultrahonk_core::field::mont::TERMS_PER_CARRY] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::mont::TERMS_PER_CARRY"]
+def ultrahonk_core.field.mont.TERMS_PER_CARRY : Std.Usize := 6#usize
+
+/-- [ultrahonk_core::field::mont::MAX_TERMS]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 576:0-576:33
+    Name pattern: [ultrahonk_core::field::mont::MAX_TERMS] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::mont::MAX_TERMS"]
+def ultrahonk_core.field.mont.MAX_TERMS : Std.Usize := 42#usize
+
+/-- [ultrahonk_core::field::mont::montgomery_reduce]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 583:0-583:56
+    Name pattern: [ultrahonk_core::field::mont::montgomery_reduce] -/
+@[rust_fun "ultrahonk_core::field::mont::montgomery_reduce"]
+def ultrahonk_core.field.mont.montgomery_reduce
+  (s : Array Std.U64 18#usize) : Result (Array Std.U32 9#usize) := do
+  let t ← Array.index_usize s 0#usize
+  let (q0, c) ← ultrahonk_core.field.mont.reduce_column t
+  let i ← Array.index_usize s 1#usize
+  let i1 ← lift (core.num.U64.wrapping_add i c)
+  let i2 ← ultrahonk_core.field.mont.M1
+  let t1 ← ultrahonk_core.field.mont.mac i1 q0 i2
+  let (q1, c1) ← ultrahonk_core.field.mont.reduce_column t1
+  let i3 ← Array.index_usize s 2#usize
+  let i4 ← lift (core.num.U64.wrapping_add i3 c1)
+  let i5 ← ultrahonk_core.field.mont.M2
+  let i6 ← ultrahonk_core.field.mont.mac i4 q0 i5
+  let t2 ← ultrahonk_core.field.mont.mac i6 q1 i2
+  let (q2, c2) ← ultrahonk_core.field.mont.reduce_column t2
+  let i7 ← Array.index_usize s 3#usize
+  let i8 ← lift (core.num.U64.wrapping_add i7 c2)
+  let i9 ← ultrahonk_core.field.mont.M3
+  let i10 ← ultrahonk_core.field.mont.mac i8 q0 i9
+  let i11 ← ultrahonk_core.field.mont.mac i10 q1 i5
+  let t3 ← ultrahonk_core.field.mont.mac i11 q2 i2
+  let (q3, c3) ← ultrahonk_core.field.mont.reduce_column t3
+  let i12 ← Array.index_usize s 4#usize
+  let i13 ← lift (core.num.U64.wrapping_add i12 c3)
+  let i14 ← ultrahonk_core.field.mont.M4
+  let i15 ← ultrahonk_core.field.mont.mac i13 q0 i14
+  let i16 ← ultrahonk_core.field.mont.mac i15 q1 i9
+  let i17 ← ultrahonk_core.field.mont.mac i16 q2 i5
+  let t4 ← ultrahonk_core.field.mont.mac i17 q3 i2
+  let (q4, c4) ← ultrahonk_core.field.mont.reduce_column t4
+  let i18 ← Array.index_usize s 5#usize
+  let i19 ← lift (core.num.U64.wrapping_add i18 c4)
+  let i20 ← ultrahonk_core.field.mont.M5
+  let i21 ← ultrahonk_core.field.mont.mac i19 q0 i20
+  let i22 ← ultrahonk_core.field.mont.mac i21 q1 i14
+  let i23 ← ultrahonk_core.field.mont.mac i22 q2 i9
+  let i24 ← ultrahonk_core.field.mont.mac i23 q3 i5
+  let t5 ← ultrahonk_core.field.mont.mac i24 q4 i2
+  let (q5, c5) ← ultrahonk_core.field.mont.reduce_column t5
+  let i25 ← Array.index_usize s 6#usize
+  let i26 ← lift (core.num.U64.wrapping_add i25 c5)
+  let i27 ← ultrahonk_core.field.mont.M6
+  let i28 ← ultrahonk_core.field.mont.mac i26 q0 i27
+  let i29 ← ultrahonk_core.field.mont.mac i28 q1 i20
+  let i30 ← ultrahonk_core.field.mont.mac i29 q2 i14
+  let i31 ← ultrahonk_core.field.mont.mac i30 q3 i9
+  let i32 ← ultrahonk_core.field.mont.mac i31 q4 i5
+  let t6 ← ultrahonk_core.field.mont.mac i32 q5 i2
+  let (q6, c6) ← ultrahonk_core.field.mont.reduce_column t6
+  let i33 ← Array.index_usize s 7#usize
+  let i34 ← lift (core.num.U64.wrapping_add i33 c6)
+  let i35 ← ultrahonk_core.field.mont.M7
+  let i36 ← ultrahonk_core.field.mont.mac i34 q0 i35
+  let i37 ← ultrahonk_core.field.mont.mac i36 q1 i27
+  let i38 ← ultrahonk_core.field.mont.mac i37 q2 i20
+  let i39 ← ultrahonk_core.field.mont.mac i38 q3 i14
+  let i40 ← ultrahonk_core.field.mont.mac i39 q4 i9
+  let i41 ← ultrahonk_core.field.mont.mac i40 q5 i5
+  let t7 ← ultrahonk_core.field.mont.mac i41 q6 i2
+  let (q7, c7) ← ultrahonk_core.field.mont.reduce_column t7
+  let i42 ← Array.index_usize s 8#usize
+  let i43 ← lift (core.num.U64.wrapping_add i42 c7)
+  let i44 ← ultrahonk_core.field.mont.M8
+  let i45 ← ultrahonk_core.field.mont.mac i43 q0 i44
+  let i46 ← ultrahonk_core.field.mont.mac i45 q1 i35
+  let i47 ← ultrahonk_core.field.mont.mac i46 q2 i27
+  let i48 ← ultrahonk_core.field.mont.mac i47 q3 i20
+  let i49 ← ultrahonk_core.field.mont.mac i48 q4 i14
+  let i50 ← ultrahonk_core.field.mont.mac i49 q5 i9
+  let i51 ← ultrahonk_core.field.mont.mac i50 q6 i5
+  let t8 ← ultrahonk_core.field.mont.mac i51 q7 i2
+  let (q8, c8) ← ultrahonk_core.field.mont.reduce_column t8
+  let i52 ← Array.index_usize s 9#usize
+  let i53 ← lift (core.num.U64.wrapping_add i52 c8)
+  let i54 ← ultrahonk_core.field.mont.mac i53 q1 i44
+  let i55 ← ultrahonk_core.field.mont.mac i54 q2 i35
+  let i56 ← ultrahonk_core.field.mont.mac i55 q3 i27
+  let i57 ← ultrahonk_core.field.mont.mac i56 q4 i20
+  let i58 ← ultrahonk_core.field.mont.mac i57 q5 i14
+  let i59 ← ultrahonk_core.field.mont.mac i58 q6 i9
+  let i60 ← ultrahonk_core.field.mont.mac i59 q7 i5
+  let t9 ← ultrahonk_core.field.mont.mac i60 q8 i2
+  let (o0, c9) ← ultrahonk_core.field.mont.split t9
+  let i61 ← Array.index_usize s 10#usize
+  let i62 ← lift (core.num.U64.wrapping_add i61 c9)
+  let i63 ← ultrahonk_core.field.mont.mac i62 q2 i44
+  let i64 ← ultrahonk_core.field.mont.mac i63 q3 i35
+  let i65 ← ultrahonk_core.field.mont.mac i64 q4 i27
+  let i66 ← ultrahonk_core.field.mont.mac i65 q5 i20
+  let i67 ← ultrahonk_core.field.mont.mac i66 q6 i14
+  let i68 ← ultrahonk_core.field.mont.mac i67 q7 i9
+  let t10 ← ultrahonk_core.field.mont.mac i68 q8 i5
+  let (o1, c10) ← ultrahonk_core.field.mont.split t10
+  let i69 ← Array.index_usize s 11#usize
+  let i70 ← lift (core.num.U64.wrapping_add i69 c10)
+  let i71 ← ultrahonk_core.field.mont.mac i70 q3 i44
+  let i72 ← ultrahonk_core.field.mont.mac i71 q4 i35
+  let i73 ← ultrahonk_core.field.mont.mac i72 q5 i27
+  let i74 ← ultrahonk_core.field.mont.mac i73 q6 i20
+  let i75 ← ultrahonk_core.field.mont.mac i74 q7 i14
+  let t11 ← ultrahonk_core.field.mont.mac i75 q8 i9
+  let (o2, c11) ← ultrahonk_core.field.mont.split t11
+  let i76 ← Array.index_usize s 12#usize
+  let i77 ← lift (core.num.U64.wrapping_add i76 c11)
+  let i78 ← ultrahonk_core.field.mont.mac i77 q4 i44
+  let i79 ← ultrahonk_core.field.mont.mac i78 q5 i35
+  let i80 ← ultrahonk_core.field.mont.mac i79 q6 i27
+  let i81 ← ultrahonk_core.field.mont.mac i80 q7 i20
+  let t12 ← ultrahonk_core.field.mont.mac i81 q8 i14
+  let (o3, c12) ← ultrahonk_core.field.mont.split t12
+  let i82 ← Array.index_usize s 13#usize
+  let i83 ← lift (core.num.U64.wrapping_add i82 c12)
+  let i84 ← ultrahonk_core.field.mont.mac i83 q5 i44
+  let i85 ← ultrahonk_core.field.mont.mac i84 q6 i35
+  let i86 ← ultrahonk_core.field.mont.mac i85 q7 i27
+  let t13 ← ultrahonk_core.field.mont.mac i86 q8 i20
+  let (o4, c13) ← ultrahonk_core.field.mont.split t13
+  let i87 ← Array.index_usize s 14#usize
+  let i88 ← lift (core.num.U64.wrapping_add i87 c13)
+  let i89 ← ultrahonk_core.field.mont.mac i88 q6 i44
+  let i90 ← ultrahonk_core.field.mont.mac i89 q7 i35
+  let t14 ← ultrahonk_core.field.mont.mac i90 q8 i27
+  let (o5, c14) ← ultrahonk_core.field.mont.split t14
+  let i91 ← Array.index_usize s 15#usize
+  let i92 ← lift (core.num.U64.wrapping_add i91 c14)
+  let i93 ← ultrahonk_core.field.mont.mac i92 q7 i44
+  let t15 ← ultrahonk_core.field.mont.mac i93 q8 i35
+  let (o6, c15) ← ultrahonk_core.field.mont.split t15
+  let i94 ← Array.index_usize s 16#usize
+  let i95 ← lift (core.num.U64.wrapping_add i94 c15)
+  let t16 ← ultrahonk_core.field.mont.mac i95 q8 i44
+  let (o7, c16) ← ultrahonk_core.field.mont.split t16
+  let i96 ← Array.index_usize s 17#usize
+  let i97 ← lift (core.num.U64.wrapping_add i96 c16)
+  let i98 ← lift (UScalar.cast .U32 i97)
+  ok (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i98 ])
+
+/-- [ultrahonk_core::field::mont::sum_of_products]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 634:4-642:5
+    Name pattern: [ultrahonk_core::field::mont::sum_of_products] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::sum_of_products"]
+def ultrahonk_core.field.mont.sum_of_products_loop.body
+  (a : Slice (Array Std.U32 9#usize)) (b : Slice (Array Std.U32 9#usize))
+  (s : Array Std.U64 18#usize) (pending : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 18#usize) × Std.Usize × Std.Usize)
+    (Array Std.U64 18#usize))
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let (s1, pending1) ←
+      if pending = ultrahonk_core.field.mont.TERMS_PER_CARRY
+      then do
+           let s2 ← ultrahonk_core.field.mont.carry s
+           ok (s2, 0#usize)
+      else ok (s, pending)
+    let a1 ← Slice.index_usize a i
+    let a2 ← Slice.index_usize b i
+    let s2 ← ultrahonk_core.field.mont.accumulate s1 a1 a2
+    let pending2 ← pending1 + 1#usize
+    let i2 ← i + 1#usize
+    ok (cont (s2, pending2, i2))
+  else ok (done s)
+
+/-- [ultrahonk_core::field::mont::sum_of_products]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 634:4-642:5
+    Name pattern: [ultrahonk_core::field::mont::sum_of_products] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::sum_of_products"]
+def ultrahonk_core.field.mont.sum_of_products_loop
+  (a : Slice (Array Std.U32 9#usize)) (b : Slice (Array Std.U32 9#usize))
+  (s : Array Std.U64 18#usize) (pending : Std.Usize) (i : Std.Usize) :
+  Result (Array Std.U64 18#usize)
+  := do
+  loop
+    (fun (s1, pending1, i1) =>
+      ultrahonk_core.field.mont.sum_of_products_loop.body a b s1 pending1 i1)
+    (s, pending, i)
+
+/-- [ultrahonk_core::field::mont::sum_of_products]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 629:0-629:70
+    Name pattern: [ultrahonk_core::field::mont::sum_of_products] -/
+@[rust_fun "ultrahonk_core::field::mont::sum_of_products"]
+def ultrahonk_core.field.mont.sum_of_products
+  (a : Slice (Array Std.U32 9#usize)) (b : Slice (Array Std.U32 9#usize)) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let i := Slice.len a
+  let i1 := Slice.len b
+  massert (i = i1)
+  let i2 := Slice.len a
+  massert (i2 <= ultrahonk_core.field.mont.MAX_TERMS)
+  let s := Array.repeat 18#usize 0#u64
+  let s1 ←
+    ultrahonk_core.field.mont.sum_of_products_loop a b s 0#usize 0#usize
+  ultrahonk_core.field.mont.montgomery_reduce s1
+
+/-- [ultrahonk_core::field::mont::mont_pow]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 657:4-660:5
+    Name pattern: [ultrahonk_core::field::mont::mont_pow] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::mont_pow"]
+def ultrahonk_core.field.mont.mont_pow_loop0.body
+  (base : Array Std.U32 9#usize) (e : Std.U64) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.U64) ((Array Std.U32
+    9#usize) × Std.U64))
+  := do
+  let i ← lift (e &&& 1#u64)
+  if i = 0#u64
+  then
+    let base1 ← ultrahonk_core.field.mont.mont_sqr base
+    let e1 ← e >>> 1#i32
+    ok (cont (base1, e1))
+  else ok (done (base, e))
+
+/-- [ultrahonk_core::field::mont::mont_pow]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 657:4-660:5
+    Name pattern: [ultrahonk_core::field::mont::mont_pow] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::mont_pow"]
+def ultrahonk_core.field.mont.mont_pow_loop0
+  (base : Array Std.U32 9#usize) (e : Std.U64) :
+  Result ((Array Std.U32 9#usize) × Std.U64)
+  := do
+  loop
+    (fun (base1, e1) => ultrahonk_core.field.mont.mont_pow_loop0.body base1 e1)
+    (base, e)
+
+/-- [ultrahonk_core::field::mont::mont_pow]: loop body 1:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 663:4-669:5
+    Name pattern: [ultrahonk_core::field::mont::mont_pow] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::mont_pow"]
+def ultrahonk_core.field.mont.mont_pow_loop1.body
+  (base : Array Std.U32 9#usize) (e : Std.U64) (acc : Array Std.U32 9#usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.U64 × (Array Std.U32
+    9#usize)) (Array Std.U32 9#usize))
+  := do
+  if e != 0#u64
+  then
+    let base1 ← ultrahonk_core.field.mont.mont_sqr base
+    let i ← lift (e &&& 1#u64)
+    let acc1 ←
+      if i = 1#u64
+      then ultrahonk_core.field.mont.mont_mul acc base1
+      else ok acc
+    let e1 ← e >>> 1#i32
+    ok (cont (base1, e1, acc1))
+  else ok (done acc)
+
+/-- [ultrahonk_core::field::mont::mont_pow]: loop 1:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 663:4-669:5
+    Name pattern: [ultrahonk_core::field::mont::mont_pow] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::mont_pow"]
+def ultrahonk_core.field.mont.mont_pow_loop1
+  (base : Array Std.U32 9#usize) (e : Std.U64) (acc : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (base1, e1, acc1) => ultrahonk_core.field.mont.mont_pow_loop1.body
+      base1 e1 acc1)
+    (base, e, acc)
+
+/-- [ultrahonk_core::field::mont::mont_pow]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 651:0-651:58
+    Name pattern: [ultrahonk_core::field::mont::mont_pow] -/
+@[rust_fun "ultrahonk_core::field::mont::mont_pow"]
+def ultrahonk_core.field.mont.mont_pow
+  (a : Array Std.U32 9#usize) (exp : Std.U64) :
+  Result (Array Std.U32 9#usize)
+  := do
+  if exp = 0#u64
+  then ok ultrahonk_core.field.mont.R
+  else
+    let (base, e) ← ultrahonk_core.field.mont.mont_pow_loop0 a exp
+    let e1 ← e >>> 1#i32
+    ultrahonk_core.field.mont.mont_pow_loop1 base e1 base
+
+/-- [ultrahonk_core::field::mont::SCALE_MAX]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 674:0-674:31
+    Name pattern: [ultrahonk_core::field::mont::SCALE_MAX] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::mont::SCALE_MAX"]
+def ultrahonk_core.field.mont.SCALE_MAX : Std.U32 := 35#u32
+
+/-- [ultrahonk_core::field::mont::scale]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 687:4-693:5
+    Name pattern: [ultrahonk_core::field::mont::scale] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::scale"]
+def ultrahonk_core.field.mont.scale_loop.body
+  (k : Std.U32) (x : Array Std.U32 9#usize) (out : Array Std.U32 9#usize)
+  (c : Std.U64) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.U64 × Std.Usize) (Array
+    Std.U32 9#usize))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize x i
+    let i2 ← lift (UScalar.cast .U64 i1)
+    let i3 ← lift (UScalar.cast .U64 k)
+    let t ← ultrahonk_core.field.mont.mac c i2 i3
+    let i4 ← ultrahonk_core.field.mont.MASK
+    let i5 ← lift (t &&& i4)
+    let i6 ← lift (UScalar.cast .U32 i5)
+    let a ← Array.update out i i6
+    let c1 ← t >>> ultrahonk_core.field.mont.W
+    let i7 ← i + 1#usize
+    ok (cont (a, c1, i7))
+  else ok (done out)
+
+/-- [ultrahonk_core::field::mont::scale]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 687:4-693:5
+    Name pattern: [ultrahonk_core::field::mont::scale] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::scale"]
+def ultrahonk_core.field.mont.scale_loop
+  (k : Std.U32) (x : Array Std.U32 9#usize) (out : Array Std.U32 9#usize)
+  (c : Std.U64) (i : Std.Usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (out1, c1, i1) => ultrahonk_core.field.mont.scale_loop.body k x out1
+      c1 i1)
+    (out, c, i)
+
+/-- [ultrahonk_core::field::mont::scale]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 681:0-681:64
+    Name pattern: [ultrahonk_core::field::mont::scale] -/
+@[rust_fun "ultrahonk_core::field::mont::scale"]
+def ultrahonk_core.field.mont.scale
+  (a : Array Std.U32 9#usize) (k : Std.U32) (neg : Bool) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let x ←
+    if neg
+    then
+      do
+      let (x1, _) ←
+        ultrahonk_core.field.mont.sbb ultrahonk_core.field.mont.TWO_R a
+      ok x1
+    else ok a
+  let out := Array.repeat 9#usize 0#u32
+  ultrahonk_core.field.mont.scale_loop k x out 0#u64 0#usize
 
 /-- [ultrahonk_core::field::mont::to_mont]:
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 699:0-699:47
@@ -2575,6 +3772,72 @@ def ultrahonk_core.field.small
   ultrahonk_core.field.mont.from_words
     (Array.make 4#usize [ x, 0#u64, 0#u64, 0#u64 ])
 
+/-- [ultrahonk_core::field::hex_digit]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 89:0-89:31
+    Name pattern: [ultrahonk_core::field::hex_digit] -/
+@[rust_fun "ultrahonk_core::field::hex_digit"]
+def ultrahonk_core.field.hex_digit (c : Std.U8) : Result Std.U8 := do
+  massert ((¬ (48#u8 <= c)) || ((c <= 57#u8) || (97#u8 <= c)))
+  massert ((¬ (48#u8 <= c)) || ((c <= 57#u8) || (c <= 102#u8)))
+  if 48#u8 <= c
+  then if c <= 57#u8
+       then c - 48#u8
+       else let i ← c - 97#u8
+            i + 10#u8
+  else massert (97#u8 <= c)
+       massert (c <= 102#u8)
+       let i ← c - 97#u8
+       i + 10#u8
+
+/-- [ultrahonk_core::field::from_be_hex]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 80:4-83:5
+    Name pattern: [ultrahonk_core::field::from_be_hex] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::from_be_hex"]
+def ultrahonk_core.field.from_be_hex_loop.body
+  (s : Array Std.U8 64#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← 2#usize * i
+    let i2 ← Array.index_usize s i1
+    let i3 ← ultrahonk_core.field.hex_digit i2
+    let i4 ← i3 <<< 4#i32
+    let i5 ← i1 + 1#usize
+    let i6 ← Array.index_usize s i5
+    let i7 ← ultrahonk_core.field.hex_digit i6
+    let i8 ← lift (i4 ||| i7)
+    let a ← Array.update b i i8
+    let i9 ← i + 1#usize
+    ok (cont (a, i9))
+  else ok (done b)
+
+/-- [ultrahonk_core::field::from_be_hex]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 80:4-83:5
+    Name pattern: [ultrahonk_core::field::from_be_hex] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::from_be_hex"]
+def ultrahonk_core.field.from_be_hex_loop
+  (s : Array Std.U8 64#usize) (b : Array Std.U8 32#usize) (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (b1, i1) => ultrahonk_core.field.from_be_hex_loop.body s b1 i1)
+    (b, i)
+
+/-- [ultrahonk_core::field::from_be_hex]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 77:0-77:43
+    Name pattern: [ultrahonk_core::field::from_be_hex] -/
+@[rust_fun "ultrahonk_core::field::from_be_hex"]
+def ultrahonk_core.field.from_be_hex
+  (s : Array Std.U8 64#usize) : Result (Array Std.U32 9#usize) := do
+  let b := Array.repeat 32#usize 0#u8
+  let b1 ← ultrahonk_core.field.from_be_hex_loop s b 0#usize
+  let l ← ultrahonk_core.field.from_be_bytes b1
+  let b2 ← ultrahonk_core.field.mont.is_canonical l
+  massert b2
+  ok l
+
 /-- [ultrahonk_core::field::{impl core::cmp::PartialEq<ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::eq]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 101:12-101:46; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 120:0-120:13
     Name pattern: [ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::eq]
@@ -2583,6 +3846,18 @@ def ultrahonk_core.field.small
   "ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::eq"]
 def ultrahonk_core.field.Fr.Insts.CoreCmpPartialEqFr.eq
   (self : ultrahonk_core.field.Fr) (other : ultrahonk_core.field.Fr) :
+  Result Bool
+  := do
+  ultrahonk_core.field.mont.eq self other
+
+/-- [ultrahonk_core::field::{impl core::cmp::PartialEq<ultrahonk_core::field::Plain> for ultrahonk_core::field::Plain}::eq]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 101:12-101:46; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 121:0-121:16
+    Name pattern: [ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Plain, ultrahonk_core::field::Plain>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Plain, ultrahonk_core::field::Plain>}::eq"]
+def ultrahonk_core.field.Plain.Insts.CoreCmpPartialEqPlain.eq
+  (self : ultrahonk_core.field.Plain) (other : ultrahonk_core.field.Plain) :
   Result Bool
   := do
   ultrahonk_core.field.mont.eq self other
@@ -2604,6 +3879,17 @@ def ultrahonk_core.field.Fr.ZERO : ultrahonk_core.field.Fr :=
   "ultrahonk_core::field::{ultrahonk_core::field::Fr}::ONE"]
 def ultrahonk_core.field.Fr.ONE : ultrahonk_core.field.Fr :=
   ultrahonk_core.field.mont.R
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_be_hex]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 129:4-129:52
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_be_hex]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_be_hex"]
+def ultrahonk_core.field.Fr.from_be_hex
+  (hex : Array Std.U8 64#usize) : Result ultrahonk_core.field.Fr := do
+  let a ← ultrahonk_core.field.from_be_hex hex
+  let a1 ← ultrahonk_core.field.mont.to_mont a
+  ok a1
 
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::zero_array]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 134:4-134:52
@@ -2654,6 +3940,18 @@ def ultrahonk_core.field.Fr.to_bytes
 def ultrahonk_core.field.Fr.to_plain
   (self : ultrahonk_core.field.Fr) : Result ultrahonk_core.field.Plain := do
   let a ← ultrahonk_core.field.mont.from_mont self
+  ok a
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::pow]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 175:4-175:39
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::pow]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::pow"]
+def ultrahonk_core.field.Fr.pow
+  (self : ultrahonk_core.field.Fr) (exp : Std.U64) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_pow self exp
   ok a
 
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::is_zero]:
@@ -2748,6 +4046,32 @@ def Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add
   let a ← ultrahonk_core.field.mont.add self rhs
   ok a
 
+/-- [ultrahonk_core::field::{impl core::ops::arith::Sub<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::sub]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 238:0-238:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Sub<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Sub<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithSubFrFr.sub
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.sub self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Sub<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::sub]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 238:0-238:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Sub<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Sub<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.sub self rhs
+  ok a
+
 /-- [ultrahonk_core::field::{impl core::ops::arith::Sub<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::sub]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 238:0-238:41
     Name pattern: [ultrahonk_core::field::{core::ops::arith::Sub<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub]
@@ -2774,6 +4098,32 @@ def Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub
   let a ← ultrahonk_core.field.mont.sub self rhs
   ok a
 
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulShared0FrFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
 /-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::mul]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
     Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
@@ -2795,6 +4145,627 @@ def Shared0Fr.Insts.CoreOpsArithMulFrFr.mul
   "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
 def Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul
   (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::Element::mul_add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 291:4-291:76
+    Name pattern: [ultrahonk_core::field::Element::mul_add]
+    Visibility: public -/
+@[trait_default, rust_fun "ultrahonk_core::field::Element::mul_add"]
+def ultrahonk_core.field.Element.mul_add.default
+  {Self : Type _} {T1 : Type _} {T2 : Type _} (ElementInst :
+  ultrahonk_core.field.Element Self) (FactorInst : ultrahonk_core.field.Factor
+  T1) (FactorInst1 : ultrahonk_core.field.Factor T2) (a : Self) (b : T1)
+  (c : Self) (d : T2) :
+  Result Self
+  := do
+  let a1 ← ElementInst.sealedWrapInst.ReprInst.limbs a
+  let a2 ← FactorInst.sealedBoundInst.ReprInst.limbs b
+  let a3 ← ElementInst.sealedWrapInst.ReprInst.limbs c
+  let a4 ← FactorInst1.sealedBoundInst.ReprInst.limbs d
+  let a5 ← ultrahonk_core.field.mont.mont_mul_add a1 a2 a3 a4
+  ElementInst.sealedWrapInst.wrap a5
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Difference}::BOUND]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 393:12-393:28; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Difference>}::BOUND]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Difference>}::BOUND"]
+def ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  : Std.U32 :=
+  6#u32
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Difference}::limbs]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 337:12-337:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Difference>}::limbs]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Difference>}::limbs"]
+def ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+  (self : ultrahonk_core.field.Difference) :
+  Result (Array Std.U32 9#usize)
+  := do
+  ok self
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Difference}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 335:8-335:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Difference>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Difference>"]
+def ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedRepr :
+  ultrahonk_core.field.sealed.Repr ultrahonk_core.field.Difference := {
+  limbs :=
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Difference}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 392:8-392:33; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Difference>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Difference>"]
+def ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedBound :
+  ultrahonk_core.field.sealed.Bound ultrahonk_core.field.Difference := {
+  BOUND := ok
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  ReprInst :=
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedRepr
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::Factor for ultrahonk_core::field::Difference}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 396:8-396:26; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::Factor<ultrahonk_core::field::Difference>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::Factor<ultrahonk_core::field::Difference>"]
+def ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor :
+  ultrahonk_core.field.Factor ultrahonk_core.field.Difference := {
+  sealedBoundInst :=
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldSealedBound
+}
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::sub_lazy]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 385:4-385:50
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::sub_lazy]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::sub_lazy"]
+def ultrahonk_core.field.Fr.sub_lazy
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Difference
+  := do
+  let a ← ultrahonk_core.field.mont.sub_lazy self rhs
+  ok a
+
+/-- [ultrahonk_core::field::Element::mul_sub]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 302:4-302:67
+    Name pattern: [ultrahonk_core::field::Element::mul_sub]
+    Visibility: public -/
+@[trait_default, rust_fun "ultrahonk_core::field::Element::mul_sub"]
+def ultrahonk_core.field.Element.mul_sub.default
+  {Self : Type _} {T1 : Type _} (ElementInst : ultrahonk_core.field.Element
+  Self) (FactorInst : ultrahonk_core.field.Factor T1) (a : Self) (b : T1)
+  (c : Self) (d : ultrahonk_core.field.Fr) :
+  Result Self
+  := do
+  let d1 ← ultrahonk_core.field.Fr.sub_lazy ultrahonk_core.field.Fr.ZERO d
+  ElementInst.mul_add FactorInst
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor a b c d1
+
+/-- [ultrahonk_core::field::Element::mul_add_scaled]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 312:4-317:13
+    Name pattern: [ultrahonk_core::field::Element::mul_add_scaled]
+    Visibility: public -/
+@[trait_default, rust_fun "ultrahonk_core::field::Element::mul_add_scaled"]
+def ultrahonk_core.field.Element.mul_add_scaled.default
+  {Self : Type _} {B : Type _} {D : Type _} (KA : Std.I32) (KC : Std.I32)
+  (ElementInst : ultrahonk_core.field.Element Self) (FactorInst :
+  ultrahonk_core.field.Factor B) (FactorInst1 : ultrahonk_core.field.Factor D)
+  (a : Self) (b : B) (c : Self) (d : D) :
+  Result Self
+  := do
+  let i ← core.num.I32.unsigned_abs KA
+  do
+  massert (i <= ultrahonk_core.field.mont.SCALE_MAX)
+  let i1 ← core.num.I32.unsigned_abs KC
+  massert (i1 <= ultrahonk_core.field.mont.SCALE_MAX)
+  let i2 ← FactorInst.sealedBoundInst.BOUND
+  let i3 ← i * i2
+  let i4 ← FactorInst1.sealedBoundInst.BOUND
+  let i5 ← i1 * i4
+  let i6 ← i3 + i5
+  let i7 ← 2#u32 * i6
+  massert (i7 <= 168#u32)
+  let kc ← core.num.I32.unsigned_abs KC
+  let a1 ← ElementInst.sealedWrapInst.ReprInst.limbs a
+  let a2 ← ultrahonk_core.field.mont.scale a1 i (KA < 0#i32)
+  let a3 ← FactorInst.sealedBoundInst.ReprInst.limbs b
+  let a4 ← ElementInst.sealedWrapInst.ReprInst.limbs c
+  let a5 ← ultrahonk_core.field.mont.scale a4 kc (KC < 0#i32)
+  let a6 ← FactorInst1.sealedBoundInst.ReprInst.limbs d
+  let a7 ← ultrahonk_core.field.mont.mont_mul_add a2 a3 a5 a6
+  ElementInst.sealedWrapInst.wrap a7
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Fr}::limbs]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 337:12-337:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Fr>}::limbs]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Fr>}::limbs"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+  (self : ultrahonk_core.field.Fr) : Result (Array Std.U32 9#usize) := do
+  ok self
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Fr}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 335:8-335:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Fr>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Fr>"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedRepr :
+  ultrahonk_core.field.sealed.Repr ultrahonk_core.field.Fr := {
+  limbs := ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+}
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Plain}::limbs]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 337:12-337:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Plain>}::limbs]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Plain>}::limbs"]
+def ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+  (self : ultrahonk_core.field.Plain) : Result (Array Std.U32 9#usize) := do
+  ok self
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Plain}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 335:8-335:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Plain>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Plain>"]
+def ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedRepr :
+  ultrahonk_core.field.sealed.Repr ultrahonk_core.field.Plain := {
+  limbs := ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+}
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Sum}::limbs]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 337:12-337:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Sum>}::limbs]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Sum>}::limbs"]
+def ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+  (self : ultrahonk_core.field.Sum) : Result (Array Std.U32 9#usize) := do
+  ok self
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Repr for ultrahonk_core::field::Sum}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 335:8-335:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 344:0-344:38
+    Name pattern: [ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Sum>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Repr<ultrahonk_core::field::Sum>"]
+def ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedRepr :
+  ultrahonk_core.field.sealed.Repr ultrahonk_core.field.Sum := {
+  limbs := ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedRepr.limbs
+}
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Wrap for ultrahonk_core::field::Fr}::wrap]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 350:12-350:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Fr>}::wrap]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Fr>}::wrap"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedWrap.wrap
+  (l : Array Std.U32 9#usize) : Result ultrahonk_core.field.Fr := do
+  ok l
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Wrap for ultrahonk_core::field::Fr}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 348:8-348:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Fr>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Fr>"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedWrap :
+  ultrahonk_core.field.sealed.Wrap ultrahonk_core.field.Fr := {
+  ReprInst := ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedRepr
+  wrap := ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedWrap.wrap
+}
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Wrap for ultrahonk_core::field::Plain}::wrap]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 350:12-350:37; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Plain>}::wrap]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Plain>}::wrap"]
+def ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedWrap.wrap
+  (l : Array Std.U32 9#usize) : Result ultrahonk_core.field.Plain := do
+  ok l
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Wrap for ultrahonk_core::field::Plain}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 348:8-348:32; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Plain>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Wrap<ultrahonk_core::field::Plain>"]
+def ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedWrap :
+  ultrahonk_core.field.sealed.Wrap ultrahonk_core.field.Plain := {
+  ReprInst := ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedRepr
+  wrap := ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedWrap.wrap
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::Element for ultrahonk_core::field::Fr}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 355:8-355:27; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::Element<ultrahonk_core::field::Fr>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::Element<ultrahonk_core::field::Fr>"]
+impl_def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement :
+  ultrahonk_core.field.Element ultrahonk_core.field.Fr := {
+  sealedWrapInst := ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedWrap
+  mul_add := fun {T1 : Type} {T2 : Type} (FactorInst :
+    ultrahonk_core.field.Factor T1) (FactorInst1 : ultrahonk_core.field.Factor
+    T2) => ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement FactorInst
+    FactorInst1
+  mul_sub := fun {T1 : Type} (FactorInst : ultrahonk_core.field.Factor T1) =>
+    ultrahonk_core.field.Element.mul_sub.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement FactorInst
+  mul_add_scaled := fun {B : Type} {D : Type} (KA : Std.I32) (KC : Std.I32)
+    (FactorInst : ultrahonk_core.field.Factor B) (FactorInst1 :
+    ultrahonk_core.field.Factor D) =>
+    ultrahonk_core.field.Element.mul_add_scaled.default KA KC
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement FactorInst
+    FactorInst1
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::Element for ultrahonk_core::field::Plain}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 355:8-355:27; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 359:0-359:24
+    Name pattern: [ultrahonk_core::field::Element<ultrahonk_core::field::Plain>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::Element<ultrahonk_core::field::Plain>"]
+impl_def ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement :
+  ultrahonk_core.field.Element ultrahonk_core.field.Plain := {
+  sealedWrapInst :=
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldSealedWrap
+  mul_add := fun {T1 : Type} {T2 : Type} (FactorInst :
+    ultrahonk_core.field.Factor T1) (FactorInst1 : ultrahonk_core.field.Factor
+    T2) => ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement FactorInst
+    FactorInst1
+  mul_sub := fun {T1 : Type} (FactorInst : ultrahonk_core.field.Factor T1) =>
+    ultrahonk_core.field.Element.mul_sub.default
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement FactorInst
+  mul_add_scaled := fun {B : Type} {D : Type} (KA : Std.I32) (KC : Std.I32)
+    (FactorInst : ultrahonk_core.field.Factor B) (FactorInst1 :
+    ultrahonk_core.field.Factor D) =>
+    ultrahonk_core.field.Element.mul_add_scaled.default KA KC
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement FactorInst
+    FactorInst1
+}
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 369:8-373:9
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot"]
+def ultrahonk_core.field.Fr.dot_loop.body
+  {K : Std.Usize} (a : Array ultrahonk_core.field.Fr K)
+  (b : Array ultrahonk_core.field.Fr K) (la : Array (Array Std.U32 9#usize) K)
+  (lb : Array (Array Std.U32 9#usize) K) (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U32 9#usize) K) × (Array (Array
+    Std.U32 9#usize) K) × Std.Usize) ((Array (Array Std.U32 9#usize) K) ×
+    (Array (Array Std.U32 9#usize) K)))
+  := do
+  if i < K
+  then
+    let f ← Array.index_usize a i
+    let a1 ← Array.update la i f
+    let f1 ← Array.index_usize b i
+    let a2 ← Array.update lb i f1
+    let i1 ← i + 1#usize
+    ok (cont (a1, a2, i1))
+  else ok (done (la, lb))
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 369:8-373:9
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot"]
+def ultrahonk_core.field.Fr.dot_loop
+  {K : Std.Usize} (a : Array ultrahonk_core.field.Fr K)
+  (b : Array ultrahonk_core.field.Fr K) (la : Array (Array Std.U32 9#usize) K)
+  (lb : Array (Array Std.U32 9#usize) K) (i : Std.Usize) :
+  Result ((Array (Array Std.U32 9#usize) K) × (Array (Array Std.U32 9#usize)
+    K))
+  := do
+  loop
+    (fun (la1, lb1, i1) => ultrahonk_core.field.Fr.dot_loop.body a b la1 lb1
+      i1)
+    (la, lb, i)
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 365:4-365:60
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::dot"]
+def ultrahonk_core.field.Fr.dot
+  {K : Std.Usize} (a : Array ultrahonk_core.field.Fr K)
+  (b : Array ultrahonk_core.field.Fr K) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let la := Array.repeat K ultrahonk_core.field.mont.ZERO
+  let lb := Array.repeat K ultrahonk_core.field.mont.ZERO
+  let (la1, lb1) ← ultrahonk_core.field.Fr.dot_loop a b la lb 0#usize
+  let s ← lift (Array.to_slice la1)
+  let s1 ← lift (Array.to_slice lb1)
+  let a1 ← ultrahonk_core.field.mont.sum_of_products s s1
+  ok a1
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::add_lazy]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 379:4-379:43
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::add_lazy]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::add_lazy"]
+def ultrahonk_core.field.Fr.add_lazy
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Sum
+  := do
+  let a ← ultrahonk_core.field.mont.add_lazy self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Fr}::BOUND]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 393:12-393:28; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Fr>}::BOUND]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Fr>}::BOUND"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  : Std.U32 :=
+  2#u32
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Fr}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 392:8-392:33; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Fr>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Fr>"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedBound :
+  ultrahonk_core.field.sealed.Bound ultrahonk_core.field.Fr := {
+  BOUND := ok
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  ReprInst := ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedRepr
+}
+
+/-- [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Sum}::BOUND]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 393:12-393:28; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Sum>}::BOUND]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::{ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Sum>}::BOUND"]
+def ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  : Std.U32 :=
+  4#u32
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::sealed::Bound for ultrahonk_core::field::Sum}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 392:8-392:33; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Sum>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::sealed::Bound<ultrahonk_core::field::Sum>"]
+def ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedBound :
+  ultrahonk_core.field.sealed.Bound ultrahonk_core.field.Sum := {
+  BOUND := ok
+    ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedBound.BOUND
+  ReprInst := ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedRepr
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::Factor for ultrahonk_core::field::Fr}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 396:8-396:26; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::Factor<ultrahonk_core::field::Fr>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::Factor<ultrahonk_core::field::Fr>"]
+def ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor :
+  ultrahonk_core.field.Factor ultrahonk_core.field.Fr := {
+  sealedBoundInst :=
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldSealedBound
+}
+
+/-- Trait implementation: [ultrahonk_core::field::{impl ultrahonk_core::field::Factor for ultrahonk_core::field::Sum}]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 396:8-396:26; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 400:0-400:45
+    Name pattern: [ultrahonk_core::field::Factor<ultrahonk_core::field::Sum>] -/
+@[reducible, rust_trait_impl
+  "ultrahonk_core::field::Factor<ultrahonk_core::field::Sum>"]
+def ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor :
+  ultrahonk_core.field.Factor ultrahonk_core.field.Sum := {
+  sealedBoundInst :=
+    ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldSealedBound
+}
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64_const]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 404:4-404:47
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64_const]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64_const"]
+def ultrahonk_core.field.Fr.from_u64_const
+  (x : Std.U64) : Result ultrahonk_core.field.Fr := do
+  let a ← ultrahonk_core.field.small x
+  let a1 ← ultrahonk_core.field.mont.to_mont a
+  ok a1
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_i64_const]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 409:4-409:47
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_i64_const]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_i64_const"]
+def ultrahonk_core.field.Fr.from_i64_const
+  (x : Std.I64) : Result ultrahonk_core.field.Fr := do
+  let i ← core.num.I64.unsigned_abs x
+  let a ← ultrahonk_core.field.small i
+  let m ← ultrahonk_core.field.mont.to_mont a
+  if x < 0#i64
+  then
+    let m1 ← ultrahonk_core.field.mont.sub ultrahonk_core.field.mont.ZERO m
+    ok m1
+  else ok m
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::square]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 440:4-440:30
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::square]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::square"]
+def ultrahonk_core.field.Fr.square
+  (self : ultrahonk_core.field.Fr) : Result ultrahonk_core.field.Fr := do
+  let a ← ultrahonk_core.field.mont.mont_sqr self
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Add<&'_0 ultrahonk_core::field::Plain, ultrahonk_core::field::Plain> for &'_1 ultrahonk_core::field::Plain}::add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 445:0-445:50
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Add<&'1 ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Plain, ultrahonk_core::field::Plain>}::add]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Add<&'1 ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Plain, ultrahonk_core::field::Plain>}::add"]
+def Shared1Plain.Insts.CoreOpsArithAddShared0PlainPlain.add
+  (self : ultrahonk_core.field.Plain) (rhs : ultrahonk_core.field.Plain) :
+  Result ultrahonk_core.field.Plain
+  := do
+  let a ← ultrahonk_core.field.mont.add self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain> for ultrahonk_core::field::Plain}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 447:0-447:52
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain>}::mul"]
+def ultrahonk_core.field.Plain.Insts.CoreOpsArithMulShared0FrPlain.mul
+  (self : ultrahonk_core.field.Plain) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Plain
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain> for &'_1 ultrahonk_core::field::Plain}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 447:0-447:52
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Plain, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Plain>}::mul"]
+def Shared1Plain.Insts.CoreOpsArithMulShared0FrPlain.mul
+  (self : ultrahonk_core.field.Plain) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Plain
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 450:0-450:47
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul"]
+def Shared0Fr.Insts.CoreOpsArithMulSumFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Sum) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 450:0-450:47
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul"]
+def Shared1Fr.Insts.CoreOpsArithMulShared0SumFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Sum) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Difference, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 451:0-451:54
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulDifferenceFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Difference) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Difference, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 451:0-451:54
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul"]
+def Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Difference) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Difference, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 451:0-451:54
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Difference, ultrahonk_core::field::Fr>}::mul"]
+def Shared1Fr.Insts.CoreOpsArithMulShared0DifferenceFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Difference) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Sum}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 452:0-452:47
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Sum.Insts.CoreOpsArithMulFrFr.mul
+  (self : ultrahonk_core.field.Sum) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Difference}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 453:0-453:54
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Difference, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Difference, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Difference.Insts.CoreOpsArithMulFrFr.mul
+  (self : ultrahonk_core.field.Difference) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Fr> for ultrahonk_core::field::Sum}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 454:0-454:48
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Sum, ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Sum.Insts.CoreOpsArithMulSumFr.mul
+  (self : ultrahonk_core.field.Sum) (rhs : ultrahonk_core.field.Sum) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Sum}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 454:0-454:48
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Sum, &'0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Sum, &'0 ultrahonk_core::field::Sum, ultrahonk_core::field::Fr>}::mul"]
+def Shared1Sum.Insts.CoreOpsArithMulShared0SumFr.mul
+  (self : ultrahonk_core.field.Sum) (rhs : ultrahonk_core.field.Sum) :
   Result ultrahonk_core.field.Fr
   := do
   let a ← ultrahonk_core.field.mont.mont_mul self rhs
@@ -4746,6 +6717,1008 @@ def ultrahonk_core.public_inputs.compute_public_input_delta
     let o ← ultrahonk_core.public_inputs.PublicInputDelta.finish delta2 hint
     ok (o, host1)
 
+/-- [ultrahonk_core::relations::alpha]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 18:0-18:52
+    Name pattern: [ultrahonk_core::relations::alpha] -/
+@[rust_fun "ultrahonk_core::relations::alpha"]
+def ultrahonk_core.relations.alpha
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) (subrelation : Std.Usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let i ← subrelation - 1#usize
+  Array.index_usize alphas i
+
+/-- [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]:
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 138:4-138:37
+    Name pattern: [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::types::{ultrahonk_core::types::Wire}::index"]
+def ultrahonk_core.types.Wire.index
+  (self : ultrahonk_core.types.Wire) : Result Std.Usize := do
+  let self1 := read_discriminant self
+  ok (IScalar.hcast .Usize self1)
+
+/-- [ultrahonk_core::relations::at]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 24:0-24:41
+    Name pattern: [ultrahonk_core::relations::at] -/
+@[rust_fun "ultrahonk_core::relations::at"]
+def ultrahonk_core.relations.at
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (wire : ultrahonk_core.types.Wire) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let i ← ultrahonk_core.types.Wire.index wire
+  Array.index_usize p i
+
+/-- [ultrahonk_core::relations::get]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 30:0-30:41
+    Name pattern: [ultrahonk_core::relations::get] -/
+@[rust_fun "ultrahonk_core::relations::get"]
+def ultrahonk_core.relations.get
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (wire : ultrahonk_core.types.Wire) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let i ← ultrahonk_core.types.Wire.index wire
+  let f ← Array.index_usize p i
+  ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f
+
+/-- [ultrahonk_core::relations::TWO]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 34:0-34:13
+    Name pattern: [ultrahonk_core::relations::TWO] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::relations::TWO"]
+def ultrahonk_core.relations.TWO : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_u64_const 2#u64
+
+/-- [ultrahonk_core::relations::THREE]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 35:0-35:15
+    Name pattern: [ultrahonk_core::relations::THREE] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::relations::THREE"]
+def ultrahonk_core.relations.THREE : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_u64_const 3#u64
+
+/-- [ultrahonk_core::relations::B_NEG]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 37:0-37:15
+    Name pattern: [ultrahonk_core::relations::B_NEG] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::relations::B_NEG"]
+def ultrahonk_core.relations.B_NEG : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_u64_const 17#u64
+
+/-- [ultrahonk_core::relations::NEG_HALF]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 39:0-39:18
+    Name pattern: [ultrahonk_core::relations::NEG_HALF] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::relations::NEG_HALF"]
+def ultrahonk_core.relations.NEG_HALF : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_be_hex
+    (Array.make 64#usize [
+      49#u8, 56#u8, 51#u8, 50#u8, 50#u8, 55#u8, 51#u8, 57#u8, 55#u8, 48#u8,
+      57#u8, 56#u8, 100#u8, 48#u8, 49#u8, 52#u8, 100#u8, 99#u8, 50#u8, 56#u8,
+      50#u8, 50#u8, 100#u8, 98#u8, 52#u8, 48#u8, 99#u8, 48#u8, 97#u8, 99#u8,
+      50#u8, 101#u8, 57#u8, 52#u8, 49#u8, 57#u8, 102#u8, 52#u8, 50#u8, 52#u8,
+      51#u8, 99#u8, 100#u8, 99#u8, 98#u8, 56#u8, 52#u8, 56#u8, 97#u8, 49#u8,
+      102#u8, 48#u8, 102#u8, 97#u8, 99#u8, 57#u8, 102#u8, 56#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8
+      ])
+
+/-- [ultrahonk_core::relations::LIMB_SIZE]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 42:0-42:19
+    Name pattern: [ultrahonk_core::relations::LIMB_SIZE] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::relations::LIMB_SIZE"]
+def ultrahonk_core.relations.LIMB_SIZE : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_be_hex
+    (Array.make 64#usize [
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 49#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8, 48#u8,
+      48#u8, 48#u8, 48#u8, 48#u8
+      ])
+
+/-- [ultrahonk_core::relations::SUBLIMB_SHIFTS]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 45:0-45:29
+    Name pattern: [ultrahonk_core::relations::SUBLIMB_SHIFTS] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::relations::SUBLIMB_SHIFTS"]
+def ultrahonk_core.relations.SUBLIMB_SHIFTS
+  : Result (Array ultrahonk_core.field.Fr 4#usize) := do
+  let i ← 1#u64 <<< 14#i32
+  let f ← ultrahonk_core.field.Fr.from_u64_const i
+  let i1 ← 1#u64 <<< 28#i32
+  let f1 ← ultrahonk_core.field.Fr.from_u64_const i1
+  let i2 ← 1#u64 <<< 42#i32
+  let f2 ← ultrahonk_core.field.Fr.from_u64_const i2
+  let i3 ← 1#u64 <<< 56#i32
+  let f3 ← ultrahonk_core.field.Fr.from_u64_const i3
+  ok (Array.make 4#usize [ f, f1, f2, f3 ])
+
+/-- [ultrahonk_core::relations::POSEIDON2_INTERNAL_DIAGONAL]
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 55:0-55:42
+    Name pattern: [ultrahonk_core::relations::POSEIDON2_INTERNAL_DIAGONAL] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::relations::POSEIDON2_INTERNAL_DIAGONAL"]
+def ultrahonk_core.relations.POSEIDON2_INTERNAL_DIAGONAL
+  : Result (Array ultrahonk_core.field.Fr 4#usize) := do
+  let f ←
+    ultrahonk_core.field.Fr.from_be_hex
+      (Array.make 64#usize [
+        49#u8, 48#u8, 100#u8, 99#u8, 54#u8, 101#u8, 57#u8, 99#u8, 48#u8, 48#u8,
+        54#u8, 101#u8, 97#u8, 51#u8, 56#u8, 98#u8, 48#u8, 52#u8, 98#u8, 49#u8,
+        101#u8, 48#u8, 51#u8, 98#u8, 52#u8, 98#u8, 100#u8, 57#u8, 52#u8, 57#u8,
+        48#u8, 99#u8, 48#u8, 100#u8, 48#u8, 51#u8, 102#u8, 57#u8, 56#u8, 57#u8,
+        50#u8, 57#u8, 99#u8, 97#u8, 49#u8, 100#u8, 55#u8, 102#u8, 98#u8, 53#u8,
+        54#u8, 56#u8, 50#u8, 49#u8, 102#u8, 100#u8, 49#u8, 57#u8, 100#u8,
+        51#u8, 98#u8, 54#u8, 101#u8, 55#u8
+        ])
+  let f1 ←
+    ultrahonk_core.field.Fr.from_be_hex
+      (Array.make 64#usize [
+        48#u8, 99#u8, 50#u8, 56#u8, 49#u8, 52#u8, 53#u8, 98#u8, 54#u8, 97#u8,
+        52#u8, 52#u8, 100#u8, 102#u8, 51#u8, 101#u8, 48#u8, 49#u8, 52#u8,
+        57#u8, 98#u8, 51#u8, 100#u8, 48#u8, 97#u8, 51#u8, 48#u8, 98#u8, 51#u8,
+        98#u8, 98#u8, 53#u8, 57#u8, 57#u8, 100#u8, 102#u8, 57#u8, 55#u8, 53#u8,
+        54#u8, 100#u8, 52#u8, 100#u8, 100#u8, 57#u8, 98#u8, 56#u8, 52#u8,
+        97#u8, 56#u8, 54#u8, 98#u8, 51#u8, 56#u8, 99#u8, 102#u8, 98#u8, 52#u8,
+        53#u8, 97#u8, 55#u8, 52#u8, 48#u8, 98#u8
+        ])
+  let f2 ←
+    ultrahonk_core.field.Fr.from_be_hex
+      (Array.make 64#usize [
+        48#u8, 48#u8, 53#u8, 52#u8, 52#u8, 98#u8, 56#u8, 51#u8, 51#u8, 56#u8,
+        55#u8, 57#u8, 49#u8, 53#u8, 49#u8, 56#u8, 98#u8, 50#u8, 99#u8, 55#u8,
+        54#u8, 52#u8, 53#u8, 97#u8, 53#u8, 48#u8, 51#u8, 57#u8, 50#u8, 55#u8,
+        57#u8, 56#u8, 98#u8, 50#u8, 49#u8, 102#u8, 55#u8, 53#u8, 98#u8, 98#u8,
+        54#u8, 48#u8, 101#u8, 51#u8, 53#u8, 57#u8, 54#u8, 49#u8, 55#u8, 48#u8,
+        48#u8, 54#u8, 55#u8, 100#u8, 48#u8, 48#u8, 49#u8, 52#u8, 49#u8, 99#u8,
+        97#u8, 99#u8, 49#u8, 53#u8
+        ])
+  let f3 ←
+    ultrahonk_core.field.Fr.from_be_hex
+      (Array.make 64#usize [
+        50#u8, 50#u8, 50#u8, 99#u8, 48#u8, 49#u8, 49#u8, 55#u8, 53#u8, 55#u8,
+        49#u8, 56#u8, 51#u8, 56#u8, 54#u8, 102#u8, 50#u8, 101#u8, 50#u8,
+        101#u8, 56#u8, 50#u8, 101#u8, 98#u8, 49#u8, 50#u8, 50#u8, 55#u8, 56#u8,
+        57#u8, 101#u8, 51#u8, 53#u8, 50#u8, 101#u8, 49#u8, 48#u8, 53#u8, 97#u8,
+        51#u8, 98#u8, 56#u8, 102#u8, 97#u8, 56#u8, 53#u8, 50#u8, 54#u8, 49#u8,
+        51#u8, 98#u8, 99#u8, 53#u8, 51#u8, 52#u8, 52#u8, 51#u8, 51#u8, 101#u8,
+        101#u8, 52#u8, 50#u8, 56#u8, 98#u8
+        ])
+  ok (Array.make 4#usize [ f, f1, f2, f3 ])
+
+/-- [ultrahonk_core::relations::arithmetic_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 64:0-64:62
+    Name pattern: [ultrahonk_core::relations::arithmetic_relation] -/
+@[rust_fun "ultrahonk_core::relations::arithmetic_relation"]
+def ultrahonk_core.relations.arithmetic_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let q_arith ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.QArith
+  let qm ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qm
+  let wl ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let wr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let w4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let q_arith_minus_1 ←
+    Shared0Fr.Insts.CoreOpsArithSubFrFr.sub q_arith ultrahonk_core.field.Fr.ONE
+  let f ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul qm wr
+  let product ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulShared0FrFr.mul f wl
+  let f1 ← ultrahonk_core.relations.THREE
+  let d ← ultrahonk_core.field.Fr.sub_lazy q_arith f1
+  let f2 ← ultrahonk_core.relations.NEG_HALF
+  let product_factor ←
+    ultrahonk_core.field.Difference.Insts.CoreOpsArithMulFrFr.mul d f2
+  let f3 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Ql
+  let f4 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Qr
+  let f5 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Qo
+  let f6 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Q4
+  let f7 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone q_arith_minus_1
+  let f8 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wl
+  let f9 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wr
+  let f10 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Wo
+  let f11 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone w4
+  let f12 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.W4Shift
+  let f13 ←
+    ultrahonk_core.field.Fr.dot
+      (Array.make 6#usize [ product, f3, f4, f5, f6, f7 ])
+      (Array.make 6#usize [ product_factor, f8, f9, f10, f11, f12 ])
+  let f14 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qc
+  let gate ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f13 f14
+  let f15 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add wl w4
+  let f16 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let f17 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f15 f16
+  let s ← ultrahonk_core.field.Fr.add_lazy f17 qm
+  let f18 ← ultrahonk_core.relations.TWO
+  let d1 ← ultrahonk_core.field.Fr.sub_lazy q_arith f18
+  let f19 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulDifferenceFr.mul
+      q_arith_minus_1 d1
+  let carry_gate ←
+    ultrahonk_core.field.Sum.Insts.CoreOpsArithMulFrFr.mul s f19
+  let f20 ← ultrahonk_core.relations.alpha alphas 6#usize
+  let f21 ← ultrahonk_core.relations.alpha alphas 7#usize
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f20 gate f21
+    carry_gate
+
+/-- [ultrahonk_core::relations::permutation_factor]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 100:0-100:63
+    Name pattern: [ultrahonk_core::relations::permutation_factor] -/
+@[rust_fun "ultrahonk_core::relations::permutation_factor"]
+def ultrahonk_core.relations.permutation_factor
+  (column : ultrahonk_core.field.Fr) (beta : ultrahonk_core.field.Fr)
+  (wire : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Sum
+  := do
+  let f ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul column beta
+  ultrahonk_core.field.Fr.add_lazy f wire
+
+/-- [ultrahonk_core::relations::grand_product]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 107:0-107:88
+    Name pattern: [ultrahonk_core::relations::grand_product] -/
+@[rust_fun "ultrahonk_core::relations::grand_product"]
+def ultrahonk_core.relations.grand_product
+  (p : Array ultrahonk_core.field.Fr 41#usize) (beta : ultrahonk_core.field.Fr)
+  (wires : Array ultrahonk_core.field.Fr 4#usize)
+  (columns : Array ultrahonk_core.types.Wire 4#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let w ← Array.index_usize columns 0#usize
+  let f ← ultrahonk_core.relations.at p w
+  let f1 ← Array.index_usize wires 0#usize
+  let s ← ultrahonk_core.relations.permutation_factor f beta f1
+  let w1 ← Array.index_usize columns 1#usize
+  let f2 ← ultrahonk_core.relations.at p w1
+  let f3 ← Array.index_usize wires 1#usize
+  let s1 ← ultrahonk_core.relations.permutation_factor f2 beta f3
+  let f4 ← ultrahonk_core.field.Sum.Insts.CoreOpsArithMulSumFr.mul s s1
+  let w2 ← Array.index_usize columns 2#usize
+  let f5 ← ultrahonk_core.relations.at p w2
+  let f6 ← Array.index_usize wires 2#usize
+  let s2 ← ultrahonk_core.relations.permutation_factor f5 beta f6
+  let w3 ← Array.index_usize columns 3#usize
+  let f7 ← ultrahonk_core.relations.at p w3
+  let f8 ← Array.index_usize wires 3#usize
+  let s3 ← ultrahonk_core.relations.permutation_factor f7 beta f8
+  let f9 ← ultrahonk_core.field.Sum.Insts.CoreOpsArithMulSumFr.mul s2 s3
+  ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul f4 f9
+
+/-- [ultrahonk_core::relations::permutation_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 116:0-116:88
+    Name pattern: [ultrahonk_core::relations::permutation_relation] -/
+@[rust_fun "ultrahonk_core::relations::permutation_relation"]
+def ultrahonk_core.relations.permutation_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (rp : ultrahonk_core.types.RelationParameters)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let f ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let f1 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add f rp.gamma
+  let f2 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let f3 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add f2 rp.gamma
+  let f4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let f5 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add f4 rp.gamma
+  let f6 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let f7 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add f6 rp.gamma
+  let numerator ←
+    ultrahonk_core.relations.grand_product p rp.beta
+      (Array.make 4#usize [ f1, f3, f5, f7 ])
+      (Array.make 4#usize [
+        ultrahonk_core.types.Wire.Id1, ultrahonk_core.types.Wire.Id2,
+        ultrahonk_core.types.Wire.Id3, ultrahonk_core.types.Wire.Id4
+        ])
+  let denominator ←
+    ultrahonk_core.relations.grand_product p rp.beta
+      (Array.make 4#usize [ f1, f3, f5, f7 ])
+      (Array.make 4#usize [
+        ultrahonk_core.types.Wire.Sigma1, ultrahonk_core.types.Wire.Sigma2,
+        ultrahonk_core.types.Wire.Sigma3, ultrahonk_core.types.Wire.Sigma4
+        ])
+  let z_perm ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.ZPerm
+  let z_perm_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.ZPermShift
+  let lagrange_first ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.LagrangeFirst
+  let lagrange_last ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.LagrangeLast
+  let f8 ←
+    Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add z_perm lagrange_first
+  let f9 ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul lagrange_last
+      rp.public_inputs_delta
+  let f10 ← Shared0Fr.Insts.CoreOpsArithAddFrFr.add z_perm_shift f9
+  let grand_product_identity ←
+    ultrahonk_core.field.Element.mul_sub.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f8 numerator
+      denominator f10
+  let f11 ← ultrahonk_core.relations.alpha alphas 1#usize
+  let f12 ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul lagrange_last z_perm_shift
+  let f13 ← ultrahonk_core.relations.alpha alphas 2#usize
+  let f14 ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul lagrange_first z_perm
+  let f15 ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f11 f12 f13 f14
+  ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add grand_product_identity
+    f15
+
+/-- [ultrahonk_core::relations::lookup_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 157:0-157:89
+    Name pattern: [ultrahonk_core::relations::lookup_relation] -/
+@[rust_fun "ultrahonk_core::relations::lookup_relation"]
+def ultrahonk_core.relations.lookup_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (rp : ultrahonk_core.types.RelationParameters)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result (ultrahonk_core.field.Fr × ultrahonk_core.field.Fr)
+  := do
+  let beta_sqr ← ultrahonk_core.field.Fr.square rp.beta
+  let beta_cube ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul beta_sqr rp.beta
+  let f ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Table2
+  let f1 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Table3
+  let f2 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Table4
+  let f3 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone rp.beta
+  let f4 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone beta_sqr
+  let f5 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone beta_cube
+  let f6 ←
+    ultrahonk_core.field.Fr.dot (Array.make 3#usize [ f, f1, f2 ])
+      (Array.make 3#usize [ f3, f4, f5 ])
+  let f7 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Table1
+  let f8 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f6 f7
+  let table_term ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f8 rp.gamma
+  let f9 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let f10 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qm
+  let f11 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let f12 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f10 f11
+  let derived_entry_2 ← Shared0Fr.Insts.CoreOpsArithAddFrFr.add f9 f12
+  let f13 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let f14 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qc
+  let f15 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let f16 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f14 f15
+  let derived_entry_3 ← Shared0Fr.Insts.CoreOpsArithAddFrFr.add f13 f16
+  let f17 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Qr
+  let f18 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.Qo
+  let f19 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.WlShift
+  let f20 ←
+    ultrahonk_core.field.Fr.dot
+      (Array.make 4#usize [ f17, derived_entry_2, derived_entry_3, f18 ])
+      (Array.make 4#usize [ f19, f3, beta_sqr, beta_cube ])
+  let f21 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let f22 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f20 f21
+  let lookup_term ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f22 rp.gamma
+  let inverses ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.LookupInverses
+  let read_tag ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.LookupReadTags
+  let q_lookup ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.QLookup
+  let f23 ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul lookup_term table_term
+  let f24 ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f23 inverses
+      read_tag q_lookup
+  let f25 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add read_tag q_lookup
+  let inverse_identity ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubFrFr.sub f24 f25
+  let d ←
+    ultrahonk_core.field.Fr.sub_lazy read_tag ultrahonk_core.field.Fr.ONE
+  let read_tag_boolean ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul read_tag d
+  let read_counts ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.LookupReadCounts
+  let f26 ←
+    ultrahonk_core.field.Element.mul_sub.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor q_lookup
+      table_term lookup_term read_counts
+  let sum_identity ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul inverses f26
+  let f27 ← ultrahonk_core.relations.alpha alphas 3#usize
+  let f28 ← ultrahonk_core.relations.alpha alphas 5#usize
+  let f29 ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f27
+      inverse_identity f28 read_tag_boolean
+  ok (f29, sum_identity)
+
+/-- [ultrahonk_core::relations::range_check]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 207:0-207:45
+    Name pattern: [ultrahonk_core::relations::range_check] -/
+@[rust_fun "ultrahonk_core::relations::range_check"]
+def ultrahonk_core.relations.range_check
+  (current : ultrahonk_core.field.Fr) (next : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let delta ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub next current
+  let f ← ultrahonk_core.relations.THREE
+  let d ← ultrahonk_core.field.Fr.sub_lazy delta f
+  let s ← Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul delta d
+  let f1 ← ultrahonk_core.relations.TWO
+  let s1 ← ultrahonk_core.field.Fr.add_lazy s f1
+  Shared0Fr.Insts.CoreOpsArithMulSumFr.mul s s1
+
+/-- [ultrahonk_core::relations::delta_range_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 216:0-216:63
+    Name pattern: [ultrahonk_core::relations::delta_range_relation] -/
+@[rust_fun "ultrahonk_core::relations::delta_range_relation"]
+def ultrahonk_core.relations.delta_range_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let wl ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let wr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let wo ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let w4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let f ← ultrahonk_core.relations.range_check wl wr
+  let f1 ← ultrahonk_core.relations.range_check wr wo
+  let f2 ← ultrahonk_core.relations.range_check wo w4
+  let f3 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let f4 ← ultrahonk_core.relations.range_check w4 f3
+  let f5 ← ultrahonk_core.relations.alpha alphas 8#usize
+  let f6 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f5
+  let f7 ← ultrahonk_core.relations.alpha alphas 9#usize
+  let f8 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f7
+  let f9 ← ultrahonk_core.relations.alpha alphas 10#usize
+  let f10 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f9
+  let f11 ← ultrahonk_core.relations.alpha alphas 11#usize
+  let f12 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f11
+  ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f, f1, f2, f4 ])
+    (Array.make 4#usize [ f6, f8, f10, f12 ])
+
+/-- [ultrahonk_core::relations::elliptic_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 239:0-239:60
+    Name pattern: [ultrahonk_core::relations::elliptic_relation] -/
+@[rust_fun "ultrahonk_core::relations::elliptic_relation"]
+def ultrahonk_core.relations.elliptic_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let x1 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let y1 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let x2 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let y2 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4Shift
+  let x3 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let y3 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let q_sign ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Ql
+  let q_double ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qm
+  let delta_x ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub x2 x1
+  let y1_sq ← ultrahonk_core.field.Fr.square y1
+  let x1_plus_x3 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add x1 x3
+  let y1_plus_y3 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add y1 y3
+  let y1_signed ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul y1 q_sign
+  let f ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add x1_plus_x3 x2
+  let f1 ← ultrahonk_core.field.Fr.square delta_x
+  let f2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add y1_signed y1_signed
+  let f3 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f2 y2
+  let f4 ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f f1 y2 f3
+  let x_add_id ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f4 y1_sq
+  let f5 ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub x3 x1
+  let f6 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul y2 q_sign
+  let f7 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f6 y1
+  let y_add_id ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor y1_plus_y3
+      delta_x f5 f7
+  let y1_sq_2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add y1_sq y1_sq
+  let f8 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add x1_plus_x3 x1
+  let f9 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add y1_sq_2 y1_sq_2
+  let f10 ← ultrahonk_core.relations.B_NEG
+  let f11 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add y1_sq f10
+  let x_double_id ←
+    ultrahonk_core.field.Element.mul_add_scaled.default 1#i32 (-9)#i32
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f8 f9 x1 f11
+  let x1_sq ← ultrahonk_core.field.Fr.square x1
+  let f12 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add x1_sq x1_sq
+  let f13 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f12 x1_sq
+  let f14 ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub x1 x3
+  let y_double_id ←
+    ultrahonk_core.field.Element.mul_add_scaled.default 1#i32 (-2)#i32
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f13 f14 y1
+      y1_plus_y3
+  let f15 ← ultrahonk_core.relations.alpha alphas 12#usize
+  let f16 ← ultrahonk_core.relations.alpha alphas 13#usize
+  let add_id ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f15 x_add_id f16
+      y_add_id
+  let double_id ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f15 x_double_id
+      f16 y_double_id
+  let f17 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+      ultrahonk_core.field.Fr.ONE q_double
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f17 add_id q_double
+    double_id
+
+/-- [ultrahonk_core::relations::memory_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 291:0-291:73
+    Name pattern: [ultrahonk_core::relations::memory_relation] -/
+@[rust_fun "ultrahonk_core::relations::memory_relation"]
+def ultrahonk_core.relations.memory_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (eta : Array ultrahonk_core.field.Fr 3#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let wl ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let wr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let wo ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let w4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let wl_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let wr_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let wo_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let w4_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4Shift
+  let ql ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Ql
+  let qr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qr
+  let qo ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qo
+  let f ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wl
+  let f1 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wr
+  let f2 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wo
+  let a ←
+    core.array.CloneArray.clone ultrahonk_core.field.Fr.Insts.CoreCloneClone
+      eta
+  let f3 ← ultrahonk_core.field.Fr.dot (Array.make 3#usize [ f, f1, f2 ]) a
+  let f4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qc
+  let f5 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f3 f4
+  let record_check ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f5 w4
+  let index_delta ←
+    Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub wl_shift wl
+  let one_minus_index_delta ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+      ultrahonk_core.field.Fr.ONE index_delta
+  let d ←
+    ultrahonk_core.field.Fr.sub_lazy index_delta ultrahonk_core.field.Fr.ONE
+  let index_is_monotonic ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul index_delta d
+  let d1 ← ultrahonk_core.field.Fr.sub_lazy w4_shift w4
+  let adjacent_values_match ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul one_minus_index_delta d1
+  let s ←
+    ultrahonk_core.field.Fr.add_lazy record_check ultrahonk_core.field.Fr.ONE
+  let access_check ← Shared0Fr.Insts.CoreOpsArithMulSumFr.mul record_check s
+  let f6 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wl_shift
+  let f7 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wr_shift
+  let f8 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wo_shift
+  let f9 ← ultrahonk_core.field.Fr.dot (Array.make 3#usize [ f6, f7, f8 ]) a
+  let next_access_type ← Shared0Fr.Insts.CoreOpsArithSubFrFr.sub w4_shift f9
+  let d2 ←
+    ultrahonk_core.field.Fr.sub_lazy next_access_type
+      ultrahonk_core.field.Fr.ONE
+  let next_access_is_boolean ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul next_access_type d2
+  let d3 ← ultrahonk_core.field.Fr.sub_lazy wo_shift wo
+  let f10 ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul one_minus_index_delta d3
+  let d4 ←
+    ultrahonk_core.field.Fr.sub_lazy ultrahonk_core.field.Fr.ONE
+      next_access_type
+  let next_access_reads ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulDifferenceFr.mul f10 d4
+  let d5 ← ultrahonk_core.field.Fr.sub_lazy wr_shift wr
+  let f11 ←
+    Shared0Fr.Insts.CoreOpsArithMulDifferenceFr.mul one_minus_index_delta d5
+  let timestamp_check ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f11 wo
+  let f12 ← ultrahonk_core.relations.alpha alphas 15#usize
+  let f13 ← ultrahonk_core.relations.alpha alphas 16#usize
+  let rom_consistency ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f12
+      adjacent_values_match f13 index_is_monotonic
+  let f14 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qm
+  let f15 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add qr f14
+  let f16 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Q4
+  let records ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor record_check f15
+      timestamp_check f16
+  let f17 ← ultrahonk_core.relations.alpha alphas 14#usize
+  let ql_part ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor qr
+      rom_consistency f17 records
+  let f18 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f17
+  let f19 ← ultrahonk_core.relations.alpha alphas 17#usize
+  let f20 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f19
+  let f21 ← ultrahonk_core.relations.alpha alphas 18#usize
+  let f22 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f21
+  let f23 ← ultrahonk_core.relations.alpha alphas 19#usize
+  let f24 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f23
+  let qo_part ←
+    ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f18, f20, f22, f24 ])
+      (Array.make 4#usize [
+        access_check, next_access_reads, index_is_monotonic,
+        next_access_is_boolean
+        ])
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor ql ql_part qo
+    qo_part
+
+/-- [ultrahonk_core::relations::rom_logup_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 358:0-358:90
+    Name pattern: [ultrahonk_core::relations::rom_logup_relation] -/
+@[rust_fun "ultrahonk_core::relations::rom_logup_relation"]
+def ultrahonk_core.relations.rom_logup_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (rp : ultrahonk_core.types.RelationParameters)
+  (eta : Array ultrahonk_core.field.Fr 3#usize) :
+  Result (ultrahonk_core.field.Fr × ultrahonk_core.field.Fr)
+  := do
+  let w4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let qr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qr
+  let q4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Q4
+  let f ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let f1 ← Array.index_usize eta 0#usize
+  let f2 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qc
+  let f3 ← Array.index_usize eta 1#usize
+  let f4 ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f f1 f2 f3
+  let f5 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let f6 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f4 f5
+  let denominator ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f6
+      rp.rom_logup_gamma
+  let f7 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Ql
+  let one_minus_ql ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+      ultrahonk_core.field.Fr.ONE f7
+  let s ← ultrahonk_core.field.Fr.add_lazy qr q4
+  let f8 ← Shared0Fr.Insts.CoreOpsArithMulSumFr.mul one_minus_ql s
+  let f9 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul w4 denominator
+  let d ← ultrahonk_core.field.Fr.sub_lazy f9 ultrahonk_core.field.Fr.ONE
+  let inverse_identity ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulDifferenceFr.mul f8 d
+  let f10 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulShared0FrFr.mul one_minus_ql
+      w4
+  let f11 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let f12 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul qr f11
+  let d1 ← ultrahonk_core.field.Fr.sub_lazy q4 f12
+  let sum_identity ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithMulDifferenceFr.mul f10 d1
+  ok (inverse_identity, sum_identity)
+
+/-- [ultrahonk_core::relations::nnf_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 375:0-375:38
+    Name pattern: [ultrahonk_core::relations::nnf_relation] -/
+@[rust_fun "ultrahonk_core::relations::nnf_relation"]
+def ultrahonk_core.relations.nnf_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let wl ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wl
+  let wr ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let wo ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let w4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let wl_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let wr_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let wo_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let w4_shift ←
+    ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4Shift
+  let qo ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qo
+  let q4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Q4
+  let qm ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qm
+  let cross_product ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor wl wr_shift
+      wl_shift wr
+  let f ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor wl w4 wr wo
+  let d ← ultrahonk_core.field.Fr.sub_lazy f wo_shift
+  let f1 ← ultrahonk_core.relations.LIMB_SIZE
+  let f2 ← ultrahonk_core.field.Difference.Insts.CoreOpsArithMulFrFr.mul d f1
+  let f3 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f2 w4_shift
+  let gate_2 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f3
+      cross_product
+  let limb_subproduct ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor cross_product f1
+      wl_shift wr_shift
+  let f4 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add wo w4
+  let gate_1 ← Shared0Fr.Insts.CoreOpsArithSubFrFr.sub limb_subproduct f4
+  let f5 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add
+      limb_subproduct w4
+  let f6 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add wo_shift w4_shift
+  let gate_3 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubFrFr.sub f5 f6
+  let f7 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone qo
+  let f8 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone q4
+  let f9 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone qm
+  let field_identity ←
+    ultrahonk_core.field.Fr.dot (Array.make 3#usize [ gate_1, gate_2, gate_3 ])
+      (Array.make 3#usize [ f7, f8, f9 ])
+  let f10 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wr
+  let f11 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wo
+  let f12 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wl_shift
+  let f13 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wr_shift
+  let a ← ultrahonk_core.relations.SUBLIMB_SHIFTS
+  let f14 ←
+    ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f10, f11, f12, f13 ]) a
+  let f15 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f14 wl
+  let limb_accumulator_1 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f15 w4
+  let f16 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone w4
+  let f17 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone wo_shift
+  let f18 ←
+    ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f16, f12, f13, f17 ]) a
+  let f19 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f18 wo
+  let limb_accumulator_2 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f19 w4_shift
+  let limb_identity ←
+    ultrahonk_core.field.Element.mul_add.default
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+      limb_accumulator_1 q4 limb_accumulator_2 qm
+  let f20 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Qr
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor f20 field_identity
+    qo limb_identity
+
+/-- [ultrahonk_core::relations::sbox]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 421:0-421:58
+    Name pattern: [ultrahonk_core::relations::sbox] -/
+@[rust_fun "ultrahonk_core::relations::sbox"]
+def ultrahonk_core.relations.sbox
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (wire : ultrahonk_core.types.Wire) (constant : ultrahonk_core.types.Wire) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let f ← ultrahonk_core.relations.at p wire
+  let f1 ← ultrahonk_core.relations.at p constant
+  let f2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add f f1
+  ultrahonk_core.field.Fr.pow f2 5#u64
+
+/-- [ultrahonk_core::relations::poseidon_external_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 428:0-428:69
+    Name pattern: [ultrahonk_core::relations::poseidon_external_relation] -/
+@[rust_fun "ultrahonk_core::relations::poseidon_external_relation"]
+def ultrahonk_core.relations.poseidon_external_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let u1 ←
+    ultrahonk_core.relations.sbox p ultrahonk_core.types.Wire.Wl
+      ultrahonk_core.types.Wire.Ql
+  let u2 ←
+    ultrahonk_core.relations.sbox p ultrahonk_core.types.Wire.Wr
+      ultrahonk_core.types.Wire.Qr
+  let u3 ←
+    ultrahonk_core.relations.sbox p ultrahonk_core.types.Wire.Wo
+      ultrahonk_core.types.Wire.Qo
+  let u4 ←
+    ultrahonk_core.relations.sbox p ultrahonk_core.types.Wire.W4
+      ultrahonk_core.types.Wire.Q4
+  let t0 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add u1 u2
+  let t1 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add u3 u4
+  let f ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add u2 u2
+  let t2 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f t1
+  let f1 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add u4 u4
+  let t3 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f1 t0
+  let t1_2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add t1 t1
+  let f2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add t1_2 t1_2
+  let v4 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f2 t3
+  let t0_2 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add t0 t0
+  let f3 ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add t0_2 t0_2
+  let v2 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f3 t2
+  let v1 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add t3 v2
+  let v3 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add t2 v4
+  let f4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let f5 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub v1 f4
+  let f6 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let f7 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub v2 f6
+  let f8 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let f9 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub v3 f8
+  let f10 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4Shift
+  let f11 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub v4 f10
+  let f12 ← ultrahonk_core.relations.alpha alphas 23#usize
+  let f13 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f12
+  let f14 ← ultrahonk_core.relations.alpha alphas 24#usize
+  let f15 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f14
+  let f16 ← ultrahonk_core.relations.alpha alphas 25#usize
+  let f17 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f16
+  let f18 ← ultrahonk_core.relations.alpha alphas 26#usize
+  let f19 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f18
+  ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f5, f7, f9, f11 ])
+    (Array.make 4#usize [ f13, f15, f17, f19 ])
+
+/-- [ultrahonk_core::relations::poseidon_internal_relation]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 464:0-464:69
+    Name pattern: [ultrahonk_core::relations::poseidon_internal_relation] -/
+@[rust_fun "ultrahonk_core::relations::poseidon_internal_relation"]
+def ultrahonk_core.relations.poseidon_internal_relation
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let u1 ←
+    ultrahonk_core.relations.sbox p ultrahonk_core.types.Wire.Wl
+      ultrahonk_core.types.Wire.Ql
+  let u2 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wr
+  let u3 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.Wo
+  let u4 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4
+  let f ← Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add u1 u2
+  let f1 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f u3
+  let sum ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f1 u4
+  let a ← ultrahonk_core.relations.POSEIDON2_INTERNAL_DIAGONAL
+  let f2 ← Array.index_usize a 0#usize
+  let f3 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul u1 f2
+  let f4 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f3 sum
+  let f5 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WlShift
+  let f6 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f4 f5
+  let f7 ← Array.index_usize a 1#usize
+  let f8 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul u2 f7
+  let f9 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f8 sum
+  let f10 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WrShift
+  let f11 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f9 f10
+  let f12 ← Array.index_usize a 2#usize
+  let f13 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul u3 f12
+  let f14 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f13 sum
+  let f15 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.WoShift
+  let f16 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f14 f15
+  let f17 ← Array.index_usize a 3#usize
+  let f18 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul u4 f17
+  let f19 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f18 sum
+  let f20 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.W4Shift
+  let f21 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithSubShared0FrFr.sub f19 f20
+  let f22 ← ultrahonk_core.relations.alpha alphas 27#usize
+  let f23 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f22
+  let f24 ← ultrahonk_core.relations.alpha alphas 28#usize
+  let f25 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f24
+  let f26 ← ultrahonk_core.relations.alpha alphas 29#usize
+  let f27 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f26
+  let f28 ← ultrahonk_core.relations.alpha alphas 30#usize
+  let f29 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f28
+  ultrahonk_core.field.Fr.dot (Array.make 4#usize [ f6, f11, f16, f21 ])
+    (Array.make 4#usize [ f23, f25, f27, f29 ])
+
+/-- [ultrahonk_core::relations::accumulate_relation_evaluations]:
+    Source: 'crates/ultrahonk-core/src/relations.rs', lines 490:0-495:7
+    Name pattern: [ultrahonk_core::relations::accumulate_relation_evaluations]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::relations::accumulate_relation_evaluations"]
+def ultrahonk_core.relations.accumulate_relation_evaluations
+  (p : Array ultrahonk_core.field.Fr 41#usize)
+  (rp : ultrahonk_core.types.RelationParameters)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize)
+  (pow_partial_eval : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let eta_two ← ultrahonk_core.field.Fr.square rp.eta
+  let eta_three ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul eta_two rp.eta
+  let f ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone rp.eta
+  let (lookup, lookup_sum) ←
+    ultrahonk_core.relations.lookup_relation p rp alphas
+  let (rom_logup, rom_logup_sum) ←
+    ultrahonk_core.relations.rom_logup_relation p rp
+      (Array.make 3#usize [ f, eta_two, eta_three ])
+  let f1 ←
+    ultrahonk_core.relations.memory_relation p
+      (Array.make 3#usize [ f, eta_two, eta_three ]) alphas
+  let f2 ← ultrahonk_core.relations.alpha alphas 20#usize
+  let f3 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul f2 rom_logup
+  let memory ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add f1 f3
+  let f4 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QArith
+  let f5 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QRange
+  let f6 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QElliptic
+  let f7 ← ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QMemory
+  let f8 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.QNnf
+  let f9 ← ultrahonk_core.relations.alpha alphas 22#usize
+  let f10 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f8 f9
+  let f11 ←
+    ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QPoseidon2External
+  let f12 ←
+    ultrahonk_core.relations.get p ultrahonk_core.types.Wire.QPoseidon2Internal
+  let f13 ← ultrahonk_core.relations.arithmetic_relation p alphas
+  let f14 ← ultrahonk_core.relations.delta_range_relation p alphas
+  let f15 ← ultrahonk_core.relations.elliptic_relation p alphas
+  let f16 ← ultrahonk_core.relations.nnf_relation p
+  let f17 ← ultrahonk_core.relations.poseidon_external_relation p alphas
+  let f18 ← ultrahonk_core.relations.poseidon_internal_relation p alphas
+  let gated ←
+    ultrahonk_core.field.Fr.dot
+      (Array.make 7#usize [ f4, f5, f6, f7, f10, f11, f12 ])
+      (Array.make 7#usize [ f13, f14, f15, memory, f16, f17, f18 ])
+  let f19 ← ultrahonk_core.relations.permutation_relation p rp alphas
+  let f20 ← ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add gated f19
+  let scaled ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add f20 lookup
+  let f21 ← ultrahonk_core.relations.alpha alphas 4#usize
+  let f22 ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f21
+  let f23 ← ultrahonk_core.relations.alpha alphas 21#usize
+  let f24 ← ultrahonk_core.relations.at p ultrahonk_core.types.Wire.QMemory
+  let f25 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f23 f24
+  let f26 ←
+    ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone pow_partial_eval
+  ultrahonk_core.field.Fr.dot (Array.make 3#usize [ scaled, f22, f25 ])
+    (Array.make 3#usize [ f26, lookup_sum, rom_logup_sum ])
+
 /-- [ultrahonk_core::types::NUMBER_UNSHIFTED]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 44:0-44:33
     Name pattern: [ultrahonk_core::types::NUMBER_UNSHIFTED]
@@ -4789,6 +7762,514 @@ def ultrahonk_core.types.msm_size
 def ultrahonk_core.shplemini.MAX_MSM_SIZE : Result Std.Usize :=
   ultrahonk_core.types.msm_size true
     ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
+
+/-- [ultrahonk_core::sumcheck::POINTS]
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 14:0-14:54
+    Name pattern: [ultrahonk_core::sumcheck::POINTS] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::sumcheck::POINTS"]
+def ultrahonk_core.sumcheck.POINTS
+  : Result (Array ultrahonk_core.field.Fr 9#usize) := do
+  let f ← ultrahonk_core.field.Fr.from_u64_const 0#u64
+  let f1 ← ultrahonk_core.field.Fr.from_u64_const 1#u64
+  let f2 ← ultrahonk_core.field.Fr.from_u64_const 2#u64
+  let f3 ← ultrahonk_core.field.Fr.from_u64_const 3#u64
+  let f4 ← ultrahonk_core.field.Fr.from_u64_const 4#u64
+  let f5 ← ultrahonk_core.field.Fr.from_u64_const 5#u64
+  let f6 ← ultrahonk_core.field.Fr.from_u64_const 6#u64
+  let f7 ← ultrahonk_core.field.Fr.from_u64_const 7#u64
+  let f8 ← ultrahonk_core.field.Fr.from_u64_const 8#u64
+  ok (Array.make 9#usize [ f, f1, f2, f3, f4, f5, f6, f7, f8 ])
+
+/-- [ultrahonk_core::sumcheck::PAIR_OFFSETS]
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 26:0-26:27
+    Name pattern: [ultrahonk_core::sumcheck::PAIR_OFFSETS] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::sumcheck::PAIR_OFFSETS"]
+def ultrahonk_core.sumcheck.PAIR_OFFSETS
+  : Result (Array ultrahonk_core.field.Fr 3#usize) := do
+  let f ← ultrahonk_core.field.Fr.from_u64_const 6#u64
+  let f1 ← ultrahonk_core.field.Fr.from_u64_const 10#u64
+  let f2 ← ultrahonk_core.field.Fr.from_u64_const 12#u64
+  ok (Array.make 3#usize [ f, f1, f2 ])
+
+/-- [ultrahonk_core::sumcheck::MINUS_SQUARES]
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 32:0-32:28
+    Name pattern: [ultrahonk_core::sumcheck::MINUS_SQUARES] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::sumcheck::MINUS_SQUARES"]
+def ultrahonk_core.sumcheck.MINUS_SQUARES
+  : Result (Array ultrahonk_core.field.Fr 4#usize) := do
+  let f ← ultrahonk_core.field.Fr.from_i64_const (-1)#i64
+  let f1 ← ultrahonk_core.field.Fr.from_i64_const (-4)#i64
+  let f2 ← ultrahonk_core.field.Fr.from_i64_const (-9)#i64
+  let f3 ← ultrahonk_core.field.Fr.from_i64_const (-16)#i64
+  ok (Array.make 4#usize [ f, f1, f2, f3 ])
+
+/-- [ultrahonk_core::sumcheck::INV_FACTORIAL_7]
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 39:0-39:25
+    Name pattern: [ultrahonk_core::sumcheck::INV_FACTORIAL_7] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::sumcheck::INV_FACTORIAL_7"]
+def ultrahonk_core.sumcheck.INV_FACTORIAL_7 : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_be_hex
+    (Array.make 64#usize [
+      50#u8, 99#u8, 51#u8, 98#u8, 102#u8, 101#u8, 53#u8, 99#u8, 101#u8, 98#u8,
+      100#u8, 48#u8, 97#u8, 57#u8, 101#u8, 98#u8, 57#u8, 102#u8, 49#u8, 52#u8,
+      102#u8, 52#u8, 102#u8, 52#u8, 57#u8, 55#u8, 54#u8, 53#u8, 49#u8, 100#u8,
+      56#u8, 53#u8, 56#u8, 50#u8, 53#u8, 99#u8, 56#u8, 100#u8, 55#u8, 56#u8,
+      52#u8, 98#u8, 49#u8, 97#u8, 48#u8, 52#u8, 49#u8, 97#u8, 53#u8, 50#u8,
+      53#u8, 49#u8, 51#u8, 100#u8, 49#u8, 51#u8, 57#u8, 50#u8, 49#u8, 53#u8,
+      102#u8, 49#u8, 54#u8, 48#u8
+      ])
+
+/-- [ultrahonk_core::sumcheck::INV_FACTORIAL_8]
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 42:0-42:25
+    Name pattern: [ultrahonk_core::sumcheck::INV_FACTORIAL_8] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::sumcheck::INV_FACTORIAL_8"]
+def ultrahonk_core.sumcheck.INV_FACTORIAL_8 : Result ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.Fr.from_be_hex
+    (Array.make 64#usize [
+      48#u8, 53#u8, 56#u8, 55#u8, 55#u8, 102#u8, 99#u8, 98#u8, 57#u8, 100#u8,
+      55#u8, 97#u8, 49#u8, 53#u8, 51#u8, 100#u8, 55#u8, 51#u8, 101#u8, 50#u8,
+      57#u8, 101#u8, 57#u8, 101#u8, 57#u8, 50#u8, 101#u8, 99#u8, 97#u8, 51#u8,
+      98#u8, 48#u8, 98#u8, 48#u8, 52#u8, 98#u8, 57#u8, 49#u8, 97#u8, 102#u8,
+      48#u8, 57#u8, 54#u8, 51#u8, 52#u8, 48#u8, 56#u8, 51#u8, 52#u8, 97#u8,
+      52#u8, 97#u8, 50#u8, 55#u8, 97#u8, 50#u8, 55#u8, 50#u8, 52#u8, 50#u8,
+      98#u8, 101#u8, 50#u8, 99#u8
+      ])
+
+/-- [ultrahonk_core::sumcheck::check_sum]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 50:0-50:66
+    Name pattern: [ultrahonk_core::sumcheck::check_sum] -/
+@[rust_fun "ultrahonk_core::sumcheck::check_sum"]
+def ultrahonk_core.sumcheck.check_sum
+  (round_univariate : Array ultrahonk_core.field.Plain 9#usize)
+  (round_target : ultrahonk_core.field.Plain) :
+  Result Bool
+  := do
+  let p ← Array.index_usize round_univariate 0#usize
+  let p1 ← Array.index_usize round_univariate 1#usize
+  let total_sum ←
+    Shared1Plain.Insts.CoreOpsArithAddShared0PlainPlain.add p p1
+  ultrahonk_core.field.Plain.Insts.CoreCmpPartialEqPlain.eq total_sum
+    round_target
+
+/-- [ultrahonk_core::sumcheck::pair_7]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 57:0-57:45
+    Name pattern: [ultrahonk_core::sumcheck::pair_7] -/
+@[rust_fun "ultrahonk_core::sumcheck::pair_7"]
+def ultrahonk_core.sumcheck.pair_7
+  (y : Array ultrahonk_core.field.Plain 9#usize) (u : ultrahonk_core.field.Fr)
+  (p : Std.Usize) :
+  Result ultrahonk_core.field.Plain
+  := do
+  let i ← 7#usize - p
+  let p1 ← Array.index_usize y i
+  let a ← ultrahonk_core.sumcheck.POINTS
+  let f ← Array.index_usize a p
+  let d ← ultrahonk_core.field.Fr.sub_lazy u f
+  let p2 ← Array.index_usize y p
+  let f1 ← Array.index_usize a i
+  let d1 ← ultrahonk_core.field.Fr.sub_lazy f1 u
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor p1 d p2 d1
+
+/-- [ultrahonk_core::sumcheck::next_target_sum]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 76:0-76:56
+    Name pattern: [ultrahonk_core::sumcheck::next_target_sum]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::next_target_sum"]
+def ultrahonk_core.sumcheck.next_target_sum
+  (y : Array ultrahonk_core.field.Plain 9#usize) (u : ultrahonk_core.field.Fr)
+  :
+  Result (Option ultrahonk_core.field.Plain)
+  := do
+  let a ← ultrahonk_core.sumcheck.POINTS
+  let f ← Array.index_usize a 7#usize
+  let d ← ultrahonk_core.field.Fr.sub_lazy u f
+  let v ← Shared1Fr.Insts.CoreOpsArithMulShared0DifferenceFr.mul u d
+  let a1 ← ultrahonk_core.sumcheck.PAIR_OFFSETS
+  let f1 ← Array.index_usize a1 0#usize
+  let q1 ← ultrahonk_core.field.Fr.add_lazy v f1
+  let f2 ← Array.index_usize a1 1#usize
+  let q2 ← ultrahonk_core.field.Fr.add_lazy v f2
+  let f3 ← Array.index_usize a1 2#usize
+  let q3 ← ultrahonk_core.field.Fr.add_lazy v f3
+  let q01 ← Shared1Fr.Insts.CoreOpsArithMulShared0SumFr.mul v q1
+  let q23 ← Shared1Sum.Insts.CoreOpsArithMulShared0SumFr.mul q2 q3
+  let b ← ultrahonk_core.field.Fr.is_zero q01
+  if b
+  then ok none
+  else
+    let b1 ← ultrahonk_core.field.Fr.is_zero q23
+    if b1
+    then ok none
+    else
+      let p ← ultrahonk_core.sumcheck.pair_7 y u 0#usize
+      let p1 ← ultrahonk_core.sumcheck.pair_7 y u 1#usize
+      let s01 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default 1#i32 (-7)#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor p q1 p1 v
+      let p2 ← ultrahonk_core.sumcheck.pair_7 y u 2#usize
+      let p3 ← ultrahonk_core.sumcheck.pair_7 y u 3#usize
+      let s23 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default 3#i32 (-5)#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor p2 q3 p3 q2
+      let p4 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default 1#i32 7#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor s01 q23 s23
+          q01
+      let f4 ← ultrahonk_core.sumcheck.INV_FACTORIAL_7
+      let p5 ←
+        ultrahonk_core.field.Plain.Insts.CoreOpsArithMulShared0FrPlain.mul p4
+          f4
+      ok (some p5)
+
+/-- [ultrahonk_core::sumcheck::pair_8]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 96:0-96:45
+    Name pattern: [ultrahonk_core::sumcheck::pair_8] -/
+@[rust_fun "ultrahonk_core::sumcheck::pair_8"]
+def ultrahonk_core.sumcheck.pair_8
+  (y : Array ultrahonk_core.field.Plain 9#usize) (w : ultrahonk_core.field.Fr)
+  (j : Std.Usize) :
+  Result ultrahonk_core.field.Plain
+  := do
+  let i ← 4#usize + j
+  let p ← Array.index_usize y i
+  let a ← ultrahonk_core.sumcheck.POINTS
+  let f ← Array.index_usize a j
+  let s ← ultrahonk_core.field.Fr.add_lazy w f
+  let i1 ← 4#usize - j
+  let p1 ← Array.index_usize y i1
+  let f1 ← Array.index_usize a j
+  let d ← ultrahonk_core.field.Fr.sub_lazy w f1
+  ultrahonk_core.field.Element.mul_add.default
+    ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+    ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor p s p1 d
+
+/-- [ultrahonk_core::sumcheck::next_target_sum_zk]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 114:0-114:59
+    Name pattern: [ultrahonk_core::sumcheck::next_target_sum_zk]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::next_target_sum_zk"]
+def ultrahonk_core.sumcheck.next_target_sum_zk
+  (y : Array ultrahonk_core.field.Plain 9#usize) (u : ultrahonk_core.field.Fr)
+  :
+  Result (Option ultrahonk_core.field.Plain)
+  := do
+  let a ← ultrahonk_core.sumcheck.POINTS
+  let f ← Array.index_usize a 4#usize
+  let w ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub u f
+  let v ← ultrahonk_core.field.Fr.square w
+  let a1 ← ultrahonk_core.sumcheck.MINUS_SQUARES
+  let f1 ← Array.index_usize a1 0#usize
+  let q1 ← ultrahonk_core.field.Fr.add_lazy v f1
+  let f2 ← Array.index_usize a1 1#usize
+  let q2 ← ultrahonk_core.field.Fr.add_lazy v f2
+  let f3 ← Array.index_usize a1 2#usize
+  let q3 ← ultrahonk_core.field.Fr.add_lazy v f3
+  let f4 ← Array.index_usize a1 3#usize
+  let q4 ← ultrahonk_core.field.Fr.add_lazy v f4
+  let q12 ← Shared1Sum.Insts.CoreOpsArithMulShared0SumFr.mul q1 q2
+  let q34 ← Shared1Sum.Insts.CoreOpsArithMulShared0SumFr.mul q3 q4
+  let all ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul q12 q34
+  let b ← ultrahonk_core.field.Fr.is_zero w
+  if b
+  then ok none
+  else
+    let b1 ← ultrahonk_core.field.Fr.is_zero all
+    if b1
+    then ok none
+    else
+      let p ← ultrahonk_core.sumcheck.pair_8 y w 1#usize
+      let p1 ← ultrahonk_core.sumcheck.pair_8 y w 2#usize
+      let s12 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default (-2)#i32 1#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor p q2 p1 q1
+      let p2 ← ultrahonk_core.sumcheck.pair_8 y w 3#usize
+      let p3 ← ultrahonk_core.sumcheck.pair_8 y w 4#usize
+      let s34 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default (-8)#i32 1#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor p2 q4 p3 q3
+      let odd ←
+        ultrahonk_core.field.Element.mul_add_scaled.default 28#i32 1#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor s12 q34 s34
+          q12
+      let p4 ← Array.index_usize y 4#usize
+      let centre ←
+        Shared1Plain.Insts.CoreOpsArithAddShared0PlainPlain.add p4 p4
+      let p5 ←
+        ultrahonk_core.field.Element.mul_add_scaled.default 1#i32 35#i32
+          ultrahonk_core.field.Plain.Insts.Ultrahonk_coreFieldElement
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor
+          ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldFactor odd w centre
+          all
+      let f5 ← ultrahonk_core.sumcheck.INV_FACTORIAL_8
+      let p6 ←
+        ultrahonk_core.field.Plain.Insts.CoreOpsArithMulShared0FrPlain.mul p5
+          f5
+      ok (some p6)
+
+/-- [ultrahonk_core::sumcheck::partially_evaluate_pow]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 141:0-141:87
+    Name pattern: [ultrahonk_core::sumcheck::partially_evaluate_pow]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::partially_evaluate_pow"]
+def ultrahonk_core.sumcheck.partially_evaluate_pow
+  (gate_challenge : ultrahonk_core.field.Fr) (pow : ultrahonk_core.field.Fr)
+  (round_challenge : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let f ←
+    Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub gate_challenge
+      ultrahonk_core.field.Fr.ONE
+  let f1 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul round_challenge f
+  let f2 ←
+    Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add ultrahonk_core.field.Fr.ONE
+      f1
+  ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul pow f2
+
+/-- [ultrahonk_core::sumcheck::rounds]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 159:4-178:1
+    Name pattern: [ultrahonk_core::sumcheck::rounds] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::sumcheck::rounds"]
+def ultrahonk_core.sumcheck.rounds_loop.body
+  (ZK : Bool) (log_n : Std.Usize)
+  (univariates : Array (Array ultrahonk_core.field.Plain 9#usize) 25#usize)
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (round_target : ultrahonk_core.field.Plain) (pow : ultrahonk_core.field.Fr)
+  (round : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.field.Plain × ultrahonk_core.field.Fr ×
+    Std.Usize) (core.result.Result (ultrahonk_core.field.Plain ×
+    ultrahonk_core.field.Fr) ultrahonk_core.CheckError))
+  := do
+  if round < log_n
+  then
+    let row ← Array.index_usize univariates round
+    let u ← Array.index_usize u_challenges round
+    let b ← ultrahonk_core.sumcheck.check_sum row round_target
+    if b
+    then
+      let next ←
+        if ZK
+        then ultrahonk_core.sumcheck.next_target_sum_zk row u
+        else ultrahonk_core.sumcheck.next_target_sum row u
+      match next with
+      | none =>
+        ok (done (core.result.Result.Err
+          ultrahonk_core.CheckError.SumcheckFailed))
+      | some target =>
+        let f ← Array.index_usize gate_challenges round
+        let pow1 ← ultrahonk_core.sumcheck.partially_evaluate_pow f pow u
+        let round1 ← round + 1#usize
+        ok (cont (target, pow1, round1))
+    else
+      ok (done (core.result.Result.Err
+        ultrahonk_core.CheckError.SumcheckFailed))
+  else ok (done (core.result.Result.Ok (round_target, pow)))
+
+/-- [ultrahonk_core::sumcheck::rounds]: loop 0:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 159:4-178:1
+    Name pattern: [ultrahonk_core::sumcheck::rounds] -/
+@[rust_loop, rust_fun "ultrahonk_core::sumcheck::rounds"]
+def ultrahonk_core.sumcheck.rounds_loop
+  (ZK : Bool) (log_n : Std.Usize)
+  (univariates : Array (Array ultrahonk_core.field.Plain 9#usize) 25#usize)
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (round_target : ultrahonk_core.field.Plain) (pow : ultrahonk_core.field.Fr)
+  (round : Std.Usize) :
+  Result (core.result.Result (ultrahonk_core.field.Plain ×
+    ultrahonk_core.field.Fr) ultrahonk_core.CheckError)
+  := do
+  loop
+    (fun (round_target1, pow1, round1) =>
+      ultrahonk_core.sumcheck.rounds_loop.body ZK log_n univariates
+      u_challenges gate_challenges round_target1 pow1 round1)
+    (round_target, pow, round)
+
+/-- [ultrahonk_core::sumcheck::rounds]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 149:0-155:36
+    Name pattern: [ultrahonk_core::sumcheck::rounds] -/
+@[reducible, rust_fun "ultrahonk_core::sumcheck::rounds"]
+def ultrahonk_core.sumcheck.rounds
+  (ZK : Bool) (log_n : Std.Usize)
+  (univariates : Array (Array ultrahonk_core.field.Plain 9#usize) 25#usize)
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (initial_target : ultrahonk_core.field.Plain) :
+  Result (core.result.Result (ultrahonk_core.field.Plain ×
+    ultrahonk_core.field.Fr) ultrahonk_core.CheckError)
+  := do
+  ultrahonk_core.sumcheck.rounds_loop ZK log_n univariates u_challenges
+    gate_challenges initial_target ultrahonk_core.field.Fr.ONE 0#usize
+
+/-- [ultrahonk_core::sumcheck::row_disabling_product]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 185:4-188:5
+    Name pattern: [ultrahonk_core::sumcheck::row_disabling_product] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::sumcheck::row_disabling_product"]
+def ultrahonk_core.sumcheck.row_disabling_product_loop.body
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize) (log_n : Std.Usize)
+  (one : ultrahonk_core.field.Fr) (evaluation : ultrahonk_core.field.Fr)
+  (i : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.field.Fr × Std.Usize)
+    ultrahonk_core.field.Fr)
+  := do
+  if i < log_n
+  then
+    let f ← Array.index_usize u_challenges i
+    let f1 ← Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub one f
+    let evaluation1 ←
+      ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul evaluation f1
+    let i1 ← i + 1#usize
+    ok (cont (evaluation1, i1))
+  else ok (done evaluation)
+
+/-- [ultrahonk_core::sumcheck::row_disabling_product]: loop 0:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 185:4-188:5
+    Name pattern: [ultrahonk_core::sumcheck::row_disabling_product] -/
+@[rust_loop, rust_fun "ultrahonk_core::sumcheck::row_disabling_product"]
+def ultrahonk_core.sumcheck.row_disabling_product_loop
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize) (log_n : Std.Usize)
+  (one : ultrahonk_core.field.Fr) (evaluation : ultrahonk_core.field.Fr)
+  (i : Std.Usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  loop
+    (fun (evaluation1, i1) =>
+      ultrahonk_core.sumcheck.row_disabling_product_loop.body u_challenges
+      log_n one evaluation1 i1)
+    (evaluation, i)
+
+/-- [ultrahonk_core::sumcheck::row_disabling_product]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 181:0-181:89
+    Name pattern: [ultrahonk_core::sumcheck::row_disabling_product] -/
+@[reducible, rust_fun "ultrahonk_core::sumcheck::row_disabling_product"]
+def ultrahonk_core.sumcheck.row_disabling_product
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize) (log_n : Std.Usize) :
+  Result ultrahonk_core.field.Fr
+  := do
+  ultrahonk_core.sumcheck.row_disabling_product_loop u_challenges log_n
+    ultrahonk_core.field.Fr.ONE ultrahonk_core.field.Fr.ONE 2#usize
+
+/-- [ultrahonk_core::sumcheck::verify_rounds]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 203:0-210:36
+    Name pattern: [ultrahonk_core::sumcheck::verify_rounds]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::verify_rounds"]
+def ultrahonk_core.sumcheck.verify_rounds
+  (log_n : Std.Usize)
+  (univariates : Array (Array ultrahonk_core.field.Plain 9#usize) 25#usize)
+  (u_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (libra_sum : ultrahonk_core.field.Plain)
+  (libra_challenge : Option ultrahonk_core.field.Fr) :
+  Result (core.result.Result (ultrahonk_core.field.Plain ×
+    ultrahonk_core.field.Fr) ultrahonk_core.CheckError)
+  := do
+  if log_n = 0#usize
+  then ok (core.result.Result.Err ultrahonk_core.CheckError.SumcheckFailed)
+  else
+    if log_n > ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
+    then ok (core.result.Result.Err ultrahonk_core.CheckError.SumcheckFailed)
+    else
+      let initial_target ←
+        match libra_challenge with
+        | none => ok ultrahonk_core.field.Plain.ZERO
+        | some libra_challenge1 =>
+          Shared1Plain.Insts.CoreOpsArithMulShared0FrPlain.mul libra_sum
+            libra_challenge1
+      let b := core.option.Option.is_some libra_challenge
+      if b
+      then
+        ultrahonk_core.sumcheck.rounds true log_n univariates u_challenges
+          gate_challenges initial_target
+      else
+        ultrahonk_core.sumcheck.rounds false log_n univariates u_challenges
+          gate_challenges initial_target
+
+/-- [ultrahonk_core::sumcheck::verify_final]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 247:0-254:27
+    Name pattern: [ultrahonk_core::sumcheck::verify_final]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::verify_final"]
+def ultrahonk_core.sumcheck.verify_final
+  (log_n : Std.Usize) (u_challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (round_target : ultrahonk_core.field.Plain)
+  (relation_sum : ultrahonk_core.field.Fr)
+  (libra_evaluation : ultrahonk_core.field.Fr)
+  (libra_challenge : Option ultrahonk_core.field.Fr) :
+  Result (core.result.Result Unit ultrahonk_core.CheckError)
+  := do
+  let grand_honk_relation_sum ←
+    match libra_challenge with
+    | none => ok relation_sum
+    | some libra_challenge1 =>
+      do
+      let evaluation ←
+        ultrahonk_core.sumcheck.row_disabling_product u_challenges log_n
+      let f ←
+        Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+          ultrahonk_core.field.Fr.ONE evaluation
+      let f1 ←
+        ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul relation_sum f
+      let f2 ←
+        Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul libra_evaluation
+          libra_challenge1
+      ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add f1 f2
+  let p ← ultrahonk_core.field.Fr.to_plain grand_honk_relation_sum
+  let b ←
+    ultrahonk_core.field.Plain.Insts.CoreCmpPartialEqPlain.eq p round_target
+  if b
+  then ok (core.result.Result.Ok ())
+  else ok (core.result.Result.Err ultrahonk_core.CheckError.SumcheckFailed)
+
+/-- [ultrahonk_core::sumcheck::verify_sumcheck]:
+    Source: 'crates/ultrahonk-core/src/sumcheck.rs', lines 280:0-287:27
+    Name pattern: [ultrahonk_core::sumcheck::verify_sumcheck]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::sumcheck::verify_sumcheck"]
+def ultrahonk_core.sumcheck.verify_sumcheck
+  (log_n : Std.Usize)
+  (univariates : Array (Array ultrahonk_core.field.Plain 9#usize) 25#usize)
+  (evaluations : Array ultrahonk_core.field.Fr 41#usize)
+  (libra_sum : ultrahonk_core.field.Plain)
+  (libra_evaluation : ultrahonk_core.field.Fr)
+  (tp : ultrahonk_core.types.Transcript) :
+  Result (core.result.Result Unit ultrahonk_core.CheckError)
+  := do
+  let r ←
+    ultrahonk_core.sumcheck.verify_rounds log_n univariates
+      tp.sumcheck_u_challenges tp.gate_challenges libra_sum tp.libra_challenge
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (round_target, pow) := val
+    let relation_sum ←
+      ultrahonk_core.relations.accumulate_relation_evaluations evaluations
+        tp.rel_params tp.alphas pow
+    ultrahonk_core.sumcheck.verify_final log_n tp.sumcheck_u_challenges
+      round_target relation_sum libra_evaluation tp.libra_challenge
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Unit (core.convert.FromSame ultrahonk_core.CheckError) residual
 
 /-- [ultrahonk_core::types::GROUP_ELEMENT_SIZE]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 36:0-36:35
@@ -5337,18 +8818,8 @@ def ultrahonk_core.transcript.generate_transcript
   "ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES"]
 def ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
 
-/-- [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]:
-    Source: 'crates/ultrahonk-core/src/types.rs', lines 138:4-138:37
-    Name pattern: [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]
-    Visibility: public -/
-@[rust_fun "ultrahonk_core::types::{ultrahonk_core::types::Wire}::index"]
-def ultrahonk_core.types.Wire.index
-  (self : ultrahonk_core.types.Wire) : Result Std.Usize := do
-  let self1 := read_discriminant self
-  ok (IScalar.hcast .Usize self1)
-
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 42:4-42:38
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 43:4-43:38
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -5370,7 +8841,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError.from
     ok ultrahonk_core.verify.VerifyError.PointAtInfinity
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 41:0-41:37
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 42:0-42:37
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>"]
@@ -5382,7 +8853,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError :
 }
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 54:4-54:45
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 55:4-55:45
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -5399,7 +8870,7 @@ def
     ok ultrahonk_core.verify.VerifyError.NonCanonicalField
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 53:0-53:44
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 54:0-54:44
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>"]
@@ -5410,8 +8881,57 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError :
     ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError.from
 }
 
+/-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::CheckError> for ultrahonk_core::verify::VerifyError}::from]:
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 64:4-64:38
+    Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>}::from]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>}::from"]
+def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError.from
+  (error : ultrahonk_core.CheckError) :
+  Result ultrahonk_core.verify.VerifyError
+  := do
+  match error with
+  | ultrahonk_core.CheckError.SumcheckFailed =>
+    ok ultrahonk_core.verify.VerifyError.SumcheckFailed
+  | ultrahonk_core.CheckError.GeminiChallengeInSubgroup =>
+    ok ultrahonk_core.verify.VerifyError.GeminiChallengeInSubgroup
+  | ultrahonk_core.CheckError.ConsistencyCheckFailed =>
+    ok ultrahonk_core.verify.VerifyError.ConsistencyCheckFailed
+  | ultrahonk_core.CheckError.ShpleminiFailed =>
+    ok ultrahonk_core.verify.VerifyError.ShpleminiFailed
+
+/-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::CheckError> for ultrahonk_core::verify::VerifyError}]
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 63:0-63:37
+    Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>] -/
+@[reducible, rust_trait_impl
+  "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::CheckError>"]
+def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError :
+  core.convert.From ultrahonk_core.verify.VerifyError ultrahonk_core.CheckError
+  := {
+  «from» :=
+    ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError.from
+}
+
+/-- [ultrahonk_core::verify::sumcheck]:
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 75:0-75:89
+    Name pattern: [ultrahonk_core::verify::sumcheck] -/
+@[rust_fun "ultrahonk_core::verify::sumcheck"]
+def ultrahonk_core.verify.sumcheck
+  {P : Type _} (proof : ultrahonk_core.proof.Proof P)
+  (tp : ultrahonk_core.types.Transcript) (log_n : Std.Usize) :
+  Result (core.result.Result Unit ultrahonk_core.CheckError)
+  := do
+  let (libra_sum, libra_evaluation) ←
+    match proof.zk with
+    | none =>
+      ok (ultrahonk_core.field.Plain.ZERO, ultrahonk_core.field.Fr.ZERO)
+    | some zk => ok (zk.libra_sum, zk.libra_evaluation)
+  ultrahonk_core.sumcheck.verify_sumcheck log_n proof.sumcheck_univariates
+    proof.sumcheck_evaluations libra_sum libra_evaluation tp
+
 /-- [ultrahonk_core::verify::verify]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 81:0-87:28
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 100:0-106:28
     Name pattern: [ultrahonk_core::verify::verify]
     Visibility: public -/
 @[rust_fun "ultrahonk_core::verify::verify"]
@@ -5461,7 +8981,26 @@ def ultrahonk_core.verify.verify
         | none =>
           ok (core.result.Result.Err
             ultrahonk_core.verify.VerifyError.InvertOfZero, host2)
-        | some _ => ok (core.result.Result.Ok (), host2)
+        | some delta =>
+          let r2 ←
+            ultrahonk_core.verify.sumcheck proof1
+              {
+                tp
+                  with
+                  rel_params :=
+                    { tp.rel_params with public_inputs_delta := delta }
+              } log_n
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            ok (core.result.Result.Ok (), host2)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit
+                ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError
+                residual
+            ok (r3, host2)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -5990,7 +9529,7 @@ def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
 def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
 
 /-- [field_proof::reference_verify::word_at]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 64:4-67:5
+    Source: 'src/reference_verify.rs', lines 65:4-68:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.word_at_loop.body
@@ -6009,7 +9548,7 @@ def reference_verify.word_at_loop.body
   else ok (done word)
 
 /-- [field_proof::reference_verify::word_at]: loop 0:
-    Source: 'src/reference_verify.rs', lines 64:4-67:5
+    Source: 'src/reference_verify.rs', lines 65:4-68:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.word_at_loop
@@ -6023,7 +9562,7 @@ def reference_verify.word_at_loop
     (word, i)
 
 /-- [field_proof::reference_verify::word_at]:
-    Source: 'src/reference_verify.rs', lines 61:0-69:1
+    Source: 'src/reference_verify.rs', lines 62:0-70:1
     Visibility: public -/
 def reference_verify.word_at
   (bytes : Slice Std.U8) (start : Std.Usize) :
@@ -6078,7 +9617,7 @@ def reference_transcript.be_number
   reference_transcript.be_number_loop word n 0#usize
 
 /-- [field_proof::reference_shplemini::P]
-    Source: 'src/reference_shplemini.rs', lines 19:0-24:3
+    Source: 'src/reference_shplemini.rs', lines 21:0-26:3
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_shplemini.P : Result (crypto_bigint.uint.Uint 4#usize) :=
@@ -8737,7 +12276,7 @@ def reference_public_inputs.products
   reference_public_inputs.products_loop1 pairing_point_object beta p 0#usize
 
 /-- [field_proof::reference_sumcheck::is_zero]:
-    Source: 'src/reference_sumcheck.rs', lines 36:0-40:1
+    Source: 'src/reference_sumcheck.rs', lines 142:0-146:1
     Visibility: public -/
 def reference_sumcheck.is_zero
   (x : crypto_bigint.uint.Uint 4#usize) : Result Bool := do
@@ -8745,7 +12284,7 @@ def reference_sumcheck.is_zero
   reference.same x zero
 
 /-- [field_proof::reference_sumcheck::R_MINUS_2]
-    Source: 'src/reference_sumcheck.rs', lines 12:0-17:2
+    Source: 'src/reference_sumcheck.rs', lines 118:0-123:2
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_sumcheck.R_MINUS_2 : Array Std.U64 4#usize :=
@@ -8755,7 +12294,7 @@ def reference_sumcheck.R_MINUS_2 : Array Std.U64 4#usize :=
     ]
 
 /-- [field_proof::reference_sumcheck::inverse]: loop body 0:
-    Source: 'src/reference_sumcheck.rs', lines 25:4-31:5
+    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_sumcheck.inverse_loop.body
@@ -8780,7 +12319,7 @@ def reference_sumcheck.inverse_loop.body
   else ok (done acc)
 
 /-- [field_proof::reference_sumcheck::inverse]: loop 0:
-    Source: 'src/reference_sumcheck.rs', lines 25:4-31:5
+    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
     Visibility: public -/
 @[rust_loop]
 def reference_sumcheck.inverse_loop
@@ -8793,7 +12332,7 @@ def reference_sumcheck.inverse_loop
     (acc, i)
 
 /-- [field_proof::reference_sumcheck::inverse]:
-    Source: 'src/reference_sumcheck.rs', lines 22:0-33:1
+    Source: 'src/reference_sumcheck.rs', lines 128:0-139:1
     Visibility: public -/
 def reference_sumcheck.inverse
   (x : crypto_bigint.uint.Uint 4#usize) :
@@ -10516,10 +14055,789 @@ def reference_relations.accumulate_relation_evaluations
   reference_relations.scale_and_batch_subrelations evaluations10 alphas
 
 /-- [field_proof::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES]
-    Source: 'src/reference_shplemini.rs', lines 16:0-16:53
+    Source: 'src/reference_shplemini.rs', lines 18:0-18:53
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
+
+/-- [field_proof::reference_shplemini::prefix_products]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 41:4-44:5 -/
+@[rust_loop_body]
+def reference_shplemini.prefix_products_loop.body
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (n : Std.Usize) (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) N))
+  := do
+  if i < n
+  then
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize out i1
+    let u1 ← Array.index_usize vals i
+    let u2 ← reference.mul_mod u u1
+    let a ← Array.update out i u2
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done out)
+
+/-- [field_proof::reference_shplemini::prefix_products]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 41:4-44:5 -/
+@[rust_loop]
+def reference_shplemini.prefix_products_loop
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
+  (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  loop
+    (fun (out1, i1) => reference_shplemini.prefix_products_loop.body vals n
+      out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_shplemini::prefix_products]:
+    Source: 'src/reference_shplemini.rs', lines 38:0-45:1 -/
+def reference_shplemini.prefix_products
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  let u ← Array.index_usize vals 0#usize
+  let a ← Array.update out 0#usize u
+  reference_shplemini.prefix_products_loop vals a n 1#usize
+
+/-- [field_proof::reference_shplemini::sweep]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 51:4-55:5 -/
+@[rust_loop_body]
+def reference_shplemini.sweep_loop.body
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize) × Std.Usize) ((Array
+    (crypto_bigint.uint.Uint 4#usize) N) × (crypto_bigint.uint.Uint 4#usize)))
+  := do
+  if i > 1#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← i1 - 1#usize
+    let u ← Array.index_usize out i2
+    let u1 ← reference.mul_mod inv_acc u
+    let a ← Array.update out i1 u1
+    let u2 ← Array.index_usize vals i1
+    let inv_acc1 ← reference.mul_mod inv_acc u2
+    ok (cont (a, inv_acc1, i1))
+  else ok (done (out, inv_acc))
+
+/-- [field_proof::reference_shplemini::sweep]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 51:4-55:5 -/
+@[rust_loop]
+def reference_shplemini.sweep_loop
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  loop
+    (fun (out1, inv_acc1, i1) => reference_shplemini.sweep_loop.body vals out1
+      inv_acc1 i1)
+    (out, inv_acc, i)
+
+/-- [field_proof::reference_shplemini::sweep]:
+    Source: 'src/reference_shplemini.rs', lines 48:0-57:1 -/
+def reference_shplemini.sweep
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
+  (inv : crypto_bigint.uint.Uint 4#usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  let (out1, inv_acc) ← reference_shplemini.sweep_loop vals out inv n
+  Array.update out1 0#usize inv_acc
+
+/-- [field_proof::reference_shplemini::batch_inverse]:
+    Source: 'src/reference_shplemini.rs', lines 62:0-74:1
+    Visibility: public -/
+def reference_shplemini.batch_inverse
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
+  Result (Bool × (Array (crypto_bigint.uint.Uint 4#usize) N))
+  := do
+  if n = 0#usize
+  then ok (true, out)
+  else
+    let out1 ← reference_shplemini.prefix_products vals out n
+    let i ← n - 1#usize
+    let u ← Array.index_usize out1 i
+    let b ← reference_sumcheck.is_zero u
+    if b
+    then ok (false, out1)
+    else
+      let u1 ← Array.index_usize out1 i
+      let inv_acc ← reference_sumcheck.inverse u1
+      let out2 ← reference_shplemini.sweep vals out1 n inv_acc
+      ok (true, out2)
+
+/-- [field_proof::reference_sumcheck::CONST_PROOF_SIZE_LOG_N]
+    Source: 'src/reference_sumcheck.rs', lines 22:0-22:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_sumcheck.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+
+/-- [field_proof::reference_sumcheck::BARY_BYTES]
+    Source: 'src/reference_sumcheck.rs', lines 25:0-66:2 -/
+@[global_simps, irreducible]
+def reference_sumcheck.BARY_BYTES : Array (Array Std.U8 32#usize) 8#usize :=
+  Array.make 8#usize [
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 236#u8, 81#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 2#u8, 208#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 255#u8, 17#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 144#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 255#u8, 113#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 240#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 253#u8, 49#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 19#u8, 176#u8
+      ]
+    ]
+
+/-- [field_proof::reference_sumcheck::ZK_BARY_BYTES]
+    Source: 'src/reference_sumcheck.rs', lines 69:0-115:2 -/
+@[global_simps, irreducible]
+def reference_sumcheck.ZK_BARY_BYTES : Array (Array Std.U8 32#usize) 9#usize :=
+  Array.make 9#usize [
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 157#u8, 128#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 236#u8, 81#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 5#u8, 160#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 253#u8, 49#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 2#u8, 64#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 253#u8, 49#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 5#u8, 160#u8
+      ],
+    Array.make 32#usize [
+      48#u8, 100#u8, 78#u8, 114#u8, 225#u8, 49#u8, 160#u8, 41#u8, 184#u8,
+      80#u8, 69#u8, 182#u8, 129#u8, 129#u8, 88#u8, 93#u8, 40#u8, 51#u8, 232#u8,
+      72#u8, 121#u8, 185#u8, 112#u8, 145#u8, 67#u8, 225#u8, 245#u8, 147#u8,
+      239#u8, 255#u8, 236#u8, 81#u8
+      ],
+    Array.make 32#usize [
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+      0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 157#u8, 128#u8
+      ]
+    ]
+
+/-- [field_proof::reference_sumcheck::partially_evaluate_pow]:
+    Source: 'src/reference_sumcheck.rs', lines 150:0-153:1
+    Visibility: public -/
+def reference_sumcheck.partially_evaluate_pow
+  (gate : crypto_bigint.uint.Uint 4#usize)
+  (pow : crypto_bigint.uint.Uint 4#usize) (u : crypto_bigint.uint.Uint 4#usize)
+  :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let one ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  let u1 ← reference.sub_mod gate one
+  let u2 ← reference.mul_mod u u1
+  let u3 ← reference.add_mod one u2
+  reference.mul_mod pow u3
+
+/-- [field_proof::reference_sumcheck::first_eight]:
+    Source: 'src/reference_sumcheck.rs', lines 157:0-161:1
+    Visibility: public -/
+def reference_sumcheck.first_eight
+  (row : Array (crypto_bigint.uint.Uint 4#usize) 9#usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  := do
+  let u ← Array.index_usize row 0#usize
+  let u1 ← Array.index_usize row 1#usize
+  let u2 ← Array.index_usize row 2#usize
+  let u3 ← Array.index_usize row 3#usize
+  let u4 ← Array.index_usize row 4#usize
+  let u5 ← Array.index_usize row 5#usize
+  let u6 ← Array.index_usize row 6#usize
+  let u7 ← Array.index_usize row 7#usize
+  ok (Array.make 8#usize [ u, u1, u2, u3, u4, u5, u6, u7 ])
+
+/-- [field_proof::reference_sumcheck::sum_matches]:
+    Source: 'src/reference_sumcheck.rs', lines 165:0-167:1
+    Visibility: public -/
+def reference_sumcheck.sum_matches
+  (row : Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  (target : crypto_bigint.uint.Uint 4#usize) :
+  Result Bool
+  := do
+  let u ← Array.index_usize row 0#usize
+  let u1 ← Array.index_usize row 1#usize
+  let u2 ← reference.add_mod u u1
+  reference.same u2 target
+
+/-- [field_proof::reference_sumcheck::denominators]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 176:4-179:5 -/
+@[rust_loop_body]
+def reference_sumcheck.denominators_loop.body
+  (bytes : Array (Array Std.U8 32#usize) 8#usize)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 8#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 8#usize))
+  := do
+  if i < 8#usize
+  then
+    let a ← Array.index_usize bytes i
+    let u ← reference_transcript.decode a
+    let a1 ← Array.update out i u
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done out)
+
+/-- [field_proof::reference_sumcheck::denominators]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 176:4-179:5 -/
+@[rust_loop]
+def reference_sumcheck.denominators_loop
+  (bytes : Array (Array Std.U8 32#usize) 8#usize)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) 8#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_sumcheck.denominators_loop.body bytes out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_sumcheck::denominators]:
+    Source: 'src/reference_sumcheck.rs', lines 172:0-181:1 -/
+def reference_sumcheck.denominators
+  : Result (Array (crypto_bigint.uint.Uint 4#usize) 8#usize) := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let out := Array.repeat 8#usize u
+  reference_sumcheck.denominators_loop reference_sumcheck.BARY_BYTES out
+    0#usize
+
+/-- [field_proof::reference_sumcheck::zk_denominators]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 188:4-191:5 -/
+@[rust_loop_body]
+def reference_sumcheck.zk_denominators_loop.body
+  (bytes : Array (Array Std.U8 32#usize) 9#usize)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) 9#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 9#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 9#usize))
+  := do
+  if i < 9#usize
+  then
+    let a ← Array.index_usize bytes i
+    let u ← reference_transcript.decode a
+    let a1 ← Array.update out i u
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done out)
+
+/-- [field_proof::reference_sumcheck::zk_denominators]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 188:4-191:5 -/
+@[rust_loop]
+def reference_sumcheck.zk_denominators_loop
+  (bytes : Array (Array Std.U8 32#usize) 9#usize)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) 9#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_sumcheck.zk_denominators_loop.body bytes out1
+      i1)
+    (out, i)
+
+/-- [field_proof::reference_sumcheck::zk_denominators]:
+    Source: 'src/reference_sumcheck.rs', lines 184:0-193:1 -/
+def reference_sumcheck.zk_denominators
+  : Result (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let out := Array.repeat 9#usize u
+  reference_sumcheck.zk_denominators_loop reference_sumcheck.ZK_BARY_BYTES out
+    0#usize
+
+/-- [field_proof::reference_sumcheck::domain_points]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 199:4-202:5 -/
+@[rust_loop_body]
+def reference_sumcheck.domain_points_loop.body
+  (points : Array (crypto_bigint.uint.Uint 4#usize) 9#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 9#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 9#usize))
+  := do
+  if i < 9#usize
+  then
+    let i1 ← lift (UScalar.cast .U32 i)
+    let u ← crypto_bigint.uint.from.Uint.from_u32 4#usize i1
+    let a ← Array.update points i u
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done points)
+
+/-- [field_proof::reference_sumcheck::domain_points]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 199:4-202:5 -/
+@[rust_loop]
+def reference_sumcheck.domain_points_loop
+  (points : Array (crypto_bigint.uint.Uint 4#usize) 9#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  := do
+  loop
+    (fun (points1, i1) => reference_sumcheck.domain_points_loop.body points1
+      i1)
+    (points, i)
+
+/-- [field_proof::reference_sumcheck::domain_points]:
+    Source: 'src/reference_sumcheck.rs', lines 196:0-204:1 -/
+def reference_sumcheck.domain_points
+  : Result (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let points := Array.repeat 9#usize u
+  reference_sumcheck.domain_points_loop points 0#usize
+
+/-- [field_proof::reference_sumcheck::compute_next_target_sum]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 218:4-223:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.compute_next_target_sum_loop0.body
+  {N : Std.Usize} (round_challenge : crypto_bigint.uint.Uint 4#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (points : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (scaled_denominators : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (b_poly : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize) × Std.Usize) ((Array
+    (crypto_bigint.uint.Uint 4#usize) N) × (crypto_bigint.uint.Uint 4#usize)))
+  := do
+  if i < N
+  then
+    let u ← Array.index_usize points i
+    let diff ← reference.sub_mod round_challenge u
+    let b_poly1 ← reference.mul_mod b_poly diff
+    let u1 ← Array.index_usize denominators i
+    let u2 ← reference.mul_mod u1 diff
+    let a ← Array.update scaled_denominators i u2
+    let i1 ← i + 1#usize
+    ok (cont (a, b_poly1, i1))
+  else ok (done (scaled_denominators, b_poly))
+
+/-- [field_proof::reference_sumcheck::compute_next_target_sum]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 218:4-223:5
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.compute_next_target_sum_loop0
+  {N : Std.Usize} (round_challenge : crypto_bigint.uint.Uint 4#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (points : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (scaled_denominators : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (b_poly : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  loop
+    (fun (scaled_denominators1, b_poly1, i1) =>
+      reference_sumcheck.compute_next_target_sum_loop0.body round_challenge
+      denominators points scaled_denominators1 b_poly1 i1)
+    (scaled_denominators, b_poly, i)
+
+/-- [field_proof::reference_sumcheck::compute_next_target_sum]: loop body 1:
+    Source: 'src/reference_sumcheck.rs', lines 232:4-238:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.compute_next_target_sum_loop1.body
+  {N : Std.Usize}
+  (round_univariate : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (denominator_inverses : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i < N
+  then
+    let u ← Array.index_usize round_univariate i
+    let u1 ← Array.index_usize denominator_inverses i
+    let u2 ← reference.mul_mod u u1
+    let acc1 ← reference.add_mod acc u2
+    let i1 ← i + 1#usize
+    ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::reference_sumcheck::compute_next_target_sum]: loop 1:
+    Source: 'src/reference_sumcheck.rs', lines 232:4-238:5
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.compute_next_target_sum_loop1
+  {N : Std.Usize}
+  (round_univariate : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (denominator_inverses : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (acc1, i1) => reference_sumcheck.compute_next_target_sum_loop1.body
+      round_univariate denominator_inverses acc1 i1)
+    (acc, i)
+
+/-- [field_proof::reference_sumcheck::compute_next_target_sum]:
+    Source: 'src/reference_sumcheck.rs', lines 208:0-241:1
+    Visibility: public -/
+def reference_sumcheck.compute_next_target_sum
+  {N : Std.Usize}
+  (round_univariate : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (round_challenge : crypto_bigint.uint.Uint 4#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (points : Array (crypto_bigint.uint.Uint 4#usize) N) :
+  Result (core.result.Result (crypto_bigint.uint.Uint 4#usize)
+    reference_error.VerifyError)
+  := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let scaled_denominators := Array.repeat N u
+  let b_poly ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  let (scaled_denominators1, b_poly1) ←
+    reference_sumcheck.compute_next_target_sum_loop0 round_challenge
+      denominators points scaled_denominators b_poly 0#usize
+  let denominator_inverses := Array.repeat N u
+  let (b, denominator_inverses1) ←
+    reference_shplemini.batch_inverse scaled_denominators1 denominator_inverses
+      N
+  if b
+  then
+    let acc ←
+      reference_sumcheck.compute_next_target_sum_loop1 round_univariate
+        denominator_inverses1 u 0#usize
+    let u1 ← reference.mul_mod b_poly1 acc
+    ok (core.result.Result.Ok u1)
+  else ok (core.result.Result.Err reference_error.VerifyError.SumcheckFailed)
+
+/-- [field_proof::reference_sumcheck::verify_rounds]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 267:4-288:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.verify_rounds_loop.body
+  (proof : reference_transcript.Proof) (tp : reference_transcript.Transcript)
+  (zk : Option (reference_transcript.ZkProof × (crypto_bigint.uint.Uint
+  4#usize))) (log_n : Std.Usize)
+  (points : Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  (points8 : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (zk_denominators : Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  (round_target : crypto_bigint.uint.Uint 4#usize)
+  (pow_partial_evaluation : crypto_bigint.uint.Uint 4#usize)
+  (round : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) ×
+    (crypto_bigint.uint.Uint 4#usize) × Std.Usize) (core.result.Result
+    ((crypto_bigint.uint.Uint 4#usize) × (crypto_bigint.uint.Uint 4#usize))
+    reference_error.VerifyError))
+  := do
+  if round < log_n
+  then
+    let row ← Array.index_usize proof.sumcheck_univariates round
+    let u ← Array.index_usize tp.sumcheck_u_challenges round
+    let gate ← Array.index_usize tp.gate_challenges round
+    let b ← reference_sumcheck.sum_matches row round_target
+    if b
+    then
+      let b1 := core.option.Option.is_some zk
+      let next_target ←
+        if b1
+        then
+          reference_sumcheck.compute_next_target_sum row u zk_denominators
+            points
+        else
+          do
+          let a ← reference_sumcheck.first_eight row
+          reference_sumcheck.compute_next_target_sum a u denominators points8
+      match next_target with
+      | core.result.Result.Ok target =>
+        let pow_partial_evaluation1 ←
+          reference_sumcheck.partially_evaluate_pow gate pow_partial_evaluation
+            u
+        let round1 ← round + 1#usize
+        ok (cont (target, pow_partial_evaluation1, round1))
+      | core.result.Result.Err e => ok (done (core.result.Result.Err e))
+    else
+      ok (done (core.result.Result.Err
+        reference_error.VerifyError.SumcheckFailed))
+  else ok (done (core.result.Result.Ok (round_target, pow_partial_evaluation)))
+
+/-- [field_proof::reference_sumcheck::verify_rounds]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 267:4-288:1
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.verify_rounds_loop
+  (proof : reference_transcript.Proof) (tp : reference_transcript.Transcript)
+  (zk : Option (reference_transcript.ZkProof × (crypto_bigint.uint.Uint
+  4#usize))) (log_n : Std.Usize)
+  (points : Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  (points8 : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (zk_denominators : Array (crypto_bigint.uint.Uint 4#usize) 9#usize)
+  (round_target : crypto_bigint.uint.Uint 4#usize)
+  (pow_partial_evaluation : crypto_bigint.uint.Uint 4#usize)
+  (round : Std.Usize) :
+  Result (core.result.Result ((crypto_bigint.uint.Uint 4#usize) ×
+    (crypto_bigint.uint.Uint 4#usize)) reference_error.VerifyError)
+  := do
+  loop
+    (fun (round_target1, pow_partial_evaluation1, round1) =>
+      reference_sumcheck.verify_rounds_loop.body proof tp zk log_n points
+      points8 denominators zk_denominators round_target1
+      pow_partial_evaluation1 round1)
+    (round_target, pow_partial_evaluation, round)
+
+/-- [field_proof::reference_sumcheck::verify_rounds]:
+    Source: 'src/reference_sumcheck.rs', lines 248:0-288:1
+    Visibility: public -/
+def reference_sumcheck.verify_rounds
+  (proof : reference_transcript.Proof) (tp : reference_transcript.Transcript)
+  (zk : Option (reference_transcript.ZkProof × (crypto_bigint.uint.Uint
+  4#usize))) (log_n : Std.Usize) :
+  Result (core.result.Result ((crypto_bigint.uint.Uint 4#usize) ×
+    (crypto_bigint.uint.Uint 4#usize)) reference_error.VerifyError)
+  := do
+  let one ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  let points ← reference_sumcheck.domain_points
+  let points8 ← reference_sumcheck.first_eight points
+  let denominators ← reference_sumcheck.denominators
+  let zk_denominators ← reference_sumcheck.zk_denominators
+  let (zk1, round_target) ←
+    match zk with
+    | none =>
+      do
+      let round_target1 ← crypto_bigint.uint.Uint.ZERO 4#usize
+      ok (none, round_target1)
+    | some p =>
+      do
+      let (zk2, libra_challenge) := p
+      let round_target1 ← reference.mul_mod libra_challenge zk2.libra_sum
+      ok (zk, round_target1)
+  reference_sumcheck.verify_rounds_loop proof tp zk1 log_n points points8
+    denominators zk_denominators round_target one 0#usize
+
+/-- [field_proof::reference_sumcheck::zrs]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 296:4-299:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.zrs_loop.body
+  {N : Std.Usize} (values : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array reference_relations.Zr N) (i : Std.Usize) :
+  Result (ControlFlow ((Array reference_relations.Zr N) × Std.Usize) (Array
+    reference_relations.Zr N))
+  := do
+  if i < N
+  then
+    let u ← Array.index_usize values i
+    let a ← Array.update out i u
+    let i1 ← i + 1#usize
+    ok (cont (a, i1))
+  else ok (done out)
+
+/-- [field_proof::reference_sumcheck::zrs]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 296:4-299:5
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.zrs_loop
+  {N : Std.Usize} (values : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array reference_relations.Zr N) (i : Std.Usize) :
+  Result (Array reference_relations.Zr N)
+  := do
+  loop
+    (fun (out1, i1) => reference_sumcheck.zrs_loop.body values out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_sumcheck::zrs]:
+    Source: 'src/reference_sumcheck.rs', lines 293:0-301:1
+    Visibility: public -/
+def reference_sumcheck.zrs
+  {N : Std.Usize} (values : Array (crypto_bigint.uint.Uint 4#usize) N) :
+  Result (Array reference_relations.Zr N)
+  := do
+  let out ← reference_relations.Zr.zero_array N
+  reference_sumcheck.zrs_loop values out 0#usize
+
+/-- [field_proof::reference_sumcheck::verify_sumcheck]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 340:8-343:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.verify_sumcheck_loop.body
+  (a : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (log_n : Std.Usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (evaluation : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i < log_n
+  then
+    let u ← Array.index_usize a i
+    let u1 ← reference.sub_mod one u
+    let evaluation1 ← reference.mul_mod evaluation u1
+    let i1 ← i + 1#usize
+    ok (cont (evaluation1, i1))
+  else ok (done evaluation)
+
+/-- [field_proof::reference_sumcheck::verify_sumcheck]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 340:8-343:9
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.verify_sumcheck_loop
+  (a : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (log_n : Std.Usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (evaluation : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (evaluation1, i1) => reference_sumcheck.verify_sumcheck_loop.body a
+      log_n one evaluation1 i1)
+    (evaluation, i)
+
+/-- [field_proof::reference_sumcheck::verify_sumcheck]:
+    Source: 'src/reference_sumcheck.rs', lines 304:0-355:1
+    Visibility: public -/
+def reference_sumcheck.verify_sumcheck
+  (proof : reference_transcript.Proof) (tp : reference_transcript.Transcript)
+  (vk : reference_shplemini.VerificationKey) :
+  Result (core.result.Result Unit reference_error.VerifyError)
+  := do
+  if vk.log_circuit_size = 0#u64
+  then ok (core.result.Result.Err reference_error.VerifyError.SumcheckFailed)
+  else
+    let i ←
+      lift (UScalar.cast .U64 reference_sumcheck.CONST_PROOF_SIZE_LOG_N)
+    if vk.log_circuit_size > i
+    then ok (core.result.Result.Err reference_error.VerifyError.SumcheckFailed)
+    else
+      let log_n ← lift (UScalar.cast .Usize vk.log_circuit_size)
+      match proof.zk with
+      | none =>
+        match tp.libra_challenge with
+        | none =>
+          let _ ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+          let r ← reference_sumcheck.verify_rounds proof tp none log_n
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let (round_target, pow_partial_evaluation) := val
+            let a ← reference_sumcheck.zrs proof.sumcheck_evaluations
+            let a1 ← reference_sumcheck.zrs tp.alphas
+            let z ←
+              reference_relations.accumulate_relation_evaluations a
+                {
+                  eta := tp.rel_params.eta,
+                  rom_logup_gamma := tp.rel_params.rom_logup_gamma,
+                  beta := tp.rel_params.beta,
+                  gamma := tp.rel_params.gamma,
+                  public_inputs_delta := tp.rel_params.public_inputs_delta
+                } a1 pow_partial_evaluation
+            let b ← reference.same z round_target
+            if b
+            then ok (core.result.Result.Ok ())
+            else
+              ok (core.result.Result.Err
+                reference_error.VerifyError.SumcheckFailed)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame reference_error.VerifyError) residual
+        | some _ =>
+          ok (core.result.Result.Err
+            reference_error.VerifyError.SumcheckFailed)
+      | some zk =>
+        match tp.libra_challenge with
+        | none =>
+          ok (core.result.Result.Err
+            reference_error.VerifyError.SumcheckFailed)
+        | some libra_challenge =>
+          let one ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+          let r ←
+            reference_sumcheck.verify_rounds proof tp (some (zk,
+              libra_challenge)) log_n
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let (round_target, pow_partial_evaluation) := val
+            let a ← reference_sumcheck.zrs proof.sumcheck_evaluations
+            let a1 ← reference_sumcheck.zrs tp.alphas
+            let z ←
+              reference_relations.accumulate_relation_evaluations a
+                {
+                  eta := tp.rel_params.eta,
+                  rom_logup_gamma := tp.rel_params.rom_logup_gamma,
+                  beta := tp.rel_params.beta,
+                  gamma := tp.rel_params.gamma,
+                  public_inputs_delta := tp.rel_params.public_inputs_delta
+                } a1 pow_partial_evaluation
+            let evaluation ←
+              reference_sumcheck.verify_sumcheck_loop tp.sumcheck_u_challenges
+                log_n one one 2#usize
+            let u ← reference.sub_mod one evaluation
+            let u1 ← reference.mul_mod z u
+            let u2 ← reference.mul_mod zk.libra_evaluation libra_challenge
+            let grand_honk_relation_sum ← reference.add_mod u1 u2
+            let b ← reference.same grand_honk_relation_sum round_target
+            if b
+            then ok (core.result.Result.Ok ())
+            else
+              ok (core.result.Result.Err
+                reference_error.VerifyError.SumcheckFailed)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame reference_error.VerifyError) residual
 
 /-- [field_proof::reference_transcript::NUMBER_OF_ALPHAS]
     Source: 'src/reference_transcript.rs', lines 19:0-19:39
@@ -11392,7 +15710,7 @@ def reference_transcript.generate_transcript
      }, keccak9)
 
 /-- [field_proof::reference_verify::to_usize]:
-    Source: 'src/reference_verify.rs', lines 38:0-45:1
+    Source: 'src/reference_verify.rs', lines 39:0-46:1
     Visibility: public -/
 def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   let n ← lift (UScalar.cast .Usize x)
@@ -11402,7 +15720,7 @@ def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   else ok none
 
 /-- [field_proof::reference_verify::whole_words]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 53:4-56:5
+    Source: 'src/reference_verify.rs', lines 54:4-57:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.whole_words_loop.body
@@ -11421,7 +15739,7 @@ def reference_verify.whole_words_loop.body
   else ok (done words)
 
 /-- [field_proof::reference_verify::whole_words]: loop 0:
-    Source: 'src/reference_verify.rs', lines 53:4-56:5
+    Source: 'src/reference_verify.rs', lines 54:4-57:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.whole_words_loop
@@ -11435,7 +15753,7 @@ def reference_verify.whole_words_loop
     (words, i)
 
 /-- [field_proof::reference_verify::whole_words]:
-    Source: 'src/reference_verify.rs', lines 49:0-58:1
+    Source: 'src/reference_verify.rs', lines 50:0-59:1
     Visibility: public -/
 def reference_verify.whole_words
   (bytes : Slice Std.U8) : Result (alloc.vec.Vec (Array Std.U8 32#usize)) := do
@@ -11445,7 +15763,7 @@ def reference_verify.whole_words
     32#usize)) count 0#usize
 
 /-- [field_proof::reference_verify::verify]:
-    Source: 'src/reference_verify.rs', lines 74:0-99:1
+    Source: 'src/reference_verify.rs', lines 75:0-102:1
     Visibility: public -/
 def reference_verify.verify
   (host : host_log.HostLog) (zk : Bool) (verifier : reference_vk.Verifier)
@@ -11483,8 +15801,25 @@ def reference_verify.verify
             transcript.rel_params.gamma verifier.vk.pub_inputs_offset
         let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
         match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          ok (core.result.Result.Ok (), host1)
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let r3 ←
+            reference_sumcheck.verify_sumcheck val
+              {
+                transcript
+                  with
+                  rel_params :=
+                    { transcript.rel_params with public_inputs_delta := val1 }
+              } verifier.vk
+          let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+          match cf3 with
+          | core.ops.control_flow.ControlFlow.Continue _ =>
+            ok (core.result.Result.Ok (), host1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r4 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame reference_error.VerifyError)
+                residual
+            ok (r4, host1)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r3 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

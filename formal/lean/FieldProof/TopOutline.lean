@@ -121,6 +121,13 @@ def piName : ultrahonk_core.public_inputs.PublicInputsError → reference_error.
   | .PublicInputsLength => .PublicInputsLength
   | .NonCanonicalField => .NonCanonicalField
 
+/-- The develop verifier error of the same name as a stage error. -/
+def checkName : ultrahonk_core.CheckError → reference_error.VerifyError
+  | .SumcheckFailed => .SumcheckFailed
+  | .GeminiChallengeInSubgroup => .GeminiChallengeInSubgroup
+  | .ConsistencyCheckFailed => .ConsistencyCheckFailed
+  | .ShpleminiFailed => .ShpleminiFailed
+
 /-- The outcome of a develop verifier result. -/
 def refOut : core.result.Result Unit reference_error.VerifyError → Out
   | .Ok () => .accept
@@ -137,6 +144,14 @@ def coreOut : core.result.Result Unit ultrahonk_core.verify.VerifyError → Out
 /-- `l'` keeps the rejected points, the public inputs and the answers of `l`. -/
 def Frame (l l' : HL) : Prop :=
   l'.bad = l.bad ∧ l'.public_inputs = l.public_inputs ∧ l'.answers = l.answers
+
+/-- `tp` with the public-input delta `d`, as the core's `verify` sets it. -/
+def withDelta (tp : CT) (d : Fr) : CT :=
+  { tp with rel_params := { tp.rel_params with public_inputs_delta := d } }
+
+/-- `tp` with the public-input delta `d`, as develop's `verify` sets it. -/
+def refWithDelta (tp : RT) (d : U4) : RT :=
+  { tp with rel_params := { tp.rel_params with public_inputs_delta := d } }
 
 /-! ### The two sides -/
 
@@ -243,6 +258,16 @@ structure Stages where
             | none, .Err e => e = .InvertOfZero
             | _, _ => False) ∧
           (¬ GoodHints l1.answers l1.hints.val.length H → d = none) ⦄ ⦄
+  /-- Sumcheck: no log on either side. -/
+  sumcheck : ∀ zk n pf cp rp tp tp' d d' vk h w,
+    ProofRel zk n pf cp rp → TxRel zk n tp tp' → DeltaRel d d' → KeyRel vk h w →
+    n.val = vk.log_circuit_size.val →
+    ultrahonk_core.verify.sumcheck cp (withDelta tp d) n ⦃ a =>
+      reference_sumcheck.verify_sumcheck rp (refWithDelta tp' d') w.vk ⦃ b =>
+        match a, b with
+        | .Ok (), .Ok () => True
+        | .Err e, .Err e' => checkName e = e'
+        | _, _ => False ⦄ ⦄
 
 /-! ### Small facts -/
 
@@ -290,6 +315,11 @@ theorem from_proof (e : ultrahonk_core.proof.ProofError) :
 theorem from_pi_name (e : ultrahonk_core.public_inputs.PublicInputsError) :
     ∃ ve, ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError.from e =
       ok ve ∧ errName ve = piName e := by
+  cases e <;> exact ⟨_, rfl, rfl⟩
+
+theorem from_check_name (e : ultrahonk_core.CheckError) :
+    ∃ ve, ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromCheckError.from e = ok ve ∧
+      errName ve = checkName e := by
   cases e <;> exact ⟨_, rfl, rfl⟩
 
 /-! ### The composition -/
@@ -414,6 +444,35 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
   | Err e' => exact hm.elim
   | Ok y =>
   simp only at hm
+  simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
+    uncurry_apply_pair]
+  -- Sumcheck.
+  obtain ⟨a2, hsa, hs2⟩ :=
+    spec_ex (S.sumcheck zk _ proof cp rp tp tp' x y vk h w hp3 htx hm hk hnv)
+  obtain ⟨b2, hsb, hs3⟩ := spec_ex hs2
+  simp only [refWithDelta] at hsb
+  simp only [withDelta] at hsa
+  simp only [hsa, hsb, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  cases a2 with
+  | Err e =>
+    cases b2 with
+    | Ok u => exact hs3.elim
+    | Err e' =>
+      simp only at hs3
+      subst hs3
+      obtain ⟨ve, hve, hn'⟩ := from_check_name e
+      simp only [hve, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+        core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame, core.convert.FromSame.from]
+      exact ⟨H, by rw [hldh, hth], fun _ => ⟨by rw [hsd.eq.2.2.2],
+        by simp [coreOut, refOut, hn']⟩, fun hg => (hg hGl).elim⟩
+  | Ok u =>
+  cases b2 with
+  | Err e' => exact hs3.elim
+  | Ok u' =>
+  cases u
+  cases u'
   simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
     uncurry_apply_pair]
   simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]

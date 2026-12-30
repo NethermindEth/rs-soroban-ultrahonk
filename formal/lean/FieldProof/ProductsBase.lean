@@ -89,6 +89,12 @@ theorem cast32_spec (x : U64) :
     lift (UScalar.cast .U32 x) ⦃ z => z.val = x.val % 2^32 ⦄ := by
   simp only [lift, spec_ok]; simp
 
+theorem shl1_spec (x : U64) {Bx : ℕ} (hx : x.val ≤ Bx) (hB : 2 * Bx < 2^64) :
+    x <<< 1#i32 ⦃ z => z.val = 2 * x.val ∧ z.val ≤ 2 * Bx ⦄ := by
+  step*
+  rw [Nat.shiftLeft_eq, size64, Nat.mod_eq_of_lt (by omega)] at z_post
+  constructor <;> omega
+
 /-- Widened limbs: limb `j` of `a` in a `u64`. -/
 theorem widen_spec (a : Array U32 9#usize) {B : ℕ} (hB : ∀ j < 9, limb a j ≤ B) :
     ultrahonk_core.field.mont.widen a ⦃ w => ∀ j < 9, (w.val[j]!).val = limb a j ∧ limb a j ≤ B ⦄ := by
@@ -146,6 +152,43 @@ theorem idx_spec {n : Usize} (w : Array U64 n) (k : ℕ) (hk : k ≤ UScalar.cMa
   unfold ultrahonk_core.field.mont.M8 ultrahonk_core.field.mont.MODULUS
   step*
   simp_all [Array.make]
+
+/-- Column `k` of a wide accumulator. -/
+def col (s : Array U64 18#usize) (k : ℕ) : ℕ := (s.val[k]!).val
+
+/-- The number that 18 uncarried columns hold: column `k` has weight `2^(29k)`. -/
+def wide (s : Array U64 18#usize) : ℕ := ∑ k ∈ Finset.range 18, col s k * 2^(29*k)
+
+theorem wide_eq (s : Array U64 18#usize) : wide s = col s 0 + col s 1 * 2^29 + col s 2 * 2^58 + col s 3 * 2^87 + col s 4 * 2^116 + col s 5 * 2^145 + col s 6 * 2^174 + col s 7 * 2^203 + col s 8 * 2^232 + col s 9 * 2^261 + col s 10 * 2^290 + col s 11 * 2^319 + col s 12 * 2^348 + col s 13 * 2^377 + col s 14 * 2^406 + col s 15 * 2^435 + col s 16 * 2^464 + col s 17 * 2^493 := by
+  simp [wide, Finset.sum_range_succ]
+
+theorem col_idx (s : Array U64 18#usize) {B : ℕ} (hs : ∀ k < 18, col s k ≤ B) :
+    ∀ k < (18#usize).val, (s.val[k]!).val = col s k ∧ col s k ≤ B :=
+  fun k hk => ⟨rfl, hs k (by simpa using hk)⟩
+
+theorem col_make (x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 : U64) (h) :
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 0 = x0.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 1 = x1.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 2 = x2.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 3 = x3.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 4 = x4.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 5 = x5.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 6 = x6.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 7 = x7.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 8 = x8.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 9 = x9.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 10 = x10.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 11 = x11.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 12 = x12.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 13 = x13.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 14 = x14.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 15 = x15.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 16 = x16.val ∧
+    col (Array.make 18#usize [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12, x13, x14, x15, x16, x17] h) 17 = x17.val := by
+  simp [col, Array.make]
+
+theorem bnd_le (Bs n P : ℕ) (h : n ≤ 9) : Bs + n * P ≤ Bs + 9 * P :=
+  Nat.add_le_add_left (Nat.mul_le_mul_right P h) Bs
 
 theorem r_eq : r = 268435457 + 521120927 * 2^29 + 240919632 * 2^58 + 131109107 * 2^87
     + 361091715 * 2^116 + 47923392 * 2^145 + 10936641 * 2^174 + 240920116 * 2^203

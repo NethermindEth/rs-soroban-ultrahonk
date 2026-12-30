@@ -1,5 +1,5 @@
 import FieldProof.TopOutline
-import FieldProof.ClaimsBase
+import FieldProof.ClaimsSop
 import FieldProof.ParserCore
 import FieldProof.TopTranscript
 /-! `check_verify` returns `ok true` for every input, given the stage lemmas (`TopOutline.Stages`).

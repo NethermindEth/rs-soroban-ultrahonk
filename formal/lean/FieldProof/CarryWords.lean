@@ -186,4 +186,108 @@ theorem to_words_spec (a : Array U32 9#usize) (ha : Limbs29 a) (h256 : value a <
   simp only [List.getElem!_cons_succ, List.getElem!_cons_zero, e3, e8, e13, e18, value_eq]
   omega
 
+namespace Carry
+
+/-- Column `j` of a wide sum, as a number. -/
+def col (s : Array U64 18#usize) (j : ℕ) : ℕ := (s.val[j]!).val
+/-- Value of the first `n` columns; column `j` has weight `2^(29 j)`. -/
+def wideN (s : Array U64 18#usize) (n : ℕ) : ℕ := ∑ j ∈ Finset.range n, col s j * 2^(29*j)
+/-- The number that eighteen columns hold. -/
+def wide (s : Array U64 18#usize) : ℕ := wideN s 18
+
+theorem col_set_ne (a : Array U64 18#usize) (i : Usize) (x : U64) (j : ℕ) (h : j ≠ i.val) :
+    col (a.set i x) j = col a j := by
+  unfold col
+  have := Array.getElem!_Nat_set_ne a i j x (by omega)
+  rw [Array.getElem!_Nat_eq, Array.getElem!_Nat_eq] at this
+  rw [this]
+
+theorem col_set_eq (a : Array U64 18#usize) (i : Usize) (x : U64) (h : i.val < 18) :
+    col (a.set i x) i.val = x.val := by
+  unfold col; simp [h]
+
+theorem wideN_succ (a : Array U64 18#usize) (n : ℕ) :
+    wideN a (n+1) = wideN a n + col a n * 2^(29*n) := by
+  simp [wideN, Finset.sum_range_succ]
+
+theorem wideN_congr (a b : Array U64 18#usize) (n : ℕ) (h : ∀ j < n, col a j = col b j) :
+    wideN a n = wideN b n := by
+  unfold wideN
+  exact Finset.sum_congr rfl fun j hj => by rw [h j (by simpa using hj)]
+
+theorem getElem_col (a : Array U64 18#usize) (i : ℕ) (h : i < a.val.length) :
+    (a.val[i]).val = col a i := by
+  unfold col; rw [getElem!_pos a.val i h]
+
+theorem carry_loop_spec (s : Array U64 18#usize) (hs : ∀ j < 17, col s j < 2^64 - 2^35) :
+    ultrahonk_core.field.mont.carry_loop s (Array.repeat 18#usize 0#u64) 0#u64 0#usize ⦃ o c =>
+      (∀ j < 17, col o j < 2^29) ∧ c.val < 2^35 ∧
+      wideN o 17 + c.val * 2^(29*17) = wideN s 17 ⦄ := by
+  unfold ultrahonk_core.field.mont.carry_loop
+  apply loop.spec_decr_nat (measure := fun x => 17 - x.2.2.val)
+    (inv := fun (o, c, k) => k.val ≤ 17 ∧ c.val < 2^35 ∧ (∀ j < k.val, col o j < 2^29) ∧
+      wideN o k.val + c.val * 2^(29*k.val) = wideN s k.val)
+  · rintro ⟨o, c, k⟩ ⟨hk, hc, ho, hv⟩
+    unfold ultrahonk_core.field.mont.carry_loop.body ultrahonk_core.field.mont.N ultrahonk_core.field.mont.W
+    step*
+    · have hk17 : k.val < 17 := by scalar_tac
+      have hsl := hs k.val hk17
+      have e2 : i2.val = col s k := by rw [i2_post, getElem_col]
+      have et : t.val = col s k + c.val := by
+        rw [t_post, core.num.U64.wrapping_add_val_eq, e2, size64]; omega
+      have e4 : i4.val = t.val % 2^29 := by
+        rw [i4_post, UScalar.val_and, i3_post, Nat.and_two_pow_sub_one_eq_mod]
+      have ec : c1.val = t.val / 2^29 := by rw [c1_post, Nat.shiftRight_eq_div_pow]
+      rw [k1_post, a_post]
+      refine ⟨by omega, by omega, ?_, ?_, by omega⟩
+      · intro j hj
+        by_cases e : j = k.val
+        · subst e; rw [col_set_eq _ _ _ (by omega)]; omega
+        · rw [col_set_ne _ _ _ _ e]; exact ho j (by omega)
+      · rw [wideN_succ, wideN_succ, wideN_congr (o.set k i4) o k.val
+          (fun j hj => col_set_ne _ _ _ _ (by omega)), col_set_eq _ _ _ (by omega)]
+        have h3 : 2^(29*(k.val+1)) = 2^29 * 2^(29*k.val) := by ring
+        have hd : i4.val + 2^29 * c1.val = col s k + c.val := by omega
+        rw [h3]
+        linear_combination hv + 2^(29*k.val) * hd
+    all_goals
+      have : k.val = 17 := by scalar_tac
+      rw [this] at ho hv
+      exact ⟨ho, hc, hv⟩
+  · show 0 ≤ 17 ∧ _
+    have e0 : (0#usize).val = 0 := rfl
+    have e1 : (0#u64).val = 0 := rfl
+    simp only [e0, e1, wideN, Finset.range_zero, Finset.sum_empty]
+    simp
+
+end Carry
+
 open Carry
+
+/-- Carries columns 0 to 16 into the next one. -/
+theorem carry_spec (s : Array U64 18#usize) (hs : ∀ j < 17, col s j < 2^64 - 2^35)
+    (hv : wide s < 2^557) :
+    ultrahonk_core.field.mont.carry s ⦃ o => (∀ j < 17, col o j < 2^29) ∧ wide o = wide s ⦄ := by
+  unfold ultrahonk_core.field.mont.carry ultrahonk_core.field.mont.N
+  step with carry_loop_spec s hs as ⟨o1, c, ho, hc, hw⟩
+  step*
+  have e17 : i1.val = 17 := by scalar_tac
+  have e4 : i4.val = 17 := by scalar_tac
+  have hs17 : wide s = wideN s 17 + col s 17 * 2^493 := by rw [wide, wideN_succ]
+  have e2 : i2.val = col s 17 := by rw [i2_post, getElem_col, e17]
+  have hsum : (c.val + col s 17) * 2^493 < 2^557 := by
+    have : wideN o1 17 + (c.val + col s 17) * 2^493 = wide s := by
+      rw [hs17, ← hw]; ring
+    omega
+  have hlt : c.val + col s 17 < 2^64 := by
+    by_contra h
+    have : 2^64 * 2^493 ≤ (c.val + col s 17) * 2^493 := Nat.mul_le_mul_right _ (by omega)
+    omega
+  have e3 : i3.val = col s 17 + c.val := by
+    rw [i3_post, core.num.U64.wrapping_add_val_eq, e2, size64]; omega
+  rw [o_post]
+  refine ⟨fun j hj => by rw [col_set_ne _ _ _ _ (by omega)]; exact ho j hj, ?_⟩
+  rw [wide, wideN_succ, wideN_congr (o1.set i4 i3) o1 17
+    (fun j hj => col_set_ne _ _ _ _ (by omega)), ← e4, col_set_eq _ _ _ (by omega), e3, e4,
+    hs17, ← hw]
+  ring

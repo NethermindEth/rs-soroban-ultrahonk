@@ -21,9 +21,28 @@ theorem value_MODULUS : value ultrahonk_core.field.mont.MODULUS = r := by
 theorem value_TWO_R : value ultrahonk_core.field.mont.TWO_R = 2 * r := by
   rw [value_eq]; unfold limb ultrahonk_core.field.mont.TWO_R r; simp
 
+theorem value_FOUR_R_SPREAD : value ultrahonk_core.field.mont.FOUR_R_SPREAD = 4 * r := by
+  rw [value_eq]; unfold limb ultrahonk_core.field.mont.FOUR_R_SPREAD r; simp
+
+/-- Limbs 0 to 7 of `FOUR_R_SPREAD` are in `[2^29 - 1, 2^30)`; limb 8 is at least limb 8 of
+`TWO_R` and below `2^29`. -/
+theorem limbs_FOUR_R_SPREAD :
+    (∀ j < 8, 2^29 - 1 ≤ limb ultrahonk_core.field.mont.FOUR_R_SPREAD j ∧ limb ultrahonk_core.field.mont.FOUR_R_SPREAD j < 2^30) ∧
+    limb ultrahonk_core.field.mont.TWO_R 8 ≤ limb ultrahonk_core.field.mont.FOUR_R_SPREAD 8 ∧ limb ultrahonk_core.field.mont.FOUR_R_SPREAD 8 < 2^29 := by
+  refine ⟨fun j hj => ?_, ?_, ?_⟩
+  · unfold limb ultrahonk_core.field.mont.FOUR_R_SPREAD; interval_cases j <;> simp
+  · unfold limb ultrahonk_core.field.mont.FOUR_R_SPREAD ultrahonk_core.field.mont.TWO_R; simp
+  · unfold limb ultrahonk_core.field.mont.FOUR_R_SPREAD; simp
+
 theorem r_lt : r < 2^254 := by unfold r; norm_num
 
 /-! ## Reduced forms -/
+
+theorem valid_limb8 (a : Array U32 9#usize) (ha : Valid a) : limb a 8 ≤ 6342812 := by
+  have h1 := limb8_le a
+  have h2 := ha.2
+  unfold r at h2
+  omega
 
 end Carry
 
@@ -173,3 +192,100 @@ theorem is_canonical_spec (a : Array U32 9#usize) (ha : Limbs29 a) :
       · exact h'
     exact UScalar.eq_of_val_eq this
 
+namespace Carry
+
+theorem add_lazy_loop_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Limbs29 b) :
+    ultrahonk_core.field.mont.add_lazy_loop a b (Array.repeat 9#usize 0#u32) 0#usize ⦃ s =>
+      ∀ j < 9, limb s j = limb a j + limb b j ⦄ := by
+  unfold ultrahonk_core.field.mont.add_lazy_loop
+  apply loop.spec_decr_nat (measure := fun x => 9 - x.2.val)
+    (inv := fun (s, i) => i.val ≤ 9 ∧ ∀ j < i.val, limb s j = limb a j + limb b j)
+  · rintro ⟨s, i⟩ ⟨hi, hs⟩
+    unfold ultrahonk_core.field.mont.add_lazy_loop.body ultrahonk_core.field.mont.N
+    step*
+    · have hi9 : i.val < 9 := by scalar_tac
+      have hal := ha i.val hi9
+      have hbl := hb i.val hi9
+      rw [i4_post, a1_post]
+      refine ⟨by omega, limb_fill _ _ _ _ hi9 hs ?_, by omega⟩
+      rw [i3_post, core.num.U32.wrapping_add_val_eq, i1_post, i2_post, getElem_limb,
+        getElem_limb]
+      simp only [size32]
+      omega
+    all_goals
+      have : i.val = 9 := by scalar_tac
+      rw [this] at hs; exact hs
+  · simp
+
+theorem sub_lazy_loop_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Valid b) :
+    ultrahonk_core.field.mont.sub_lazy_loop a b (Array.repeat 9#usize 0#u32) 0#usize ⦃ s =>
+      ∀ j < 9, limb s j + limb b j = limb a j + limb ultrahonk_core.field.mont.FOUR_R_SPREAD j ⦄ := by
+  have h8 := valid_limb8 b hb
+  obtain ⟨hF, hF8, _⟩ := limbs_FOUR_R_SPREAD
+  have hT8 : limb ultrahonk_core.field.mont.TWO_R 8 = 6342812 := by unfold limb ultrahonk_core.field.mont.TWO_R; simp
+  unfold ultrahonk_core.field.mont.sub_lazy_loop
+  apply loop.spec_decr_nat (measure := fun x => 9 - x.2.val)
+    (inv := fun (s, i) => i.val ≤ 9 ∧
+      ∀ j < i.val, limb s j + limb b j = limb a j + limb ultrahonk_core.field.mont.FOUR_R_SPREAD j)
+  · rintro ⟨s, i⟩ ⟨hi, hs⟩
+    unfold ultrahonk_core.field.mont.sub_lazy_loop.body ultrahonk_core.field.mont.N
+    step*
+    · have hi9 : i.val < 9 := by scalar_tac
+      have hal := ha i.val hi9
+      have hbl := hb.1 i.val hi9
+      have hge : limb b i ≤ limb ultrahonk_core.field.mont.FOUR_R_SPREAD i ∧ limb ultrahonk_core.field.mont.FOUR_R_SPREAD i < 2^30 := by
+        by_cases e : i.val < 8
+        · have := hF i.val e; omega
+        · have e' : i.val = 8 := by omega
+          rw [e']; omega
+      rw [i6_post, a1_post]
+      refine ⟨by omega, ?_, by omega⟩
+      intro j hj
+      by_cases e : j = i.val
+      · subst e
+        rw [limb_set_eq _ _ _ hi9, i5_post, core.num.U32.wrapping_add_val_eq, i4_post,
+          core.num.U32.wrapping_sub_val_eq, i1_post, i2_post, i3_post, getElem_limb,
+          getElem_limb, getElem_limb]
+        simp only [size32]
+        omega
+      · rw [limb_set_ne _ _ _ _ e]; exact hs j (by omega)
+    all_goals
+      have : i.val = 9 := by scalar_tac
+      rw [this] at hs; exact hs
+  · simp
+
+end Carry
+
+/-- `a + b` with no carry: limbs below `2^30`, the exact sum. -/
+theorem add_lazy_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Limbs29 b) :
+    ultrahonk_core.field.mont.add_lazy a b ⦃ c => (∀ j < 9, limb c j < 2^30) ∧ value c = value a + value b ⦄ := by
+  unfold ultrahonk_core.field.mont.add_lazy
+  apply WP.spec_mono (add_lazy_loop_spec a b ha hb)
+  intro s hs
+  refine ⟨fun j hj => by have := ha j hj; have := hb j hj; rw [hs j hj]; omega, ?_⟩
+  have := valN_add_of a (Array.repeat 9#usize 0#u32) s b 9 fun j hj => by
+    rw [hs j hj, limb_repeat _ _ hj]; rfl
+  have h0 : valN (Array.repeat 9#usize 0#u32) 9 = 0 := by
+    simp [valN, limb_repeat]
+    intro j hj; rw [limb_repeat _ _ hj]; rfl
+  unfold value; omega
+
+/-- `a - b + 4r` with no borrow: limbs below `3 * 2^29`. -/
+theorem sub_lazy_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Valid b) :
+    ultrahonk_core.field.mont.sub_lazy a b ⦃ c =>
+      (∀ j < 9, limb c j < 3 * 2^29) ∧ value c + value b = value a + 4 * r ⦄ := by
+  have h8 := valid_limb8 b hb
+  obtain ⟨hF, hF8, hF8'⟩ := limbs_FOUR_R_SPREAD
+  unfold ultrahonk_core.field.mont.sub_lazy
+  apply WP.spec_mono (sub_lazy_loop_spec a b ha hb)
+  intro s hs
+  refine ⟨fun j hj => ?_, ?_⟩
+  · have := ha j hj
+    have := hs j hj
+    by_cases e : j < 8
+    · have := hF j e; omega
+    · have e' : j = 8 := by omega
+      subst e'; omega
+  · have := valN_add_of a b s ultrahonk_core.field.mont.FOUR_R_SPREAD 9 hs
+    rw [← value_FOUR_R_SPREAD]
+    exact this

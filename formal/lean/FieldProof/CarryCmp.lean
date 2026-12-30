@@ -138,3 +138,110 @@ theorem is_zero_spec (a : Array U32 9#usize) (ha : Valid a) :
     · left; exact UScalar.eq_of_val_eq h
     · right; exact UScalar.eq_of_val_eq h
 
+namespace Carry
+
+@[step] theorem mac_spec (acc x y : U64) :
+    ultrahonk_core.field.mont.mac acc x y ⦃ z => z.val = (acc.val + x.val * y.val % 2^64) % 2^64 ⦄ := by
+  unfold ultrahonk_core.field.mont.mac
+  step*
+  simp [i_post, U64.size, U64.numBits]
+
+/-- `2r - a` for a reduced `a`. -/
+theorem neg_spec (a : Array U32 9#usize) (ha : Valid a) :
+    ultrahonk_core.field.mont.sbb ultrahonk_core.field.mont.TWO_R a ⦃ d c => Limbs29 d ∧ value d = 2 * r - value a ∧ c.val ≤ 1 ⦄ := by
+  apply WP.spec_mono (sbb_spec ultrahonk_core.field.mont.TWO_R a limbs29_TWO_R ha.1)
+  rintro ⟨d, c⟩ ⟨hd, hc, hv⟩
+  have := value_lt d hd
+  have := ha.2
+  have := r_lt
+  rw [value_TWO_R] at hv
+  refine ⟨hd, ?_, hc⟩
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hc with h | h
+  · rw [h] at hv; omega
+  · rw [h] at hv; omega
+
+theorem scale_loop_spec (x : Array U32 9#usize) (hx : Limbs29 x) (k : U32) (hk : k.val ≤ 35) :
+    ultrahonk_core.field.mont.scale_loop k x (Array.repeat 9#usize 0#u32) 0#u64 0#usize ⦃ o =>
+      Limbs29 o ∧ ∃ c ≤ 35, value o + c * 2^261 = k.val * value x ⦄ := by
+  unfold ultrahonk_core.field.mont.scale_loop
+  apply loop.spec_decr_nat (measure := fun x => 9 - x.2.2.val)
+    (inv := fun (o, c, i) => i.val ≤ 9 ∧ c.val ≤ 35 ∧ (∀ j < i.val, limb o j < 2^29) ∧
+      valN o i.val + c.val * 2^(29*i.val) = k.val * valN x i.val)
+  · rintro ⟨o, c, i⟩ ⟨hi, hc, ho, hv⟩
+    unfold ultrahonk_core.field.mont.scale_loop.body ultrahonk_core.field.mont.N ultrahonk_core.field.mont.W
+    step*
+    · have hi9 : i.val < 9 := by scalar_tac
+      have hxl := hx i.val hi9
+      have hk32 : k.val < 2^32 := by scalar_tac
+      have e1 : i2.val = limb x i := by
+        rw [i2_post, UScalar.cast_val_eq, i1_post, getElem_limb]
+        exact Nat.mod_eq_of_lt (by simp; omega)
+      have e3 : i3.val = k.val := by
+        rw [i3_post, UScalar.cast_val_eq]
+        exact Nat.mod_eq_of_lt (by simp; omega)
+      have hp : limb x i * k.val ≤ (2^29 - 1) * 35 := Nat.mul_le_mul (by omega) hk
+      have et : t.val = c.val + limb x i * k.val := by
+        rw [t_post, e1, e3]
+        generalize limb x i * k.val = p at *
+        omega
+      have e5 : i5.val = t.val % 2^29 := by
+        rw [i5_post, UScalar.val_and, i4_post, Nat.and_two_pow_sub_one_eq_mod]
+      have e6 : i6.val = t.val % 2^29 := by
+        rw [i6_post, UScalar.cast_val_eq, e5]
+        exact Nat.mod_eq_of_lt (by simp; omega)
+      have ec : c1.val = t.val / 2^29 := by rw [c1_post, Nat.shiftRight_eq_div_pow]
+      rw [i7_post, a_post]
+      refine ⟨by omega, by omega, norm_set o i i6 hi9 ho (by omega), ?_, by omega⟩
+      rw [valN_succ, valN_succ, valN_set, limb_set_eq _ _ _ hi9]
+      have h3 : 2^(29*(i.val+1)) = 2^29 * 2^(29*i.val) := by ring
+      have hd : i6.val + 2^29 * c1.val = c.val + limb x i * k.val := by omega
+      rw [h3]
+      linear_combination hv + 2^(29*i.val) * hd
+    all_goals
+      have : i.val = 9 := by scalar_tac
+      rw [this] at ho hv
+      have e : 29 * 9 = 261 := rfl
+      rw [e] at hv
+      exact ⟨ho, c.val, hc, hv⟩
+  · simp [valN]
+
+end Carry
+
+/-- `k * a`, or `k * (2r - a)` when `neg`, for a reduced `a` and `k ≤ 35`. -/
+theorem scale_spec (a : Array U32 9#usize) (k : U32) (neg : Bool) (ha : Valid a)
+    (hk : k.val ≤ 35) :
+    ultrahonk_core.field.mont.scale a k neg ⦃ c => Limbs29 c ∧ value c ≤ 70 * r ∧
+      value c = k.val * (if neg then 2 * r - value a else value a) ⦄ := by
+  have h2 := ha.2
+  have := r_lt
+  have fin : ∀ x : Array U32 9#usize, Limbs29 x → value x ≤ 2 * r →
+      ultrahonk_core.field.mont.scale_loop k x (Array.repeat 9#usize 0#u32) 0#u64 0#usize ⦃ c =>
+        Limbs29 c ∧ value c ≤ 70 * r ∧ value c = k.val * value x ⦄ := by
+    intro x hx hvx
+    apply WP.spec_mono (scale_loop_spec x hx k hk)
+    rintro o ⟨ho, c, hc, hv⟩
+    have hb : k.val * value x ≤ 35 * (2 * r) := Nat.mul_le_mul hk hvx
+    have := value_lt o ho
+    have hc0 : c = 0 := by
+      by_contra hne
+      have : 2^261 ≤ c * 2^261 := Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero hne)
+      linarith
+    subst hc0
+    refine ⟨ho, by linarith, by linarith⟩
+  unfold ultrahonk_core.field.mont.scale
+  split
+  · rename_i hn
+    step with neg_spec a ha as ⟨d, hd, hv, _⟩
+    rcases d with ⟨d, c⟩
+    apply WP.spec_bind (Pₘ := fun x => x = d)
+    · exact (WP.spec_ok _).mpr rfl
+    · intro x hx; subst hx
+      simp only at hd hv
+      apply WP.spec_mono (fin _ hd (by omega))
+      intro o ho; rw [← hv]; exact ho
+  · rename_i hn
+    apply WP.spec_bind (Pₘ := fun x => x = a)
+    · exact (WP.spec_ok _).mpr rfl
+    · intro x hx; subst hx
+      apply WP.spec_mono (fin _ ha.1 (by omega))
+      intro o ho; exact ho

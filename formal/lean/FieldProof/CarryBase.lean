@@ -18,6 +18,8 @@ namespace Carry
   simp [UScalar.cast_val_eq, hm]
 
 theorem size32 : UScalar.size .U32 = 2^32 := by simp [U32.size, U32.numBits]
+theorem size64 : UScalar.size .U64 = 2^64 := by simp [U64.size, U64.numBits]
+
 /-- `0 - c` for a borrow `c`: zero or all ones. -/
 theorem neg_borrow (c : U32) (h : c.val ≤ 1) :
     (core.num.U32.wrapping_sub 0#u32 c).val = if c.val = 0 then 0 else 2^32 - 1 := by
@@ -94,6 +96,18 @@ theorem norm_set (s : Array U32 9#usize) (i : Usize) (x : U32) (hi : i.val < 9)
   by_cases h : j = i.val
   · subst h; rw [limb_set_eq _ _ _ hi]; exact hx
   · rw [limb_set_ne _ _ _ _ h]; exact hs j (by omega)
+
+/-- Limb-wise `c + b = a + d` gives the same for the values. -/
+theorem valN_add_of (a b c d : Array U32 9#usize) (n : ℕ)
+    (h : ∀ j < n, limb c j + limb b j = limb a j + limb d j) :
+    valN c n + valN b n = valN a n + valN d n := by
+  induction n with
+  | zero => simp [valN]
+  | succ n ih =>
+    rw [valN_succ, valN_succ, valN_succ, valN_succ]
+    have h1 := ih fun j hj => h j (by omega)
+    have h2 := h n (by omega)
+    linear_combination h1 + 2^(29*n) * h2
 
 /-- Digits below `2^29` are unique. -/
 theorem limbs_eq_of_valN (a b : Array U32 9#usize) (n : ℕ)

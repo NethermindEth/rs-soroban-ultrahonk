@@ -1,6 +1,7 @@
 import FieldProof.TopCheck
 import FieldProof.StageFields
 import FieldProof.TopTranscript
+import FieldProof.SumcheckStageTop
 /-! The claim of `src/verify_checks.rs`: the optimised verifier equals develop's, for every input.
 `stages` holds the lemma of every stage, and `check_verify_of_stages` joins them. -/
 set_option exponentiation.threshold 600
@@ -24,6 +25,7 @@ def stages : Stages where
   pi := pi_field
   tx := TopTx.tx
   delta := TopTx.delta
+  sumcheck := sumcheck_field
 
 end StageRels
 
