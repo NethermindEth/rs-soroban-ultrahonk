@@ -1,2 +1,4 @@
 /target
 /lean/.lake
+*.llbc
+__pycache__/

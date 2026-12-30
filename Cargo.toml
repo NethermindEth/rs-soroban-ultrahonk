@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/ultrahonk-core",
     "crates/ultrahonk-soroban-verifier",
     "crates/test-utils",
     "contracts/rs-soroban-ultrahonk",

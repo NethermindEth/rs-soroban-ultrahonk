@@ -2,24 +2,20 @@ name: Formal
 
 # Runs formal/check.sh: Rust gates, regeneration with Charon, Aeneas and gen_challenge.sh, and
 # lake comparator in its bwrap sandbox. The checkout is clean, so no proof file is compiled
-# before the comparison. No step uses a cache: a proof file can write to lean/.lake while it
-# compiles, and a cache would carry that into later runs.
+# before the comparison. Every pull request runs it, so a required check never shows as skipped.
+# A push runs it only on main and develop, so a pull request branch is not checked twice. The
+# formal crate translates crates/ultrahonk-core, and check.sh rejects a root .cargo config.
 on:
   push:
     branches: [main, develop]
     paths:
       - "formal/**"
+      - "crates/ultrahonk-core/**"
       - ".cargo/**"
       - "rust-toolchain"
       - "rust-toolchain.toml"
       - ".github/workflows/formal.yml"
   pull_request:
-    paths:
-      - "formal/**"
-      - ".cargo/**"
-      - "rust-toolchain"
-      - "rust-toolchain.toml"
-      - ".github/workflows/formal.yml"
 
 permissions:
   contents: read

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Writes the challenge that `lake comparator` judges the Lean proofs against.
 # Reads the Charon output target/f.llbc, not Rust or Lean text. Run after Charon, from anywhere.
-# For each Rust `pub fn field_proof::claim::check_x(a, b) -> bool`, lean/Challenge.lean states
-#   theorem check_x_holds : ∀ x0 x1, @field_proof.claim.check_x x0 x1 = Aeneas.Std.Result.ok true
+# For each Rust `pub fn field_proof::m::check_x(a, b) -> bool` in a claim module m,
+# lean/Challenge.lean states
+#   theorem check_x_holds : ∀ x0 x1, @field_proof.m.check_x x0 x1 = Aeneas.Std.Result.ok true
 # that is: for all inputs, the Lean translation of check_x returns `true` and does not panic.
 # lean/comparator.json names these theorems. Both are committed; check.sh fails if they differ.
 set -euo pipefail
 cd "$(dirname "$0")"
-CLAIM_MODULE=claim # The Rust module that holds the claims.
+CLAIM_MODULES='^[a-z0-9_]+_checks$' # The Rust modules that hold the claims.
 
 fail() {
   echo "gen_challenge.sh: $1" >&2
@@ -23,7 +24,7 @@ esac
 # Prints one line "<module>.<function> <input count>" per claim, sorted. jq stops with an error on
 # a claim that Charon did not translate, that is generic or does not return bool, and on a check_*
 # function elsewhere in the crate.
-claims=$(jq -r --arg mod "$CLAIM_MODULE" '
+claims=$(jq -r --arg mod "$CLAIM_MODULES" '
   # Charon writes a type or a name once as {"Value": [id, x]}, then as {"Deduplicated": id}.
   # Types and names number their ids separately.
   [.. | objects | .Value? | arrays | select(length == 2)] as $values
@@ -41,7 +42,8 @@ claims=$(jq -r --arg mod "$CLAIM_MODULE" '
     | ($elems | map(.Ident[0]? // "{\(keys[0] | ascii_downcase)}")) as $path
     | select($path[0] == "field_proof" and ($path[-1] | startswith("check_")))
     | ($path | join("::")) as $rust | $d
-    | if ($path | length) != 3 or $path[1] != $mod then error("\($rust) is outside \($mod)")
+    | if ($path | length) != 3 or ($path[1] | test($mod) | not) then
+        error("\($rust) is not in a claim module")
       elif ($elems | map(.Ident[1]?) | any(. != 0)) then error("\($rust): name clash")
       elif .reason or .body == "Opaque" or .item_meta.has_errors then
         error("\($rust): no translated body")
@@ -50,7 +52,10 @@ claims=$(jq -r --arg mod "$CLAIM_MODULE" '
       elif (.signature.output | is_bool | not) then error("\($rust) does not return bool")
       else "\($path[1]).\($path[2]) \(.signature.inputs | length)" end ]
   | sort | .[]' target/f.llbc) || fail "jq rejected target/f.llbc (message above)"
-[ -n "$claims" ] || fail "no function field_proof::$CLAIM_MODULE::check_* in target/f.llbc"
+[ -n "$claims" ] || fail "no claim field_proof::<claim module>::check_* in target/f.llbc"
+# The theorem name drops the module, so two claim modules must not share a function name.
+dup=$(cut -d' ' -f1 <<<"$claims" | cut -d. -f2 | sort | uniq -d)
+[ -z "$dup" ] || fail "two claims are named ${dup//$'\n'/ }"
 
 {
   echo "import FieldProof.Extraction.Funs"

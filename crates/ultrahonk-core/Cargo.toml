@@ -1,0 +1,17 @@
+[package]
+name = "ultrahonk-core"
+version = "0.1.1"
+edition = "2021"
+rust-version = "1.92"
+publish = ["crates-io"]
+license.workspace = true
+description = "Host-independent part of the UltraHonk verifier: the BN254 scalar field, sumcheck and the ZK consistency check"
+repository = "https://github.com/NethermindEth/rs-soroban-ultrahonk"
+keywords = ["ultrahonk", "noir", "soroban", "stellar", "cryptography"]
+categories = ["cryptography", "no-std"]
+include = ["/Cargo.toml", "/src/**", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+[dependencies]
+
+[dev-dependencies]
+ruint = { version = "1.21", default-features = false }

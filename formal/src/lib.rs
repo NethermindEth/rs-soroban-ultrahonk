@@ -1,4 +1,5 @@
-//! A BN254 scalar-field addition, and a claim that it equals crypto-bigint.
+//! One claim, stated in Rust: our field multiplication equals crypto-bigint's. [`field_checks`] holds it.
 
-pub mod claim;
-pub mod fr_add;
+pub mod field_checks;
+pub mod reference;
+pub mod reference_transcript;
