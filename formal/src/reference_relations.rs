@@ -1,65 +1,160 @@
-pub const NUMBER_OF_SUBRELATIONS: usize = 31;
+//! Reference relations: develop's (f5b60dd, 0.2.0-beta.1) `relations.rs`, with every field
+//! operation done by crypto-bigint on canonical values.
+//!
+//! The transcription keeps develop's functions, statement order and slot numbers. `while` loops
+//! stand for develop's `for` loops and its `fold` over an iterator, there is no `Env`, and
+//! develop's `Fr` is [`Zr`], a value below r with crypto-bigint operators. The name differs
+//! because Aeneas names operator impls by type name, and `Fr` clashes with the core's. Each
+//! other change is marked `// differs:`.
 
+use crate::reference::{add_mod, mul_mod, sub_mod};
+use core::ops::{Add, Mul, Sub};
+use crypto_bigint::U256;
+
+pub const NUMBER_OF_SUBRELATIONS: usize = 31;
 pub const NUMBER_OF_ENTITIES: usize = 41;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Zr(pub Bn254Fr);
+/// A field element: a value below r. Every constructor keeps it below r.
+///
+/// No `Debug` or `PartialEq`: their crypto-bigint impls call `core::fmt` and `subtle`, which
+/// Aeneas cannot translate. Compare the `U256` values instead.
+#[derive(Clone)]
+pub struct Zr(pub U256);
 
 impl Zr {
     pub fn one() -> Self {
-        Self(Bn254Fr::from_u256(U256::from_u32(1)))
+        Self(U256::from_words([1, 0, 0, 0]))
     }
 
     pub fn from_u64(x: u64) -> Self {
-        Self(Bn254Fr::from_u256(U256::from_u128(x as u128)))
+        Self(U256::from_words([x, 0, 0, 0]))
     }
 
-    /// Precomputed NEG_HALF = (r - 1)/2, where `r` is the BN254 *scalar*-field
-    /// modulus (not the base-field modulus `p`). Equivalently -1/2 mod r.
+    // differs: this constant and the next four are 64-bit words, least significant first, for
+    // develop's big-endian bytes.
+    /// `(r - 1) / 2`, that is `-1/2`. develop `Fr::neg_half`.
     pub fn neg_half() -> Self {
-        Self(Bn254Fr::from_bytes(bytesn!(
-            &env,
-            0x183227397098d014dc2822db40c0ac2e9419f4243cdcb848a1f0fac9f8000000
-        )))
+        Self(U256::from_words([
+            0xa1f0_fac9_f800_0000,
+            0x9419_f424_3cdc_b848,
+            0xdc28_22db_40c0_ac2e,
+            0x1832_2739_7098_d014,
+        ]))
     }
 
+    /// `r - 1`. develop `Fr::minus_one`.
     pub fn minus_one() -> Self {
-        Self(Bn254Fr::from_bytes(bytesn!(
-            &env,
-            0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000000
-        )))
+        Self(U256::from_words([
+            0x43e1_f593_f000_0000,
+            0x2833_e848_79b9_7091,
+            0xb850_45b6_8181_585d,
+            0x3064_4e72_e131_a029,
+        ]))
     }
 
+    /// `r - 2`. develop `Fr::minus_two`.
     pub fn minus_two() -> Self {
-        Self(Bn254Fr::from_bytes(bytesn!(
-            &env,
-            0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593efffffff
-        )))
+        Self(U256::from_words([
+            0x43e1_f593_efff_ffff,
+            0x2833_e848_79b9_7091,
+            0xb850_45b6_8181_585d,
+            0x3064_4e72_e131_a029,
+        ]))
     }
 
+    /// `r - 3`. develop `Fr::minus_three`.
     pub fn minus_three() -> Self {
-        Self(Bn254Fr::from_bytes(bytesn!(
-            &env,
-            0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593effffffe
-        )))
+        Self(U256::from_words([
+            0x43e1_f593_efff_fffe,
+            0x2833_e848_79b9_7091,
+            0xb850_45b6_8181_585d,
+            0x3064_4e72_e131_a029,
+        ]))
     }
 }
 
-/// Challenges and derived values the relations take as parameters.
-///
-/// BB: `Honk.RelationParameters`
-#[derive(Clone, Debug)]
+/// Implements `$trait` for every owned and borrowed pair of [`Zr`], through `$f`.
+macro_rules! binop {
+    ($trait:ident, $method:ident, $f:ident) => {
+        binop!(@impl $trait, $method, $f, Zr, Zr);
+        binop!(@impl $trait, $method, $f, Zr, &Zr);
+        binop!(@impl $trait, $method, $f, &Zr, Zr);
+        binop!(@impl $trait, $method, $f, &Zr, &Zr);
+    };
+    (@impl $trait:ident, $method:ident, $f:ident, $lhs:ty, $rhs:ty) => {
+        impl $trait<$rhs> for $lhs {
+            type Output = Zr;
+
+            fn $method(self, rhs: $rhs) -> Zr {
+                Zr($f(&self.0, &rhs.0))
+            }
+        }
+    };
+}
+
+binop!(Add, add, add_mod);
+binop!(Sub, sub, sub_mod);
+binop!(Mul, mul, mul_mod);
+
+/// The values of every entity, in bb's entity order (develop `Wire` in `types.rs`).
+pub type Evaluations = [Zr; NUMBER_OF_ENTITIES];
+
+/// develop `Wire`, the positions in [`Evaluations`].
+// differs: constants for the variants of an enum.
+pub mod wire {
+    pub const SIGMA1: usize = 0;
+    pub const SIGMA2: usize = 1;
+    pub const SIGMA3: usize = 2;
+    pub const SIGMA4: usize = 3;
+    pub const ID1: usize = 4;
+    pub const ID2: usize = 5;
+    pub const ID3: usize = 6;
+    pub const ID4: usize = 7;
+    pub const LAGRANGE_FIRST: usize = 8;
+    pub const LAGRANGE_LAST: usize = 9;
+    pub const Q_LOOKUP: usize = 10;
+    pub const TABLE1: usize = 11;
+    pub const TABLE2: usize = 12;
+    pub const TABLE3: usize = 13;
+    pub const TABLE4: usize = 14;
+    pub const QM: usize = 15;
+    pub const QR: usize = 16;
+    pub const QO: usize = 17;
+    pub const QC: usize = 18;
+    pub const QL: usize = 19;
+    pub const Q4: usize = 20;
+    pub const Q_ARITH: usize = 21;
+    pub const Q_RANGE: usize = 22;
+    pub const Q_ELLIPTIC: usize = 23;
+    pub const WL: usize = 28;
+    pub const WR: usize = 29;
+    pub const WO: usize = 30;
+    pub const W4: usize = 31;
+    pub const Z_PERM: usize = 32;
+    pub const LOOKUP_INVERSES: usize = 33;
+    pub const LOOKUP_READ_COUNTS: usize = 34;
+    pub const LOOKUP_READ_TAGS: usize = 35;
+    pub const WL_SHIFT: usize = 36;
+    pub const WR_SHIFT: usize = 37;
+    pub const WO_SHIFT: usize = 38;
+    pub const W4_SHIFT: usize = 39;
+    pub const Z_PERM_SHIFT: usize = 40;
+}
+
+use wire::*;
+
 pub struct RelationParameters {
     pub eta: Zr,
-    /// Additive offset of the ROM log-derivative relation.
     pub rom_logup_gamma: Zr,
     pub beta: Zr,
     pub gamma: Zr,
     pub public_inputs_delta: Zr,
 }
 
+pub type Subrelations = [Zr; NUMBER_OF_SUBRELATIONS];
+
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateArithmeticRelation
-fn accumulate_arithmetic_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
+pub fn accumulate_arithmetic_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
     let one = Zr::one();
     let two = Zr::from_u64(2);
     let three = Zr::from_u64(3);
@@ -92,7 +187,7 @@ fn accumulate_arithmetic_relation(p: &Evaluations, evals: &mut Subrelations, dom
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePermutationRelation
-fn accumulate_permutation_relation(
+pub fn accumulate_permutation_relation(
     p: &Evaluations,
     rp: &RelationParameters,
     evals: &mut Subrelations,
@@ -141,7 +236,7 @@ fn accumulate_permutation_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateLogDerivativeLookupRelation
-fn accumulate_log_derivative_lookup_relation(
+pub fn accumulate_log_derivative_lookup_relation(
     p: &Evaluations,
     rp: &RelationParameters,
     evals: &mut Subrelations,
@@ -181,7 +276,7 @@ fn accumulate_log_derivative_lookup_relation(
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateDeltaRangeRelation
-fn accumulate_delta_range_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
+pub fn accumulate_delta_range_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
     let minus_one = Zr::minus_one();
     let minus_two = Zr::minus_two();
     let minus_three = Zr::minus_three();
@@ -199,17 +294,21 @@ fn accumulate_delta_range_relation(p: &Evaluations, evals: &mut Subrelations, do
     let negs = [minus_one, minus_two, minus_three];
     let q_range_dom = &p[Q_RANGE] * domain_sep;
 
-    for i in 0..4 {
+    let mut i = 0;
+    while i < 4 {
         let mut acc = deltas[i].clone();
-        for n in &negs {
-            acc = acc * (&deltas[i] + n);
+        let mut n = 0;
+        while n < 3 {
+            acc = acc * (&deltas[i] + &negs[n]);
+            n += 1;
         }
         evals[8 + i] = acc * &q_range_dom;
+        i += 1;
     }
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateEllipticRelation
-fn accumulate_elliptic_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
+pub fn accumulate_elliptic_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
     let one = Zr::one();
     let nine = Zr::from_u64(9);
 

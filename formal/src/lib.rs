@@ -8,6 +8,7 @@ pub mod reference;
 pub mod reference_error;
 pub mod reference_proof;
 pub mod reference_public_inputs;
+pub mod reference_relations;
 pub mod reference_shplemini;
 pub mod reference_sumcheck;
 pub mod reference_transcript;
