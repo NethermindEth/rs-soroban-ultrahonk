@@ -1,13 +1,14 @@
 //! The whole verification of one proof, over any [`Host`].
 
-use crate::field::Fr;
+use crate::field::{Fr, Plain};
 use crate::host::Host;
 use crate::proof::{load_proof, Proof, ProofError};
 use crate::public_inputs::{
     check_public_inputs, compute_public_input_delta, PublicInputs, PublicInputsError,
 };
+use crate::sumcheck::verify_sumcheck;
 use crate::transcript::{generate_transcript, Keccak};
-use crate::types::{CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
+use crate::types::{Transcript, CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
 use crate::vk::VerificationKey;
 use crate::CheckError;
 
@@ -70,6 +71,24 @@ impl From<CheckError> for VerifyError {
     }
 }
 
+/// [`verify_sumcheck`] of a parsed proof.
+fn sumcheck<P>(proof: &Proof<P>, tp: &Transcript, log_n: usize) -> Result<(), CheckError> {
+    let zero = Fr::ZERO;
+    let plain_zero = Plain::ZERO;
+    let (libra_sum, libra_evaluation) = match &proof.zk {
+        None => (&plain_zero, &zero),
+        Some(zk) => (&zk.libra_sum, &zk.libra_evaluation),
+    };
+    verify_sumcheck(
+        log_n,
+        &proof.sumcheck_univariates,
+        &proof.sumcheck_evaluations,
+        libra_sum,
+        libra_evaluation,
+        tp,
+    )
+}
+
 /// Verifies the proof `proof_bytes` of the flavour `zk` against `vk`, whose hash is `vk_hash`,
 /// both from [`crate::vk::load_vk`]. `host` holds the circuit's public inputs, the same ones
 /// for [`PublicInputs`] and [`Keccak::hash_first`].
@@ -95,8 +114,8 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
     load_proof(host, zk, log_n, proof_bytes, &mut proof)?;
     check_public_inputs(host, vk.num_public_inputs)?;
 
-    let tp = generate_transcript(host, zk, proof_bytes, vk_hash, log_n);
-    let _delta = match compute_public_input_delta(
+    let mut tp = generate_transcript(host, zk, proof_bytes, vk_hash, log_n);
+    tp.rel_params.public_inputs_delta = match compute_public_input_delta(
         host,
         &proof.pairing_point_object,
         &tp.rel_params.beta,
@@ -106,5 +125,7 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
         Some(delta) => delta,
         None => return Err(VerifyError::InvertOfZero),
     };
+
+    sumcheck(&proof, &tp, log_n)?;
     Ok(())
 }
