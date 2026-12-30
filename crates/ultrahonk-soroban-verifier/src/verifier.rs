@@ -260,7 +260,7 @@ impl UltraHonkVerifier {
 
     fn batch_pairs(&self, items: &HostVec<BatchItem>) -> Result<PairingBatch, VerifyError> {
         let challenge = self.batch_challenge(items)?;
-        let mut batch = PairingBatch::new(&self.env, items.len(), &challenge);
+        let mut batch = PairingBatch::new(&self.env, challenge);
         for item in items.try_iter() {
             let item = item.map_err(|_| VerifyError::InvalidBatch)?;
             let (pairing_point_object, p0, p1) =
@@ -554,7 +554,7 @@ mod tests {
             let ratio = seen.pow(fixed.into()) * seen.pow(fitted.into()).inverse();
             items.set(fitted, shifted(-ratio));
 
-            let mut stale = PairingBatch::new(env, items.len(), &seen);
+            let mut stale = PairingBatch::new(env, seen.clone());
             for t in items.iter() {
                 let (object, p0, p1) = v.verify_to_pair(&t.proof, &t.public_inputs).unwrap();
                 stale.push(env, &object, &p0, &p1).unwrap();

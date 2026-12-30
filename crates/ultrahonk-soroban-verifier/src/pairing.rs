@@ -181,22 +181,18 @@ pub(crate) struct PairingBatch {
     p0s: Vec<Bn254G1Affine>,
     p1s: Vec<Bn254G1Affine>,
     weights: Vec<Bn254Fr>,
+    challenge: Fr,
+    last_weight: Option<Fr>,
 }
 
 impl PairingBatch {
-    pub(crate) fn new(env: &Env, count: u32, challenge: &Fr) -> Self {
-        let mut weights = Vec::new(env);
-        let mut weight = Fr::one(env);
-        for i in 0..count {
-            if i != 0 {
-                weight = weight * challenge;
-            }
-            weights.push_back(weight.0.clone());
-        }
+    pub(crate) fn new(env: &Env, challenge: Fr) -> Self {
         Self {
             p0s: Vec::new(env),
             p1s: Vec::new(env),
-            weights,
+            weights: Vec::new(env),
+            challenge,
+            last_weight: None,
         }
     }
 
@@ -214,14 +210,20 @@ impl PairingBatch {
         p1: &G1Point,
     ) -> Result<(), VerifyError> {
         let (p0, p1) = fold_pairing_points(env, pairing_point_object, p0, p1)?;
+        let weight = match &self.last_weight {
+            None => Fr::one(env),
+            Some(previous) => previous * &self.challenge,
+        };
         self.p0s.push_back(p0.0);
         self.p1s.push_back(p1.0);
+        self.weights.push_back(weight.0.clone());
+        self.last_weight = Some(weight);
         Ok(())
     }
 
     /// Both weighted sums, in the order the pairing check takes them.
     pub(crate) fn aggregate(self, env: &Env) -> Result<(G1Point, G1Point), VerifyError> {
-        if self.p0s.is_empty() || self.p0s.len() != self.weights.len() {
+        if self.last_weight.is_none() {
             return Err(VerifyError::InvalidBatch);
         }
         let bn254 = env.crypto().bn254();
@@ -716,7 +718,7 @@ mod tests {
 
     /// `pairs` in a batch, none of which carries pairing points.
     fn batch(env: &Env, pairs: &[(G1Point, G1Point)]) -> PairingBatch {
-        let mut batch = PairingBatch::new(env, pairs.len() as u32, &Fr::from_u64(env, 7));
+        let mut batch = PairingBatch::new(env, Fr::from_u64(env, 7));
         for (p0, p1) in pairs {
             batch
                 .push(env, &Fr::zero_array(env), p0, p1)
@@ -848,7 +850,7 @@ mod tests {
             let flavour = case.harness.verifier.flavour();
             let (p0, p1) = &case.before;
             let check = |object: &[Fr; PAIRING_POINTS_SIZE]| {
-                let mut batch = PairingBatch::new(env, 2, &Fr::from_u64(env, 7));
+                let mut batch = PairingBatch::new(env, Fr::from_u64(env, 7));
                 batch.push(env, &case.object, p0, p1)?;
                 batch.push(env, object, p0, p1)?;
                 batch.check(env)

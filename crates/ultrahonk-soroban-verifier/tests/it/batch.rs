@@ -148,7 +148,13 @@ fn a_bad_length_stops_the_batch_before_any_opening() {
 fn an_empty_batch_is_rejected_and_a_single_valid_proof_passes() {
     for flavour in Flavour::all() {
         let harness = Harness::default(flavour);
+        let calls = |ty| harness.env.cost_estimate().budget().tracker(ty).iterations;
+        let hashes = calls(ContractCostType::ComputeKeccak256Hash);
+        let msms = calls(ContractCostType::Bn254G1Msm);
         assert_eq!(verify_batch(&harness, &[]), Err(VerifyError::InvalidBatch));
+        assert_eq!(calls(ContractCostType::ComputeKeccak256Hash), hashes);
+        assert_eq!(calls(ContractCostType::Bn254G1Msm), msms);
+
         let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
         assert_eq!(verify_batch(&harness, &[item]), Ok(()), "{flavour:?}");
     }
