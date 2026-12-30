@@ -37,6 +37,19 @@ fn a_proof_of_another_length_is_rejected() {
     }
 }
 
+#[test]
+fn a_proof_longer_than_the_buffer_is_rejected() {
+    // The longest proof is a ZK proof with log n 25: 12,224 bytes.
+    let too_long = [0u8; 12_225];
+    for flavour in Flavour::all() {
+        assert_eq!(
+            Harness::default(flavour).verify_proof(&too_long),
+            VerifyError::ProofLength,
+            "{flavour:?}"
+        );
+    }
+}
+
 /// Both flavours use the same key, so only the length tells their proofs
 /// apart.
 #[test]

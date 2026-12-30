@@ -26,7 +26,6 @@ fn accumulate_arithmetic_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let one = Fr::one(env);
     let two = Fr::from_u64(env, 2);
@@ -46,15 +45,16 @@ fn accumulate_arithmetic_relation(
     let w4_shift = &p[Wire::W4Shift];
     let wl_shift = &p[Wire::WlShift];
     let wo = &p[Wire::Wo];
+    let q_arith_minus_one = q_arith - &one;
     {
         let mut accum = (q_arith - &three) * (qm * wr * wl) * &neg_half;
         accum = accum + ql * wl + qr * wr + qo * wo + q4 * w4 + qc;
-        accum = (accum + (q_arith - &one) * w4_shift) * q_arith * domain_sep;
+        accum = (accum + &q_arith_minus_one * w4_shift) * q_arith;
         evals[6] = accum;
     }
     {
         let mut accum = wl + w4 - wl_shift + qm;
-        accum = accum * (q_arith - &two) * (q_arith - &one) * q_arith * domain_sep;
+        accum = accum * (q_arith - &two) * q_arith_minus_one * q_arith;
         evals[7] = accum;
     }
 }
@@ -64,7 +64,6 @@ fn accumulate_permutation_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let wl = &p[Wire::Wl];
     let wr = &p[Wire::Wr];
@@ -75,36 +74,33 @@ fn accumulate_permutation_relation(
     let z_perm_shift = &p[Wire::ZPermShift];
     let lagrange_last = &p[Wire::LagrangeLast];
 
-    let grand_product_numerator = {
-        let mut num = wl + &p[Wire::Id1] * &rp.beta + &rp.gamma;
-        num = num
-            * (wr + &p[Wire::Id2] * &rp.beta + &rp.gamma)
-            * (wo + &p[Wire::Id3] * &rp.beta + &rp.gamma)
-            * (w4 + &p[Wire::Id4] * &rp.beta + &rp.gamma);
-        num
+    let wires = [
+        wl + &rp.gamma,
+        wr + &rp.gamma,
+        wo + &rp.gamma,
+        w4 + &rp.gamma,
+    ];
+    let grand_product = |[a, b, c, d]: [Wire; 4]| {
+        (&wires[0] + &p[a] * &rp.beta)
+            * (&wires[1] + &p[b] * &rp.beta)
+            * (&wires[2] + &p[c] * &rp.beta)
+            * (&wires[3] + &p[d] * &rp.beta)
     };
-
-    let grand_product_denominator = {
-        let mut den = wl + &p[Wire::Sigma1] * &rp.beta + &rp.gamma;
-        den = den
-            * (wr + &p[Wire::Sigma2] * &rp.beta + &rp.gamma)
-            * (wo + &p[Wire::Sigma3] * &rp.beta + &rp.gamma)
-            * (w4 + &p[Wire::Sigma4] * &rp.beta + &rp.gamma);
-        den
-    };
+    let grand_product_numerator = grand_product([Wire::Id1, Wire::Id2, Wire::Id3, Wire::Id4]);
+    let grand_product_denominator =
+        grand_product([Wire::Sigma1, Wire::Sigma2, Wire::Sigma3, Wire::Sigma4]);
 
     {
-        evals[0] = ((z_perm + lagrange_first) * grand_product_numerator
-            - (z_perm_shift + lagrange_last * &rp.public_inputs_delta) * grand_product_denominator)
-            * domain_sep;
+        evals[0] = (z_perm + lagrange_first) * grand_product_numerator
+            - (z_perm_shift + lagrange_last * &rp.public_inputs_delta) * grand_product_denominator;
     }
 
     {
-        evals[1] = lagrange_last * z_perm_shift * domain_sep;
+        evals[1] = lagrange_last * z_perm_shift;
     }
 
     {
-        evals[2] = lagrange_first * z_perm * domain_sep;
+        evals[2] = lagrange_first * z_perm;
     }
 }
 
@@ -113,14 +109,14 @@ fn accumulate_log_derivative_lookup_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let beta_sqr = &rp.beta * &rp.beta;
+    let beta_cube = &beta_sqr * &rp.beta;
     let table_term = &p[Wire::Table1]
         + &rp.gamma
         + &p[Wire::Table2] * &rp.beta
         + &p[Wire::Table3] * &beta_sqr
-        + &p[Wire::Table4] * &beta_sqr * &rp.beta;
+        + &p[Wire::Table4] * &beta_cube;
 
     let derived_entry_1 = &p[Wire::Wl] + &rp.gamma + &p[Wire::Qr] * &p[Wire::WlShift];
     let derived_entry_2 = &p[Wire::Wr] + &p[Wire::Qm] * &p[Wire::WrShift];
@@ -128,7 +124,7 @@ fn accumulate_log_derivative_lookup_relation(
     let lookup_term = derived_entry_1
         + derived_entry_2 * &rp.beta
         + derived_entry_3 * &beta_sqr
-        + &p[Wire::Qo] * &beta_sqr * &rp.beta;
+        + &p[Wire::Qo] * &beta_cube;
 
     let lookup_inverse = &p[Wire::LookupInverses] * &table_term;
     let table_inverse = &p[Wire::LookupInverses] * &lookup_term;
@@ -136,8 +132,7 @@ fn accumulate_log_derivative_lookup_relation(
     let inverse_exists_xor =
         &p[Wire::LookupReadTags] + &p[Wire::QLookup] - &p[Wire::LookupReadTags] * &p[Wire::QLookup];
 
-    let accumulator_none =
-        (lookup_term * table_term * &p[Wire::LookupInverses] - inverse_exists_xor) * domain_sep;
+    let accumulator_none = &table_inverse * table_term - inverse_exists_xor;
     let accumulator_one =
         &p[Wire::QLookup] * lookup_inverse - &p[Wire::LookupReadCounts] * table_inverse;
 
@@ -146,7 +141,7 @@ fn accumulate_log_derivative_lookup_relation(
 
     evals[3] = accumulator_none;
     evals[4] = accumulator_one;
-    evals[5] = read_tag_boolean_relation * domain_sep;
+    evals[5] = read_tag_boolean_relation;
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateDeltaRangeRelation
@@ -154,7 +149,6 @@ fn accumulate_delta_range_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let minus_one = Fr::minus_one(env);
     let minus_two = Fr::minus_two(env);
@@ -171,14 +165,14 @@ fn accumulate_delta_range_relation(
     let delta_4 = wl_shift - w4;
     let deltas = [delta_1, delta_2, delta_3, delta_4];
     let negs = [minus_one, minus_two, minus_three];
-    let q_range_dom = &p[Wire::QRange] * domain_sep;
+    let q_range = &p[Wire::QRange];
 
     for i in 0..4 {
         let mut acc = deltas[i].clone();
         for n in &negs {
             acc = acc * (&deltas[i] + n);
         }
-        evals[8 + i] = acc * &q_range_dom;
+        evals[8 + i] = acc * q_range;
     }
 }
 
@@ -187,7 +181,6 @@ fn accumulate_elliptic_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let one = Fr::one(env);
     let nine = Fr::from_u64(env, 9);
@@ -231,9 +224,8 @@ fn accumulate_elliptic_relation(
         x1_sqr_mul_3 * (x1 - x3) - (y1 + y1) * (y1 + y3)
     };
 
-    let q_gate_dom = q_gate * domain_sep;
-    let add_factor = (one - q_double) * &q_gate_dom;
-    let double_factor = q_double * q_gate_dom;
+    let add_factor = (one - q_double) * q_gate;
+    let double_factor = q_double * q_gate;
 
     evals[12] = x_add_id * &add_factor + x_double_id * &double_factor;
     evals[13] = y_add_id * add_factor + y_double_id * double_factor;
@@ -244,11 +236,10 @@ fn accumulate_memory_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
+    eta_two: &Fr,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let one = Fr::one(env);
-    let minus_one = Fr::minus_one(env);
 
     let wl = &p[Wire::Wl];
     let wr = &p[Wire::Wr];
@@ -266,22 +257,21 @@ fn accumulate_memory_relation(
     let qc = &p[Wire::Qc];
     let q_memory = &p[Wire::QMemory];
 
-    let eta_two = &rp.eta * &rp.eta;
-    let eta_three = &eta_two * &rp.eta;
+    let eta_three = eta_two * &rp.eta;
 
-    let partial_record_check = wo * &eta_three + wr * &eta_two + wl * &rp.eta + qc;
+    let partial_record_check = wo * &eta_three + wr * eta_two + wl * &rp.eta + qc;
     let memory_record_check = &partial_record_check - w4;
 
     let index_delta = wl_shift - wl;
     let record_delta = w4_shift - w4;
     let index_is_monotonically_increasing = &index_delta * (&index_delta - &one);
-    let one_minus_index_delta = &index_delta * &minus_one + &one;
+    let one_minus_index_delta = &one - &index_delta;
     let adjacent_values_match_if_adjacent_indices_match = &one_minus_index_delta * record_delta;
 
     let ql_qr = ql * qr;
-    let q_memory_dom = q_memory * domain_sep;
-    evals[15] = adjacent_values_match_if_adjacent_indices_match * &ql_qr * &q_memory_dom;
-    evals[16] = &index_is_monotonically_increasing * &ql_qr * &q_memory_dom;
+    let rom_selector = &ql_qr * q_memory;
+    evals[15] = adjacent_values_match_if_adjacent_indices_match * &rom_selector;
+    evals[16] = &index_is_monotonically_increasing * &rom_selector;
 
     let rom_consistency_check_identity = &memory_record_check * &ql_qr;
 
@@ -289,19 +279,19 @@ fn accumulate_memory_relation(
     let access_check = &access_type * (&access_type - &one);
 
     let next_gate_access_type =
-        w4_shift - (wo_shift * &eta_three + wr_shift * &eta_two + wl_shift * &rp.eta);
+        w4_shift - (wo_shift * &eta_three + wr_shift * eta_two + wl_shift * &rp.eta);
     let value_delta = wo_shift - wo;
     let adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation =
-        &one_minus_index_delta * value_delta * (&next_gate_access_type * &minus_one + &one);
+        &one_minus_index_delta * value_delta * (&one - &next_gate_access_type);
 
     let next_gate_access_type_is_boolean =
         &next_gate_access_type * &next_gate_access_type - &next_gate_access_type;
 
+    let ram_selector = qo * q_memory;
     evals[17] = adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
-        * qo
-        * &q_memory_dom;
-    evals[18] = index_is_monotonically_increasing * qo * &q_memory_dom;
-    evals[19] = next_gate_access_type_is_boolean * qo * &q_memory_dom;
+        * &ram_selector;
+    evals[18] = index_is_monotonically_increasing * &ram_selector;
+    evals[19] = next_gate_access_type_is_boolean * &ram_selector;
 
     let ram_consistency_check_identity = access_check * qo;
     let timestamp_delta = wr_shift - wr;
@@ -311,7 +301,7 @@ fn accumulate_memory_relation(
         + ram_timestamp_check_identity * (q4 * ql)
         + memory_record_check * (qm * ql)
         + ram_consistency_check_identity)
-        * q_memory_dom;
+        * q_memory;
     evals[14] = memory_identity;
 }
 
@@ -320,8 +310,8 @@ fn accumulate_rom_logup_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     rp: &RelationParameters,
+    eta_two: &Fr,
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let one = Fr::one(env);
 
@@ -335,14 +325,12 @@ fn accumulate_rom_logup_relation(
     let qc = &p[Wire::Qc];
     let q_memory = &p[Wire::QMemory];
 
-    let eta_two = &rp.eta * &rp.eta;
-
     let one_minus_ql = &one - ql;
     let q_logup_table = qr * &one_minus_ql;
     let q_logup_read = q4 * &one_minus_ql;
-    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * &eta_two;
+    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * eta_two;
 
-    evals[20] = (&q_logup_table + &q_logup_read) * (w4 * &denom - &one) * (q_memory * domain_sep);
+    evals[20] = (&q_logup_table + &q_logup_read) * (w4 * &denom - &one) * q_memory;
     // Linearly dependent: summed over the trace, so not scaled by pow.
     evals[21] = (q_logup_read - q_logup_table * wo) * w4 * q_memory;
 }
@@ -352,7 +340,6 @@ fn accumulate_nnf_relation(
     env: &Env,
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let limb_size = Fr(Bn254Fr::from_u256(U256::from_u128(env, 1 << 68)));
     let sublimb_shift = Fr::from_u64(env, 1 << 14);
@@ -400,8 +387,7 @@ fn accumulate_nnf_relation(
 
     let limb_accumulator_identity = (limb_accumulator_1 + limb_accumulator_2) * qo;
 
-    let nnf_identity =
-        (non_native_field_identity + limb_accumulator_identity) * (q_nnf * domain_sep);
+    let nnf_identity = (non_native_field_identity + limb_accumulator_identity) * q_nnf;
     evals[22] = nnf_identity;
 }
 
@@ -409,7 +395,6 @@ fn accumulate_nnf_relation(
 fn accumulate_poseidon_external_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
 ) {
     let wl = &p[Wire::Wl];
     let ql = &p[Wire::Ql];
@@ -447,18 +432,16 @@ fn accumulate_poseidon_external_relation(
     let v1 = &t3 + &v2;
     let v3 = &t2 + &v4;
 
-    let q_poseidon_dom = q_poseidon * domain_sep;
-    evals[23] = (v1 - wl_shift) * &q_poseidon_dom;
-    evals[24] = (v2 - wr_shift) * &q_poseidon_dom;
-    evals[25] = (v3 - wo_shift) * &q_poseidon_dom;
-    evals[26] = (v4 - w4_shift) * q_poseidon_dom;
+    evals[23] = (v1 - wl_shift) * q_poseidon;
+    evals[24] = (v2 - wr_shift) * q_poseidon;
+    evals[25] = (v3 - wo_shift) * q_poseidon;
+    evals[26] = (v4 - w4_shift) * q_poseidon;
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonInternalRelation
 fn accumulate_poseidon_internal_relation(
     p: &[Fr; NUMBER_OF_ENTITIES],
     evals: &mut [Fr; NUMBER_OF_SUBRELATIONS],
-    domain_sep: &Fr,
     diag: &[Fr; 4],
 ) {
     let wl = &p[Wire::Wl];
@@ -472,7 +455,6 @@ fn accumulate_poseidon_internal_relation(
     let wo_shift = &p[Wire::WoShift];
     let w4_shift = &p[Wire::W4Shift];
     let q_poseidon = &p[Wire::QPoseidon2Internal];
-    let q_poseidon_dom = q_poseidon * domain_sep;
     let u_sum = &u1_int + u2_int + u3_int + u4_int;
 
     let w1 = &u1_int * &diag[0] + &u_sum;
@@ -480,22 +462,37 @@ fn accumulate_poseidon_internal_relation(
     let w3 = u3_int * &diag[2] + &u_sum;
     let w4 = u4_int * &diag[3] + &u_sum;
 
-    evals[27] = (w1 - wl_shift) * &q_poseidon_dom;
-    evals[28] = (w2 - wr_shift) * &q_poseidon_dom;
-    evals[29] = (w3 - wo_shift) * &q_poseidon_dom;
-    evals[30] = (w4 - w4_shift) * q_poseidon_dom;
+    evals[27] = (w1 - wl_shift) * q_poseidon;
+    evals[28] = (w2 - wr_shift) * q_poseidon;
+    evals[29] = (w3 - wo_shift) * q_poseidon;
+    evals[30] = (w4 - w4_shift) * q_poseidon;
 }
+
+const LINEARLY_DEPENDENT_SUBRELATIONS: [usize; 2] = [4, 21];
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, scaleAndBatchSubrelations
 fn scale_and_batch_subrelations(
+    env: &Env,
     evaluations: &[Fr; NUMBER_OF_SUBRELATIONS],
     subrelation_challenges: &[Fr; NUMBER_OF_ALPHAS],
+    domain_sep: &Fr,
 ) -> Fr {
-    evaluations
+    let mut scaled = evaluations[0].clone();
+    let mut unscaled = Fr::zero(env);
+    for ((i, evaluation), challenge) in evaluations
         .iter()
+        .enumerate()
         .skip(1)
         .zip(subrelation_challenges)
-        .fold(evaluations[0].clone(), |acc, (e, a)| acc + e * a)
+    {
+        let term = evaluation * challenge;
+        if LINEARLY_DEPENDENT_SUBRELATIONS.contains(&i) {
+            unscaled = unscaled + term;
+        } else {
+            scaled = scaled + term;
+        }
+    }
+    scaled * domain_sep + unscaled
 }
 
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
@@ -507,31 +504,25 @@ pub(crate) fn accumulate_relation_evaluations(
     pow_partial_eval: Fr,
 ) -> Fr {
     let mut evaluations = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(env);
-    let domain_sep = &pow_partial_eval;
+    let eta_two = &rp.eta * &rp.eta;
     let poseidon_internal_diag = Fr::internal_matrix_diagonal(env);
 
-    accumulate_arithmetic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_permutation_relation(purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_log_derivative_lookup_relation(
-        purported_evaluations,
-        rp,
-        &mut evaluations,
-        domain_sep,
-    );
-    accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_memory_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_rom_logup_relation(env, purported_evaluations, rp, &mut evaluations, domain_sep);
-    accumulate_nnf_relation(env, purported_evaluations, &mut evaluations, domain_sep);
-    accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_arithmetic_relation(env, purported_evaluations, &mut evaluations);
+    accumulate_permutation_relation(purported_evaluations, rp, &mut evaluations);
+    accumulate_log_derivative_lookup_relation(purported_evaluations, rp, &mut evaluations);
+    accumulate_delta_range_relation(env, purported_evaluations, &mut evaluations);
+    accumulate_elliptic_relation(env, purported_evaluations, &mut evaluations);
+    accumulate_memory_relation(env, purported_evaluations, rp, &eta_two, &mut evaluations);
+    accumulate_rom_logup_relation(env, purported_evaluations, rp, &eta_two, &mut evaluations);
+    accumulate_nnf_relation(env, purported_evaluations, &mut evaluations);
+    accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations);
     accumulate_poseidon_internal_relation(
         purported_evaluations,
         &mut evaluations,
-        domain_sep,
         &poseidon_internal_diag,
     );
 
-    scale_and_batch_subrelations(&evaluations, alphas)
+    scale_and_batch_subrelations(env, &evaluations, alphas, &pow_partial_eval)
 }
 
 #[cfg(test)]
@@ -757,6 +748,43 @@ mod tests {
                 accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
                 Fr::from_u64(&env, sum),
                 "w4 {w4}"
+            );
+        }
+    }
+
+    #[test]
+    fn pow_scales_lookup_slots_3_and_5_but_not_slot_4() {
+        let env = Env::default();
+        let (rp, pow, alphas) = hand_inputs(&env);
+        let rp = RelationParameters {
+            gamma: Fr::one(&env),
+            ..rp
+        };
+        // q_lookup = 1 and lookup_term = 1: slot 3 = (inverse·(table_1 + 1) − 1)·5,
+        // slot 4 = inverse·(table_1 + 1), slot 5 = tag·(tag − 1)·5.
+        for (table_1, inverse, tag, slot_3, slot_4, slot_5, sum) in [
+            (0, 1, 1, 0, 1, 0, 5),
+            (1, 3, 1, 25, 6, 0, 130),
+            (0, 1, 3, 0, 1, 30, 185),
+        ] {
+            let mut p = Fr::zero_array::<NUMBER_OF_ENTITIES>(&env);
+            p[Wire::QLookup] = Fr::one(&env);
+            p[Wire::Table1] = Fr::from_u64(&env, table_1);
+            p[Wire::LookupInverses] = Fr::from_u64(&env, inverse);
+            p[Wire::LookupReadTags] = Fr::from_u64(&env, tag);
+            let mut expected = Fr::zero_array::<NUMBER_OF_SUBRELATIONS>(&env);
+            expected[3] = Fr::from_u64(&env, slot_3);
+            expected[4] = Fr::from_u64(&env, slot_4);
+            expected[5] = Fr::from_u64(&env, slot_5);
+            assert_eq!(
+                slots(&env, &p, &rp, &pow),
+                expected,
+                "table_1 {table_1} inverse {inverse} tag {tag}"
+            );
+            assert_eq!(
+                accumulate_relation_evaluations(&env, &p, &rp, &alphas, pow.clone()),
+                Fr::from_u64(&env, sum),
+                "table_1 {table_1} inverse {inverse} tag {tag}"
             );
         }
     }

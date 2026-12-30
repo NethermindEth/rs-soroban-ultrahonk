@@ -1,108 +1,46 @@
 use core::array;
 
 use crate::{
-    field::{batch_inverse, Fr},
+    field::Fr,
     relations::accumulate_relation_evaluations,
     types::{
-        Proof, Transcript, VerificationKey, Word, BATCHED_RELATION_PARTIAL_LENGTH,
+        Proof, Transcript, VerificationKey, BATCHED_RELATION_PARTIAL_LENGTH,
         CONST_PROOF_SIZE_LOG_N, ZK_BATCHED_RELATION_PARTIAL_LENGTH,
     },
     verifier::VerifyError,
 };
 use soroban_sdk::Env;
 
-// bb v6.1.0: honk_contract.hpp, computeNextTargetSum
-const BARY_BYTES: [Word; BATCHED_RELATION_PARTIAL_LENGTH] = [
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xec, 0x51,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x02, 0xd0,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xff, 0x11,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x90,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xff, 0x71,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0xf0,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xfd, 0x31,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x13, 0xb0,
-    ],
-];
+struct Interpolation<const N: usize> {
+    points: [Fr; N],
+    binomials: [Fr; N],
+    scale: Fr,
+}
 
-// bb v6.1.0: honk_zk_contract.hpp, computeNextTargetSum
-const ZK_BARY_BYTES: [Word; ZK_BATCHED_RELATION_PARTIAL_LENGTH] = [
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x9d, 0x80,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xec, 0x51,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x05, 0xa0,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xfd, 0x31,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x02, 0x40,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xfd, 0x31,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x05, 0xa0,
-    ],
-    [
-        0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58,
-        0x5d, 0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xef, 0xff,
-        0xec, 0x51,
-    ],
-    [
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x9d, 0x80,
-    ],
-];
+impl<const N: usize> Interpolation<N> {
+    fn new(env: &Env, scale: Fr) -> Self {
+        let mut binomial = 1u64;
+        let binomials = array::from_fn(|k| {
+            let magnitude = Fr::from_u64(env, binomial);
+            binomial = binomial * (N - 1 - k) as u64 / (k + 1) as u64;
+            if k.is_multiple_of(2) {
+                magnitude
+            } else {
+                -magnitude
+            }
+        });
+        Self {
+            points: array::from_fn(|k| Fr::from_u64(env, k as u64)),
+            binomials,
+            scale,
+        }
+    }
+}
+
+enum RoundInterpolation {
+    NonZk(Interpolation<BATCHED_RELATION_PARTIAL_LENGTH>),
+    Zk(Interpolation<ZK_BATCHED_RELATION_PARTIAL_LENGTH>),
+}
 
 // bb v6.1.0: honk_contract.hpp, checkSum
 #[inline(always)]
@@ -119,36 +57,34 @@ fn check_sum(
 fn compute_next_target_sum<const N: usize>(
     round_univariate: &[Fr; N],
     round_challenge: &Fr,
-    denominators: &[Fr; N],
-    points: &[Fr; N],
-    one: &Fr,
-    zero: &Fr,
+    interpolation: &Interpolation<N>,
 ) -> Result<Fr, VerifyError> {
-    // B(u) = ∏ (u - i) over the domain points
-    let mut scaled_denominators: [Fr; N] = array::from_fn(|_| zero.clone());
-    let mut b_poly = one.clone();
-    for ((point, denominator), scaled) in points
-        .iter()
-        .zip(denominators)
-        .zip(&mut scaled_denominators)
-    {
-        let diff = round_challenge - point;
-        b_poly = b_poly * &diff;
-        *scaled = denominator * &diff;
+    let Interpolation {
+        points,
+        binomials,
+        scale,
+    } = interpolation;
+    let last = N - 1;
+    let mut acc = round_univariate[0].clone();
+    let mut prefix = round_challenge.clone();
+    for k in 1..last {
+        let diff = round_challenge - &points[k];
+        acc = acc * &diff + &binomials[k] * &round_univariate[k] * &prefix;
+        prefix = prefix * &diff;
     }
-
-    let mut denominator_inverses: [Fr; N] = array::from_fn(|_| zero.clone());
-    batch_inverse(&scaled_denominators, &mut denominator_inverses)
-        .map_err(|_| VerifyError::SumcheckFailed)?;
-
-    // Σ y_i * inv_denom_i, where y_i are the round univariate's evaluations
-    // (the summed values are the y_i; the round challenge `u` is not summed)
-    let mut acc = zero.clone();
-    for (univariate, inv_denom) in round_univariate.iter().zip(denominator_inverses.iter()) {
-        acc = acc + (univariate * inv_denom);
+    let diff = round_challenge - &points[last];
+    // bb reverts at a domain point; without this check the result would be the value there.
+    if prefix.is_zero() || diff.is_zero() {
+        return Err(VerifyError::SumcheckFailed);
     }
-
-    Ok(b_poly * acc)
+    let acc = acc * &diff;
+    let term = &round_univariate[last] * &prefix;
+    let acc = if last.is_multiple_of(2) {
+        acc + term
+    } else {
+        acc - term
+    };
+    Ok(acc * scale)
 }
 
 // bb v6.1.0: honk_contract.hpp, partiallyEvaluatePOW
@@ -178,25 +114,14 @@ pub(crate) fn verify_sumcheck(
         (Some(zk), Some(libra_challenge)) => Some((zk, libra_challenge)),
         _ => return Err(VerifyError::SumcheckFailed),
     };
-    let zero = Fr::zero(env);
     let one = Fr::one(env);
-    let points: [Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH] =
-        array::from_fn(|i| Fr::from_u64(env, i as u64));
-    let points8 = points
-        .first_chunk::<BATCHED_RELATION_PARTIAL_LENGTH>()
-        .ok_or(VerifyError::SumcheckFailed)?;
-    let denominators = BARY_BYTES
-        .each_ref()
-        .map(|bytes| Fr::from_array(env, bytes));
-    let zk_denominators: Option<[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH]> =
-        zk.is_some().then(|| {
-            ZK_BARY_BYTES
-                .each_ref()
-                .map(|bytes| Fr::from_array(env, bytes))
-        });
+    let interpolation = match zk {
+        None => RoundInterpolation::NonZk(Interpolation::new(env, Fr::neg_inv_5040(env))),
+        Some(_) => RoundInterpolation::Zk(Interpolation::new(env, Fr::inv_40320(env))),
+    };
     let mut round_target = match zk {
         Some((zk, libra_challenge)) => libra_challenge * &zk.libra_sum,
-        None => zero.clone(),
+        None => Fr::zero(env),
     };
     let mut pow_partial_evaluation = one.clone();
 
@@ -210,15 +135,13 @@ pub(crate) fn verify_sumcheck(
         if !check_sum(row, &round_target) {
             return Err(VerifyError::SumcheckFailed);
         }
-        round_target = match &zk_denominators {
-            None => {
-                let row = row
-                    .first_chunk::<BATCHED_RELATION_PARTIAL_LENGTH>()
-                    .ok_or(VerifyError::SumcheckFailed)?;
-                compute_next_target_sum(row, u, &denominators, points8, &one, &zero)?
+        round_target = match &interpolation {
+            RoundInterpolation::NonZk(interpolation) => {
+                let row = row.first_chunk().ok_or(VerifyError::SumcheckFailed)?;
+                compute_next_target_sum(row, u, interpolation)?
             }
-            Some(zk_denominators) => {
-                compute_next_target_sum(row, u, zk_denominators, &points, &one, &zero)?
+            RoundInterpolation::Zk(interpolation) => {
+                compute_next_target_sum(row, u, interpolation)?
             }
         };
         pow_partial_evaluation = partially_evaluate_pow(&one, gate, pow_partial_evaluation, u);
@@ -252,122 +175,92 @@ mod tests {
     use super::*;
     use crate::{
         test_support::{reference_inputs, zero_inputs},
-        types::Wire,
+        types::{Wire, Word},
         Flavour,
     };
     use ultrahonk_test_utils::{circuits, Fixture, Flavour as FixtureFlavour};
 
-    fn domain<const N: usize>(env: &Env, table: &[Word; N]) -> (Fr, Fr, [Fr; N], [Fr; N]) {
-        let denominators = array::from_fn(|i| Fr::from_array(env, &table[i]));
-        let points = array::from_fn(|i| Fr::from_u64(env, i as u64));
-        (Fr::zero(env), Fr::one(env), denominators, points)
+    fn non_zk_interpolation(env: &Env) -> Interpolation<BATCHED_RELATION_PARTIAL_LENGTH> {
+        Interpolation::new(env, Fr::neg_inv_5040(env))
     }
 
-    #[test]
-    fn compute_next_target_sum_rejects_domain_point_zero() {
-        let env = Env::default();
-        let (zero, one, denominators, points) = domain(&env, &BARY_BYTES);
-        let round_univariate: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
-            array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
-
-        let result = compute_next_target_sum(
-            &round_univariate,
-            &zero,
-            &denominators,
-            &points,
-            &one,
-            &zero,
-        );
-        assert_eq!(result, Err(VerifyError::SumcheckFailed));
+    fn zk_interpolation(env: &Env) -> Interpolation<ZK_BATCHED_RELATION_PARTIAL_LENGTH> {
+        Interpolation::new(env, Fr::inv_40320(env))
     }
 
-    #[test]
-    fn compute_next_target_sum_rejects_domain_point_three() {
-        let env = Env::default();
-        let (zero, one, denominators, points) = domain(&env, &BARY_BYTES);
-        let round_univariate: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
-            array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
-
-        let result = compute_next_target_sum(
-            &round_univariate,
-            &points[3],
-            &denominators,
-            &points,
-            &one,
-            &zero,
-        );
-        assert_eq!(result, Err(VerifyError::SumcheckFailed));
+    fn full_width_row<const N: usize>(env: &Env) -> [Fr; N] {
+        array::from_fn(|i| Fr::from_u64(env, 3 + i as u64).pow(200))
     }
 
-    #[test]
-    fn compute_next_target_sum_rejects_zero_denominator() {
-        let env = Env::default();
-        let (zero, one, mut denominators, points) = domain(&env, &BARY_BYTES);
-        denominators[0] = zero.clone();
-        let round_univariate: [Fr; BATCHED_RELATION_PARTIAL_LENGTH] =
-            array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
-
-        let result = compute_next_target_sum(
-            &round_univariate,
-            &Fr::from_u64(&env, 100),
-            &denominators,
-            &points,
-            &one,
-            &zero,
-        );
-        assert_eq!(result, Err(VerifyError::SumcheckFailed));
-
-        let (zero, one, mut denominators, points) = domain(&env, &ZK_BARY_BYTES);
-        denominators[ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1] = zero.clone();
-        let round_univariate: [Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH] =
-            array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
-
-        let result = compute_next_target_sum(
-            &round_univariate,
-            &Fr::from_u64(&env, 100),
-            &denominators,
-            &points,
-            &one,
-            &zero,
-        );
-        assert_eq!(result, Err(VerifyError::SumcheckFailed));
-    }
-
-    #[test]
-    fn compute_next_target_sum_rejects_domain_points_of_nine() {
-        let env = Env::default();
-        let (zero, one, denominators, points) = domain(&env, &ZK_BARY_BYTES);
-        let round_univariate: [Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH] =
-            array::from_fn(|i| Fr::from_u64(&env, (100 + i) as u64));
-
-        for u in [&points[0], &points[ZK_BATCHED_RELATION_PARTIAL_LENGTH - 1]] {
-            let result =
-                compute_next_target_sum(&round_univariate, u, &denominators, &points, &one, &zero);
-            assert_eq!(result, Err(VerifyError::SumcheckFailed));
+    fn lagrange(env: &Env, values: &[Fr], u: &Fr) -> Fr {
+        let point = |i: usize| Fr::from_u64(env, i as u64);
+        let mut sum = Fr::zero(env);
+        for (k, value) in values.iter().enumerate() {
+            let mut term = value.clone();
+            for j in (0..values.len()).filter(|&j| j != k) {
+                term = term * (u - point(j)) * (point(k) - point(j)).inverse();
+            }
+            sum = sum + term;
         }
+        sum
     }
 
     #[test]
-    fn barycentric_denominators_match_lagrange_formula() {
-        let env = Env::default();
-        for table in [&BARY_BYTES[..], &ZK_BARY_BYTES[..]] {
-            let n = table.len() as i64;
-            for (i, bytes) in (0..n).zip(table) {
-                let d: i64 = (0..n).filter(|&j| j != i).map(|j| i - j).product();
-                assert_ne!(d, 0);
-                let magnitude = Fr::from_u64(&env, d.unsigned_abs());
-                let expected = if d < 0 {
-                    Fr::zero(&env) - magnitude
-                } else {
-                    magnitude
-                };
+    fn every_domain_point_is_rejected() {
+        fn check<const N: usize>(env: &Env, interpolation: &Interpolation<N>) {
+            for u in 0..N as u64 {
                 assert_eq!(
-                    Fr::from_array(&env, bytes),
-                    expected,
-                    "{n} points, d_{i} = {d}"
+                    compute_next_target_sum(
+                        &full_width_row(env),
+                        &Fr::from_u64(env, u),
+                        interpolation
+                    ),
+                    Err(VerifyError::SumcheckFailed),
+                    "{N} values, u = {u}"
                 );
             }
         }
+        let env = Env::default();
+        check(&env, &non_zk_interpolation(&env));
+        check(&env, &zk_interpolation(&env));
+    }
+
+    fn assert_interpolates<const N: usize>(env: &Env, interpolation: &Interpolation<N>, u: &Fr) {
+        let row = full_width_row(env);
+        assert_eq!(
+            compute_next_target_sum(&row, u, interpolation),
+            Ok(lagrange(env, &row, u)),
+            "{N} values, u = {u:?}"
+        );
+    }
+
+    #[test]
+    fn the_first_point_outside_the_domain_is_accepted() {
+        let env = Env::default();
+        assert_interpolates(&env, &non_zk_interpolation(&env), &Fr::from_u64(&env, 8));
+        assert_interpolates(&env, &zk_interpolation(&env), &Fr::from_u64(&env, 9));
+    }
+
+    #[test]
+    fn next_target_equals_lagrange_interpolation() {
+        let env = Env::default();
+        for u in [Fr::minus_one(&env), Fr::from_u64(&env, 7).pow(300)] {
+            assert_interpolates(&env, &non_zk_interpolation(&env), &u);
+            assert_interpolates(&env, &zk_interpolation(&env), &u);
+        }
+    }
+
+    #[test]
+    fn interpolation_scales_are_inverse_factorials() {
+        let env = Env::default();
+        assert_eq!(
+            Fr::neg_inv_5040(&env) * -Fr::from_u64(&env, 5040),
+            Fr::one(&env)
+        );
+        assert_eq!(
+            Fr::inv_40320(&env) * Fr::from_u64(&env, 40320),
+            Fr::one(&env)
+        );
     }
 
     /// Checks every round target and the pow evaluation against bb's, then
@@ -384,14 +277,10 @@ mod tests {
             let next_target = |row: &[Fr; ZK_BATCHED_RELATION_PARTIAL_LENGTH], u: &Fr| match flavour
             {
                 Flavour::NonZk => {
-                    let (zero, one, denominators, points) = domain(&env, &BARY_BYTES);
                     let row = row.first_chunk().unwrap();
-                    compute_next_target_sum(row, u, &denominators, &points, &one, &zero)
+                    compute_next_target_sum(row, u, &non_zk_interpolation(&env))
                 }
-                Flavour::Zk => {
-                    let (zero, one, denominators, points) = domain(&env, &ZK_BARY_BYTES);
-                    compute_next_target_sum(row, u, &denominators, &points, &one, &zero)
-                }
+                Flavour::Zk => compute_next_target_sum(row, u, &zk_interpolation(&env)),
             };
 
             let round_targets = r.words("sumcheck.roundTargets");

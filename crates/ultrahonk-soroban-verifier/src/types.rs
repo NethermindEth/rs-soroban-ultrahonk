@@ -137,13 +137,45 @@ pub(crate) const BN254_FP_MODULUS_BE: Word = [
     0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
 ];
 
+// Written out: at opt-level "z" a loop here is not unrolled and costs more than a byte comparison.
+#[inline(always)]
+pub(crate) const fn to_limbs(v: &Word) -> [u64; 4] {
+    #[inline(always)]
+    const fn limb(v: &Word, i: usize) -> u64 {
+        u64::from_be_bytes([
+            v[i],
+            v[i + 1],
+            v[i + 2],
+            v[i + 3],
+            v[i + 4],
+            v[i + 5],
+            v[i + 6],
+            v[i + 7],
+        ])
+    }
+    [limb(v, 0), limb(v, 8), limb(v, 16), limb(v, 24)]
+}
+
+#[inline(always)]
+pub(crate) const fn sub_limbs(a: &[u64; 4], b: &[u64; 4]) -> ([u64; 4], bool) {
+    #[inline(always)]
+    const fn sub(a: u64, b: u64, borrow: bool) -> (u64, bool) {
+        let (d, b1) = a.overflowing_sub(b);
+        let (d, b2) = d.overflowing_sub(borrow as u64);
+        (d, b1 | b2)
+    }
+    let (d3, borrow) = sub(a[3], b[3], false);
+    let (d2, borrow) = sub(a[2], b[2], borrow);
+    let (d1, borrow) = sub(a[1], b[1], borrow);
+    let (d0, borrow) = sub(a[0], b[0], borrow);
+    ([d0, d1, d2, d3], borrow)
+}
+
 /// True when `v` is a canonical base-field element, i.e. strictly below `p`.
-///
-/// Big-endian lexicographic comparison is the same as numeric comparison for
-/// fixed-width big-endian encodings, so this is a constant-shape byte compare.
-#[inline]
+#[inline(always)]
 pub(crate) fn fp_in_range(v: &Word) -> bool {
-    *v < BN254_FP_MODULUS_BE
+    const P: [u64; 4] = to_limbs(&BN254_FP_MODULUS_BE);
+    sub_limbs(&to_limbs(v), &P).1
 }
 
 /// BN254 scalar-field modulus `r`, big-endian.
@@ -153,9 +185,10 @@ pub(crate) const BN254_FR_MODULUS_BE: Word = [
 ];
 
 /// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
-#[inline]
+#[inline(always)]
 pub(crate) fn fr_is_canonical(v: &Word) -> bool {
-    *v < BN254_FR_MODULUS_BE
+    const R: [u64; 4] = to_limbs(&BN254_FR_MODULUS_BE);
+    sub_limbs(&to_limbs(v), &R).1
 }
 
 /// Why a G1 point encoding was rejected at parse time.
@@ -334,7 +367,8 @@ pub(crate) struct Proof {
 
 #[cfg(test)]
 impl Proof {
-    /// The proof in bb's byte order for a circuit of `log_n` rounds, the inverse of `load_proof`.
+    /// The proof in bb's byte order for a circuit of `log_n` rounds, the inverse of
+    /// `load_proof_from_slice`.
     pub(crate) fn to_bytes(&self, log_n: usize) -> Vec<u8> {
         fn frs<'a>(out: &mut Vec<u8>, values: impl IntoIterator<Item = &'a Fr>) {
             for value in values {
@@ -465,6 +499,28 @@ mod tests {
         );
         assert_eq!(tu::PAIRING_POINTS_SIZE, PAIRING_POINTS_SIZE);
         assert_eq!(tu::LIBRA_EVALUATIONS, LIBRA_EVALUATIONS);
+    }
+
+    #[test]
+    fn range_checks_match_integer_order() {
+        use ruint::aliases::U256;
+        use ultrahonk_test_utils::{BN254_FP_MODULUS, BN254_FR_MODULUS};
+
+        for modulus in [BN254_FR_MODULUS, BN254_FP_MODULUS] {
+            let neighbours = (0..256).step_by(8).flat_map(|shift| {
+                let step = U256::from(1) << shift;
+                [modulus - step, modulus + step]
+            });
+            for value in neighbours.chain([U256::ZERO, modulus, U256::MAX]) {
+                let word = value.to_be_bytes();
+                assert_eq!(
+                    fr_is_canonical(&word),
+                    value < BN254_FR_MODULUS,
+                    "{value:#x}"
+                );
+                assert_eq!(fp_in_range(&word), value < BN254_FP_MODULUS, "{value:#x}");
+            }
+        }
     }
 
     #[test]

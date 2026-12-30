@@ -6,8 +6,8 @@
 //! The first eight words are the limbs of the pairing-point object, which
 //! holds two more points with each coordinate split in two.
 //!
-//! [`load_proof`] rejects a proof of any other length and checks every
-//! element as it reads it. bb's Solidity verifier makes the same checks, but
+//! [`load_proof_from_slice`] rejects a proof of any other length and checks
+//! every element as it reads it. bb's Solidity verifier makes the same checks, but
 //! not all of them in `loadProof`. It leaves the curve check to the EVM
 //! precompiles, and it puts the two pairing points together and checks their
 //! coordinates only at the end of the opening check. Soroban's host traps on
@@ -24,10 +24,10 @@ use crate::types::{
 };
 use crate::verifier::VerifyError;
 use core::array;
-use soroban_sdk::{Bytes, Env};
+use soroban_sdk::Env;
 
 /// The longest proof there is: a ZK proof of the largest circuit.
-const MAX_PROOF_BYTES: usize = Flavour::Zk.proof_bytes(CONST_PROOF_SIZE_LOG_N);
+pub(crate) const MAX_PROOF_BYTES: usize = Flavour::Zk.proof_bytes(CONST_PROOF_SIZE_LOG_N);
 
 /// Bytes a low limb of the pairing-point object may use: 136 bits.
 const LOW_LIMB_BYTES: usize = 17;
@@ -60,24 +60,20 @@ const HIGH_LIMB_BYTES: usize = 15;
 /// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
 ///   infinity. Eight zero limbs encode the default pair and are accepted.
 // bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
-pub(crate) fn load_proof(
+pub(crate) fn load_proof_from_slice(
     env: &Env,
     flavour: Flavour,
     log_n: usize,
-    proof_bytes: &Bytes,
+    proof_bytes: &[u8],
 ) -> Result<Proof, VerifyError> {
     if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n)
-        || proof_bytes.len() as usize != flavour.proof_bytes(log_n)
+        || proof_bytes.len() != flavour.proof_bytes(log_n)
     {
         return Err(VerifyError::ProofLength);
     }
-    // One host call copies the proof; everything after reads guest memory.
-    let mut buf = [0u8; MAX_PROOF_BYTES];
-    let data = &mut buf[..flavour.proof_bytes(log_n)];
-    proof_bytes.copy_into_slice(data);
     let mut r = Reader {
         env,
-        words: data.as_chunks::<FIELD_ELEMENT_SIZE>().0.iter(),
+        words: proof_bytes.as_chunks::<FIELD_ELEMENT_SIZE>().0.iter(),
     };
 
     let infinity = G1Point::infinity(env);
@@ -203,7 +199,7 @@ pub(crate) fn combine_limbs(lo: &Word, hi: &Word) -> Word {
 /// within its width is below the scalar-field modulus, which makes it a
 /// canonical scalar as well: `Fr::from_array` keeps it as it is.
 ///
-/// A point at infinity is accepted here. [`load_proof`] and
+/// A point at infinity is accepted here. [`load_proof_from_slice`] and
 /// [`fold_pairing_points`](crate::pairing::fold_pairing_points) each apply
 /// their own rule to it.
 ///
@@ -247,8 +243,8 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    /// The length check in [`load_proof`] means the words never run out, but
-    /// if they did this would be an error and not a panic.
+    /// The length check in [`load_proof_from_slice`] means the words never run
+    /// out, but if they did this would be an error and not a panic.
     fn word(&mut self) -> Result<&'a Word, VerifyError> {
         self.words.next().ok_or(VerifyError::ProofLength)
     }
@@ -287,10 +283,6 @@ mod tests {
         circuits, test_env, with_word, word_at, Harness, Layout, Region, Slot, BN254_FP_MODULUS,
         BN254_FR_MODULUS, WORD,
     };
-
-    fn load(env: &Env, flavour: Flavour, log_n: usize, proof: &[u8]) -> Result<Proof, VerifyError> {
-        load_proof(env, flavour, log_n, &Bytes::from_slice(env, proof))
-    }
 
     /// Writes `(x, y)` into the pairing-point object as its first or second
     /// point, each coordinate as a low limb of 136 bits and a high limb of the
@@ -393,7 +385,7 @@ mod tests {
             for log_n in [0, CONST_PROOF_SIZE_LOG_N + 1] {
                 let proof = vec![0; flavour.proof_bytes(log_n)];
                 assert_eq!(
-                    load(&test_env(), flavour, log_n, &proof).unwrap_err(),
+                    load_proof_from_slice(&test_env(), flavour, log_n, &proof).unwrap_err(),
                     VerifyError::ProofLength
                 );
             }
@@ -414,7 +406,13 @@ mod tests {
                 usize::MAX,
             ] {
                 assert_eq!(
-                    load(&harness.env, flavour, wrong_log_n, &harness.fixture.proof).unwrap_err(),
+                    load_proof_from_slice(
+                        &harness.env,
+                        flavour,
+                        wrong_log_n,
+                        &harness.fixture.proof
+                    )
+                    .unwrap_err(),
                     VerifyError::ProofLength,
                     "{flavour:?}, log_n {wrong_log_n}"
                 );
@@ -527,14 +525,14 @@ mod tests {
         for flavour in Flavour::all() {
             for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
                 let zeros = vec![0u8; Layout::new(flavour.into(), log_n).bytes()];
-                let proof = load(&env, flavour, log_n, &zeros)
+                let proof = load_proof_from_slice(&env, flavour, log_n, &zeros)
                     .unwrap_or_else(|e| panic!("{flavour:?}, log_n {log_n}: {e:?}"));
                 assert!(proof.to_bytes(log_n) == zeros);
 
                 // The last word is read: r in it is rejected as a coordinate.
                 let last = zeros.len() / WORD - 1;
                 assert_eq!(
-                    load(
+                    load_proof_from_slice(
                         &env,
                         flavour,
                         log_n,
@@ -545,7 +543,7 @@ mod tests {
                     "{flavour:?}, log_n {log_n}"
                 );
                 assert_eq!(
-                    load(&env, flavour, log_n, &zeros[WORD..]).unwrap_err(),
+                    load_proof_from_slice(&env, flavour, log_n, &zeros[WORD..]).unwrap_err(),
                     VerifyError::ProofLength
                 );
             }

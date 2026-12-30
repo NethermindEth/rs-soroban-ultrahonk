@@ -36,9 +36,9 @@ pub(crate) fn pairing_points_are_default(pairing_point_object: &[Fr; PAIRING_POI
 /// `x_lo, x_hi, y_lo, y_hi` of each point in turn, and a coordinate is
 /// `lo + hi * 2^136`.
 ///
-/// [`load_proof`](crate::proof::load_proof) makes the same checks when it
-/// reads the object, so they cannot fail for a proof it returned. They are
-/// made again because this function takes any eight scalars.
+/// [`load_proof_from_slice`](crate::proof::load_proof_from_slice) makes the same
+/// checks when it reads the object, so they cannot fail for a proof it returned.
+/// They are made again because this function takes any eight scalars.
 ///
 /// # Errors
 ///
@@ -182,7 +182,7 @@ pub(crate) fn fold_and_check_pairing(
 ///   `(n - 1) / r` per distinct batch of pairs. Reducing a 256-bit digest
 ///   modulo `r` gives a slightly uneven distribution, so this fraction is
 ///   an estimate for the implementation.
-/// - Every point is on the curve. `load_proof` checks the points of the proof,
+/// - Every point is on the curve. `load_proof_from_slice` checks the points of the proof,
 ///   and the others are results of the host's curve operations. G1 has the prime
 ///   order `r`, so a point on the curve is also in the group.
 /// - `[1]` and `[x]` are the two fixed G2 points of the pairing check, so a caller
@@ -356,7 +356,7 @@ mod tests {
         Fr::from_array(env, &word.to_be_bytes())
     }
 
-    /// The proof as `load_proof` reads it, and the pair its opening check
+    /// The proof as `load_proof_from_slice` reads it, and the pair its opening check
     /// ends with. The challenges come from the transcript, not from bb's
     /// values, so the proof bytes are the only input.
     fn opening(harness: &Harness) -> (Proof, G1Point, G1Point) {
