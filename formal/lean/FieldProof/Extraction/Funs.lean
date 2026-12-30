@@ -9082,50 +9082,8 @@ def ultrahonk_core.shplemini.batch_inverse
       let out2 ← ultrahonk_core.shplemini.sweep vals out1 n inv
       ok (core.result.Result.Ok (), host1, out2)
 
-/-- [ultrahonk_core::shplemini::any_zero]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 156:4-163:1
-    Name pattern: [ultrahonk_core::shplemini::any_zero] -/
-@[rust_loop_body, rust_fun "ultrahonk_core::shplemini::any_zero"]
-def ultrahonk_core.shplemini.any_zero_loop.body
-  (xs : Array ultrahonk_core.field.Fr 78#usize) (n : Std.Usize) (i : Std.Usize)
-  :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  if i < n
-  then
-    let f ← Array.index_usize xs i
-    let b ← ultrahonk_core.field.Fr.is_zero f
-    if b
-    then ok (done true)
-    else let i1 ← i + 1#usize
-         ok (cont i1)
-  else ok (done false)
-
-/-- [ultrahonk_core::shplemini::any_zero]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 156:4-163:1
-    Name pattern: [ultrahonk_core::shplemini::any_zero] -/
-@[rust_loop, rust_fun "ultrahonk_core::shplemini::any_zero"]
-def ultrahonk_core.shplemini.any_zero_loop
-  (xs : Array ultrahonk_core.field.Fr 78#usize) (n : Std.Usize) (i : Std.Usize)
-  :
-  Result Bool
-  := do
-  loop
-    (fun i1 => ultrahonk_core.shplemini.any_zero_loop.body xs n i1)
-    i
-
-/-- [ultrahonk_core::shplemini::any_zero]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 154:0-154:56
-    Name pattern: [ultrahonk_core::shplemini::any_zero] -/
-@[reducible, rust_fun "ultrahonk_core::shplemini::any_zero"]
-def ultrahonk_core.shplemini.any_zero
-  (xs : Array ultrahonk_core.field.Fr 78#usize) (n : Std.Usize) :
-  Result Bool
-  := do
-  ultrahonk_core.shplemini.any_zero_loop xs n 0#usize
-
 /-- [ultrahonk_core::shplemini::inverted_denominators]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 171:0-177:45
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 159:0-165:45
     Name pattern: [ultrahonk_core::shplemini::inverted_denominators] -/
 @[rust_fun "ultrahonk_core::shplemini::inverted_denominators"]
 def ultrahonk_core.shplemini.inverted_denominators
@@ -9175,12 +9133,7 @@ def ultrahonk_core.shplemini.inverted_denominators
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue _ =>
-    let b ← ultrahonk_core.shplemini.any_zero inverted batch_size
-    if b
-    then
-      ok (core.result.Result.Err ultrahonk_core.CheckError.ShpleminiFailed,
-        host1)
-    else ok (core.result.Result.Ok inverted, host1)
+    ok (core.result.Result.Ok inverted, host1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -9189,7 +9142,7 @@ def ultrahonk_core.shplemini.inverted_denominators
     ok (r1, host1)
 
 /-- [ultrahonk_core::shplemini::batched_evaluations]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 210:4-213:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 195:4-198:5
     Name pattern: [ultrahonk_core::shplemini::batched_evaluations] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::batched_evaluations"]
 def ultrahonk_core.shplemini.batched_evaluations_loop.body
@@ -9211,7 +9164,7 @@ def ultrahonk_core.shplemini.batched_evaluations_loop.body
   else ok (done evaluations)
 
 /-- [ultrahonk_core::shplemini::batched_evaluations]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 210:4-213:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 195:4-198:5
     Name pattern: [ultrahonk_core::shplemini::batched_evaluations] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::batched_evaluations"]
 def ultrahonk_core.shplemini.batched_evaluations_loop
@@ -9226,7 +9179,7 @@ def ultrahonk_core.shplemini.batched_evaluations_loop
     (evaluations, i)
 
 /-- [ultrahonk_core::shplemini::batched_evaluations]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 204:0-204:80
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 189:0-189:80
     Name pattern: [ultrahonk_core::shplemini::batched_evaluations] -/
 @[rust_fun "ultrahonk_core::shplemini::batched_evaluations"]
 def ultrahonk_core.shplemini.batched_evaluations
@@ -9247,7 +9200,7 @@ def ultrahonk_core.shplemini.batched_evaluations
     masking evaluations1 0#usize
 
 /-- [ultrahonk_core::shplemini::rho_powers]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 222:4-226:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 207:4-211:5
     Name pattern: [ultrahonk_core::shplemini::rho_powers] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::rho_powers"]
 def ultrahonk_core.shplemini.rho_powers_loop.body
@@ -9270,7 +9223,7 @@ def ultrahonk_core.shplemini.rho_powers_loop.body
   else ok (done powers)
 
 /-- [ultrahonk_core::shplemini::rho_powers]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 222:4-226:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 207:4-211:5
     Name pattern: [ultrahonk_core::shplemini::rho_powers] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::rho_powers"]
 def ultrahonk_core.shplemini.rho_powers_loop
@@ -9286,7 +9239,7 @@ def ultrahonk_core.shplemini.rho_powers_loop
     (powers, challenge, i)
 
 /-- [ultrahonk_core::shplemini::rho_powers]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 218:0-218:60
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 203:0-203:60
     Name pattern: [ultrahonk_core::shplemini::rho_powers] -/
 @[rust_fun "ultrahonk_core::shplemini::rho_powers"]
 def ultrahonk_core.shplemini.rho_powers
@@ -9298,7 +9251,7 @@ def ultrahonk_core.shplemini.rho_powers
     ultrahonk_core.field.Fr.ONE 0#usize
 
 /-- [ultrahonk_core::shplemini::unshifted_scalars]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 238:4-241:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 223:4-226:5
     Name pattern: [ultrahonk_core::shplemini::unshifted_scalars] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::unshifted_scalars"]
 def ultrahonk_core.shplemini.unshifted_scalars_loop.body
@@ -9319,7 +9272,7 @@ def ultrahonk_core.shplemini.unshifted_scalars_loop.body
   else ok (done scalars)
 
 /-- [ultrahonk_core::shplemini::unshifted_scalars]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 238:4-241:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 223:4-226:5
     Name pattern: [ultrahonk_core::shplemini::unshifted_scalars] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::unshifted_scalars"]
 def ultrahonk_core.shplemini.unshifted_scalars_loop
@@ -9335,7 +9288,7 @@ def ultrahonk_core.shplemini.unshifted_scalars_loop
     (scalars, i)
 
 /-- [ultrahonk_core::shplemini::unshifted_scalars]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 231:0-236:1
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 216:0-221:1
     Name pattern: [ultrahonk_core::shplemini::unshifted_scalars] -/
 @[reducible, rust_fun "ultrahonk_core::shplemini::unshifted_scalars"]
 def ultrahonk_core.shplemini.unshifted_scalars
@@ -9356,7 +9309,7 @@ def ultrahonk_core.shplemini.unshifted_scalars
 def ultrahonk_core.types.NUMBER_TO_BE_SHIFTED : Std.Usize := 5#usize
 
 /-- [ultrahonk_core::shplemini::shifted_scalars]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 253:4-256:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 238:4-241:5
     Name pattern: [ultrahonk_core::shplemini::shifted_scalars] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::shifted_scalars"]
 def ultrahonk_core.shplemini.shifted_scalars_loop.body
@@ -9381,7 +9334,7 @@ def ultrahonk_core.shplemini.shifted_scalars_loop.body
   else ok (done scalars)
 
 /-- [ultrahonk_core::shplemini::shifted_scalars]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 253:4-256:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 238:4-241:5
     Name pattern: [ultrahonk_core::shplemini::shifted_scalars] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::shifted_scalars"]
 def ultrahonk_core.shplemini.shifted_scalars_loop
@@ -9397,7 +9350,7 @@ def ultrahonk_core.shplemini.shifted_scalars_loop
     (scalars, i)
 
 /-- [ultrahonk_core::shplemini::shifted_scalars]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 245:0-251:1
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 230:0-236:1
     Name pattern: [ultrahonk_core::shplemini::shifted_scalars] -/
 @[reducible, rust_fun "ultrahonk_core::shplemini::shifted_scalars"]
 def ultrahonk_core.shplemini.shifted_scalars
@@ -9419,7 +9372,7 @@ def ultrahonk_core.shplemini.shifted_scalars
 def ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
 
 /-- [ultrahonk_core::shplemini::key_commitments]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 266:4-269:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 251:4-254:5
     Name pattern: [ultrahonk_core::shplemini::key_commitments] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::key_commitments"]
 def ultrahonk_core.shplemini.key_commitments_loop.body
@@ -9439,7 +9392,7 @@ def ultrahonk_core.shplemini.key_commitments_loop.body
   else ok (done commitments)
 
 /-- [ultrahonk_core::shplemini::key_commitments]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 266:4-269:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 251:4-254:5
     Name pattern: [ultrahonk_core::shplemini::key_commitments] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::key_commitments"]
 def ultrahonk_core.shplemini.key_commitments_loop
@@ -9455,7 +9408,7 @@ def ultrahonk_core.shplemini.key_commitments_loop
     (commitments, i)
 
 /-- [ultrahonk_core::shplemini::key_commitments]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 260:0-264:1
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 245:0-249:1
     Name pattern: [ultrahonk_core::shplemini::key_commitments] -/
 @[reducible, rust_fun "ultrahonk_core::shplemini::key_commitments"]
 def ultrahonk_core.shplemini.key_commitments
@@ -9468,7 +9421,7 @@ def ultrahonk_core.shplemini.key_commitments
     vk_commitments start 0#usize
 
 /-- [ultrahonk_core::shplemini::entity_commitments]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 274:0-279:1
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 259:0-264:1
     Name pattern: [ultrahonk_core::shplemini::entity_commitments] -/
 @[rust_fun "ultrahonk_core::shplemini::entity_commitments"]
 def ultrahonk_core.shplemini.entity_commitments
@@ -9527,7 +9480,7 @@ def ultrahonk_core.types.number_unshifted (zk : Bool) : Result Std.Usize := do
   else ok ultrahonk_core.types.NUMBER_UNSHIFTED
 
 /-- [ultrahonk_core::shplemini::entity_terms]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 297:0-303:7
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 282:0-288:7
     Name pattern: [ultrahonk_core::shplemini::entity_terms] -/
 @[rust_fun "ultrahonk_core::shplemini::entity_terms"]
 def ultrahonk_core.shplemini.entity_terms
@@ -9593,7 +9546,7 @@ def ultrahonk_core.shplemini.entity_terms
   ok (batched_evaluation, { claim with commitments := a4, scalars := a3 })
 
 /-- [ultrahonk_core::shplemini::compute_fold_pos_evaluations]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 355:4-368:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 340:4-353:5
     Name pattern: [ultrahonk_core::shplemini::compute_fold_pos_evaluations] -/
 @[rust_loop_body, rust_fun
   "ultrahonk_core::shplemini::compute_fold_pos_evaluations"]
@@ -9634,7 +9587,7 @@ def ultrahonk_core.shplemini.compute_fold_pos_evaluations_loop.body
   else ok (done fold_pos_evaluations)
 
 /-- [ultrahonk_core::shplemini::compute_fold_pos_evaluations]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 355:4-368:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 340:4-353:5
     Name pattern: [ultrahonk_core::shplemini::compute_fold_pos_evaluations] -/
 @[rust_loop, rust_fun
   "ultrahonk_core::shplemini::compute_fold_pos_evaluations"]
@@ -9656,7 +9609,7 @@ def ultrahonk_core.shplemini.compute_fold_pos_evaluations_loop
     (acc, fold_pos_evaluations, i)
 
 /-- [ultrahonk_core::shplemini::compute_fold_pos_evaluations]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 343:0-350:33
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 328:0-335:33
     Name pattern: [ultrahonk_core::shplemini::compute_fold_pos_evaluations] -/
 @[rust_fun "ultrahonk_core::shplemini::compute_fold_pos_evaluations"]
 def ultrahonk_core.shplemini.compute_fold_pos_evaluations
@@ -9673,7 +9626,7 @@ def ultrahonk_core.shplemini.compute_fold_pos_evaluations
     ultrahonk_core.field.Fr.ONE batched_evaluation fold_pos_evaluations log_n
 
 /-- [ultrahonk_core::shplemini::fold_terms]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 389:4-408:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 374:4-393:5
     Name pattern: [ultrahonk_core::shplemini::fold_terms] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::fold_terms"]
 def ultrahonk_core.shplemini.fold_terms_loop.body
@@ -9738,7 +9691,7 @@ def ultrahonk_core.shplemini.fold_terms_loop.body
   else ok (done (claim, acc, batching_challenge))
 
 /-- [ultrahonk_core::shplemini::fold_terms]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 389:4-408:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 374:4-393:5
     Name pattern: [ultrahonk_core::shplemini::fold_terms] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::fold_terms"]
 def ultrahonk_core.shplemini.fold_terms_loop
@@ -9761,7 +9714,7 @@ def ultrahonk_core.shplemini.fold_terms_loop
     (claim, acc, batching_challenge, i)
 
 /-- [ultrahonk_core::shplemini::fold_terms]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 375:0-384:19
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 360:0-369:19
     Name pattern: [ultrahonk_core::shplemini::fold_terms] -/
 @[rust_fun "ultrahonk_core::shplemini::fold_terms"]
 def ultrahonk_core.shplemini.fold_terms
@@ -9784,7 +9737,7 @@ def ultrahonk_core.shplemini.fold_terms
   ok ((acc, batching_challenge1), claim1)
 
 /-- [ultrahonk_core::shplemini::libra_terms]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 415:0-424:10
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 400:0-409:10
     Name pattern: [ultrahonk_core::shplemini::libra_terms] -/
 @[rust_fun "ultrahonk_core::shplemini::libra_terms"]
 def ultrahonk_core.shplemini.libra_terms
@@ -9857,7 +9810,7 @@ def ultrahonk_core.shplemini.libra_terms
   ok (acc3, { claim with commitments := a5, scalars := a2 })
 
 /-- [ultrahonk_core::shplemini::check_consistency]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 463:0-463:97
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 448:0-448:97
     Name pattern: [ultrahonk_core::shplemini::check_consistency] -/
 @[rust_fun "ultrahonk_core::shplemini::check_consistency"]
 def ultrahonk_core.shplemini.check_consistency
@@ -9869,7 +9822,7 @@ def ultrahonk_core.shplemini.check_consistency
     tp.gemini_r tp.sumcheck_u_challenges zk.libra_evaluation log_n
 
 /-- [ultrahonk_core::shplemini::batch_opening_claim]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 482:0-489:52
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 467:0-474:52
     Name pattern: [ultrahonk_core::shplemini::batch_opening_claim]
     Visibility: public -/
 @[rust_fun "ultrahonk_core::shplemini::batch_opening_claim"]
@@ -9994,7 +9947,7 @@ def ultrahonk_core.shplemini.batch_opening_claim
     ok (r1, host)
 
 /-- [ultrahonk_core::shplemini::nonzero_terms]: loop body 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 555:4-562:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 540:4-547:5
     Name pattern: [ultrahonk_core::shplemini::nonzero_terms] -/
 @[rust_loop_body, rust_fun "ultrahonk_core::shplemini::nonzero_terms"]
 def ultrahonk_core.shplemini.nonzero_terms_loop.body
@@ -10028,7 +9981,7 @@ def ultrahonk_core.shplemini.nonzero_terms_loop.body
   else ok (done (n, points, scalars))
 
 /-- [ultrahonk_core::shplemini::nonzero_terms]: loop 0:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 555:4-562:5
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 540:4-547:5
     Name pattern: [ultrahonk_core::shplemini::nonzero_terms] -/
 @[rust_loop, rust_fun "ultrahonk_core::shplemini::nonzero_terms"]
 def ultrahonk_core.shplemini.nonzero_terms_loop
@@ -10047,7 +10000,7 @@ def ultrahonk_core.shplemini.nonzero_terms_loop
     (points, scalars, n, i)
 
 /-- [ultrahonk_core::shplemini::nonzero_terms]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 548:0-552:10
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 533:0-537:10
     Name pattern: [ultrahonk_core::shplemini::nonzero_terms] -/
 @[reducible, rust_fun "ultrahonk_core::shplemini::nonzero_terms"]
 def ultrahonk_core.shplemini.nonzero_terms
@@ -10062,7 +10015,7 @@ def ultrahonk_core.shplemini.nonzero_terms
     scalars 0#usize 0#usize
 
 /-- [ultrahonk_core::shplemini::verify_shplemini]:
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 576:0-583:33
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 561:0-568:33
     Name pattern: [ultrahonk_core::shplemini::verify_shplemini]
     Visibility: public -/
 @[rust_fun "ultrahonk_core::shplemini::verify_shplemini"]

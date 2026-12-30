@@ -150,18 +150,6 @@ fn batch_inverse<H: Host>(
     }
 }
 
-/// Whether one of `xs[..n]` is zero.
-fn any_zero(xs: &[Fr; MAX_INVERSIONS], n: usize) -> bool {
-    let mut i = 0;
-    while i < n {
-        if xs[i].is_zero() {
-            return true;
-        }
-        i += 1;
-    }
-    false
-}
-
 /// The inverses of the opening denominators in bb's order: `z - r`, `z + r`, `r`, the fold
 /// denominators, the pairs `z ∓ r^(2^(i+1))`, and for a ZK proof `z - g * r` and `z - 1`.
 ///
@@ -193,9 +181,6 @@ fn inverted_denominators<H: Host>(
     };
     let mut inverted = Fr::zero_array::<MAX_INVERSIONS>();
     batch_inverse(host, &den, &mut inverted, batch_size)?;
-    if any_zero(&inverted, batch_size) {
-        return Err(CheckError::ShpleminiFailed);
-    }
     Ok(inverted)
 }
 

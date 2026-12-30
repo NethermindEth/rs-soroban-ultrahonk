@@ -433,24 +433,6 @@ theorem batch_inverse_v (D : ℕ → F) (log : host_log.HostLog)
       simp only [spec_ok]
       exact InvPost.bad hnex hl hp
 
-theorem any_zero_v (D : ℕ → F) (x : Array A9 78#usize) (n : Usize) (hn : n.val ≤ 78)
-    (hx : Pre x D n.val) (hD : ∀ i < n.val, D i ≠ 0) :
-    ultrahonk_core.shplemini.any_zero x n ⦃ b => b = false ⦄ := by
-  unfold ultrahonk_core.shplemini.any_zero ultrahonk_core.shplemini.any_zero_loop
-  apply loop.spec_decr_nat (measure := fun i => n.val - i.val) (inv := fun i => i.val ≤ n.val)
-  · intro i hi
-    unfold ultrahonk_core.shplemini.any_zero_loop.body
-    split
-    · have hlt : i.val < n.val := by scalar_tac
-      step with rd_v x i _ (by scalar_tac) (hx i.val hlt) as ⟨f, hf⟩
-      step with fzero_v f _ hf as ⟨b, hb⟩
-      split
-      · rename_i h; exact absurd (hb.mp h) (hD _ hlt)
-      · step as ⟨i1, hi1⟩
-        exact ⟨by scalar_tac, by scalar_tac⟩
-    · simp only [spec_ok]
-  · simp
-
 theorem batchSize_le (s : Scalars) (hn : s.n ≤ 25) : batchSize s ≤ 78 := by
   unfold batchSize foldEnd; split <;> omega
 
@@ -523,11 +505,10 @@ theorem inverted_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk
       · rename_i hone
         obtain ⟨w', hw, hp⟩ := hp
         cases hw
-        step with any_zero_v _ w bs (by omega) (by rw [hbs]; exact hp)
-          (fun i hi => inv_ne_zero (hz i (by omega))) as ⟨b, hb⟩
-        subst hb
-        simp only [Bool.false_eq_true, ite_false, spec_ok]
-        exact InvPost.good (by push Not; exact hz) hl hone hp
+        apply spec_bind (Pₘ := fun x => x = core.ops.control_flow.ControlFlow.Continue ())
+          ((spec_ok _).mpr rfl)
+        rintro _ rfl
+        exact (spec_ok _).mpr (InvPost.good (by push Not; exact hz) hl hone hp)
       · exact absurd hp (by simp)
   · apply spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Err.spec (T := _) e)
     rintro _ rfl
