@@ -1,20 +1,114 @@
-# formal: the optimised code equals the reference
+# formal: the optimised verifier equals the published one
 
-One claim, `check_mul` (`src/field_checks.rs`), says that our multiplication of BN254 scalar-field
-elements equals crypto-bigint's, for every two 32-byte inputs. `check_mul_holds`
-(`lean/FieldProof/ClaimsField.lean`) proves it.
+One claim, `check_verify` (`src/verify_checks.rs`), says that the optimised verifier
+equals the one published as 0.2.0-beta.1. For every key, proof, public inputs and flavour, loading
+and storing the key and then verifying one proof makes the same host calls in the same order and
+ends with the same result. Only the hash, MSM, addition, multiplication and pairing calls are
+compared. Host calls for field arithmetic are not, because the two verifiers compute the same
+values in different ways. `check_verify_holds` (`lean/FieldProof/ClaimsVerify.lean`) proves the
+claim. It is the only claim, and the stages of the verifier are lemmas under it.
 
-`ultrahonk-core` also holds the other parts of the optimised verifier, and `src/host_log.rs` the host that
-both verifiers will run on. No claim covers them yet.
+**Both verifiers are still incomplete.** Each one:
+
+- loads, stores and reloads the key
+
+and then accepts. The claim covers the host calls and the errors of those stages. The value that a
+stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
+stage is added to both.
+
+### What you trust
+
+A person has to trust five things. The proof covers none of them. The [trusted base](#trusted-base)
+has a row for each file.
+
+1. **The claim:** `check_verify` and the code it calls to compare the two sides.
+2. **The tools:** Charon, Aeneas, Lean and the gate.
+3. **The published verifier as rewritten:** `src/reference_verify.rs` and the `reference_*` files
+   that it names.
+4. **The host:** the Soroban host meets the conditions below.
+5. **The build from Rust to Wasm:** the theorem is about the Rust source, so the Rust compiler and
+   `wasm-opt`, which `stellar contract build --optimize` runs on the compiler's output, must keep
+   its behaviour.
+
+### What the host must do
+
+The claim models no host operation, so it says something about the real host only if:
+
+- **Answers depend only on inputs.** The same call with the same inputs gets the same answer, or
+  traps both times. This includes the curve check.
+- **Field arithmetic is exact.** The published verifier adds, subtracts, multiplies, raises to
+  powers and inverts through host calls (`bn254_fr_add`, `bn254_fr_sub`, `bn254_fr_mul`,
+  `bn254_fr_pow` and `bn254_fr_inv`). The `reference_*` files compute the same operations with
+  crypto-bigint, so the claim is about the published code only if each of these host calls returns
+  the exact result modulo r.
+- **Conversions and comparisons are exact.** The published verifier turns 32 bytes into a field
+  element with the SDK's `Bn254Fr::from_bytes` and compares `U256` values on the host. The
+  `reference_*` files assume that the first gives the big-endian number modulo r, and that the
+  second compares the exact numbers.
+- **Inverses are correct.** The optimised verifier asks the host for inverses too, and checks
+  each one. If the host returned a wrong one, the optimised verifier would reject the proof, not
+  accept it.
+- **The curve check does not trap** when both coordinates are below p.
+
+`HostLog` panics on the inverse of zero, on a curve check with a coordinate of p or more, and when
+the core asks for an MSM with no term, with more than `MAX_MSM_SIZE` terms or with lists of
+different lengths. So the claim also shows that the optimised verifier asks for none of them.
+
+The hash, the group operations and the pairing need not be correct for the two verifiers to
+agree, because both make the same calls. They must be correct for either verifier to be sound.
+
+### What the claim leaves out
+
+- **More than 2 GiB (2^31 bytes) of public inputs.** `check_verify` returns `true` for them. The
+  first hash copies the key hash, the inputs and a tail into one `Vec`, whose length must stay below
+  `usize::MAX`. No other input needs a bound.
+- **Wrong inverses.** When the host answers an inverse request wrongly, the claim says only that
+  the optimised verifier rejects.
+- **Cost.** A call that runs out of CPU or memory fails, whatever the claim says. The Wasm stack
+  and the contract's memory are not modelled either.
+- **The getters** `vk_hash()`, `vk_bytes()` and `flavour()` of the verifier.
+- **A contract that does not store the parsed key.** The claim verifies with a key that was stored
+  and reloaded, as `contracts/rs-soroban-ultrahonk` does. `contracts/identity` loads the raw key
+  on every call instead.
+
+## How the proof works
 
 Charon and Aeneas translate this crate and `ultrahonk-core` to Lean. The gate ([The gate](#the-gate))
-writes the statement `∀ inputs, field_checks.check_mul inputs = ok true`, and `lake comparator`
-fails unless `check_mul_holds` proves exactly that with no axiom outside the three standard
-ones. `ok` also means that the code does not panic.
+writes the statement `∀ inputs, verify_checks.check_verify inputs = ok true`, and `lake comparator`
+fails unless `check_verify_holds` proves exactly that with no axiom outside the three standard
+ones. `ok` also means that neither side panics.
+
+Both sides run on a `HostLog` (`src/host_log.rs`). It records each host call and answers from the
+inputs of the claim, so the proof covers every answer the host could give. The proof takes the
+stages of `verify` one at a time. Each stage lemma starts from two logs that differ at most in
+the inverse requests, and says that both sides then make the same calls and hold the same values,
+or fail with the error of the same name. Most lemmas compare each side with one model over the
+field of integers modulo r.
+
+| Stage | Lean files in `lean/FieldProof/` |
+|---|---|
+| Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `Library*` |
+| Key load, store and reload | |
+| All stages together | |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
 kernel. Lean checks those files like any other proof, so neither script is trusted. `check.sh`
 does not run them.
+
+## How the reference differs from develop
+
+Each `reference_*` file marks its changes with `// differs:`. `src/reference_vk.rs`
+needs more than that.
+
+| Develop (f5b60dd) | `src/reference_vk.rs` | Why the behaviour is the same |
+|---|---|---|
+| `u64::from_be_bytes` of the last eight bytes of a header word | Lowest 64-bit word of the word's number | The last eight big-endian bytes are that word. |
+| `(1..=25).contains(&n)` | `n == 0 \|\| n > 25` | Same set. |
+| `commitments[..].contains(&infinity)` compares host objects | Compares the 64 bytes with zero | The infinity point has zero bytes. |
+| `try_from_xy` and Keccak-256 call the host | `HostLog`: `bad` and `digests`, claim inputs | They can match any host on one key. |
+| `Fr` is a host value | `Fr` is its canonical number | The claim compares canonical values. |
+| A stored verifier is three ledger values | `StoredVerifier`, two byte arrays | The flavour is stored and read unchanged. That the ledger returns what it was given is trusted. |
+| Array patterns, iterators and closures | `while` loops and word reads | Same reads in the same order. |
 
 ## Trusted base
 
@@ -22,16 +116,18 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 
 | Item | What to check |
 |---|---|
-| `src/field_checks.rs` | `check_mul` says what its doc comment says. |
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
-| `src/reference_transcript.rs` | `decode` reads 32 big-endian bytes as a number modulo r. |
-| `src/reference_proof.rs` | The point readers behave as the ones that develop's `load_proof` uses. |
-| `src/reference_verify.rs` | `word_at` returns the 32 bytes from `start`. |
-| `src/reference_shplemini.rs` | `P` is the BN254 base-field modulus. |
+| `src/reference_public_inputs.rs` | `from_u64` reads a number below 2^64. |
+| `src/reference_transcript.rs` | It has develop's types and constants. |
+| `src/reference_proof.rs` | `read_points` reads points as develop's `load_proof` does. |
+| `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |
+| `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify` up to the last stage listed at the top of this file: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |
+| `src/reference_vk.rs` | It is develop's `load_vk`, and the reload of a stored key. |
+| `src/reference_shplemini.rs` | Each function is develop's of the same name. |
 | `src/reference_error.rs` | `VerifyError` has develop's variants. |
 | `src/host_log.rs` | `HostLog` appends one `Call` with every input for each hash, MSM, addition, multiplication and pairing check, and returns the next answer of that kind. `inverse_words` appends to `hints` instead, because the two verifiers ask for different inverses: the references compute each one with crypto-bigint, and the core checks each answer. `Host::g1_msm` panics on lengths that `SorobanHost` or the host refuses. Curve checks are not logged: `Curve::point` and `CurveCheck::is_on_curve` reject exactly the points in `bad`; `same_calls` compares every input of every call. |
 | `crates/ultrahonk-core/src/host.rs` | The `Host` trait: declarations only, no code. |
-| `crates/ultrahonk-core/src/`, except `host.rs` | `check_mul` covers the multiplication in `field.rs`. No claim covers the rest yet. |
+| `crates/ultrahonk-core/src/`, except `host.rs` | Not trusted: `check_verify` runs this code, and the proof covers what it runs. |
 | crypto-bigint 0.5.5 | Its source is translated, not trusted; the reference computes with it. |
 | `check.sh`, `gen_challenge.sh`, jq 1.7 or later | The gate, and the statement of each claim, as [The gate](#the-gate) says. |
 | `lean/lakefile.toml` | The build. It decides what `Challenge` and `FieldProof` are. |
@@ -54,7 +150,7 @@ is the check that counts. The other steps make sure that its input is the review
    variable of the caller, such as `RUSTFLAGS` and `CARGO_BUILD_RUSTFLAGS`, except the tools' home
    folders and Cargo's network settings, because such a variable can change the translated code.
    It fails if `src/main.rs` exists, because Charon
-   could translate a `check_mul` in it instead of the real one. It fails if `src/` or
+   could translate a `check_verify` in it instead of the real one. It fails if `src/` or
    `crates/ultrahonk-core/src/` uses `cfg`, `cfg_attr`, `cfg_select`, `path`, `include`,
    `include_str`, `include_bytes`, `env`, `option_env`, `charon`, `aeneas` or `Drop`, with the
    exceptions in [Banned words](#banned-words). It fails if `Cargo.toml` or
@@ -69,7 +165,7 @@ is the check that counts. The other steps make sure that its input is the review
 3. **Generated files.** Charon (`target/f.llbc`) and Aeneas (`lean/FieldProof/Extraction`)
    translate the crate again, and the `Source:` paths in the generated comments become relative
    to the repository root. `gen_challenge.sh` reads `target/f.llbc` with `jq`. A claim module
-   is a module whose name ends in `_checks`: today only `field_checks`. For each function
+   is a module whose name ends in `_checks`: today only `verify_checks`. For each function
    `field_proof::M::check_*` of a claim module `M`, `lean/Challenge.lean` states
    `theorem check_*_holds : ∀ x0 …, @field_proof.M.check_* x0 … = Aeneas.Std.Result.ok true`
    with one argument per Rust input, and `lean/comparator.json` names the theorem. The script
@@ -144,9 +240,9 @@ on Linux (`.github/workflows/formal.yml`) is authoritative.
 
 | File | When |
 |---|---|
-| `src/field_checks.rs` | Every change. `check_mul` must say what its doc comment says. |
+| `src/verify_checks.rs`, `src/host_log.rs` | Every change. `check_verify` must say what its doc comment says. |
 | `src/reference*.rs` | Every change. Each must be the develop code or the crypto-bigint call it names. |
-| `crates/ultrahonk-core/src/*.rs`, `crates/ultrahonk-core/src/field/mont.rs` | When they change. |
+| `crates/ultrahonk-core/src/*.rs`, `crates/ultrahonk-core/src/field/mont.rs` | When they change. `check_verify` covers this code, so `check.sh` fails until the proof fits the change. |
 | `Cargo.toml`, `Cargo.lock`, `src/lib.rs`, `crates/ultrahonk-core/Cargo.toml` | When they change. |
 | `check.sh`, `gen_challenge.sh` | When they change. |
 | `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain` | When they change. |

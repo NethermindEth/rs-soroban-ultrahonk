@@ -74,6 +74,18 @@ pub fn g1<H: CurveCheck>(r: &mut Reader, b: &[u8], host: &H) -> Result<Point, Ve
     }
 }
 
+/// develop `limb[..end].iter().any(|&b| b != 0)`.
+pub fn any_nonzero(limb: &[u8; 32], end: usize) -> bool {
+    let mut j = 0;
+    while j < end {
+        if limb[j] != 0 {
+            return true;
+        }
+        j += 1;
+    }
+    false
+}
+
 /// develop's test `*point == &infinity`: the point's bytes are zero.
 // differs: develop compares host objects; the point at infinity has zero bytes.
 pub fn is_infinity(p: &Point) -> bool {

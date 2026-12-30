@@ -10,12 +10,10 @@
 //! indices with the same order, and develop's slices of fixed arrays are the arrays with a
 //! length, for the translation to Lean.
 
+use crate::reference_transcript::Point;
 use crypto_bigint::U256;
 
-/// Commitments stored in the verification key: `Wire::Sigma1` up to
-/// `Wire::QPoseidon2Internal`.
 pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
-
 /// The BN254 base-field modulus p, least significant word first (SDK 30.0.0 `bn254.rs`,
 /// `BN254_MODULUS`).
 pub const P: U256 = U256::from_words([
@@ -25,21 +23,10 @@ pub const P: U256 = U256::from_words([
     0x3064_4e72_e131_a029,
 ]);
 
-/// Verification key of a bb 6.1 Keccak circuit. Both flavours use the same
-/// key.
-///
-/// The binary key is three 32-byte big-endian integers followed by 28 G1
-/// commitments of 64 bytes each (`x || y`), 1,888 bytes in total.
-///
-/// BB: `NativeVerificationKey_` in `flavor/flavor.hpp`, whose
-/// `to_field_elements` gives the field order.
-#[derive(Clone, Debug)]
+/// develop `VerificationKey` (`types.rs`).
 pub struct VerificationKey {
     pub log_circuit_size: u64,
-    /// Number of public inputs including the `PAIRING_POINTS_SIZE` limbs of
-    /// the pairing-point object.
     pub num_public_inputs: u64,
     pub pub_inputs_offset: u64,
-    /// Commitments to the precomputed polynomials, indexed by [`Wire`].
     pub commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }

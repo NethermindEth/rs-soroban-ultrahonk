@@ -14,18 +14,10 @@
 use crate::reference::reduce;
 use crypto_bigint::U256;
 
-/// Upper bound on `log_circuit_size`. Arrays indexed by sumcheck round have
-/// this length; a proof fills the first `log_circuit_size` entries.
 pub const CONST_PROOF_SIZE_LOG_N: usize = 25;
-
-/// Limbs of the pairing-point object: two G1 points, each coordinate split
-/// into a low limb of 136 bits and a high limb of 120 bits.
 pub const PAIRING_POINTS_SIZE: usize = 8;
-
 pub const FIELD_ELEMENT_SIZE: usize = 32;
-
 pub const GROUP_ELEMENT_SIZE: usize = 64;
-
 pub type Point = [u8; GROUP_ELEMENT_SIZE];
 
 /// develop `Fr::to_bytes`: the 32 big-endian bytes of `x`.

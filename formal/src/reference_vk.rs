@@ -1,92 +1,111 @@
-pub const VK_BYTES: usize =
-    VK_HEADER_WORDS * FIELD_ELEMENT_SIZE + NUMBER_OF_PRECOMPUTED_ENTITIES * GROUP_ELEMENT_SIZE;
+//! Reference key loading: develop's (f5b60dd, 0.2.0-beta.1) `load_vk_from_bytes` and
+//! `load_vk_unchecked` in `vk.rs`, `VerificationKey::to_bytes` in `types.rs`, and
+//! `UltraHonkVerifier::new` and its stored form in `verifier.rs`.
+//!
+//! Values and points are those of `reference_transcript`, and the curve check is
+//! [`CurveCheck`], as in `reference_proof`. develop copies the key out of the host into words and
+//! takes them with patterns, chunks and iterators; here [`Reader`] reads the words in the same
+//! order. Each other change is marked `// differs:`.
 
-/// Why a verification key could not be loaded from bytes.
-///
-/// The key is public data, so the variants only need to tell the deployer
-/// what kind of mistake was made.
-// Contracts expose these numbers to clients: never renumber or reuse one, here or in `VerifyError`.
-// One block of 100 per enum, in a range that OpenZeppelin's Stellar contracts leave free.
-#[contracterror]
-#[repr(u32)]
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+pub use crate::reference_shplemini::VerificationKey;
+
+use crate::host_log::HostLog;
+use crate::reference_proof::{any_nonzero, from_xy, is_infinity, read_points, CurveCheck};
+use crate::reference_public_inputs::from_u64;
+use crate::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES;
+use crate::reference_transcript::{
+    be_number, decode, encode, Point, Reader, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
+    GROUP_ELEMENT_SIZE, PAIRING_POINTS_SIZE,
+};
+use crypto_bigint::U256;
+use ultrahonk_core::host::Host;
+
+/// Three header words and 28 points.
+pub const VK_BYTES: usize = 1888;
+/// develop `Wire::Sigma1.index()..=Wire::LagrangeLast.index()`: the first ten commitments.
+pub const SIGMA1_TO_LAGRANGE_LAST: usize = 10;
+
+/// develop `VkLoadError`, the same variants in the same order.
+// differs: without the codes 9101 to 9103, which only the contract interface reads.
+#[derive(Clone, Copy)]
 pub enum VkLoadError {
-    /// The byte length is not that of a bb 6.1 key (1,888 bytes).
-    InvalidLength = 9101,
-    /// The header holds out-of-range or inconsistent values.
-    InvalidParameters = 9102,
-    /// A G1 commitment has a coordinate at or above the base-field modulus, or
-    /// is not on the BN254 curve, or a sigma, ID or Lagrange commitment is at
-    /// infinity.
-    InvalidPoint = 9103,
+    InvalidLength,
+    InvalidParameters,
+    InvalidPoint,
 }
 
-/// A verifier bound to a Soroban environment, a proof flavour and a validated
-/// verification key.
-///
-/// Construct with [`Self::new`], then use [`Self::verify`] for proofs of the
-/// circuit the key represents. Key validation checks its encoding and
-/// structural consistency; the application must establish that it is the
-/// intended circuit's key.
-///
-/// A contract can store a verifier. One read from storage is not checked again:
-/// read it only from the contract's own storage, and never take one from a caller.
-pub struct UltraHonkVerifier {
-    env: Env,
-    flavour: Flavour,
-    vk: VerificationKey,
-    vk_hash: U256,
+/// develop `UltraHonkVerifier`, the fields that `new` computes.
+// differs: without the host handle, and without the flavour, which `reference_verify::verify`
+// takes as an argument.
+pub struct Verifier {
+    pub vk: VerificationKey,
+    pub vk_hash: U256,
 }
 
-/// The stored form of [`UltraHonkVerifier`].
-#[contracttype]
-struct StoredVerifier {
-    flavour: Flavour,
-    vk_bytes: BytesN<{ vk::VK_BYTES }>,
-    vk_hash: BytesN<32>,
+/// develop `StoredVerifier`.
+// differs: without the flavour, which develop stores and reads unchanged.
+pub struct StoredVerifier {
+    pub vk_bytes: [u8; VK_BYTES],
+    pub vk_hash: [u8; 32],
 }
 
-fn header_word(w: &Word) -> Result<u64, VkLoadError> {
-    match w.split_last_chunk::<8>() {
-        Some((high, low)) if high.iter().all(|&b| b == 0) => Ok(u64::from_be_bytes(*low)),
-        _ => Err(VkLoadError::InvalidParameters),
+/// develop `u64::from_be_bytes` of the last eight bytes of `w`.
+// differs: the lowest 64-bit word of the number that crypto-bigint holds.
+pub fn low_u64(w: &[u8; 32]) -> u64 {
+    be_number(w).to_words()[0]
+}
+
+/// develop `header_word`: the first 24 bytes must be zero.
+pub fn header_word(w: &[u8; 32]) -> Result<u64, VkLoadError> {
+    if any_nonzero(w, 24) {
+        return Err(VkLoadError::InvalidParameters);
     }
+    Ok(low_u64(w))
 }
 
-// bb v6.1.0: honk_contract.hpp, loadVerificationKey; flavor.hpp, to_field_elements
-pub fn load_vk_from_bytes(bytes: &Bytes) -> Result<VerificationKey, VkLoadError> {
-    if bytes.len() as usize != VK_BYTES {
+/// develop `commitments[Sigma1..=LagrangeLast].contains(&infinity)`.
+pub fn contains_infinity(commitments: &[Point; NUMBER_OF_PRECOMPUTED_ENTITIES]) -> bool {
+    let mut i = 0;
+    while i < SIGMA1_TO_LAGRANGE_LAST {
+        if is_infinity(&commitments[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// develop `load_vk_from_bytes`.
+pub fn load_vk_from_bytes<H: CurveCheck>(
+    host: &H,
+    bytes: &[u8],
+) -> Result<VerificationKey, VkLoadError> {
+    if bytes.len() != VK_BYTES {
         return Err(VkLoadError::InvalidLength);
     }
-    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
-    bytes.copy_into_slice(buf.as_flattened_mut());
-    let [w0, w1, w2, points @ ..] = &buf;
-
-    let log_circuit_size = header_word(w0)?;
-    let num_public_inputs = header_word(w1)?;
-    let pub_inputs_offset = header_word(w2)?;
-    if !(1..=CONST_PROOF_SIZE_LOG_N as u64).contains(&log_circuit_size)
+    let mut r = Reader { pos: 0 };
+    let log_circuit_size = header_word(&r.word(bytes))?;
+    let num_public_inputs = header_word(&r.word(bytes))?;
+    let pub_inputs_offset = header_word(&r.word(bytes))?;
+    // differs: develop's `(1..=25).contains` as two comparisons.
+    if log_circuit_size == 0
+        || log_circuit_size > CONST_PROOF_SIZE_LOG_N as u64
         || num_public_inputs < PAIRING_POINTS_SIZE as u64
         || pub_inputs_offset != 5
     {
         return Err(VkLoadError::InvalidParameters);
     }
 
-    let infinity = Point::infinity();
-    let mut commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES] =
-        core::array::from_fn(|_| infinity.clone());
-    for (commitment, point) in commitments
-        .iter_mut()
-        .zip(points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0)
-    {
-        *commitment = Point::try_from_bytes(point).map_err(|_| VkLoadError::InvalidPoint)?;
+    let mut commitments = [[0u8; GROUP_ELEMENT_SIZE]; NUMBER_OF_PRECOMPUTED_ENTITIES];
+    let count = NUMBER_OF_PRECOMPUTED_ENTITIES;
+    // differs: the parser's loop over points, whose only error is `InvalidPoint`.
+    match read_points(&mut r, bytes, host, &mut commitments, count) {
+        Ok(()) => {}
+        Err(_) => return Err(VkLoadError::InvalidPoint),
     }
-    // An all-zero key accepts an all-zero proof for any public inputs. bb never puts these
-    // commitments at infinity, only those of unused selectors and tables, so the rest may be.
-    if commitments[Wire::Sigma1.index()..=Wire::LagrangeLast.index()].contains(&infinity) {
+    if contains_infinity(&commitments) {
         return Err(VkLoadError::InvalidPoint);
     }
-
     Ok(VerificationKey {
         log_circuit_size,
         num_public_inputs,
@@ -95,86 +114,78 @@ pub fn load_vk_from_bytes(bytes: &Bytes) -> Result<VerificationKey, VkLoadError>
     })
 }
 
-/// Parse and validate a binary verification key written by bb 6.1's
-/// `write_vk`, and bind it to the flavour of the proofs it will check.
-///
-/// The key does not record the flavour, since ZK and non-ZK proofs of a
-/// circuit share one key. Pass the flavour the proofs were generated
-/// with; a proof of the other flavour has a different length and is
-/// rejected.
-///
-/// The integrator must fix the key, hardcoded or stored at deploy, and never
-/// take it from a caller: a proof only shows that the circuit behind this key
-/// accepts the public inputs.
-///
-/// # Errors
-///
-/// Returns [`VkLoadError::InvalidLength`] unless the key is 1,888 bytes,
-/// [`VkLoadError::InvalidParameters`] if a header word exceeds 64 bits,
-/// `log_circuit_size` is outside 1..=25, the public-input count is below 8,
-/// or the offset is not 5, and [`VkLoadError::InvalidPoint`] if a
-/// commitment has a coordinate at or above p or is off the curve, or if a
-/// sigma, ID or Lagrange commitment is at infinity.
-pub fn new(flavour: Flavour, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
-    Ok(Self {
-        env: env.clone(),
-        flavour,
-        vk: vk::load_vk_from_bytes(vk_bytes)?,
-        // bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
-        vk_hash: crate::hash::hash_to_fr(vk_bytes),
-    })
+/// develop `UltraHonkVerifier::new`: the parsed key, then `hash_to_fr` of its bytes.
+// differs: the host's `keccak` for `hash_to_fr`, which is `decode` of the digest.
+pub fn new(log: &mut HostLog, vk_bytes: &[u8]) -> Result<Verifier, VkLoadError> {
+    let vk = load_vk_from_bytes(&*log, vk_bytes)?;
+    let vk_hash = decode(&log.keccak(vk_bytes));
+    Ok(Verifier { vk, vk_hash })
 }
 
-/// The key in bb's byte layout, the inverse of the vk reader.
-pub fn to_bytes(&self) -> Bytes {
-    let header = [
-        self.log_circuit_size,
-        self.num_public_inputs,
-        self.pub_inputs_offset,
-    ]
-    .map(|value| {
-        let mut word = Word::default();
-        word[24..].copy_from_slice(&value.to_be_bytes());
-        word
-    });
-    let mut out = Bytes::from_slice(header.as_flattened());
-    for point in &self.commitments {
-        out.append(point.as_bn254().as_bytes().as_bytes());
+/// Copies `bytes` into `out` from `at` on.
+pub fn put(out: &mut [u8; VK_BYTES], at: usize, bytes: &[u8]) {
+    let mut i = 0;
+    while i < bytes.len() {
+        out[at + i] = bytes[i];
+        i += 1;
+    }
+}
+
+/// develop `VerificationKey::to_bytes`.
+// differs: writes into an array; develop appends to a host `Bytes`. `encode` of the number is
+// develop's 24 zero bytes and `to_be_bytes`.
+pub fn to_bytes(vk: &VerificationKey) -> [u8; VK_BYTES] {
+    let mut out = [0u8; VK_BYTES];
+    put(&mut out, 0, &encode(&from_u64(vk.log_circuit_size)));
+    put(&mut out, 32, &encode(&from_u64(vk.num_public_inputs)));
+    put(&mut out, 64, &encode(&from_u64(vk.pub_inputs_offset)));
+    let mut i = 0;
+    while i < NUMBER_OF_PRECOMPUTED_ENTITIES {
+        put(
+            &mut out,
+            3 * FIELD_ELEMENT_SIZE + i * GROUP_ELEMENT_SIZE,
+            &vk.commitments[i],
+        );
+        i += 1;
     }
     out
 }
 
-/// Reads a key that [`load_vk_from_bytes`] accepted. Panics on a wrong length, its only check.
-pub fn load_vk_unchecked(bytes: &Bytes) -> VerificationKey {
-    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
-    bytes.copy_into_slice(buf.as_flattened_mut());
-    let [w0, w1, w2, points @ ..] = &buf;
-    let points = points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0;
-    let low_u64 = |w: &Word| u64::from_be_bytes(*w.last_chunk().expect("a word has 32 bytes"));
-
+/// develop `load_vk_unchecked`.
+// differs: the length is in the type; develop panics on another one.
+pub fn load_vk_unchecked(bytes: &[u8; VK_BYTES]) -> VerificationKey {
+    let mut r = Reader { pos: 0 };
+    let log_circuit_size = low_u64(&r.word(bytes));
+    let num_public_inputs = low_u64(&r.word(bytes));
+    let pub_inputs_offset = low_u64(&r.word(bytes));
+    let mut commitments = [[0u8; GROUP_ELEMENT_SIZE]; NUMBER_OF_PRECOMPUTED_ENTITIES];
+    let mut i = 0;
+    while i < NUMBER_OF_PRECOMPUTED_ENTITIES {
+        let x = r.word(bytes);
+        let y = r.word(bytes);
+        commitments[i] = from_xy(&x, &y);
+        i += 1;
+    }
     VerificationKey {
-        log_circuit_size: low_u64(w0),
-        num_public_inputs: low_u64(w1),
-        pub_inputs_offset: low_u64(w2),
-        commitments: core::array::from_fn(|i| Point::from_bytes(&points[i])),
+        log_circuit_size,
+        num_public_inputs,
+        pub_inputs_offset,
+        commitments,
     }
 }
 
-fn try_from_val(verifier: &UltraHonkVerifier) -> Result<Self, Self::Error> {
-    let stored = StoredVerifier {
-        flavour: verifier.flavour,
-        vk_bytes: verifier.vk.to_bytes().try_into()?,
-        vk_hash: verifier.vk_hash.0.to_bytes(),
-    };
-    Ok(stored.into_val())
+/// develop `TryFromVal<Env, UltraHonkVerifier> for Val`: the verifier as a contract stores it.
+pub fn store(verifier: &Verifier) -> StoredVerifier {
+    StoredVerifier {
+        vk_bytes: to_bytes(&verifier.vk),
+        vk_hash: encode(&verifier.vk_hash),
+    }
 }
 
-fn try_from_val(val: &Val) -> Result<Self, Self::Error> {
-    let stored = StoredVerifier::try_from_val(val)?;
-    Ok(Self {
-        env: env.clone(),
-        flavour: stored.flavour,
-        vk: vk::load_vk_unchecked(stored.vk_bytes.as_bytes()),
-        vk_hash: U256(Bn254Fr::from_bytes(stored.vk_hash)),
-    })
+/// develop `TryFromVal<Env, Val> for UltraHonkVerifier`: the verifier from storage, unchecked.
+pub fn reload(stored: &StoredVerifier) -> Verifier {
+    Verifier {
+        vk: load_vk_unchecked(&stored.vk_bytes),
+        vk_hash: decode(&stored.vk_hash),
+    }
 }

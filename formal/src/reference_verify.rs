@@ -26,7 +26,10 @@
 //! `G1Point` holds, and `zk` develop's `Flavour::Zk`. Each other change is marked `// differs:`
 //! where it occurs; a rule that holds for a whole file is in that file's first lines.
 
+use crate::host_log::HostLog;
+use crate::reference_error::VerifyError;
 use crate::reference_transcript::FIELD_ELEMENT_SIZE;
+use crate::reference_vk::Verifier;
 
 /// The 32 bytes of `bytes` from `start`, for [`whole_words`].
 pub fn word_at(bytes: &[u8], start: usize) -> [u8; FIELD_ELEMENT_SIZE] {
@@ -37,4 +40,18 @@ pub fn word_at(bytes: &[u8], start: usize) -> [u8; FIELD_ELEMENT_SIZE] {
         i += 1;
     }
     word
+}
+
+/// develop `UltraHonkVerifier::verify`. `verifier` is what `reference_vk::new` returns for the
+/// key.
+// differs: develop keeps the flavour in the verifier; here it is the argument `zk`.
+pub fn verify(
+    _host: &mut HostLog,
+    _zk: bool,
+    _verifier: &Verifier,
+    _proof_bytes: &[u8],
+    _public_inputs_bytes: &[u8],
+) -> Result<(), VerifyError> {
+    // No stage yet: the next steps add them here and to the optimised `verify`.
+    Ok(())
 }
