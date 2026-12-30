@@ -12,6 +12,10 @@ use core::ops::{Add, Mul, Sub};
 use crypto_bigint::U256;
 
 pub const NUMBER_OF_SUBRELATIONS: usize = 31;
+
+/// Powers of alpha that batch the subrelations: `alpha, ..., alpha^30`.
+pub const NUMBER_OF_ALPHAS: usize = NUMBER_OF_SUBRELATIONS - 1;
+
 pub const NUMBER_OF_ENTITIES: usize = 41;
 
 /// A field element: a value below r. Every constructor keeps it below r.
@@ -70,6 +74,44 @@ impl Zr {
             0xb850_45b6_8181_585d,
             0x3064_4e72_e131_a029,
         ]))
+    }
+
+    pub fn zero() -> Self {
+        Self(Bn254Fr::from_u256(U256::from_u32(0)))
+    }
+
+    pub fn zero_array<const N: usize>() -> [Self; N] {
+        repeat(Self::zero())
+    }
+
+    /// Diagonal of the Poseidon2 internal-round matrix — Poseidon2, not the
+    /// original Poseidon: the two use different round matrices. Consumed by
+    /// `relations.rs::accumulate_poseidon_internal_relation`.
+    ///
+    /// BB: `relations/poseidon2_internal_relation.hpp`
+    pub fn internal_matrix_diagonal() -> [Self; 4] {
+        [
+            Self(Bn254Fr::from_bytes(bytesn!(
+                &env,
+                0x10dc6e9c006ea38b04b1e03b4bd9490c0d03f98929ca1d7fb56821fd19d3b6e7
+            ))),
+            Self(Bn254Fr::from_bytes(bytesn!(
+                &env,
+                0x0c28145b6a44df3e0149b3d0a30b3bb599df9756d4dd9b84a86b38cfb45a740b
+            ))),
+            Self(Bn254Fr::from_bytes(bytesn!(
+                &env,
+                0x00544b8338791518b2c7645a50392798b21f75bb60e3596170067d00141cac15
+            ))),
+            Self(Bn254Fr::from_bytes(bytesn!(
+                &env,
+                0x222c01175718386f2e2e82eb122789e352e105a3b8fa852613bc534433ee428b
+            ))),
+        ]
+    }
+
+    pub fn pow(&self, exp: u64) -> Self {
+        Self(self.0.pow(exp))
     }
 }
 
@@ -357,4 +399,291 @@ pub fn accumulate_elliptic_relation(p: &Evaluations, evals: &mut Subrelations, d
 
     evals[12] = x_add_id * &add_factor + x_double_id * &double_factor;
     evals[13] = y_add_id * add_factor + y_double_id * double_factor;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateMemoryRelation
+fn accumulate_memory_relation(
+    p: &Evaluations,
+    rp: &RelationParameters,
+    evals: &mut Subrelations,
+    domain_sep: &Zr,
+) {
+    let one = Zr::one();
+    let minus_one = Zr::minus_one();
+
+    let wl = &p[WL];
+    let wr = &p[WR];
+    let wo = &p[WO];
+    let w4 = &p[W4];
+    let wl_shift = &p[WL_SHIFT];
+    let wr_shift = &p[WR_SHIFT];
+    let wo_shift = &p[WO_SHIFT];
+    let w4_shift = &p[W4_SHIFT];
+    let ql = &p[QL];
+    let qr = &p[QR];
+    let qo = &p[QO];
+    let q4 = &p[Q4];
+    let qm = &p[QM];
+    let qc = &p[QC];
+    let q_memory = &p[Q_MEMORY];
+
+    let eta_two = &rp.eta * &rp.eta;
+    let eta_three = &eta_two * &rp.eta;
+
+    let partial_record_check = wo * &eta_three + wr * &eta_two + wl * &rp.eta + qc;
+    let memory_record_check = &partial_record_check - w4;
+
+    let index_delta = wl_shift - wl;
+    let record_delta = w4_shift - w4;
+    let index_is_monotonically_increasing = &index_delta * (&index_delta - &one);
+    let one_minus_index_delta = &index_delta * &minus_one + &one;
+    let adjacent_values_match_if_adjacent_indices_match = &one_minus_index_delta * record_delta;
+
+    let ql_qr = ql * qr;
+    let q_memory_dom = q_memory * domain_sep;
+    evals[15] = adjacent_values_match_if_adjacent_indices_match * &ql_qr * &q_memory_dom;
+    evals[16] = &index_is_monotonically_increasing * &ql_qr * &q_memory_dom;
+
+    let rom_consistency_check_identity = &memory_record_check * &ql_qr;
+
+    let access_type = w4 - &partial_record_check;
+    let access_check = &access_type * (&access_type - &one);
+
+    let next_gate_access_type =
+        w4_shift - (wo_shift * &eta_three + wr_shift * &eta_two + wl_shift * &rp.eta);
+    let value_delta = wo_shift - wo;
+    let adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation =
+        &one_minus_index_delta * value_delta * (&next_gate_access_type * &minus_one + &one);
+
+    let next_gate_access_type_is_boolean =
+        &next_gate_access_type * &next_gate_access_type - &next_gate_access_type;
+
+    evals[17] = adjacent_values_match_if_adjacent_indices_match_and_next_access_is_a_read_operation
+        * qo
+        * &q_memory_dom;
+    evals[18] = index_is_monotonically_increasing * qo * &q_memory_dom;
+    evals[19] = next_gate_access_type_is_boolean * qo * &q_memory_dom;
+
+    let ram_consistency_check_identity = access_check * qo;
+    let timestamp_delta = wr_shift - wr;
+    let ram_timestamp_check_identity = one_minus_index_delta * timestamp_delta - wo;
+
+    let memory_identity = (rom_consistency_check_identity
+        + ram_timestamp_check_identity * (q4 * ql)
+        + memory_record_check * (qm * ql)
+        + ram_consistency_check_identity)
+        * q_memory_dom;
+    evals[14] = memory_identity;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRomLogupRelation
+fn accumulate_rom_logup_relation(
+    p: &Evaluations,
+    rp: &RelationParameters,
+    evals: &mut Subrelations,
+    domain_sep: &Zr,
+) {
+    let one = Zr::one();
+
+    let wl = &p[WL];
+    let wr = &p[WR];
+    let wo = &p[WO];
+    let w4 = &p[W4];
+    let ql = &p[QL];
+    let qr = &p[QR];
+    let q4 = &p[Q4];
+    let qc = &p[QC];
+    let q_memory = &p[Q_MEMORY];
+
+    let eta_two = &rp.eta * &rp.eta;
+
+    let one_minus_ql = &one - ql;
+    let q_logup_table = qr * &one_minus_ql;
+    let q_logup_read = q4 * &one_minus_ql;
+    let denom = &rp.rom_logup_gamma + wl + wr * &rp.eta + qc * &eta_two;
+
+    evals[20] = (&q_logup_table + &q_logup_read) * (w4 * &denom - &one) * (q_memory * domain_sep);
+    // Linearly dependent: summed over the trace, so not scaled by pow.
+    evals[21] = (q_logup_read - q_logup_table * wo) * w4 * q_memory;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateNnfRelation
+fn accumulate_nnf_relation(p: &Evaluations, evals: &mut Subrelations, domain_sep: &Zr) {
+    let limb_size = Zr(Bn254Fr::from_u256(U256::from_u128(1 << 68)));
+    let sublimb_shift = Zr::from_u64(1 << 14);
+
+    let wl = &p[WL];
+    let wr = &p[WR];
+    let wo = &p[WO];
+    let w4 = &p[W4];
+    let wl_shift = &p[WL_SHIFT];
+    let wr_shift = &p[WR_SHIFT];
+    let wo_shift = &p[WO_SHIFT];
+    let w4_shift = &p[W4_SHIFT];
+    let qr = &p[QR];
+    let qo = &p[QO];
+    let q4 = &p[Q4];
+    let qm = &p[QM];
+    let q_nnf = &p[Q_NNF];
+
+    let mut limb_subproduct = wl * wr_shift + wl_shift * wr;
+
+    let mut non_native_field_gate_2 = wl * w4 + wr * wo - wo_shift;
+    non_native_field_gate_2 = non_native_field_gate_2 * &limb_size - w4_shift + &limb_subproduct;
+    non_native_field_gate_2 = non_native_field_gate_2 * q4;
+
+    limb_subproduct = limb_subproduct * &limb_size + wl_shift * wr_shift;
+
+    let non_native_field_gate_1 = (&limb_subproduct - (wo + w4)) * qo;
+
+    let non_native_field_gate_3 = (&limb_subproduct + w4 - (wo_shift + w4_shift)) * qm;
+
+    let non_native_field_identity =
+        (non_native_field_gate_1 + non_native_field_gate_2 + non_native_field_gate_3) * qr;
+
+    let mut limb_accumulator_1 = wr_shift * &sublimb_shift + wl_shift;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wo;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wr;
+    limb_accumulator_1 = limb_accumulator_1 * &sublimb_shift + wl;
+    limb_accumulator_1 = (limb_accumulator_1 - w4) * q4;
+
+    let mut limb_accumulator_2 = wo_shift * &sublimb_shift + wr_shift;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + wl_shift;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + w4;
+    limb_accumulator_2 = limb_accumulator_2 * &sublimb_shift + wo;
+    limb_accumulator_2 = (limb_accumulator_2 - w4_shift) * qm;
+
+    let limb_accumulator_identity = (limb_accumulator_1 + limb_accumulator_2) * qo;
+
+    let nnf_identity =
+        (non_native_field_identity + limb_accumulator_identity) * (q_nnf * domain_sep);
+    evals[22] = nnf_identity;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonExternalRelation
+fn accumulate_poseidon_external_relation(
+    p: &Evaluations,
+    evals: &mut Subrelations,
+    domain_sep: &Zr,
+) {
+    let wl = &p[WL];
+    let ql = &p[QL];
+    let wr = &p[WR];
+    let qr = &p[QR];
+    let wo = &p[WO];
+    let qo = &p[QO];
+    let w4 = &p[W4];
+    let q4 = &p[Q4];
+    let wl_shift = &p[WL_SHIFT];
+    let wr_shift = &p[WR_SHIFT];
+    let wo_shift = &p[WO_SHIFT];
+    let w4_shift = &p[W4_SHIFT];
+    let q_poseidon = &p[Q_POSEIDON2_EXTERNAL];
+
+    let s1 = wl + ql;
+    let s2 = wr + qr;
+    let s3 = wo + qo;
+    let s4 = w4 + q4;
+
+    let u1_ext = s1.pow(5);
+    let u2_ext = s2.pow(5);
+    let u3_ext = s3.pow(5);
+    let u4_ext = s4.pow(5);
+
+    let t0 = &u1_ext + &u2_ext;
+    let t1 = &u3_ext + &u4_ext;
+    let t2 = &u2_ext + &u2_ext + &t1;
+    let t3 = &u4_ext + &u4_ext + &t0;
+
+    let v4 = &t1 + &t1;
+    let v4 = &v4 + &v4 + &t3;
+    let v2 = &t0 + &t0;
+    let v2 = &v2 + &v2 + &t2;
+    let v1 = &t3 + &v2;
+    let v3 = &t2 + &v4;
+
+    let q_poseidon_dom = q_poseidon * domain_sep;
+    evals[23] = (v1 - wl_shift) * &q_poseidon_dom;
+    evals[24] = (v2 - wr_shift) * &q_poseidon_dom;
+    evals[25] = (v3 - wo_shift) * &q_poseidon_dom;
+    evals[26] = (v4 - w4_shift) * q_poseidon_dom;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulatePoseidonInternalRelation
+fn accumulate_poseidon_internal_relation(
+    p: &Evaluations,
+    evals: &mut Subrelations,
+    domain_sep: &Zr,
+    diag: &[Zr; 4],
+) {
+    let wl = &p[WL];
+    let ql = &p[QL];
+    let u1_int = (wl + ql).pow(5);
+    let u2_int = &p[WR];
+    let u3_int = &p[WO];
+    let u4_int = &p[W4];
+    let wl_shift = &p[WL_SHIFT];
+    let wr_shift = &p[WR_SHIFT];
+    let wo_shift = &p[WO_SHIFT];
+    let w4_shift = &p[W4_SHIFT];
+    let q_poseidon = &p[Q_POSEIDON2_INTERNAL];
+    let q_poseidon_dom = q_poseidon * domain_sep;
+    let u_sum = &u1_int + u2_int + u3_int + u4_int;
+
+    let w1 = &u1_int * &diag[0] + &u_sum;
+    let w2 = u2_int * &diag[1] + &u_sum;
+    let w3 = u3_int * &diag[2] + &u_sum;
+    let w4 = u4_int * &diag[3] + &u_sum;
+
+    evals[27] = (w1 - wl_shift) * &q_poseidon_dom;
+    evals[28] = (w2 - wr_shift) * &q_poseidon_dom;
+    evals[29] = (w3 - wo_shift) * &q_poseidon_dom;
+    evals[30] = (w4 - w4_shift) * q_poseidon_dom;
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, scaleAndBatchSubrelations
+fn scale_and_batch_subrelations(
+    evaluations: &[Zr; NUMBER_OF_SUBRELATIONS],
+    subrelation_challenges: &[Zr; NUMBER_OF_ALPHAS],
+) -> Zr {
+    evaluations
+        .iter()
+        .skip(1)
+        .zip(subrelation_challenges)
+        .fold(evaluations[0].clone(), |acc, (e, a)| acc + e * a)
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, accumulateRelationEvaluations
+pub fn accumulate_relation_evaluations(
+    purported_evaluations: &[Zr; NUMBER_OF_ENTITIES],
+    rp: &RelationParameters,
+    alphas: &[Zr; NUMBER_OF_ALPHAS],
+    pow_partial_eval: Zr,
+) -> Zr {
+    let mut evaluations = Zr::zero_array::<NUMBER_OF_SUBRELATIONS>();
+    let domain_sep = &pow_partial_eval;
+    let poseidon_internal_diag = Zr::internal_matrix_diagonal();
+
+    accumulate_arithmetic_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_permutation_relation(purported_evaluations, rp, &mut evaluations, domain_sep);
+    accumulate_log_derivative_lookup_relation(
+        purported_evaluations,
+        rp,
+        &mut evaluations,
+        domain_sep,
+    );
+    accumulate_delta_range_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_elliptic_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_memory_relation(purported_evaluations, rp, &mut evaluations, domain_sep);
+    accumulate_rom_logup_relation(purported_evaluations, rp, &mut evaluations, domain_sep);
+    accumulate_nnf_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_poseidon_external_relation(purported_evaluations, &mut evaluations, domain_sep);
+    accumulate_poseidon_internal_relation(
+        purported_evaluations,
+        &mut evaluations,
+        domain_sep,
+        &poseidon_internal_diag,
+    );
+
+    scale_and_batch_subrelations(&evaluations, alphas)
 }
