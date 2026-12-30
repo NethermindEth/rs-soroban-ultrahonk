@@ -3,7 +3,9 @@
 use crate::field::Fr;
 use crate::host::Host;
 use crate::proof::{load_proof, Proof, ProofError};
-use crate::public_inputs::{check_public_inputs, PublicInputs, PublicInputsError};
+use crate::public_inputs::{
+    check_public_inputs, compute_public_input_delta, PublicInputs, PublicInputsError,
+};
 use crate::transcript::{generate_transcript, Keccak};
 use crate::types::{CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
 use crate::vk::VerificationKey;
@@ -93,6 +95,16 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
     load_proof(host, zk, log_n, proof_bytes, &mut proof)?;
     check_public_inputs(host, vk.num_public_inputs)?;
 
-    let _tp = generate_transcript(host, zk, proof_bytes, vk_hash, log_n);
+    let tp = generate_transcript(host, zk, proof_bytes, vk_hash, log_n);
+    let _delta = match compute_public_input_delta(
+        host,
+        &proof.pairing_point_object,
+        &tp.rel_params.beta,
+        &tp.rel_params.gamma,
+        vk.pub_inputs_offset,
+    ) {
+        Some(delta) => delta,
+        None => return Err(VerifyError::InvertOfZero),
+    };
     Ok(())
 }
