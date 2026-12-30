@@ -70,7 +70,7 @@ pub(crate) fn g1_msm(
         vs.push_back(s.0.clone());
     }
     if vp.is_empty() {
-        return Ok(G1Point::infinity(env).0);
+        return Ok(infinity.0);
     }
     Ok(env.crypto().bn254().g1_msm(vp, vs))
 }
@@ -78,7 +78,10 @@ pub(crate) fn g1_msm(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{hash::hash_to_fr, Flavour};
+    use core::array;
     use soroban_sdk::xdr::ContractCostType::Bn254G1Msm;
+    use soroban_sdk::Bytes;
 
     /// The two fixed G2 constants must remain distinct points, and the SRS element must
     /// not be the negated generator. If someone "corrects" `LHS_G2_BYTES` to -[1]_2 this
@@ -122,6 +125,56 @@ mod tests {
         let without = g1_msm(&env, &[g], &[three]).expect("equal lengths");
         assert_eq!(G1Point(with_zero).to_bytes(), expected);
         assert_eq!(G1Point(without).to_bytes(), expected);
+    }
+
+    fn batch_mul(env: &Env, points: &[G1Point], scalars: &[Fr]) -> Bn254G1Affine {
+        let bn254 = env.crypto().bn254();
+        let mut sum = G1Point::infinity(env).0;
+        for (point, scalar) in points.iter().zip(scalars) {
+            sum = bn254.g1_add(&sum, &bn254.g1_mul(&point.0, &scalar.0));
+        }
+        sum
+    }
+
+    #[test]
+    fn g1_msm_matches_unfiltered_batch_mul() {
+        const N: usize = Flavour::NonZk.msm_size(12); // tornado
+        let env = Env::default();
+        env.cost_estimate().budget().reset_unlimited();
+        let infinity = G1Point::infinity(&env);
+        assert_eq!(g1_msm(&env, &[], &[]), Ok(infinity.0.clone()));
+
+        let g = G1Point::generator(&env);
+        let points: [G1Point; N] = array::from_fn(|i| match i % 3 {
+            0 => infinity.clone(),
+            1 => g.clone(),
+            _ => {
+                let k = Fr::from_u64(&env, i as u64);
+                G1Point(env.crypto().bn254().g1_mul(&g.0, &k.0))
+            }
+        });
+        let scalars: [Fr; N] = array::from_fn(|i| match i % 4 {
+            0 => Fr::zero(&env),
+            1 => Fr::one(&env),
+            2 => Fr::minus_one(&env),
+            _ => hash_to_fr(&Bytes::from_array(&env, &(i as u64).to_be_bytes())),
+        });
+
+        // The first 12 offsets cover every pairing of point and scalar kinds.
+        for len in [1, 2, 3, 4, 5, 6, N] {
+            for (offset, (ps, ss)) in points
+                .windows(len)
+                .zip(scalars.windows(len))
+                .take(12)
+                .enumerate()
+            {
+                assert_eq!(
+                    g1_msm(&env, ps, ss),
+                    Ok(batch_mul(&env, ps, ss)),
+                    "len={len}, offset={offset}"
+                );
+            }
+        }
     }
 
     #[test]
