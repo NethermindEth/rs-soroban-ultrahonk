@@ -76,12 +76,14 @@ structure crypto_bigint.uint.Uint (LIMBS : Std.Usize) where
 @[reducible, rust_type "ultrahonk_core::field::Fr"]
 def ultrahonk_core.field.Fr := Array Std.U32 9#usize
 
-/-- [ultrahonk_core::field::Difference]
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 263:0-263:21
-    Name pattern: [ultrahonk_core::field::Difference]
-    Visibility: public -/
-@[reducible, rust_type "ultrahonk_core::field::Difference"]
-def ultrahonk_core.field.Difference := Array Std.U32 9#usize
+/-- [ultrahonk_core::consistency::BlockNumerator]
+    Source: 'crates/ultrahonk-core/src/consistency.rs', lines 51:0-51:21
+    Name pattern: [ultrahonk_core::consistency::BlockNumerator] -/
+@[rust_type "ultrahonk_core::consistency::BlockNumerator"]
+structure ultrahonk_core.consistency.BlockNumerator where
+  a : ultrahonk_core.field.Fr
+  b : ultrahonk_core.field.Fr
+  c : ultrahonk_core.field.Fr
 
 /-- Trait declaration: [ultrahonk_core::field::sealed::Repr]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 269:4-269:18
@@ -137,6 +139,20 @@ structure ultrahonk_core.field.Element (Self : Type _) where
     (FactorInst : ultrahonk_core.field.Factor B) (FactorInst1 :
     ultrahonk_core.field.Factor D), Self → B → Self → D → Result Self
 
+/-- [ultrahonk_core::field::Difference]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 263:0-263:21
+    Name pattern: [ultrahonk_core::field::Difference]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Difference"]
+def ultrahonk_core.field.Difference := Array Std.U32 9#usize
+
+/-- [ultrahonk_core::field::Sum]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 259:0-259:14
+    Name pattern: [ultrahonk_core::field::Sum]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Sum"]
+def ultrahonk_core.field.Sum := Array Std.U32 9#usize
+
 /-- [ultrahonk_core::CheckError]
     Source: 'crates/ultrahonk-core/src/lib.rs', lines 36:0-36:19
     Name pattern: [ultrahonk_core::CheckError]
@@ -154,13 +170,6 @@ inductive ultrahonk_core.CheckError where
     Visibility: public -/
 @[reducible, rust_type "ultrahonk_core::field::Plain"]
 def ultrahonk_core.field.Plain := Array Std.U32 9#usize
-
-/-- [ultrahonk_core::field::Sum]
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 259:0-259:14
-    Name pattern: [ultrahonk_core::field::Sum]
-    Visibility: public -/
-@[reducible, rust_type "ultrahonk_core::field::Sum"]
-def ultrahonk_core.field.Sum := Array Std.U32 9#usize
 
 /-- Trait declaration: [ultrahonk_core::proof::Curve]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 47:0-47:15
