@@ -1359,6 +1359,16 @@ def crypto_bigint.uint.sub_mod.Uint.sub_mod
   let u ← crypto_bigint.uint.bit_and.Uint.bitand p mask
   crypto_bigint.uint.add.Uint.wrapping_add out u
 
+/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::ONE]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 83:4-83:23
+    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::ONE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::ONE"]
+def crypto_bigint.uint.Uint.ONE (LIMBS : Std.Usize)
+  : Result (crypto_bigint.uint.Uint LIMBS) :=
+  crypto_bigint.uint.from.Uint.from_u8 LIMBS 1#u8
+
 /-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::to_words]: loop body 0:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 130:8-133:9
     Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words]
@@ -2229,6 +2239,51 @@ def ultrahonk_core.field.from_be_bytes
   let a ← ultrahonk_core.field.be_words b
   ultrahonk_core.field.mont.from_words a
 
+/-- [ultrahonk_core::field::to_be_bytes]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 61:0-61:37
+    Name pattern: [ultrahonk_core::field::to_be_bytes] -/
+@[rust_fun "ultrahonk_core::field::to_be_bytes"]
+def ultrahonk_core.field.to_be_bytes
+  (l : Array Std.U32 9#usize) : Result (Array Std.U8 32#usize) := do
+  let b := Array.repeat 32#usize 0#u8
+  let a ← ultrahonk_core.field.mont.to_words l
+  let w0 ← Array.index_usize a 0#usize
+  let w1 ← Array.index_usize a 1#usize
+  let w2 ← Array.index_usize a 2#usize
+  let w3 ← Array.index_usize a 3#usize
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) b
+      { «end» := 8#usize }
+  let a1 ← lift (core.num.U64.to_be_bytes w3)
+  let s1 ← lift (Array.to_slice a1)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let b1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) b1
+      { start := 8#usize, «end» := 16#usize }
+  let a2 ← lift (core.num.U64.to_be_bytes w2)
+  let s4 ← lift (Array.to_slice a2)
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
+  let b2 := index_mut_back1 s5
+  let (s6, index_mut_back2) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) b2
+      { start := 16#usize, «end» := 24#usize }
+  let a3 ← lift (core.num.U64.to_be_bytes w1)
+  let s7 ← lift (Array.to_slice a3)
+  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
+  let b3 := index_mut_back2 s8
+  let (s9, index_mut_back3) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) b3
+      { start := 24#usize }
+  let a4 ← lift (core.num.U64.to_be_bytes w0)
+  let s10 ← lift (Array.to_slice a4)
+  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
+  ok (index_mut_back3 s11)
+
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 146:4-146:47
     Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array]
@@ -2239,6 +2294,16 @@ def ultrahonk_core.field.Fr.from_array
   let a ← ultrahonk_core.field.from_be_bytes value
   let a1 ← ultrahonk_core.field.mont.to_mont a
   ok a1
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_bytes]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 152:4-152:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_bytes]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_bytes"]
+def ultrahonk_core.field.Fr.to_bytes
+  (self : ultrahonk_core.field.Fr) : Result (Array Std.U8 32#usize) := do
+  let a ← ultrahonk_core.field.mont.from_mont self
+  ultrahonk_core.field.to_be_bytes a
 
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_plain]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 158:4-158:35
@@ -2260,18 +2325,169 @@ def ultrahonk_core.field.Plain.to_words
   let a ← ultrahonk_core.field.mont.canonical self
   ultrahonk_core.field.mont.to_words a
 
-/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::mul]:
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
-    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
-    Visibility: public -/
-@[rust_fun
-  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
-def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul
-  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
-  Result ultrahonk_core.field.Fr
+/-- [ultrahonk_core::proof::P_WORDS]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 39:0-39:23
+    Name pattern: [ultrahonk_core::proof::P_WORDS] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::proof::P_WORDS"]
+def ultrahonk_core.proof.P_WORDS : Array Std.U64 4#usize :=
+  Array.make 4#usize [
+    4332616871279656263#u64, 10917124144477883021#u64,
+    13281191951274694749#u64, 3486998266802970665#u64
+    ]
+
+/-- [ultrahonk_core::proof::is_below]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 203:0-203:48
+    Name pattern: [ultrahonk_core::proof::is_below] -/
+@[rust_fun "ultrahonk_core::proof::is_below"]
+def ultrahonk_core.proof.is_below
+  (v : Array Std.U8 32#usize) (modulus : Array Std.U64 4#usize) :
+  Result Bool
   := do
-  let a ← ultrahonk_core.field.mont.mont_mul self rhs
-  ok a
+  let w ← ultrahonk_core.field.be_words v
+  let i ← Array.index_usize w 3#usize
+  let i1 ← Array.index_usize modulus 3#usize
+  if i != i1
+  then ok (i < i1)
+  else
+    let i2 ← Array.index_usize w 2#usize
+    let i3 ← Array.index_usize modulus 2#usize
+    if i2 != i3
+    then ok (i2 < i3)
+    else
+      let i4 ← Array.index_usize w 1#usize
+      let i5 ← Array.index_usize modulus 1#usize
+      if i4 != i5
+      then ok (i4 < i5)
+      else
+        let i6 ← Array.index_usize w 0#usize
+        let i7 ← Array.index_usize modulus 0#usize
+        ok (i6 < i7)
+
+/-- [ultrahonk_core::proof::checked_point]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 228:0-228:81
+    Name pattern: [ultrahonk_core::proof::checked_point]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::proof::checked_point"]
+def ultrahonk_core.proof.checked_point
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (curve : C) (x : Array Std.U8 32#usize)
+  (y : Array Std.U8 32#usize) :
+  Result (Option Clause0_Point)
+  := do
+  let b ← ultrahonk_core.proof.is_below x ultrahonk_core.proof.P_WORDS
+  if b
+  then
+    let b1 ← ultrahonk_core.proof.is_below y ultrahonk_core.proof.P_WORDS
+    if b1
+    then CurveInst.point curve x y
+    else ok none
+  else ok none
+
+/-- [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 34:0-34:35
+    Name pattern: [ultrahonk_core::types::FIELD_ELEMENT_SIZE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::FIELD_ELEMENT_SIZE"]
+def ultrahonk_core.types.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
+
+/-- [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::word]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 351:4-351:65
+    Name pattern: [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::word] -/
+@[rust_fun "ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::word"]
+def ultrahonk_core.proof.Reader.word
+  (self : ultrahonk_core.proof.Reader) (data : Slice Std.U8) :
+  Result ((Array Std.U8 32#usize) × ultrahonk_core.proof.Reader)
+  := do
+  let i ← self.pos + ultrahonk_core.types.FIELD_ELEMENT_SIZE
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) data { start := self.pos, «end» := i }
+  let r ← core.array.TryFromSharedArraySlice.try_from 32#usize s
+  let a ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError r
+  ok (a, { pos := i })
+
+/-- [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::g1]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 380:4-380:86
+    Name pattern: [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::g1] -/
+@[rust_fun "ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::g1"]
+def ultrahonk_core.proof.Reader.g1
+  {C : Type _} {Clause0_Point : Type _} (CurveInst : ultrahonk_core.proof.Curve
+  C Clause0_Point) (self : ultrahonk_core.proof.Reader) (data : Slice Std.U8)
+  (curve : C) :
+  Result ((core.result.Result Clause0_Point ultrahonk_core.proof.ProofError) ×
+    ultrahonk_core.proof.Reader)
+  := do
+  let (x, self1) ← ultrahonk_core.proof.Reader.word self data
+  let (y, self2) ← ultrahonk_core.proof.Reader.word self1 data
+  let o ← ultrahonk_core.proof.checked_point CurveInst curve x y
+  match o with
+  | none =>
+    ok (core.result.Result.Err ultrahonk_core.proof.ProofError.InvalidPoint,
+      self2)
+  | some point => ok (core.result.Result.Ok point, self2)
+
+/-- [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 459:8-469:5
+    Name pattern: [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points] -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points"]
+def ultrahonk_core.proof.Reader.points_loop.body
+  {C : Type _} {Clause0_Point : Type _} {N : Std.Usize} (CurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point) (data : Slice Std.U8) (curve : C)
+  (count : Std.Usize) (self : ultrahonk_core.proof.Reader)
+  (out : Array Clause0_Point N) (i : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.proof.Reader × (Array Clause0_Point N)
+    × Std.Usize) ((core.result.Result Unit ultrahonk_core.proof.ProofError) ×
+    ultrahonk_core.proof.Reader × (Array Clause0_Point N)))
+  := do
+  if i < count
+  then
+    let (slot, index_mut_back) ← Array.index_mut_usize out i
+    let (r, self1) ← ultrahonk_core.proof.Reader.g1 CurveInst self data curve
+    match r with
+    | core.result.Result.Ok point =>
+      let i1 ← i + 1#usize
+      let a := index_mut_back point
+      ok (cont (self1, a, i1))
+    | core.result.Result.Err e =>
+      let out1 := index_mut_back slot
+      ok (done (core.result.Result.Err e, self1, out1))
+  else ok (done (core.result.Result.Ok (), self, out))
+
+/-- [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points]: loop 0:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 459:8-469:5
+    Name pattern: [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points] -/
+@[rust_loop, rust_fun
+  "ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points"]
+def ultrahonk_core.proof.Reader.points_loop
+  {C : Type _} {Clause0_Point : Type _} {N : Std.Usize} (CurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point)
+  (self : ultrahonk_core.proof.Reader) (data : Slice Std.U8) (curve : C)
+  (out : Array Clause0_Point N) (count : Std.Usize) (i : Std.Usize) :
+  Result ((core.result.Result Unit ultrahonk_core.proof.ProofError) ×
+    ultrahonk_core.proof.Reader × (Array Clause0_Point N))
+  := do
+  loop
+    (fun (self1, out1, i1) => ultrahonk_core.proof.Reader.points_loop.body
+      CurveInst data curve count self1 out1 i1)
+    (self, out, i)
+
+/-- [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points]:
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 451:4-457:31
+    Name pattern: [ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points] -/
+@[reducible, rust_fun
+  "ultrahonk_core::proof::{ultrahonk_core::proof::Reader}::points"]
+def ultrahonk_core.proof.Reader.points
+  {C : Type _} {Clause0_Point : Type _} {N : Std.Usize} (CurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point)
+  (self : ultrahonk_core.proof.Reader) (data : Slice Std.U8) (curve : C)
+  (out : Array Clause0_Point N) (count : Std.Usize) :
+  Result ((core.result.Result Unit ultrahonk_core.proof.ProofError) ×
+    ultrahonk_core.proof.Reader × (Array Clause0_Point N))
+  := do
+  ultrahonk_core.proof.Reader.points_loop CurveInst self data curve out count
+    0#usize
 
 /-- [ultrahonk_core::types::NUMBER_UNSHIFTED]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 44:0-44:33
@@ -2341,134 +2557,516 @@ def ultrahonk_core.shplemini.MAX_MSM_SIZE : Result Std.Usize :=
   ultrahonk_core.types.msm_size true
     ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
 
-/-- [field_proof::reference_transcript::be_number]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 38:4-43:5
+/-- [ultrahonk_core::types::PAIRING_POINTS_SIZE]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 32:0-32:36
+    Name pattern: [ultrahonk_core::types::PAIRING_POINTS_SIZE]
     Visibility: public -/
-@[rust_loop_body]
-def reference_transcript.be_number_loop.body
-  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
-    (crypto_bigint.uint.Uint 4#usize))
-  := do
-  if i < 32#usize
-  then
-    let u ← crypto_bigint.uint.from.Uint.from_u32 4#usize 256#u32
-    let u1 ← crypto_bigint.uint.mul.Uint.wrapping_mul n u
-    let i1 ← Array.index_usize word i
-    let i2 ← lift (UScalar.cast .U32 i1)
-    let u2 ← crypto_bigint.uint.from.Uint.from_u32 4#usize i2
-    let n1 ← crypto_bigint.uint.add.Uint.wrapping_add u1 u2
-    let i3 ← i + 1#usize
-    ok (cont (n1, i3))
-  else ok (done n)
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::PAIRING_POINTS_SIZE"]
+def ultrahonk_core.types.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
 
-/-- [field_proof::reference_transcript::be_number]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 38:4-43:5
+/-- [ultrahonk_core::types::GROUP_ELEMENT_SIZE]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 36:0-36:35
+    Name pattern: [ultrahonk_core::types::GROUP_ELEMENT_SIZE]
     Visibility: public -/
-@[rust_loop]
-def reference_transcript.be_number_loop
-  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
-  (i : Std.Usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::GROUP_ELEMENT_SIZE"]
+def ultrahonk_core.types.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
+
+/-- [ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 51:0-51:47
+    Name pattern: [ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES"]
+def ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
+
+/-- [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]:
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 138:4-138:37
+    Name pattern: [ultrahonk_core::types::{ultrahonk_core::types::Wire}::index]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::types::{ultrahonk_core::types::Wire}::index"]
+def ultrahonk_core.types.Wire.index
+  (self : ultrahonk_core.types.Wire) : Result Std.Usize := do
+  let self1 := read_discriminant self
+  ok (IScalar.hcast .Usize self1)
+
+/-- [ultrahonk_core::verify::verify]:
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 78:0-84:28
+    Name pattern: [ultrahonk_core::verify::verify]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::verify::verify"]
+def ultrahonk_core.verify.verify
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (transcriptKeccakInst :
+  ultrahonk_core.transcript.Keccak H) (public_inputsPublicInputsInst :
+  ultrahonk_core.public_inputs.PublicInputs H) (_host : H) (_zk : Bool)
+  (_vk : ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point)
+  (_vk_hash : ultrahonk_core.field.Fr) (_proof_bytes : Slice Std.U8) :
+  Result ((core.result.Result Unit ultrahonk_core.verify.VerifyError) × H)
+  := do
+  ok (core.result.Result.Ok (), _host)
+
+/-- [ultrahonk_core::vk::VK_BYTES]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 16:0-16:25
+    Name pattern: [ultrahonk_core::vk::VK_BYTES]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::vk::VK_BYTES"]
+def ultrahonk_core.vk.VK_BYTES : Std.Usize := 1888#usize
+
+/-- [ultrahonk_core::vk::PUB_INPUTS_OFFSET]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 19:0-19:28
+    Name pattern: [ultrahonk_core::vk::PUB_INPUTS_OFFSET] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::vk::PUB_INPUTS_OFFSET"]
+def ultrahonk_core.vk.PUB_INPUTS_OFFSET : Std.U64 := 5#u64
+
+/-- [ultrahonk_core::vk::NEVER_AT_INFINITY]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 22:0-22:30
+    Name pattern: [ultrahonk_core::vk::NEVER_AT_INFINITY] -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::vk::NEVER_AT_INFINITY"]
+def ultrahonk_core.vk.NEVER_AT_INFINITY : Result Std.Usize := do
+  let i ←
+    ultrahonk_core.types.Wire.index ultrahonk_core.types.Wire.LagrangeLast
+  i + 1#usize
+
+/-- [ultrahonk_core::vk::header_word]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 50:0-50:51
+    Name pattern: [ultrahonk_core::vk::header_word] -/
+@[rust_fun "ultrahonk_core::vk::header_word"]
+def ultrahonk_core.vk.header_word
+  (word : Array Std.U8 32#usize) :
+  Result (core.result.Result Std.U64 ultrahonk_core.vk.VkError)
+  := do
+  let w ← ultrahonk_core.field.be_words word
+  let i ← Array.index_usize w 1#usize
+  if i != 0#u64
+  then ok (core.result.Result.Err ultrahonk_core.vk.VkError.InvalidParameters)
+  else
+    let i1 ← Array.index_usize w 2#usize
+    if i1 != 0#u64
+    then
+      ok (core.result.Result.Err ultrahonk_core.vk.VkError.InvalidParameters)
+    else
+      let i2 ← Array.index_usize w 3#usize
+      if i2 != 0#u64
+      then
+        ok (core.result.Result.Err ultrahonk_core.vk.VkError.InvalidParameters)
+      else let i3 ← Array.index_usize w 0#usize
+           ok (core.result.Result.Ok i3)
+
+/-- [ultrahonk_core::vk::any_at_infinity]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 65:4-72:1
+    Name pattern: [ultrahonk_core::vk::any_at_infinity] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::vk::any_at_infinity"]
+def ultrahonk_core.vk.any_at_infinity_loop.body
+  {C : Type _} {Clause0_Point : Type _} (proofCurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point) (curve : C)
+  (points : Array Clause0_Point 28#usize) (count : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < count
+  then
+    let t ← Array.index_usize points i
+    let b ← proofCurveInst.is_infinity curve t
+    if b
+    then ok (done true)
+    else let i1 ← i + 1#usize
+         ok (cont i1)
+  else ok (done false)
+
+/-- [ultrahonk_core::vk::any_at_infinity]: loop 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 65:4-72:1
+    Name pattern: [ultrahonk_core::vk::any_at_infinity] -/
+@[rust_loop, rust_fun "ultrahonk_core::vk::any_at_infinity"]
+def ultrahonk_core.vk.any_at_infinity_loop
+  {C : Type _} {Clause0_Point : Type _} (proofCurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point) (curve : C)
+  (points : Array Clause0_Point 28#usize) (count : Std.Usize) (i : Std.Usize) :
+  Result Bool
   := do
   loop
-    (fun (n1, i1) => reference_transcript.be_number_loop.body word n1 i1)
-    (n, i)
+    (fun i1 => ultrahonk_core.vk.any_at_infinity_loop.body proofCurveInst curve
+      points count i1)
+    i
 
-/-- [field_proof::reference_transcript::be_number]:
-    Source: 'src/reference_transcript.rs', lines 35:0-45:1
-    Visibility: public -/
-def reference_transcript.be_number
-  (word : Array Std.U8 32#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let n ← crypto_bigint.uint.Uint.ZERO 4#usize
-  reference_transcript.be_number_loop word n 0#usize
-
-/-- [field_proof::reference::R]
-    Source: 'src/reference.rs', lines 6:0-11:3
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference.R : Result (crypto_bigint.uint.Uint 4#usize) :=
-  crypto_bigint.uint.Uint.from_words
-    (Array.make 4#usize [
-      4891460686036598785#u64, 2896914383306846353#u64,
-      13281191951274694749#u64, 3486998266802970665#u64
-      ])
-
-/-- [field_proof::reference::reduce]:
-    Source: 'src/reference.rs', lines 39:0-41:1
-    Visibility: public -/
-def reference.reduce
-  (x : crypto_bigint.uint.Uint 4#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let u ← reference.R
-  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem x u
-  ok u1
-
-/-- [field_proof::reference_transcript::decode]:
-    Source: 'src/reference_transcript.rs', lines 48:0-50:1
-    Visibility: public -/
-def reference_transcript.decode
-  (word : Array Std.U8 32#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let u ← reference_transcript.be_number word
-  reference.reduce u
-
-/-- [field_proof::reference::mul_mod]:
-    Source: 'src/reference.rs', lines 24:0-26:1
-    Visibility: public -/
-def reference.mul_mod
-  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let p ← crypto_bigint.uint.mul.Uint.mul_wide x y
-  let u ← reference.R
-  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem_wide p u
-  ok u1
-
-/-- [field_proof::reference::less]:
-    Source: 'src/reference.rs', lines 14:0-16:1
-    Visibility: public -/
-def reference.less
-  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+/-- [ultrahonk_core::vk::any_at_infinity]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 59:0-63:9
+    Name pattern: [ultrahonk_core::vk::any_at_infinity] -/
+@[reducible, rust_fun "ultrahonk_core::vk::any_at_infinity"]
+def ultrahonk_core.vk.any_at_infinity
+  {C : Type _} {Clause0_Point : Type _} (proofCurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point) (curve : C)
+  (points : Array Clause0_Point 28#usize) (count : Std.Usize) :
   Result Bool
   := do
-  let (_, l) ←
-    crypto_bigint.uint.sub.Uint.sbb x y crypto_bigint.limb.Limb.ZERO
-  ok (l != 0#u64)
+  ultrahonk_core.vk.any_at_infinity_loop proofCurveInst curve points count
+    0#usize
 
-/-- [field_proof::reference::same]:
-    Source: 'src/reference.rs', lines 19:0-21:1
+/-- [ultrahonk_core::vk::parse_vk]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 87:0-91:47
+    Name pattern: [ultrahonk_core::vk::parse_vk]
     Visibility: public -/
-def reference.same
-  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
-  Result Bool
+@[rust_fun "ultrahonk_core::vk::parse_vk"]
+def ultrahonk_core.vk.parse_vk
+  {C : Type _} {Clause0_Point : Type _} (proofCurveInst :
+  ultrahonk_core.proof.Curve C Clause0_Point) (curve : C)
+  (infinity : Clause0_Point) (data : Slice Std.U8) :
+  Result (core.result.Result (ultrahonk_core.vk.VerificationKey Clause0_Point)
+    ultrahonk_core.vk.VkError)
   := do
-  let b ← reference.less x y
-  if b
-  then ok false
-  else let b1 ← reference.less y x
-       ok (¬ b1)
+  let i := Slice.len data
+  if i != ultrahonk_core.vk.VK_BYTES
+  then ok (core.result.Result.Err ultrahonk_core.vk.VkError.InvalidLength)
+  else
+    let (a, r) ← ultrahonk_core.proof.Reader.word { pos := 0#usize } data
+    let r1 ← ultrahonk_core.vk.header_word a
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (a1, r2) ← ultrahonk_core.proof.Reader.word r data
+      let r3 ← ultrahonk_core.vk.header_word a1
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (a2, r4) ← ultrahonk_core.proof.Reader.word r2 data
+        let r5 ← ultrahonk_core.vk.header_word a2
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r5
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          if val = 0#u64
+          then
+            ok (core.result.Result.Err
+              ultrahonk_core.vk.VkError.InvalidParameters)
+          else
+            let i1 ←
+              lift (UScalar.cast .U64
+                ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N)
+            if val > i1
+            then
+              ok (core.result.Result.Err
+                ultrahonk_core.vk.VkError.InvalidParameters)
+            else
+              let i2 ←
+                lift (UScalar.cast .U64
+                  ultrahonk_core.types.PAIRING_POINTS_SIZE)
+              if val1 < i2
+              then
+                ok (core.result.Result.Err
+                  ultrahonk_core.vk.VkError.InvalidParameters)
+              else
+                if val2 != ultrahonk_core.vk.PUB_INPUTS_OFFSET
+                then
+                  ok (core.result.Result.Err
+                    ultrahonk_core.vk.VkError.InvalidParameters)
+                else
+                  let t ← proofCurveInst.corecloneCloneInst.clone infinity
+                  let commitments := Array.repeat 28#usize t
+                  let (r6, _, commitments1) ←
+                    ultrahonk_core.proof.Reader.points proofCurveInst r4 data
+                      curve commitments
+                      ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES
+                  match r6 with
+                  | core.result.Result.Ok _ =>
+                    let i3 ← ultrahonk_core.vk.NEVER_AT_INFINITY
+                    let b ←
+                      ultrahonk_core.vk.any_at_infinity proofCurveInst curve
+                        commitments1 i3
+                    if b
+                    then
+                      ok (core.result.Result.Err
+                        ultrahonk_core.vk.VkError.InvalidPoint)
+                    else
+                      ok (core.result.Result.Ok
+                        {
+                          log_circuit_size := val,
+                          num_public_inputs := val1,
+                          pub_inputs_offset := val2,
+                          commitments := commitments1
+                        })
+                  | core.result.Result.Err _ =>
+                    ok (core.result.Result.Err
+                      ultrahonk_core.vk.VkError.InvalidPoint)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (ultrahonk_core.vk.VerificationKey Clause0_Point)
+            (core.convert.FromSame ultrahonk_core.vk.VkError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (ultrahonk_core.vk.VerificationKey Clause0_Point)
+          (core.convert.FromSame ultrahonk_core.vk.VkError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (ultrahonk_core.vk.VerificationKey Clause0_Point)
+        (core.convert.FromSame ultrahonk_core.vk.VkError) residual
 
-/-- [field_proof::field_checks::check_mul]:
-    Source: 'src/field_checks.rs', lines 9:0-13:1
+/-- [ultrahonk_core::vk::load_vk]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 136:0-140:53
+    Name pattern: [ultrahonk_core::vk::load_vk]
     Visibility: public -/
-def field_checks.check_mul
-  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
-  let f ← ultrahonk_core.field.Fr.from_array a
-  let f1 ← ultrahonk_core.field.Fr.from_array b
-  let ours ← ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul f f1
-  let u ← reference_transcript.decode a
-  let u1 ← reference_transcript.decode b
-  let expected ← reference.mul_mod u u1
-  let p ← ultrahonk_core.field.Fr.to_plain ours
-  let a1 ← ultrahonk_core.field.Plain.to_words p
-  let u2 ← crypto_bigint.uint.Uint.from_words a1
-  reference.same u2 expected
+@[rust_fun "ultrahonk_core::vk::load_vk"]
+def ultrahonk_core.vk.load_vk
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (infinity : Clause0_Clause0_Point)
+  (data : Slice Std.U8) :
+  Result ((core.result.Result ((ultrahonk_core.vk.VerificationKey
+    Clause0_Clause0_Point) × ultrahonk_core.field.Fr)
+    ultrahonk_core.vk.VkError) × H)
+  := do
+  let r ←
+    ultrahonk_core.vk.parse_vk hostHostInst.proofCurveInst host infinity data
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (a, host1) ← hostHostInst.keccak host data
+    let hash ← ultrahonk_core.field.Fr.from_array a
+    ok (core.result.Result.Ok (val, hash), host1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        ((ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point) ×
+        ultrahonk_core.field.Fr) (core.convert.FromSame
+        ultrahonk_core.vk.VkError) residual
+    ok (r1, host)
+
+/-- [ultrahonk_core::vk::HEADER_BYTES]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 147:0-147:25
+    Name pattern: [ultrahonk_core::vk::HEADER_BYTES] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::vk::HEADER_BYTES"]
+def ultrahonk_core.vk.HEADER_BYTES : Std.Usize := 96#usize
+
+/-- [ultrahonk_core::vk::put]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 161:4-164:5
+    Name pattern: [ultrahonk_core::vk::put] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::vk::put"]
+def ultrahonk_core.vk.put_loop.body
+  («at» : Std.Usize) (bytes : Slice Std.U8) (out : Array Std.U8 1888#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 1888#usize) × Std.Usize) (Array Std.U8
+    1888#usize))
+  := do
+  let i1 := Slice.len bytes
+  if i < i1
+  then
+    let i2 ← Slice.index_usize bytes i
+    let i3 ← «at» + i
+    let a ← Array.update out i3 i2
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done out)
+
+/-- [ultrahonk_core::vk::put]: loop 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 161:4-164:5
+    Name pattern: [ultrahonk_core::vk::put] -/
+@[rust_loop, rust_fun "ultrahonk_core::vk::put"]
+def ultrahonk_core.vk.put_loop
+  (out : Array Std.U8 1888#usize) («at» : Std.Usize) (bytes : Slice Std.U8)
+  (i : Std.Usize) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  loop
+    (fun (out1, i1) => ultrahonk_core.vk.put_loop.body «at» bytes out1 i1)
+    (out, i)
+
+/-- [ultrahonk_core::vk::put]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 159:0-159:57
+    Name pattern: [ultrahonk_core::vk::put] -/
+@[reducible, rust_fun "ultrahonk_core::vk::put"]
+def ultrahonk_core.vk.put
+  (out : Array Std.U8 1888#usize) («at» : Std.Usize) (bytes : Slice Std.U8) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  ultrahonk_core.vk.put_loop out «at» bytes 0#usize
+
+/-- [ultrahonk_core::vk::vk_to_bytes]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 175:4-182:5
+    Name pattern: [ultrahonk_core::vk::vk_to_bytes]
+    Visibility: public -/
+@[rust_loop_body, rust_fun "ultrahonk_core::vk::vk_to_bytes"]
+def ultrahonk_core.vk.vk_to_bytes_loop.body
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (a : Array Clause0_Clause0_Point 28#usize)
+  (out : Array Std.U8 1888#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 1888#usize) × Std.Usize) (Array Std.U8
+    1888#usize))
+  := do
+  if i < ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES
+  then
+    let i1 ← i * ultrahonk_core.types.GROUP_ELEMENT_SIZE
+    let i2 ← ultrahonk_core.vk.HEADER_BYTES + i1
+    let t ← Array.index_usize a i
+    let a1 ← hostHostInst.point_bytes host t
+    let s ← lift (Array.to_slice a1)
+    let out1 ← ultrahonk_core.vk.put out i2 s
+    let i3 ← i + 1#usize
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [ultrahonk_core::vk::vk_to_bytes]: loop 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 175:4-182:5
+    Name pattern: [ultrahonk_core::vk::vk_to_bytes]
+    Visibility: public -/
+@[rust_loop, rust_fun "ultrahonk_core::vk::vk_to_bytes"]
+def ultrahonk_core.vk.vk_to_bytes_loop
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (a : Array Clause0_Clause0_Point 28#usize)
+  (out : Array Std.U8 1888#usize) (i : Std.Usize) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  loop
+    (fun (out1, i1) => ultrahonk_core.vk.vk_to_bytes_loop.body hostHostInst
+      host a out1 i1)
+    (out, i)
+
+/-- [ultrahonk_core::vk::vk_to_bytes]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 168:0-168:87
+    Name pattern: [ultrahonk_core::vk::vk_to_bytes]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::vk::vk_to_bytes"]
+def ultrahonk_core.vk.vk_to_bytes
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H)
+  (vk : ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  let out := Array.repeat 1888#usize 0#u8
+  let a ← lift (core.num.U64.to_be_bytes vk.log_circuit_size)
+  let s ← lift (Array.to_slice a)
+  let out1 ← ultrahonk_core.vk.put out 24#usize s
+  let a1 ← lift (core.num.U64.to_be_bytes vk.num_public_inputs)
+  let s1 ← lift (Array.to_slice a1)
+  let out2 ← ultrahonk_core.vk.put out1 56#usize s1
+  let a2 ← lift (core.num.U64.to_be_bytes vk.pub_inputs_offset)
+  let s2 ← lift (Array.to_slice a2)
+  let out3 ← ultrahonk_core.vk.put out2 88#usize s2
+  ultrahonk_core.vk.vk_to_bytes_loop hostHostInst host vk.commitments out3
+    0#usize
+
+/-- [ultrahonk_core::vk::load_vk_unchecked]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 199:4-206:5
+    Name pattern: [ultrahonk_core::vk::load_vk_unchecked]
+    Visibility: public -/
+@[rust_loop_body, rust_fun "ultrahonk_core::vk::load_vk_unchecked"]
+def ultrahonk_core.vk.load_vk_unchecked_loop.body
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (data : Array Std.U8 1888#usize)
+  (commitments : Array Clause0_Clause0_Point 28#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Clause0_Clause0_Point 28#usize) × Std.Usize)
+    (Array Clause0_Clause0_Point 28#usize))
+  := do
+  if i < ultrahonk_core.types.NUMBER_OF_PRECOMPUTED_ENTITIES
+  then
+    let i1 ← i * ultrahonk_core.types.GROUP_ELEMENT_SIZE
+    let start ← ultrahonk_core.vk.HEADER_BYTES + i1
+    let i2 ← start + ultrahonk_core.types.GROUP_ELEMENT_SIZE
+    let s ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) data
+        { start, «end» := i2 }
+    let point ← core.array.TryFromSharedArraySlice.try_from 64#usize s
+    let a ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError point
+    let slot ← hostHostInst.point_from_bytes host a
+    let a1 ← Array.update commitments i slot
+    let i3 ← i + 1#usize
+    ok (cont (a1, i3))
+  else ok (done commitments)
+
+/-- [ultrahonk_core::vk::load_vk_unchecked]: loop 0:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 199:4-206:5
+    Name pattern: [ultrahonk_core::vk::load_vk_unchecked]
+    Visibility: public -/
+@[rust_loop, rust_fun "ultrahonk_core::vk::load_vk_unchecked"]
+def ultrahonk_core.vk.load_vk_unchecked_loop
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (data : Array Std.U8 1888#usize)
+  (commitments : Array Clause0_Clause0_Point 28#usize) (i : Std.Usize) :
+  Result (Array Clause0_Clause0_Point 28#usize)
+  := do
+  loop
+    (fun (commitments1, i1) => ultrahonk_core.vk.load_vk_unchecked_loop.body
+      hostHostInst host data commitments1 i1)
+    (commitments, i)
+
+/-- [ultrahonk_core::vk::load_vk_unchecked]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 188:0-192:30
+    Name pattern: [ultrahonk_core::vk::load_vk_unchecked]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::vk::load_vk_unchecked"]
+def ultrahonk_core.vk.load_vk_unchecked
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (infinity : Clause0_Clause0_Point)
+  (data : Array Std.U8 1888#usize) :
+  Result (ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point)
+  := do
+  let s ← lift (Array.to_slice data)
+  let (a, r) ← ultrahonk_core.proof.Reader.word { pos := 0#usize } s
+  let a1 ← ultrahonk_core.field.be_words a
+  let log_circuit_size ← Array.index_usize a1 0#usize
+  let s1 ← lift (Array.to_slice data)
+  let (a2, r1) ← ultrahonk_core.proof.Reader.word r s1
+  let a3 ← ultrahonk_core.field.be_words a2
+  let num_public_inputs ← Array.index_usize a3 0#usize
+  let s2 ← lift (Array.to_slice data)
+  let (a4, _) ← ultrahonk_core.proof.Reader.word r1 s2
+  let a5 ← ultrahonk_core.field.be_words a4
+  let pub_inputs_offset ← Array.index_usize a5 0#usize
+  let t ← hostHostInst.proofCurveInst.corecloneCloneInst.clone infinity
+  let commitments := Array.repeat 28#usize t
+  let commitments1 ←
+    ultrahonk_core.vk.load_vk_unchecked_loop hostHostInst host data commitments
+      0#usize
+  ok
+    {
+      log_circuit_size,
+      num_public_inputs,
+      pub_inputs_offset,
+      commitments := commitments1
+    }
+
+/-- [ultrahonk_core::vk::store_vk]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 216:0-216:92
+    Name pattern: [ultrahonk_core::vk::store_vk]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::vk::store_vk"]
+def ultrahonk_core.vk.store_vk
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H)
+  (vk : ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point)
+  (vk_hash : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.vk.StoredVk
+  := do
+  let a ← ultrahonk_core.vk.vk_to_bytes hostHostInst host vk
+  let a1 ← ultrahonk_core.field.Fr.to_bytes vk_hash
+  ok { vk_bytes := a, vk_hash := a1 }
+
+/-- [ultrahonk_core::vk::reload_vk]:
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 225:0-229:36
+    Name pattern: [ultrahonk_core::vk::reload_vk]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::vk::reload_vk"]
+def ultrahonk_core.vk.reload_vk
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (host : H) (infinity : Clause0_Clause0_Point)
+  (stored : ultrahonk_core.vk.StoredVk) :
+  Result ((ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point) ×
+    ultrahonk_core.field.Fr)
+  := do
+  let vk ←
+    ultrahonk_core.vk.load_vk_unchecked hostHostInst host infinity
+      stored.vk_bytes
+  let f ← ultrahonk_core.field.Fr.from_array stored.vk_hash
+  ok (vk, f)
 
 /-- [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Answers<'a>}::clone]:
     Source: 'src/host_log.rs', lines 48:9-48:14
@@ -2517,13 +3115,13 @@ def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
 }
 
 /-- [field_proof::reference_transcript::FIELD_ELEMENT_SIZE]
-    Source: 'src/reference_transcript.rs', lines 17:0-17:41
+    Source: 'src/reference_transcript.rs', lines 19:0-19:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
 
 /-- [field_proof::reference_verify::word_at]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 35:4-38:5
+    Source: 'src/reference_verify.rs', lines 38:4-41:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.word_at_loop.body
@@ -2542,7 +3140,7 @@ def reference_verify.word_at_loop.body
   else ok (done word)
 
 /-- [field_proof::reference_verify::word_at]: loop 0:
-    Source: 'src/reference_verify.rs', lines 35:4-38:5
+    Source: 'src/reference_verify.rs', lines 38:4-41:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.word_at_loop
@@ -2556,7 +3154,7 @@ def reference_verify.word_at_loop
     (word, i)
 
 /-- [field_proof::reference_verify::word_at]:
-    Source: 'src/reference_verify.rs', lines 32:0-40:1
+    Source: 'src/reference_verify.rs', lines 35:0-43:1
     Visibility: public -/
 def reference_verify.word_at
   (bytes : Slice Std.U8) (start : Std.Usize) :
@@ -2565,8 +3163,53 @@ def reference_verify.word_at
   let word := Array.repeat 32#usize 0#u8
   reference_verify.word_at_loop bytes start word 0#usize
 
+/-- [field_proof::reference_transcript::be_number]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 40:4-45:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.be_number_loop.body
+  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i < 32#usize
+  then
+    let u ← crypto_bigint.uint.from.Uint.from_u32 4#usize 256#u32
+    let u1 ← crypto_bigint.uint.mul.Uint.wrapping_mul n u
+    let i1 ← Array.index_usize word i
+    let i2 ← lift (UScalar.cast .U32 i1)
+    let u2 ← crypto_bigint.uint.from.Uint.from_u32 4#usize i2
+    let n1 ← crypto_bigint.uint.add.Uint.wrapping_add u1 u2
+    let i3 ← i + 1#usize
+    ok (cont (n1, i3))
+  else ok (done n)
+
+/-- [field_proof::reference_transcript::be_number]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 40:4-45:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.be_number_loop
+  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (n1, i1) => reference_transcript.be_number_loop.body word n1 i1)
+    (n, i)
+
+/-- [field_proof::reference_transcript::be_number]:
+    Source: 'src/reference_transcript.rs', lines 37:0-47:1
+    Visibility: public -/
+def reference_transcript.be_number
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let n ← crypto_bigint.uint.Uint.ZERO 4#usize
+  reference_transcript.be_number_loop word n 0#usize
+
 /-- [field_proof::reference_shplemini::P]
-    Source: 'src/reference_shplemini.rs', lines 17:0-22:3
+    Source: 'src/reference_shplemini.rs', lines 19:0-24:3
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_shplemini.P : Result (crypto_bigint.uint.Uint 4#usize) :=
@@ -2575,6 +3218,17 @@ def reference_shplemini.P : Result (crypto_bigint.uint.Uint 4#usize) :=
       4332616871279656263#u64, 10917124144477883021#u64,
       13281191951274694749#u64, 3486998266802970665#u64
       ])
+
+/-- [field_proof::reference::less]:
+    Source: 'src/reference.rs', lines 14:0-16:1
+    Visibility: public -/
+def reference.less
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result Bool
+  := do
+  let (_, l) ←
+    crypto_bigint.uint.sub.Uint.sbb x y crypto_bigint.limb.Limb.ZERO
+  ok (l != 0#u64)
 
 /-- [field_proof::reference_proof::fp_in_range]:
     Source: 'src/reference_proof.rs', lines 37:0-40:1
@@ -3480,6 +4134,42 @@ def host_log.same_calls
   then ok false
   else host_log.same_calls_loop a b 0#usize
 
+/-- [field_proof::reference::R]
+    Source: 'src/reference.rs', lines 6:0-11:3
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference.R : Result (crypto_bigint.uint.Uint 4#usize) :=
+  crypto_bigint.uint.Uint.from_words
+    (Array.make 4#usize [
+      4891460686036598785#u64, 2896914383306846353#u64,
+      13281191951274694749#u64, 3486998266802970665#u64
+      ])
+
+/-- [field_proof::reference::same]:
+    Source: 'src/reference.rs', lines 19:0-21:1
+    Visibility: public -/
+def reference.same
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result Bool
+  := do
+  let b ← reference.less x y
+  if b
+  then ok false
+  else let b1 ← reference.less y x
+       ok (¬ b1)
+
+/-- [field_proof::reference::mul_mod]:
+    Source: 'src/reference.rs', lines 24:0-26:1
+    Visibility: public -/
+def reference.mul_mod
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let p ← crypto_bigint.uint.mul.Uint.mul_wide x y
+  let u ← reference.R
+  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem_wide p u
+  ok u1
+
 /-- [field_proof::reference::add_mod]:
     Source: 'src/reference.rs', lines 29:0-31:1
     Visibility: public -/
@@ -3499,6 +4189,17 @@ def reference.sub_mod
   := do
   let u ← reference.R
   crypto_bigint.uint.sub_mod.Uint.sub_mod x y u
+
+/-- [field_proof::reference::reduce]:
+    Source: 'src/reference.rs', lines 39:0-41:1
+    Visibility: public -/
+def reference.reduce
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference.R
+  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem x u
+  ok u1
 
 /-- [field_proof::reference_error::{impl core::clone::Clone for field_proof::reference_error::VerifyError}::clone]:
     Source: 'src/reference_error.rs', lines 6:9-6:14
@@ -3598,7 +4299,7 @@ def reference_proof.try_from_xy
     ok (core.result.Result.Err reference_proof.PointError.CoordinateOutOfRange)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 65:8-68:9
+    Source: 'src/reference_transcript.rs', lines 67:8-70:9
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.Reader.word_loop.body
@@ -3617,7 +4318,7 @@ def reference_transcript.Reader.word_loop.body
   else ok (done (self, out))
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 65:8-68:9
+    Source: 'src/reference_transcript.rs', lines 67:8-70:9
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.Reader.word_loop
@@ -3631,7 +4332,7 @@ def reference_transcript.Reader.word_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
-    Source: 'src/reference_transcript.rs', lines 62:4-71:5
+    Source: 'src/reference_transcript.rs', lines 64:4-73:5
     Visibility: public -/
 def reference_transcript.Reader.word
   (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
@@ -3660,14 +4361,51 @@ def reference_proof.g1
   | core.result.Result.Err _ =>
     ok (core.result.Result.Err reference_error.VerifyError.InvalidPoint, r2)
 
+/-- [field_proof::reference_proof::any_nonzero]: loop body 0:
+    Source: 'src/reference_proof.rs', lines 80:4-87:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_proof.any_nonzero_loop.body
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if j < «end»
+  then
+    let i ← Array.index_usize limb j
+    if i != 0#u8
+    then ok (done true)
+    else let j1 ← j + 1#usize
+         ok (cont j1)
+  else ok (done false)
+
+/-- [field_proof::reference_proof::any_nonzero]: loop 0:
+    Source: 'src/reference_proof.rs', lines 80:4-87:1
+    Visibility: public -/
+@[rust_loop]
+def reference_proof.any_nonzero_loop
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) (j : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun j1 => reference_proof.any_nonzero_loop.body limb «end» j1)
+    j
+
+/-- [field_proof::reference_proof::any_nonzero]:
+    Source: 'src/reference_proof.rs', lines 78:0-87:1
+    Visibility: public -/
+@[reducible]
+def reference_proof.any_nonzero
+  (limb : Array Std.U8 32#usize) («end» : Std.Usize) : Result Bool := do
+  reference_proof.any_nonzero_loop limb «end» 0#usize
+
 /-- [field_proof::reference_transcript::GROUP_ELEMENT_SIZE]
-    Source: 'src/reference_transcript.rs', lines 18:0-18:41
+    Source: 'src/reference_transcript.rs', lines 20:0-20:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
 
 /-- [field_proof::reference_proof::is_infinity]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 81:4-88:1
+    Source: 'src/reference_proof.rs', lines 93:4-100:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_proof.is_infinity_loop.body
@@ -3684,7 +4422,7 @@ def reference_proof.is_infinity_loop.body
   else ok (done true)
 
 /-- [field_proof::reference_proof::is_infinity]: loop 0:
-    Source: 'src/reference_proof.rs', lines 81:4-88:1
+    Source: 'src/reference_proof.rs', lines 93:4-100:1
     Visibility: public -/
 @[rust_loop]
 def reference_proof.is_infinity_loop
@@ -3694,14 +4432,14 @@ def reference_proof.is_infinity_loop
     i
 
 /-- [field_proof::reference_proof::is_infinity]:
-    Source: 'src/reference_proof.rs', lines 79:0-88:1
+    Source: 'src/reference_proof.rs', lines 91:0-100:1
     Visibility: public -/
 @[reducible]
 def reference_proof.is_infinity (p : Array Std.U8 64#usize) : Result Bool := do
   reference_proof.is_infinity_loop p 0#usize
 
 /-- [field_proof::reference_proof::read_points]: loop body 0:
-    Source: 'src/reference_proof.rs', lines 100:4-108:1
+    Source: 'src/reference_proof.rs', lines 112:4-120:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_proof.read_points_loop.body
@@ -3726,7 +4464,7 @@ def reference_proof.read_points_loop.body
   else ok (done (core.result.Result.Ok (), r, out))
 
 /-- [field_proof::reference_proof::read_points]: loop 0:
-    Source: 'src/reference_proof.rs', lines 100:4-108:1
+    Source: 'src/reference_proof.rs', lines 112:4-120:1
     Visibility: public -/
 @[rust_loop]
 def reference_proof.read_points_loop
@@ -3742,7 +4480,7 @@ def reference_proof.read_points_loop
     (r, out, i)
 
 /-- [field_proof::reference_proof::read_points]:
-    Source: 'src/reference_proof.rs', lines 92:0-108:1
+    Source: 'src/reference_proof.rs', lines 104:0-120:1
     Visibility: public -/
 @[reducible]
 def reference_proof.read_points
@@ -3754,8 +4492,34 @@ def reference_proof.read_points
   := do
   reference_proof.read_points_loop CurveCheckInst r b host out count 0#usize
 
+/-- [field_proof::reference_public_inputs::from_u64]:
+    Source: 'src/reference_public_inputs.rs', lines 11:0-13:1
+    Visibility: public -/
+def reference_public_inputs.from_u64
+  (x : Std.U64) : Result (crypto_bigint.uint.Uint 4#usize) := do
+  crypto_bigint.uint.Uint.from_words
+    (Array.make 4#usize [ x, 0#u64, 0#u64, 0#u64 ])
+
+/-- [field_proof::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES]
+    Source: 'src/reference_shplemini.rs', lines 16:0-16:53
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
+
+/-- [field_proof::reference_transcript::CONST_PROOF_SIZE_LOG_N]
+    Source: 'src/reference_transcript.rs', lines 17:0-17:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+
+/-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
+    Source: 'src/reference_transcript.rs', lines 18:0-18:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
+
 /-- [field_proof::reference_transcript::encode]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 26:4-30:5
+    Source: 'src/reference_transcript.rs', lines 28:4-32:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.encode_loop.body
@@ -3780,7 +4544,7 @@ def reference_transcript.encode_loop.body
   else ok (done out)
 
 /-- [field_proof::reference_transcript::encode]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 26:4-30:5
+    Source: 'src/reference_transcript.rs', lines 28:4-32:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.encode_loop
@@ -3793,12 +4557,823 @@ def reference_transcript.encode_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::encode]:
-    Source: 'src/reference_transcript.rs', lines 22:0-32:1
+    Source: 'src/reference_transcript.rs', lines 24:0-34:1
     Visibility: public -/
 def reference_transcript.encode
   (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
   let words ← crypto_bigint.uint.Uint.to_words x
   let out := Array.repeat 32#usize 0#u8
   reference_transcript.encode_loop words out 0#usize
+
+/-- [field_proof::reference_transcript::decode]:
+    Source: 'src/reference_transcript.rs', lines 50:0-52:1
+    Visibility: public -/
+def reference_transcript.decode
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference_transcript.be_number word
+  reference.reduce u
+
+/-- [field_proof::reference_verify::verify]:
+    Source: 'src/reference_verify.rs', lines 48:0-57:1
+    Visibility: public -/
+def reference_verify.verify
+  (_host : host_log.HostLog) (_zk : Bool) (_verifier : reference_vk.Verifier)
+  (_proof_bytes : Slice Std.U8) (_public_inputs_bytes : Slice Std.U8) :
+  Result ((core.result.Result Unit reference_error.VerifyError) ×
+    host_log.HostLog)
+  := do
+  ok (core.result.Result.Ok (), _host)
+
+/-- [field_proof::reference_vk::VK_BYTES]
+    Source: 'src/reference_vk.rs', lines 24:0-24:33
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_vk.VK_BYTES : Std.Usize := 1888#usize
+
+/-- [field_proof::reference_vk::SIGMA1_TO_LAGRANGE_LAST]
+    Source: 'src/reference_vk.rs', lines 26:0-26:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_vk.SIGMA1_TO_LAGRANGE_LAST : Std.Usize := 10#usize
+
+/-- [field_proof::reference_vk::{impl core::clone::Clone for field_proof::reference_vk::VkLoadError}::clone]:
+    Source: 'src/reference_vk.rs', lines 30:9-30:14
+    Visibility: public -/
+def reference_vk.VkLoadError.Insts.CoreCloneClone.clone
+  (self : reference_vk.VkLoadError) : Result reference_vk.VkLoadError := do
+  ok self
+
+/-- Trait implementation: [field_proof::reference_vk::{impl core::clone::Clone for field_proof::reference_vk::VkLoadError}]
+    Source: 'src/reference_vk.rs', lines 30:9-30:14 -/
+@[reducible]
+def reference_vk.VkLoadError.Insts.CoreCloneClone : core.clone.Clone
+  reference_vk.VkLoadError := {
+  clone := reference_vk.VkLoadError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [field_proof::reference_vk::{impl core::marker::Copy for field_proof::reference_vk::VkLoadError}]
+    Source: 'src/reference_vk.rs', lines 30:16-30:20 -/
+@[reducible]
+def reference_vk.VkLoadError.Insts.CoreMarkerCopy : core.marker.Copy
+  reference_vk.VkLoadError := {
+  cloneInst := reference_vk.VkLoadError.Insts.CoreCloneClone
+}
+
+/-- [field_proof::reference_vk::low_u64]:
+    Source: 'src/reference_vk.rs', lines 54:0-56:1
+    Visibility: public -/
+def reference_vk.low_u64 (w : Array Std.U8 32#usize) : Result Std.U64 := do
+  let u ← reference_transcript.be_number w
+  let a ← crypto_bigint.uint.Uint.to_words u
+  Array.index_usize a 0#usize
+
+/-- [field_proof::reference_vk::header_word]:
+    Source: 'src/reference_vk.rs', lines 59:0-64:1
+    Visibility: public -/
+def reference_vk.header_word
+  (w : Array Std.U8 32#usize) :
+  Result (core.result.Result Std.U64 reference_vk.VkLoadError)
+  := do
+  let b ← reference_proof.any_nonzero w 24#usize
+  if b
+  then ok (core.result.Result.Err reference_vk.VkLoadError.InvalidParameters)
+  else let i ← reference_vk.low_u64 w
+       ok (core.result.Result.Ok i)
+
+/-- [field_proof::reference_vk::contains_infinity]: loop body 0:
+    Source: 'src/reference_vk.rs', lines 69:4-76:1
+    Visibility: public -/
+@[rust_loop_body]
+def reference_vk.contains_infinity_loop.body
+  (commitments : Array (Array Std.U8 64#usize) 28#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < reference_vk.SIGMA1_TO_LAGRANGE_LAST
+  then
+    let a ← Array.index_usize commitments i
+    let b ← reference_proof.is_infinity a
+    if b
+    then ok (done true)
+    else let i1 ← i + 1#usize
+         ok (cont i1)
+  else ok (done false)
+
+/-- [field_proof::reference_vk::contains_infinity]: loop 0:
+    Source: 'src/reference_vk.rs', lines 69:4-76:1
+    Visibility: public -/
+@[rust_loop]
+def reference_vk.contains_infinity_loop
+  (commitments : Array (Array Std.U8 64#usize) 28#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => reference_vk.contains_infinity_loop.body commitments i1)
+    i
+
+/-- [field_proof::reference_vk::contains_infinity]:
+    Source: 'src/reference_vk.rs', lines 67:0-76:1
+    Visibility: public -/
+@[reducible]
+def reference_vk.contains_infinity
+  (commitments : Array (Array Std.U8 64#usize) 28#usize) : Result Bool := do
+  reference_vk.contains_infinity_loop commitments 0#usize
+
+/-- [field_proof::reference_vk::load_vk_from_bytes]:
+    Source: 'src/reference_vk.rs', lines 79:0-115:1
+    Visibility: public -/
+def reference_vk.load_vk_from_bytes
+  {H : Type _} (reference_proofCurveCheckInst : reference_proof.CurveCheck H)
+  (host : H) (bytes : Slice Std.U8) :
+  Result (core.result.Result reference_shplemini.VerificationKey
+    reference_vk.VkLoadError)
+  := do
+  let i := Slice.len bytes
+  if i != reference_vk.VK_BYTES
+  then ok (core.result.Result.Err reference_vk.VkLoadError.InvalidLength)
+  else
+    let (a, r) ← reference_transcript.Reader.word { pos := 0#usize } bytes
+    let r1 ← reference_vk.header_word a
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (a1, r2) ← reference_transcript.Reader.word r bytes
+      let r3 ← reference_vk.header_word a1
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (a2, r4) ← reference_transcript.Reader.word r2 bytes
+        let r5 ← reference_vk.header_word a2
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r5
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          if val = 0#u64
+          then
+            ok (core.result.Result.Err
+              reference_vk.VkLoadError.InvalidParameters)
+          else
+            let i1 ←
+              lift (UScalar.cast .U64
+                reference_transcript.CONST_PROOF_SIZE_LOG_N)
+            if val > i1
+            then
+              ok (core.result.Result.Err
+                reference_vk.VkLoadError.InvalidParameters)
+            else
+              let i2 ←
+                lift (UScalar.cast .U64
+                  reference_transcript.PAIRING_POINTS_SIZE)
+              if val1 < i2
+              then
+                ok (core.result.Result.Err
+                  reference_vk.VkLoadError.InvalidParameters)
+              else
+                if val2 != 5#u64
+                then
+                  ok (core.result.Result.Err
+                    reference_vk.VkLoadError.InvalidParameters)
+                else
+                  let a3 := Array.repeat 64#usize 0#u8
+                  let commitments := Array.repeat 28#usize a3
+                  let (r6, _, commitments1) ←
+                    reference_proof.read_points reference_proofCurveCheckInst
+                      r4 bytes host commitments
+                      reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES
+                  match r6 with
+                  | core.result.Result.Ok _ =>
+                    let b ← reference_vk.contains_infinity commitments1
+                    if b
+                    then
+                      ok (core.result.Result.Err
+                        reference_vk.VkLoadError.InvalidPoint)
+                    else
+                      ok (core.result.Result.Ok
+                        {
+                          log_circuit_size := val,
+                          num_public_inputs := val1,
+                          pub_inputs_offset := val2,
+                          commitments := commitments1
+                        })
+                  | core.result.Result.Err _ =>
+                    ok (core.result.Result.Err
+                      reference_vk.VkLoadError.InvalidPoint)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            reference_shplemini.VerificationKey (core.convert.FromSame
+            reference_vk.VkLoadError) residual
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          reference_shplemini.VerificationKey (core.convert.FromSame
+          reference_vk.VkLoadError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        reference_shplemini.VerificationKey (core.convert.FromSame
+        reference_vk.VkLoadError) residual
+
+/-- [field_proof::reference_vk::new]:
+    Source: 'src/reference_vk.rs', lines 119:0-123:1
+    Visibility: public -/
+def reference_vk.new
+  (log : host_log.HostLog) (vk_bytes : Slice Std.U8) :
+  Result ((core.result.Result reference_vk.Verifier reference_vk.VkLoadError)
+    × host_log.HostLog)
+  := do
+  let r ←
+    reference_vk.load_vk_from_bytes
+      host_log.HostLog.Insts.Field_proofReference_proofCurveCheck log vk_bytes
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (a, log1) ←
+      host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.keccak log
+        vk_bytes
+    let vk_hash ← reference_transcript.decode a
+    ok (core.result.Result.Ok { vk := val, vk_hash }, log1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        reference_vk.Verifier (core.convert.FromSame reference_vk.VkLoadError)
+        residual
+    ok (r1, log)
+
+/-- [field_proof::reference_vk::put]: loop body 0:
+    Source: 'src/reference_vk.rs', lines 128:4-131:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_vk.put_loop.body
+  («at» : Std.Usize) (bytes : Slice Std.U8) (out : Array Std.U8 1888#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 1888#usize) × Std.Usize) (Array Std.U8
+    1888#usize))
+  := do
+  let i1 := Slice.len bytes
+  if i < i1
+  then
+    let i2 ← Slice.index_usize bytes i
+    let i3 ← «at» + i
+    let a ← Array.update out i3 i2
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done out)
+
+/-- [field_proof::reference_vk::put]: loop 0:
+    Source: 'src/reference_vk.rs', lines 128:4-131:5
+    Visibility: public -/
+@[rust_loop]
+def reference_vk.put_loop
+  (out : Array Std.U8 1888#usize) («at» : Std.Usize) (bytes : Slice Std.U8)
+  (i : Std.Usize) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_vk.put_loop.body «at» bytes out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_vk::put]:
+    Source: 'src/reference_vk.rs', lines 126:0-132:1
+    Visibility: public -/
+@[reducible]
+def reference_vk.put
+  (out : Array Std.U8 1888#usize) («at» : Std.Usize) (bytes : Slice Std.U8) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  reference_vk.put_loop out «at» bytes 0#usize
+
+/-- [field_proof::reference_vk::to_bytes]: loop body 0:
+    Source: 'src/reference_vk.rs', lines 143:4-150:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_vk.to_bytes_loop.body
+  (a : Array (Array Std.U8 64#usize) 28#usize) (out : Array Std.U8 1888#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 1888#usize) × Std.Usize) (Array Std.U8
+    1888#usize))
+  := do
+  if i < reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES
+  then
+    let i1 ← 3#usize * reference_transcript.FIELD_ELEMENT_SIZE
+    let i2 ← i * reference_transcript.GROUP_ELEMENT_SIZE
+    let i3 ← i1 + i2
+    let a1 ← Array.index_usize a i
+    let s ← lift (Array.to_slice a1)
+    let out1 ← reference_vk.put out i3 s
+    let i4 ← i + 1#usize
+    ok (cont (out1, i4))
+  else ok (done out)
+
+/-- [field_proof::reference_vk::to_bytes]: loop 0:
+    Source: 'src/reference_vk.rs', lines 143:4-150:5
+    Visibility: public -/
+@[rust_loop]
+def reference_vk.to_bytes_loop
+  (a : Array (Array Std.U8 64#usize) 28#usize) (out : Array Std.U8 1888#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_vk.to_bytes_loop.body a out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_vk::to_bytes]:
+    Source: 'src/reference_vk.rs', lines 137:0-152:1
+    Visibility: public -/
+def reference_vk.to_bytes
+  (vk : reference_shplemini.VerificationKey) :
+  Result (Array Std.U8 1888#usize)
+  := do
+  let out := Array.repeat 1888#usize 0#u8
+  let u ← reference_public_inputs.from_u64 vk.log_circuit_size
+  let a ← reference_transcript.encode u
+  let s ← lift (Array.to_slice a)
+  let out1 ← reference_vk.put out 0#usize s
+  let u1 ← reference_public_inputs.from_u64 vk.num_public_inputs
+  let a1 ← reference_transcript.encode u1
+  let s1 ← lift (Array.to_slice a1)
+  let out2 ← reference_vk.put out1 32#usize s1
+  let u2 ← reference_public_inputs.from_u64 vk.pub_inputs_offset
+  let a2 ← reference_transcript.encode u2
+  let s2 ← lift (Array.to_slice a2)
+  let out3 ← reference_vk.put out2 64#usize s2
+  reference_vk.to_bytes_loop vk.commitments out3 0#usize
+
+/-- [field_proof::reference_vk::load_vk_unchecked]: loop body 0:
+    Source: 'src/reference_vk.rs', lines 163:4-168:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_vk.load_vk_unchecked_loop.body
+  (bytes : Array Std.U8 1888#usize) (r : reference_transcript.Reader)
+  (commitments : Array (Array Std.U8 64#usize) 28#usize) (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Reader × (Array (Array Std.U8
+    64#usize) 28#usize) × Std.Usize) (Array (Array Std.U8 64#usize) 28#usize))
+  := do
+  if i < reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES
+  then
+    let s ← lift (Array.to_slice bytes)
+    let (x, r1) ← reference_transcript.Reader.word r s
+    let s1 ← lift (Array.to_slice bytes)
+    let (y, r2) ← reference_transcript.Reader.word r1 s1
+    let a ← reference_proof.from_xy x y
+    let a1 ← Array.update commitments i a
+    let i1 ← i + 1#usize
+    ok (cont (r2, a1, i1))
+  else ok (done commitments)
+
+/-- [field_proof::reference_vk::load_vk_unchecked]: loop 0:
+    Source: 'src/reference_vk.rs', lines 163:4-168:5
+    Visibility: public -/
+@[rust_loop]
+def reference_vk.load_vk_unchecked_loop
+  (bytes : Array Std.U8 1888#usize) (r : reference_transcript.Reader)
+  (commitments : Array (Array Std.U8 64#usize) 28#usize) (i : Std.Usize) :
+  Result (Array (Array Std.U8 64#usize) 28#usize)
+  := do
+  loop
+    (fun (r1, commitments1, i1) => reference_vk.load_vk_unchecked_loop.body
+      bytes r1 commitments1 i1)
+    (r, commitments, i)
+
+/-- [field_proof::reference_vk::load_vk_unchecked]:
+    Source: 'src/reference_vk.rs', lines 156:0-175:1
+    Visibility: public -/
+def reference_vk.load_vk_unchecked
+  (bytes : Array Std.U8 1888#usize) :
+  Result reference_shplemini.VerificationKey
+  := do
+  let s ← lift (Array.to_slice bytes)
+  let (a, r) ← reference_transcript.Reader.word { pos := 0#usize } s
+  let log_circuit_size ← reference_vk.low_u64 a
+  let s1 ← lift (Array.to_slice bytes)
+  let (a1, r1) ← reference_transcript.Reader.word r s1
+  let num_public_inputs ← reference_vk.low_u64 a1
+  let s2 ← lift (Array.to_slice bytes)
+  let (a2, r2) ← reference_transcript.Reader.word r1 s2
+  let pub_inputs_offset ← reference_vk.low_u64 a2
+  let a3 := Array.repeat 64#usize 0#u8
+  let commitments := Array.repeat 28#usize a3
+  let commitments1 ←
+    reference_vk.load_vk_unchecked_loop bytes r2 commitments 0#usize
+  ok
+    {
+      log_circuit_size,
+      num_public_inputs,
+      pub_inputs_offset,
+      commitments := commitments1
+    }
+
+/-- [field_proof::reference_vk::store]:
+    Source: 'src/reference_vk.rs', lines 178:0-183:1
+    Visibility: public -/
+def reference_vk.store
+  (verifier : reference_vk.Verifier) : Result reference_vk.StoredVerifier := do
+  let a ← reference_vk.to_bytes verifier.vk
+  let a1 ← reference_transcript.encode verifier.vk_hash
+  ok { vk_bytes := a, vk_hash := a1 }
+
+/-- [field_proof::reference_vk::reload]:
+    Source: 'src/reference_vk.rs', lines 186:0-191:1
+    Visibility: public -/
+def reference_vk.reload
+  (stored : reference_vk.StoredVerifier) : Result reference_vk.Verifier := do
+  let vk ← reference_vk.load_vk_unchecked stored.vk_bytes
+  let u ← reference_transcript.decode stored.vk_hash
+  ok { vk, vk_hash := u }
+
+/-- [field_proof::verify_checks::answer_at]:
+    Source: 'src/verify_checks.rs', lines 24:0-30:1 -/
+def verify_checks.answer_at
+  (a : Slice (Array Std.U8 32#usize)) (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let i1 := Slice.len a
+  if i < i1
+  then Slice.index_usize a i
+  else ok (Array.repeat 32#usize 0#u8)
+
+/-- [field_proof::verify_checks::hints_correct]: loop body 0:
+    Source: 'src/verify_checks.rs', lines 37:4-48:1
+    Visibility: public -/
+@[rust_loop_body]
+def verify_checks.hints_correct_loop.body
+  (hints : Slice (Array Std.U64 4#usize))
+  (inverses : Slice (Array Std.U8 32#usize))
+  (one : crypto_bigint.uint.Uint 4#usize) (k : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  let i := Slice.len hints
+  if k < i
+  then
+    let a ← Slice.index_usize hints k
+    let u ← crypto_bigint.uint.Uint.from_words a
+    let a1 ← verify_checks.answer_at inverses k
+    let u1 ← reference_transcript.decode a1
+    let product ← reference.mul_mod u u1
+    let b ← reference.same product one
+    if b
+    then let k1 ← k + 1#usize
+         ok (cont k1)
+    else ok (done false)
+  else ok (done true)
+
+/-- [field_proof::verify_checks::hints_correct]: loop 0:
+    Source: 'src/verify_checks.rs', lines 37:4-48:1
+    Visibility: public -/
+@[rust_loop]
+def verify_checks.hints_correct_loop
+  (hints : Slice (Array Std.U64 4#usize))
+  (inverses : Slice (Array Std.U8 32#usize))
+  (one : crypto_bigint.uint.Uint 4#usize) (k : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun k1 => verify_checks.hints_correct_loop.body hints inverses one k1)
+    k
+
+/-- [field_proof::verify_checks::hints_correct]:
+    Source: 'src/verify_checks.rs', lines 34:0-48:1
+    Visibility: public -/
+def verify_checks.hints_correct
+  (hints : Slice (Array Std.U64 4#usize))
+  (inverses : Slice (Array Std.U8 32#usize)) :
+  Result Bool
+  := do
+  let one ← crypto_bigint.uint.Uint.ONE 4#usize
+  verify_checks.hints_correct_loop hints inverses one 0#usize
+
+/-- [field_proof::verify_checks::stored_key]:
+    Source: 'src/verify_checks.rs', lines 52:0-60:1
+    Visibility: public -/
+def verify_checks.stored_key
+  (log : host_log.HostLog) (vk_bytes : Slice Std.U8) :
+  Result ((core.result.Result ((ultrahonk_core.vk.VerificationKey
+    host_log.Bytes64) × ultrahonk_core.field.Fr) ultrahonk_core.vk.VkError) ×
+    host_log.HostLog)
+  := do
+  let a := Array.repeat 64#usize 0#u8
+  let (r, log1) ←
+    ultrahonk_core.vk.load_vk
+      host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64 log a
+      vk_bytes
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (vk, hash) := val
+    let stored ←
+      ultrahonk_core.vk.store_vk
+        host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64 log1 vk
+        hash
+    let p ←
+      ultrahonk_core.vk.reload_vk
+        host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64 log1 a
+        stored
+    ok (core.result.Result.Ok p, log1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        ((ultrahonk_core.vk.VerificationKey host_log.Bytes64) ×
+        ultrahonk_core.field.Fr) (core.convert.FromSame
+        ultrahonk_core.vk.VkError) residual
+    ok (r1, log1)
+
+/-- [field_proof::verify_checks::same_vk_error]:
+    Source: 'src/verify_checks.rs', lines 63:0-70:1
+    Visibility: public -/
+def verify_checks.same_vk_error
+  (ours : ultrahonk_core.vk.VkError) (theirs : reference_vk.VkLoadError) :
+  Result Bool
+  := do
+  match ours with
+  | ultrahonk_core.vk.VkError.InvalidLength =>
+    match theirs with
+    | reference_vk.VkLoadError.InvalidLength => ok true
+    | reference_vk.VkLoadError.InvalidParameters => ok false
+    | reference_vk.VkLoadError.InvalidPoint => ok false
+  | ultrahonk_core.vk.VkError.InvalidParameters =>
+    match theirs with
+    | reference_vk.VkLoadError.InvalidLength => ok false
+    | reference_vk.VkLoadError.InvalidParameters => ok true
+    | reference_vk.VkLoadError.InvalidPoint => ok false
+  | ultrahonk_core.vk.VkError.InvalidPoint =>
+    match theirs with
+    | reference_vk.VkLoadError.InvalidLength => ok false
+    | reference_vk.VkLoadError.InvalidParameters => ok false
+    | reference_vk.VkLoadError.InvalidPoint => ok true
+
+/-- [field_proof::verify_checks::MAX_PUBLIC_INPUT_BYTES]
+    Source: 'src/verify_checks.rs', lines 74:0-74:50
+    Visibility: public -/
+@[global_simps, irreducible]
+def verify_checks.MAX_PUBLIC_INPUT_BYTES : Result Std.Usize :=
+  1#usize <<< 31#i32
+
+/-- [field_proof::verify_checks::same_verify_error]:
+    Source: 'src/verify_checks.rs', lines 77:0-101:1
+    Visibility: public -/
+def verify_checks.same_verify_error
+  (ours : ultrahonk_core.verify.VerifyError)
+  (theirs : reference_error.VerifyError) :
+  Result Bool
+  := do
+  match ours with
+  | ultrahonk_core.verify.VerifyError.ProofLength =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok true
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.PublicInputsLength =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok true
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.NonCanonicalField =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok true
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.LimbOutOfRange =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok true
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.InvalidPoint =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok true
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.PointAtInfinity =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok true
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.InvertOfZero =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok true
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.SumcheckFailed =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok true
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.GeminiChallengeInSubgroup =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok true
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.ConsistencyCheckFailed =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok true
+    | reference_error.VerifyError.ShpleminiFailed => ok false
+  | ultrahonk_core.verify.VerifyError.ShpleminiFailed =>
+    match theirs with
+    | reference_error.VerifyError.ProofLength => ok false
+    | reference_error.VerifyError.PublicInputsLength => ok false
+    | reference_error.VerifyError.NonCanonicalField => ok false
+    | reference_error.VerifyError.LimbOutOfRange => ok false
+    | reference_error.VerifyError.InvalidPoint => ok false
+    | reference_error.VerifyError.PointAtInfinity => ok false
+    | reference_error.VerifyError.InvertOfZero => ok false
+    | reference_error.VerifyError.SumcheckFailed => ok false
+    | reference_error.VerifyError.GeminiChallengeInSubgroup => ok false
+    | reference_error.VerifyError.ConsistencyCheckFailed => ok false
+    | reference_error.VerifyError.ShpleminiFailed => ok true
+
+/-- [field_proof::verify_checks::same_outcome]:
+    Source: 'src/verify_checks.rs', lines 105:0-115:1
+    Visibility: public -/
+def verify_checks.same_outcome
+  (ours : core.result.Result (core.result.Result Unit
+  ultrahonk_core.verify.VerifyError) ultrahonk_core.vk.VkError)
+  (theirs : core.result.Result (core.result.Result Unit
+  reference_error.VerifyError) reference_vk.VkLoadError) :
+  Result Bool
+  := do
+  match ours with
+  | core.result.Result.Ok r =>
+    match theirs with
+    | core.result.Result.Ok r1 =>
+      match r with
+      | core.result.Result.Ok _ =>
+        match r1 with
+        | core.result.Result.Ok _ => ok true
+        | core.result.Result.Err _ => ok false
+      | core.result.Result.Err e =>
+        match r1 with
+        | core.result.Result.Ok _ => ok false
+        | core.result.Result.Err f => verify_checks.same_verify_error e f
+    | core.result.Result.Err _ => ok false
+  | core.result.Result.Err e =>
+    match theirs with
+    | core.result.Result.Ok _ => ok false
+    | core.result.Result.Err f => verify_checks.same_vk_error e f
+
+/-- [field_proof::verify_checks::check_verify]:
+    Source: 'src/verify_checks.rs', lines 139:0-173:1
+    Visibility: public -/
+def verify_checks.check_verify
+  (vk_bytes : Slice Std.U8) (proof : Slice Std.U8)
+  (public_inputs : Slice Std.U8) (zk : Bool)
+  (bad : Slice (Array Std.U8 64#usize)) (answers : host_log.Answers) :
+  Result Bool
+  := do
+  let i := Slice.len public_inputs
+  let i1 ← verify_checks.MAX_PUBLIC_INPUT_BYTES
+  if i > i1
+  then ok true
+  else
+    let ours ← host_log.HostLog.new bad public_inputs answers
+    let (r, ours1) ← verify_checks.stored_key ours vk_bytes
+    match r with
+    | core.result.Result.Ok p =>
+      let (vk, vk_hash) := p
+      let (r1, ours2) ←
+        ultrahonk_core.verify.verify
+          host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64
+          host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak
+          host_log.HostLog.Insts.Ultrahonk_corePublic_inputsPublicInputs ours1
+          zk vk vk_hash proof
+      let s := alloc.vec.Vec.deref ours2.hints
+      let b ← verify_checks.hints_correct s answers.inverses
+      if b
+      then
+        let (r2, theirs) ← reference_vk.new ours vk_bytes
+        match r2 with
+        | core.result.Result.Ok verifier =>
+          let sv ← reference_vk.store verifier
+          let reloaded ← reference_vk.reload sv
+          let (r3, theirs1) ←
+            reference_verify.verify theirs zk reloaded proof public_inputs
+          let s1 := alloc.vec.Vec.deref ours2.calls
+          let s2 := alloc.vec.Vec.deref theirs1.calls
+          let b1 ← host_log.same_calls s1 s2
+          if b1
+          then
+            verify_checks.same_outcome (core.result.Result.Ok r1)
+              (core.result.Result.Ok r3)
+          else ok false
+        | core.result.Result.Err e =>
+          let s1 := alloc.vec.Vec.deref ours2.calls
+          let s2 := alloc.vec.Vec.deref theirs.calls
+          let b1 ← host_log.same_calls s1 s2
+          if b1
+          then
+            verify_checks.same_outcome (core.result.Result.Ok r1)
+              (core.result.Result.Err e)
+          else ok false
+      else
+        match r1 with
+        | core.result.Result.Ok _ => ok false
+        | core.result.Result.Err _ => ok true
+    | core.result.Result.Err e =>
+      let s := alloc.vec.Vec.deref ours1.hints
+      let b ← verify_checks.hints_correct s answers.inverses
+      if b
+      then
+        let (r1, theirs) ← reference_vk.new ours vk_bytes
+        match r1 with
+        | core.result.Result.Ok verifier =>
+          let sv ← reference_vk.store verifier
+          let reloaded ← reference_vk.reload sv
+          let (r2, theirs1) ←
+            reference_verify.verify theirs zk reloaded proof public_inputs
+          let s1 := alloc.vec.Vec.deref ours1.calls
+          let s2 := alloc.vec.Vec.deref theirs1.calls
+          let b1 ← host_log.same_calls s1 s2
+          if b1
+          then
+            verify_checks.same_outcome (core.result.Result.Err e)
+              (core.result.Result.Ok r2)
+          else ok false
+        | core.result.Result.Err e1 =>
+          let s1 := alloc.vec.Vec.deref ours1.calls
+          let s2 := alloc.vec.Vec.deref theirs.calls
+          let b1 ← host_log.same_calls s1 s2
+          if b1
+          then
+            verify_checks.same_outcome (core.result.Result.Err e)
+              (core.result.Result.Err e1)
+          else ok false
+      else ok false
 
 end field_proof

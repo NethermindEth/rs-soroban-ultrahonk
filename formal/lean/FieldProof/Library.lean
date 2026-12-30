@@ -9,6 +9,7 @@ namespace Library
 
 /-! ## The reference wrappers -/
 
+theorem r_lt : r < 2^256 := by unfold r; norm_num
 theorem r_pos : r ≠ 0 := by unfold r; norm_num
 
 @[step] theorem R_spec : reference.R ⦃ m => u256 m = r ⦄ := by

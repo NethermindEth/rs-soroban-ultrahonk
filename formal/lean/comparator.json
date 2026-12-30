@@ -2,7 +2,7 @@
   "challenge_module": "Challenge",
   "solution_module": "FieldProof",
   "theorem_names": [
-    "check_mul_holds"
+    "check_verify_holds"
   ],
   "permitted_axioms": [
     "propext",

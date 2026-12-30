@@ -88,8 +88,8 @@ field of integers modulo r.
 | Stage | Lean files in `lean/FieldProof/` |
 |---|---|
 | Kernel arithmetic (`mont.rs`) and crypto-bigint | `Carry*`, `Products*`, `Library*` |
-| Key load, store and reload | |
-| All stages together | |
+| Key load, store and reload | `Vk*`, `KeyParseStage` |
+| All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
 kernel. Lean checks those files like any other proof, so neither script is trusted. `check.sh`

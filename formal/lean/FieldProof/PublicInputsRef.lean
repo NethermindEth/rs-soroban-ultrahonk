@@ -1,7 +1,5 @@
 import FieldProof.PublicInputsDefs
-import FieldProof.SumcheckDefs
-import FieldProof.Extraction.Funs
-import FieldProof.ClaimsBase
+import FieldProof.SumcheckRef
 import FieldProof.ConsistencyCoreOps
 /-! Specs of develop's public-input delta in `src/reference_public_inputs.rs`: it follows the
 field model `run` and returns `refDelta`. -/
@@ -64,5 +62,18 @@ theorem be_number_spec (w : Array U8 32#usize) :
     · exact ⟨by simp, by rw [hz]; rfl⟩
   · intro n hn
     rw [hn, beAcc_32]
+
+/-- `from_u64 x` holds `x`, below `r`. -/
+theorem from_u64_spec (x : U64) :
+    reference_public_inputs.from_u64 x ⦃ z => u256 z < r ∧ (u256 z : F) = (x.val : F) ⦄ := by
+  unfold reference_public_inputs.from_u64
+  apply spec_mono (Library.from_words_spec _)
+  intro z hz
+  have e : u256 z = x.val := by
+    rw [Library.words_of_u256, hz 0 (by omega), hz 1 (by omega), hz 2 (by omega),
+      hz 3 (by omega)]
+    simp [Library.W, Array.make]
+  have : x.val < 2^64 := by scalar_tac
+  refine ⟨by rw [e]; unfold r; omega, by rw [e]⟩
 
 end PublicInputs

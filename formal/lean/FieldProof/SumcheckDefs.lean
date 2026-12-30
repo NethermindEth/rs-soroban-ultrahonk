@@ -15,9 +15,6 @@ def Rm : F := 2 ^ 261
 /-- The field element that an `Fr` holds: its value is the element times `2^261`. -/
 def fv (a : Array U32 9#usize) : F := (value a : F) * Rm⁻¹
 
-/-- The field element that a `Plain` holds: its value. -/
-def pv (a : Array U32 9#usize) : F := (value a : F)
-
 /-! What the constants of `ultrahonk_core::sumcheck` hold. `SumcheckConst.lean` proves each. -/
 
 end Sumcheck

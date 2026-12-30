@@ -94,6 +94,25 @@ structure ultrahonk_core.host.Host (Self : Type _) (Self_Scalar : Type _)
   pairing_check : Self → Self_Clause0_Point → Self_Clause0_Point → Result
     (Bool × Self)
 
+/-- [ultrahonk_core::proof::ProofError]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 62:0-62:19
+    Name pattern: [ultrahonk_core::proof::ProofError]
+    Visibility: public -/
+@[discriminant isize, rust_type "ultrahonk_core::proof::ProofError"]
+inductive ultrahonk_core.proof.ProofError where
+| ProofLength : ultrahonk_core.proof.ProofError
+| LimbOutOfRange : ultrahonk_core.proof.ProofError
+| NonCanonicalField : ultrahonk_core.proof.ProofError
+| InvalidPoint : ultrahonk_core.proof.ProofError
+| PointAtInfinity : ultrahonk_core.proof.ProofError
+
+/-- [ultrahonk_core::proof::Reader]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 343:0-343:24
+    Name pattern: [ultrahonk_core::proof::Reader] -/
+@[rust_type "ultrahonk_core::proof::Reader"]
+structure ultrahonk_core.proof.Reader where
+  pos : Std.Usize
+
 /-- Trait declaration: [ultrahonk_core::public_inputs::PublicInputs]
     Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 22:0-22:22
     Name pattern: [ultrahonk_core::public_inputs::PublicInputs]
@@ -112,6 +131,102 @@ structure ultrahonk_core.transcript.Keccak (Self : Type _) where
   hash_first : Self → Array Std.U8 32#usize → Slice Std.U8 → Result
     ((Array Std.U8 32#usize) × Self)
   hash : Self → Slice Std.U8 → Result ((Array Std.U8 32#usize) × Self)
+
+/-- [ultrahonk_core::types::Wire]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 91:0-91:13
+    Name pattern: [ultrahonk_core::types::Wire]
+    Visibility: public -/
+@[discriminant isize, rust_type "ultrahonk_core::types::Wire"]
+inductive ultrahonk_core.types.Wire where
+| Sigma1 : ultrahonk_core.types.Wire
+| Sigma2 : ultrahonk_core.types.Wire
+| Sigma3 : ultrahonk_core.types.Wire
+| Sigma4 : ultrahonk_core.types.Wire
+| Id1 : ultrahonk_core.types.Wire
+| Id2 : ultrahonk_core.types.Wire
+| Id3 : ultrahonk_core.types.Wire
+| Id4 : ultrahonk_core.types.Wire
+| LagrangeFirst : ultrahonk_core.types.Wire
+| LagrangeLast : ultrahonk_core.types.Wire
+| QLookup : ultrahonk_core.types.Wire
+| Table1 : ultrahonk_core.types.Wire
+| Table2 : ultrahonk_core.types.Wire
+| Table3 : ultrahonk_core.types.Wire
+| Table4 : ultrahonk_core.types.Wire
+| Qm : ultrahonk_core.types.Wire
+| Qr : ultrahonk_core.types.Wire
+| Qo : ultrahonk_core.types.Wire
+| Qc : ultrahonk_core.types.Wire
+| Ql : ultrahonk_core.types.Wire
+| Q4 : ultrahonk_core.types.Wire
+| QArith : ultrahonk_core.types.Wire
+| QRange : ultrahonk_core.types.Wire
+| QElliptic : ultrahonk_core.types.Wire
+| QMemory : ultrahonk_core.types.Wire
+| QNnf : ultrahonk_core.types.Wire
+| QPoseidon2External : ultrahonk_core.types.Wire
+| QPoseidon2Internal : ultrahonk_core.types.Wire
+| Wl : ultrahonk_core.types.Wire
+| Wr : ultrahonk_core.types.Wire
+| Wo : ultrahonk_core.types.Wire
+| W4 : ultrahonk_core.types.Wire
+| ZPerm : ultrahonk_core.types.Wire
+| LookupInverses : ultrahonk_core.types.Wire
+| LookupReadCounts : ultrahonk_core.types.Wire
+| LookupReadTags : ultrahonk_core.types.Wire
+| WlShift : ultrahonk_core.types.Wire
+| WrShift : ultrahonk_core.types.Wire
+| WoShift : ultrahonk_core.types.Wire
+| W4Shift : ultrahonk_core.types.Wire
+| ZPermShift : ultrahonk_core.types.Wire
+
+/-- [ultrahonk_core::verify::VerifyError]
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 13:0-13:20
+    Name pattern: [ultrahonk_core::verify::VerifyError]
+    Visibility: public -/
+@[discriminant isize, rust_type "ultrahonk_core::verify::VerifyError"]
+inductive ultrahonk_core.verify.VerifyError where
+| ProofLength : ultrahonk_core.verify.VerifyError
+| PublicInputsLength : ultrahonk_core.verify.VerifyError
+| NonCanonicalField : ultrahonk_core.verify.VerifyError
+| LimbOutOfRange : ultrahonk_core.verify.VerifyError
+| InvalidPoint : ultrahonk_core.verify.VerifyError
+| PointAtInfinity : ultrahonk_core.verify.VerifyError
+| InvertOfZero : ultrahonk_core.verify.VerifyError
+| SumcheckFailed : ultrahonk_core.verify.VerifyError
+| GeminiChallengeInSubgroup : ultrahonk_core.verify.VerifyError
+| ConsistencyCheckFailed : ultrahonk_core.verify.VerifyError
+| ShpleminiFailed : ultrahonk_core.verify.VerifyError
+
+/-- [ultrahonk_core::vk::VerificationKey]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 28:0-28:29
+    Name pattern: [ultrahonk_core::vk::VerificationKey]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::vk::VerificationKey"]
+structure ultrahonk_core.vk.VerificationKey (P : Type _) where
+  log_circuit_size : Std.U64
+  num_public_inputs : Std.U64
+  pub_inputs_offset : Std.U64
+  commitments : Array P 28#usize
+
+/-- [ultrahonk_core::vk::VkError]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 39:0-39:16
+    Name pattern: [ultrahonk_core::vk::VkError]
+    Visibility: public -/
+@[discriminant isize, rust_type "ultrahonk_core::vk::VkError"]
+inductive ultrahonk_core.vk.VkError where
+| InvalidLength : ultrahonk_core.vk.VkError
+| InvalidParameters : ultrahonk_core.vk.VkError
+| InvalidPoint : ultrahonk_core.vk.VkError
+
+/-- [ultrahonk_core::vk::StoredVk]
+    Source: 'crates/ultrahonk-core/src/vk.rs', lines 151:0-151:19
+    Name pattern: [ultrahonk_core::vk::StoredVk]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::vk::StoredVk"]
+structure ultrahonk_core.vk.StoredVk where
+  vk_bytes : Array Std.U8 1888#usize
+  vk_hash : Array Std.U8 32#usize
 
 /-- [field_proof::host_log::Call]
     Source: 'src/host_log.rs', lines 33:0-44:1
@@ -190,9 +305,41 @@ inductive reference_proof.PointError where
 | NotOnCurve : reference_proof.PointError
 
 /-- [field_proof::reference_transcript::Reader]
-    Source: 'src/reference_transcript.rs', lines 54:0-56:1
+    Source: 'src/reference_transcript.rs', lines 56:0-58:1
     Visibility: public -/
 structure reference_transcript.Reader where
   pos : Std.Usize
+
+/-- [field_proof::reference_shplemini::VerificationKey]
+    Source: 'src/reference_shplemini.rs', lines 27:0-32:1
+    Visibility: public -/
+structure reference_shplemini.VerificationKey where
+  log_circuit_size : Std.U64
+  num_public_inputs : Std.U64
+  pub_inputs_offset : Std.U64
+  commitments : Array (Array Std.U8 64#usize) 28#usize
+
+/-- [field_proof::reference_vk::Verifier]
+    Source: 'src/reference_vk.rs', lines 40:0-43:1
+    Visibility: public -/
+structure reference_vk.Verifier where
+  vk : reference_shplemini.VerificationKey
+  vk_hash : crypto_bigint.uint.Uint 4#usize
+
+/-- [field_proof::reference_vk::VkLoadError]
+    Source: 'src/reference_vk.rs', lines 31:0-35:1
+    Visibility: public -/
+@[discriminant isize]
+inductive reference_vk.VkLoadError where
+| InvalidLength : reference_vk.VkLoadError
+| InvalidParameters : reference_vk.VkLoadError
+| InvalidPoint : reference_vk.VkLoadError
+
+/-- [field_proof::reference_vk::StoredVerifier]
+    Source: 'src/reference_vk.rs', lines 47:0-50:1
+    Visibility: public -/
+structure reference_vk.StoredVerifier where
+  vk_bytes : Array Std.U8 1888#usize
+  vk_hash : Array Std.U8 32#usize
 
 end field_proof
