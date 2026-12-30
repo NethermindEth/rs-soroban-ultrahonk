@@ -17,6 +17,13 @@ namespace Carry
   intro m hm
   simp [UScalar.cast_val_eq, hm]
 
+theorem size32 : UScalar.size .U32 = 2^32 := by simp [U32.size, U32.numBits]
+/-- `0 - c` for a borrow `c`: zero or all ones. -/
+theorem neg_borrow (c : U32) (h : c.val ≤ 1) :
+    (core.num.U32.wrapping_sub 0#u32 c).val = if c.val = 0 then 0 else 2^32 - 1 := by
+  rw [core.num.U32.wrapping_sub_val_eq, size32]
+  split <;> simp <;> omega
+
 theorem limb_set_ne (a : Array U32 9#usize) (i : Usize) (x : U32) (j : ℕ) (h : j ≠ i.val) :
     limb (a.set i x) j = limb a j := by
   unfold limb
@@ -27,6 +34,10 @@ theorem limb_set_ne (a : Array U32 9#usize) (i : Usize) (x : U32) (j : ℕ) (h :
 theorem limb_set_eq (a : Array U32 9#usize) (i : Usize) (x : U32) (h : i.val < 9) :
     limb (a.set i x) i.val = x.val := by
   unfold limb; simp [h]
+
+theorem limb_repeat (x : U32) (j : ℕ) (h : j < 9) : limb (Array.repeat 9#usize x) j = x.val := by
+  unfold limb; simp [Array.repeat]
+  interval_cases j <;> rfl
 
 theorem valN_succ (a : Array U32 9#usize) (n : ℕ) :
     valN a (n+1) = valN a n + limb a n * 2^(29*n) := by
@@ -67,6 +78,15 @@ theorem value_eq (a : Array U32 9#usize) : value a = limb a 0 + limb a 1 * 2^29 
 theorem limb8_le (a : Array U32 9#usize) : limb a 8 * 2^232 ≤ value a := by
   rw [value_eq]; omega
 
+/-- The next limb of an array that a loop fills upwards. -/
+theorem limb_fill (a : Array U32 9#usize) (i : Usize) (x : U32) (f : ℕ → ℕ)
+    (hi : i.val < 9) (h : ∀ j < i.val, limb a j = f j) (hx : x.val = f i.val) :
+    ∀ j < i.val + 1, limb (a.set i x) j = f j := by
+  intro j hj
+  by_cases e : j = i.val
+  · subst e; rw [limb_set_eq _ _ _ hi, hx]
+  · rw [limb_set_ne _ _ _ _ e]; exact h j (by omega)
+
 theorem norm_set (s : Array U32 9#usize) (i : Usize) (x : U32) (hi : i.val < 9)
     (hs : ∀ j < i.val, limb s j < 2^29) (hx : x.val < 2^29) :
     ∀ j < i.val + 1, limb (s.set i x) j < 2^29 := by
@@ -75,11 +95,66 @@ theorem norm_set (s : Array U32 9#usize) (i : Usize) (x : U32) (hi : i.val < 9)
   · subst h; rw [limb_set_eq _ _ _ hi]; exact hx
   · rw [limb_set_ne _ _ _ _ h]; exact hs j (by omega)
 
+/-- Digits below `2^29` are unique. -/
+theorem limbs_eq_of_valN (a b : Array U32 9#usize) (n : ℕ)
+    (ha : ∀ j < n, limb a j < 2^29) (hb : ∀ j < n, limb b j < 2^29)
+    (h : valN a n = valN b n) : ∀ j < n, limb a j = limb b j := by
+  induction n with
+  | zero => intro j hj; omega
+  | succ n ih =>
+    rw [valN_succ, valN_succ] at h
+    have h1 := valN_lt a n fun j hj => ha j (by omega)
+    have h2 := valN_lt b n fun j hj => hb j (by omega)
+    have hp : 0 < 2^(29*n) := by positivity
+    have e1 : (valN a n + limb a n * 2^(29*n)) % 2^(29*n) = valN a n := by
+      rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt h1]
+    have e2 : (valN b n + limb b n * 2^(29*n)) % 2^(29*n) = valN b n := by
+      rw [Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt h2]
+    have hl : valN a n = valN b n := by rw [← e1, ← e2, h]
+    have ht : limb a n = limb b n := by
+      rw [hl] at h
+      exact Nat.eq_of_mul_eq_mul_right hp (by omega)
+    intro j hj
+    rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
+    · exact ih (fun j hj => ha j (by omega)) (fun j hj => hb j (by omega)) hl j hj
+    · rw [hj]; exact ht
+
 end Carry
 
 open Carry
 
 /-! ## Carry chains -/
+
+theorem adc_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Limbs29 b) :
+    ultrahonk_core.field.mont.adc a b ⦃ s => Limbs29 s ∧ ∃ c ≤ 1, value s + c * 2^261 = value a + value b ⦄ := by
+  unfold ultrahonk_core.field.mont.adc ultrahonk_core.field.mont.adc_loop
+  apply loop.spec_decr_nat (measure := fun x => 9 - x.2.2.val)
+    (inv := fun (s, c, i) => i.val ≤ 9 ∧ c.val ≤ 1 ∧ (∀ j < i.val, limb s j < 2^29) ∧
+      valN s i.val + c.val * 2^(29*i.val) = valN a i.val + valN b i.val)
+  · rintro ⟨s, c, i⟩ ⟨hi, hc, hs, hv⟩
+    unfold ultrahonk_core.field.mont.adc_loop.body ultrahonk_core.field.mont.N ultrahonk_core.field.mont.W
+    step*
+    · have hi9 : i.val < 9 := by scalar_tac
+      have hal := ha i.val hi9
+      have hbl := hb i.val hi9
+      have e1 : i1.val = limb a i := by rw [i1_post, getElem_limb]
+      have e2 : i2.val = limb b i := by rw [i2_post, getElem_limb]
+      have et : t.val = limb a i + limb b i + c.val := by
+        rw [t_post, i3_post]; simp [U32.size, U32.numBits, e1, e2]; omega
+      have e5 : i5.val = t.val % 2^29 := by
+        rw [i5_post]; simp [i4_post]; exact Nat.and_two_pow_sub_one_eq_mod _ 29
+      have ec : carry1.val = t.val / 2^29 := by rw [carry1_post, Nat.shiftRight_eq_div_pow]
+      rw [i6_post, a1_post]
+      refine ⟨by omega, by omega, norm_set s i i5 hi9 hs (by omega), ?_, by omega⟩
+      rw [valN_succ, valN_succ, valN_succ, valN_set, limb_set_eq _ _ _ hi9]
+      have h3 : 2^(29*(i.val+1)) = 2^29 * 2^(29*i.val) := by ring
+      have hd : i5.val + 2^29 * carry1.val = limb a i + limb b i + c.val := by omega
+      rw [h3]
+      linear_combination hv + 2^(29*i.val) * hd
+    · have : i.val = 9 := by scalar_tac
+      rw [this] at hs hv
+      exact ⟨hs, c.val, hc, by simpa [value] using hv⟩
+  · simp [valN]
 
 theorem sbb_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Limbs29 b) :
     ultrahonk_core.field.mont.sbb a b ⦃ d c => Limbs29 d ∧ c.val ≤ 1 ∧
@@ -112,3 +187,22 @@ theorem sbb_spec (a b : Array U32 9#usize) (ha : Limbs29 a) (hb : Limbs29 b) :
       rw [this] at hs hv
       exact ⟨hs, hc, by simpa [value] using hv⟩
   · simp [valN]
+
+theorem sub_if_ge_spec (a m : Array U32 9#usize) (ha : Limbs29 a) (hm : Limbs29 m) :
+    ultrahonk_core.field.mont.sub_if_ge a m ⦃ d => Limbs29 d ∧
+      value d = if value m ≤ value a then value a - value m else value a ⦄ := by
+  unfold ultrahonk_core.field.mont.sub_if_ge
+  step with sbb_spec a m ha hm as ⟨d, c, hd, hc, hv⟩
+  have h1 := value_lt d hd
+  have h2 := value_lt a ha
+  split
+  · rename_i h
+    have : c.val = 0 := by simp [h]
+    simp only [WP.spec_ok]
+    refine ⟨hd, ?_⟩
+    split <;> omega
+  · rename_i h
+    have : c.val ≠ 0 := fun h' => h (by scalar_tac)
+    simp only [WP.spec_ok]
+    refine ⟨ha, ?_⟩
+    split <;> omega

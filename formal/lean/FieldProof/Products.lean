@@ -24,9 +24,16 @@ theorem value_const (x0 x1 x2 x3 x4 x5 x6 x7 x8 : U32) (h) :
   obtain ⟨l0, l1, l2, l3, l4, l5, l6, l7, l8⟩ := limb_make x0 x1 x2 x3 x4 x5 x6 x7 x8 h
   rw [value_eq, l0, l1, l2, l3, l4, l5, l6, l7, l8]
 
+/-- `R` is `2^261 mod r`, the Montgomery form of one. -/
+theorem value_R : value ultrahonk_core.field.mont.R = 2^261 % r := by
+  unfold ultrahonk_core.field.mont.R; rw [value_const]; unfold r; norm_num
+
 /-- `R2` is `2^522 mod r`. -/
 theorem value_R2 : value ultrahonk_core.field.mont.R2 = 2^522 % r := by
   unfold ultrahonk_core.field.mont.R2; rw [value_const]; unfold r; norm_num
+
+theorem limbs29_R : Limbs29 ultrahonk_core.field.mont.R := by
+  unfold ultrahonk_core.field.mont.R; exact limbs_const _ _ _ _ _ _ _ _ _ _ (by simp)
 
 theorem limbs29_R2 : Limbs29 ultrahonk_core.field.mont.R2 := by
   unfold ultrahonk_core.field.mont.R2; exact limbs_const _ _ _ _ _ _ _ _ _ _ (by simp)

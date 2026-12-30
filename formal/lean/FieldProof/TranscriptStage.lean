@@ -42,11 +42,61 @@ theorem dig_shift (S : Slice (Array U8 32#usize)) (k j : ℕ) :
 /-- The core's `a` and develop's `b` hold the same field element, and `a` is valid. -/
 def SameFr (a : Array U32 9#usize) (b : U4) : Prop := ∃ v : F, FV a v ∧ RV b v
 
+/-- `SameFr` as the field equation it says. -/
+theorem sameFr_iff (a : Array U32 9#usize) (b : U4) :
+    SameFr a b ↔ Valid a ∧ u256 b < r ∧ fv a = (u256 b : F) := by
+  constructor
+  · rintro ⟨v, ⟨h1, h2⟩, h3, h4⟩; exact ⟨h1, h3, h2.trans h4.symm⟩
+  · rintro ⟨h1, h2, h3⟩; exact ⟨_, ⟨h1, rfl⟩, h2, h3.symm⟩
+
+/-- Every challenge of the two transcripts is the same, and each of the core's is valid. The
+public-input delta is not a challenge: `generate_transcript` leaves it at zero. -/
+structure SameChal (zk : Bool) (ours : ultrahonk_core.types.Transcript)
+    (theirs : reference_transcript.Transcript) : Prop where
+  eta : SameFr ours.rel_params.eta theirs.rel_params.eta
+  rom : SameFr ours.rel_params.rom_logup_gamma theirs.rel_params.rom_logup_gamma
+  beta : SameFr ours.rel_params.beta theirs.rel_params.beta
+  gamma : SameFr ours.rel_params.gamma theirs.rel_params.gamma
+  alphas : ∀ i < 30, SameFr (ours.alphas.val[i]!) (theirs.alphas.val[i]!)
+  gates : ∀ j < 25, SameFr (ours.gate_challenges.val[j]!) (theirs.gate_challenges.val[j]!)
+  libra : match ours.libra_challenge, theirs.libra_challenge with
+    | none, none => zk = false
+    | some a, some b => zk = true ∧ SameFr a b
+    | _, _ => False
+  us : ∀ j < 25, SameFr (ours.sumcheck_u_challenges.val[j]!) (theirs.sumcheck_u_challenges.val[j]!)
+  rho : SameFr ours.rho theirs.rho
+  gemini : SameFr ours.gemini_r theirs.gemini_r
+  nu : SameFr ours.shplonk_nu theirs.shplonk_nu
+  z : SameFr ours.shplonk_z theirs.shplonk_z
+
+/-- Both sides hold the challenges of one model. -/
+theorem sameChal_of (D : Slice (Array U8 32#usize)) (zk : Bool) (n : ℕ)
+    (ours : ultrahonk_core.types.Transcript) (theirs : reference_transcript.Transcript)
+    (ho : CoreT D zk n ours) (ht : RefT D zk n theirs) : SameChal zk ours theirs := by
+  obtain ⟨o1, o2, o3, o4, -, o6, o7, o8, o9, o10, o11, o12, o13⟩ := ho
+  obtain ⟨t1, t2, t3, t4, t6, t7, t8, t9, t10, t11, t12, t13⟩ := ht
+  refine ⟨⟨_, o1, t1⟩, ⟨_, o2, t2⟩, ⟨_, o3, t3⟩, ⟨_, o4, t4⟩, fun i h => ⟨_, o6 i h, t6 i h⟩,
+    fun i h => ⟨_, o7 i h, t7 i h⟩, ?_, fun i h => ⟨_, o9 i h, t9 i h⟩, ⟨_, o10, t10⟩,
+    ⟨_, o11, t11⟩, ⟨_, o12, t12⟩, ⟨_, o13, t13⟩⟩
+  revert o8 t8
+  cases ours.libra_challenge <;> cases theirs.libra_challenge <;> simp only
+  · exact fun h _ => h
+  · rintro h1 ⟨h2, _⟩; simp_all
+  · rintro ⟨h1, _⟩ h2; simp_all
+  · rintro ⟨h, h1⟩ ⟨_, h2⟩; exact ⟨h, _, h1, h2⟩
+
 /-- Both transcripts hold the challenges of one digest sequence, for the flavour `zk` and `n`
 sumcheck rounds. -/
 def Challenges (zk : Bool) (n : ℕ) (ours : ultrahonk_core.types.Transcript)
     (theirs : reference_transcript.Transcript) : Prop :=
   ∃ D, CoreT D zk n ours ∧ RefT D zk n theirs
+
+/-- `Challenges` says that every challenge is the same on both sides. -/
+theorem Challenges.same {zk : Bool} {n : ℕ} {ours : ultrahonk_core.types.Transcript}
+    {theirs : reference_transcript.Transcript} (h : Challenges zk n ours theirs) :
+    SameChal zk ours theirs := by
+  obtain ⟨D, h1, h2⟩ := h
+  exact sameChal_of D zk n ours theirs h1 h2
 
 /-- The transcript makes at most 36 hashes. -/
 theorem model_length (D : Slice (Array U8 32#usize)) (pi pf : List U8) (zk : Bool) (V n : ℕ) :

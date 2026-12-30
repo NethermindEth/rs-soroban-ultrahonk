@@ -1490,6 +1490,16 @@ def ultrahonk_core.field.mont.MODULUS : Array Std.U32 9#usize :=
 @[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::INV"]
 def ultrahonk_core.field.mont.INV : Std.U64 := 268435455#u64
 
+/-- [ultrahonk_core::field::mont::R]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 50:0-50:25
+    Name pattern: [ultrahonk_core::field::mont::R] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::R"]
+def ultrahonk_core.field.mont.R : Array Std.U32 9#usize :=
+  Array.make 9#usize [
+    268435287#u32, 514263732#u32, 86771339#u32, 391139145#u32, 178784091#u32,
+    490881230#u32, 299191303#u32, 86689704#u32, 903222#u32
+    ]
+
 /-- [ultrahonk_core::field::mont::R2]
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 63:0-63:26
     Name pattern: [ultrahonk_core::field::mont::R2] -/
@@ -1498,6 +1508,16 @@ def ultrahonk_core.field.mont.R2 : Array Std.U32 9#usize :=
   Array.make 9#usize [
     95853524#u32, 102173274#u32, 34397646#u32, 498479371#u32, 240439551#u32,
     486036963#u32, 471195907#u32, 131109217#u32, 656714#u32
+    ]
+
+/-- [ultrahonk_core::field::mont::TWO_R]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 75:0-75:29
+    Name pattern: [ultrahonk_core::field::mont::TWO_R] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::TWO_R"]
+def ultrahonk_core.field.mont.TWO_R : Array Std.U32 9#usize :=
+  Array.make 9#usize [
+    2#u32, 505370943#u32, 481839265#u32, 262218214#u32, 185312518#u32,
+    95846785#u32, 21873282#u32, 481840232#u32, 6342812#u32
     ]
 
 /-- [ultrahonk_core::field::mont::M0]
@@ -1714,6 +1734,55 @@ def ultrahonk_core.field.mont.split
   let i3 ← t >>> ultrahonk_core.field.mont.W
   ok (i2, i3)
 
+/-- [ultrahonk_core::field::mont::adc]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 192:4-198:5
+    Name pattern: [ultrahonk_core::field::mont::adc] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::adc"]
+def ultrahonk_core.field.mont.adc_loop.body
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (s : Array Std.U32 9#usize) (carry : Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.U32 × Std.Usize) (Array
+    Std.U32 9#usize))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    let i3 ← lift (core.num.U32.wrapping_add i1 i2)
+    let t ← lift (core.num.U32.wrapping_add i3 carry)
+    let i4 ← ultrahonk_core.field.mont.MASK32
+    let i5 ← lift (t &&& i4)
+    let a1 ← Array.update s i i5
+    let carry1 ← t >>> ultrahonk_core.field.mont.W
+    let i6 ← i + 1#usize
+    ok (cont (a1, carry1, i6))
+  else ok (done s)
+
+/-- [ultrahonk_core::field::mont::adc]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 192:4-198:5
+    Name pattern: [ultrahonk_core::field::mont::adc] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::adc"]
+def ultrahonk_core.field.mont.adc_loop
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (s : Array Std.U32 9#usize) (carry : Std.U32) (i : Std.Usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (s1, carry1, i1) => ultrahonk_core.field.mont.adc_loop.body a b s1
+      carry1 i1)
+    (s, carry, i)
+
+/-- [ultrahonk_core::field::mont::adc]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 188:0-188:54
+    Name pattern: [ultrahonk_core::field::mont::adc] -/
+@[rust_fun "ultrahonk_core::field::mont::adc"]
+def ultrahonk_core.field.mont.adc
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let s := Array.repeat 9#usize 0#u32
+  ultrahonk_core.field.mont.adc_loop a b s 0#u32 0#usize
+
 /-- [ultrahonk_core::field::mont::sbb]: loop body 0:
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 208:4-213:5
     Name pattern: [ultrahonk_core::field::mont::sbb] -/
@@ -1793,6 +1862,146 @@ def ultrahonk_core.field.mont.is_canonical
 def ultrahonk_core.field.mont.canonical
   (a : Array Std.U32 9#usize) : Result (Array Std.U32 9#usize) := do
   ultrahonk_core.field.mont.sub_if_ge a ultrahonk_core.field.mont.MODULUS
+
+/-- [ultrahonk_core::field::mont::eq]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 267:4-270:5
+    Name pattern: [ultrahonk_core::field::mont::eq] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::eq"]
+def ultrahonk_core.field.mont.eq_loop.body
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) (acc : Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.Usize) Std.U32)
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    let i3 ← lift (i1 ^^^ i2)
+    let acc1 ← lift (acc ||| i3)
+    let i4 ← i + 1#usize
+    ok (cont (acc1, i4))
+  else ok (done acc)
+
+/-- [ultrahonk_core::field::mont::eq]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 267:4-270:5
+    Name pattern: [ultrahonk_core::field::mont::eq] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::eq"]
+def ultrahonk_core.field.mont.eq_loop
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) (acc : Std.U32)
+  (i : Std.Usize) :
+  Result Std.U32
+  := do
+  loop
+    (fun (acc1, i1) => ultrahonk_core.field.mont.eq_loop.body a b acc1 i1)
+    (acc, i)
+
+/-- [ultrahonk_core::field::mont::eq]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 263:0-263:52
+    Name pattern: [ultrahonk_core::field::mont::eq] -/
+@[rust_fun "ultrahonk_core::field::mont::eq"]
+def ultrahonk_core.field.mont.eq
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) : Result Bool := do
+  let a1 ← ultrahonk_core.field.mont.canonical a
+  let b1 ← ultrahonk_core.field.mont.canonical b
+  let acc ← ultrahonk_core.field.mont.eq_loop a1 b1 0#u32 0#usize
+  ok (acc = 0#u32)
+
+/-- [ultrahonk_core::field::mont::is_zero]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 279:4-283:5
+    Name pattern: [ultrahonk_core::field::mont::is_zero] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::is_zero"]
+def ultrahonk_core.field.mont.is_zero_loop.body
+  (a : Array Std.U32 9#usize) (zero : Std.U32) (r : Std.U32) (i : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.U32 × Std.Usize) (Std.U32 × Std.U32))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let zero1 ← lift (zero ||| i1)
+    let i2 ← Array.index_usize ultrahonk_core.field.mont.MODULUS i
+    let i3 ← lift (i1 ^^^ i2)
+    let r1 ← lift (r ||| i3)
+    let i4 ← i + 1#usize
+    ok (cont (zero1, r1, i4))
+  else ok (done (zero, r))
+
+/-- [ultrahonk_core::field::mont::is_zero]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 279:4-283:5
+    Name pattern: [ultrahonk_core::field::mont::is_zero] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::is_zero"]
+def ultrahonk_core.field.mont.is_zero_loop
+  (a : Array Std.U32 9#usize) (zero : Std.U32) (r : Std.U32) (i : Std.Usize) :
+  Result (Std.U32 × Std.U32)
+  := do
+  loop
+    (fun (zero1, r1, i1) => ultrahonk_core.field.mont.is_zero_loop.body a zero1
+      r1 i1)
+    (zero, r, i)
+
+/-- [ultrahonk_core::field::mont::is_zero]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 276:0-276:46
+    Name pattern: [ultrahonk_core::field::mont::is_zero] -/
+@[rust_fun "ultrahonk_core::field::mont::is_zero"]
+def ultrahonk_core.field.mont.is_zero
+  (a : Array Std.U32 9#usize) : Result Bool := do
+  let (zero, r) ←
+    ultrahonk_core.field.mont.is_zero_loop a 0#u32 0#u32 0#usize
+  ok ((zero = 0#u32) || (r = 0#u32))
+
+/-- [ultrahonk_core::field::mont::add]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 289:0-289:54
+    Name pattern: [ultrahonk_core::field::mont::add] -/
+@[rust_fun "ultrahonk_core::field::mont::add"]
+def ultrahonk_core.field.mont.add
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let a1 ← ultrahonk_core.field.mont.adc a b
+  ultrahonk_core.field.mont.sub_if_ge a1 ultrahonk_core.field.mont.TWO_R
+
+/-- [ultrahonk_core::field::mont::sub]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 301:4-304:5
+    Name pattern: [ultrahonk_core::field::mont::sub] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::sub"]
+def ultrahonk_core.field.mont.sub_loop.body
+  (mask : Std.U32) (m : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.Usize) (Array Std.U32
+    9#usize))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize ultrahonk_core.field.mont.TWO_R i
+    let i2 ← lift (i1 &&& mask)
+    let a ← Array.update m i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done m)
+
+/-- [ultrahonk_core::field::mont::sub]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 301:4-304:5
+    Name pattern: [ultrahonk_core::field::mont::sub] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::sub"]
+def ultrahonk_core.field.mont.sub_loop
+  (mask : Std.U32) (m : Array Std.U32 9#usize) (i : Std.Usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  loop
+    (fun (m1, i1) => ultrahonk_core.field.mont.sub_loop.body mask m1 i1)
+    (m, i)
+
+/-- [ultrahonk_core::field::mont::sub]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 296:0-296:54
+    Name pattern: [ultrahonk_core::field::mont::sub] -/
+@[rust_fun "ultrahonk_core::field::mont::sub"]
+def ultrahonk_core.field.mont.sub
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let (d, borrow) ← ultrahonk_core.field.mont.sbb a b
+  let mask ← lift (core.num.U32.wrapping_sub 0#u32 borrow)
+  let m := Array.repeat 9#usize 0#u32
+  let m1 ← ultrahonk_core.field.mont.sub_loop mask m 0#usize
+  ultrahonk_core.field.mont.adc d m1
 
 /-- [ultrahonk_core::field::mont::mont_mul_inline]:
     Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 338:0-338:66
@@ -2357,6 +2566,27 @@ def ultrahonk_core.field.to_be_bytes
   let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
   ok (index_mut_back3 s11)
 
+/-- [ultrahonk_core::field::small]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 71:0-71:31
+    Name pattern: [ultrahonk_core::field::small] -/
+@[rust_fun "ultrahonk_core::field::small"]
+def ultrahonk_core.field.small
+  (x : Std.U64) : Result (Array Std.U32 9#usize) := do
+  ultrahonk_core.field.mont.from_words
+    (Array.make 4#usize [ x, 0#u64, 0#u64, 0#u64 ])
+
+/-- [ultrahonk_core::field::{impl core::cmp::PartialEq<ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::eq]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 101:12-101:46; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 120:0-120:13
+    Name pattern: [ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::eq]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::cmp::PartialEq<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::eq"]
+def ultrahonk_core.field.Fr.Insts.CoreCmpPartialEqFr.eq
+  (self : ultrahonk_core.field.Fr) (other : ultrahonk_core.field.Fr) :
+  Result Bool
+  := do
+  ultrahonk_core.field.mont.eq self other
+
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::ZERO]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 124:4-124:22
     Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::ZERO]
@@ -2366,6 +2596,15 @@ def ultrahonk_core.field.to_be_bytes
 def ultrahonk_core.field.Fr.ZERO : ultrahonk_core.field.Fr :=
   ultrahonk_core.field.mont.ZERO
 
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::ONE]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 125:4-125:21
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::ONE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::field::{ultrahonk_core::field::Fr}::ONE"]
+def ultrahonk_core.field.Fr.ONE : ultrahonk_core.field.Fr :=
+  ultrahonk_core.field.mont.R
+
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::zero_array]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 134:4-134:52
     Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::zero_array]
@@ -2374,6 +2613,17 @@ def ultrahonk_core.field.Fr.ZERO : ultrahonk_core.field.Fr :=
 def ultrahonk_core.field.Fr.zero_array
   (N : Std.Usize) : Result (Array ultrahonk_core.field.Fr N) := do
   ok (Array.repeat N ultrahonk_core.field.Fr.ZERO)
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 139:4-139:35
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_u64"]
+def ultrahonk_core.field.Fr.from_u64
+  (x : Std.U64) : Result ultrahonk_core.field.Fr := do
+  let a ← ultrahonk_core.field.small x
+  let a1 ← ultrahonk_core.field.mont.to_mont a
+  ok a1
 
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 146:4-146:47
@@ -2406,6 +2656,15 @@ def ultrahonk_core.field.Fr.to_plain
   let a ← ultrahonk_core.field.mont.from_mont self
   ok a
 
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::is_zero]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 180:4-180:33
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::is_zero]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::is_zero"]
+def ultrahonk_core.field.Fr.is_zero
+  (self : ultrahonk_core.field.Fr) : Result Bool := do
+  ultrahonk_core.field.mont.is_zero self
+
 /-- [ultrahonk_core::field::{ultrahonk_core::field::Plain}::ZERO]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 186:4-186:25
     Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Plain}::ZERO]
@@ -2436,6 +2695,97 @@ def ultrahonk_core.field.Plain.to_words
   (self : ultrahonk_core.field.Plain) : Result (Array Std.U64 4#usize) := do
   let a ← ultrahonk_core.field.mont.canonical self
   ultrahonk_core.field.mont.to_words a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Add<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 237:0-237:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Add<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Add<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.add self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Add<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 237:0-237:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Add<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Add<ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.add self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Add<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 237:0-237:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Add<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Add<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add"]
+def Shared0Fr.Insts.CoreOpsArithAddFrFr.add
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.add self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Add<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::add]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 237:0-237:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Add<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Add<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::add"]
+def Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.add self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Sub<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::sub]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 238:0-238:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Sub<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Sub<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub"]
+def Shared0Fr.Insts.CoreOpsArithSubFrFr.sub
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.sub self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Sub<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::sub]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 238:0-238:41
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Sub<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Sub<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::sub"]
+def Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.sub self rhs
+  ok a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_0 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def Shared0Fr.Insts.CoreOpsArithMulFrFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
 
 /-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::mul]:
     Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
@@ -3957,6 +4307,16 @@ def ultrahonk_core.proof.load_proof
               residual
           ok (r2, out)
 
+/-- [ultrahonk_core::public_inputs::PERMUTATION_ARGUMENT_VALUE_SEPARATOR]
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 16:0-16:51
+    Name pattern: [ultrahonk_core::public_inputs::PERMUTATION_ARGUMENT_VALUE_SEPARATOR]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::public_inputs::PERMUTATION_ARGUMENT_VALUE_SEPARATOR"]
+def ultrahonk_core.public_inputs.PERMUTATION_ARGUMENT_VALUE_SEPARATOR
+  : Result Std.U64 :=
+  1#u64 <<< 28#i32
+
 /-- [ultrahonk_core::public_inputs::BYTES_PER_READ]
     Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 19:0-19:27
     Name pattern: [ultrahonk_core::public_inputs::BYTES_PER_READ] -/
@@ -4103,6 +4463,288 @@ def ultrahonk_core.public_inputs.check_public_inputs
         let buf := Array.repeat 1024#usize 0#u8
         ultrahonk_core.public_inputs.check_public_inputs_loop PublicInputsInst
           inputs len buf 0#usize
+
+/-- [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::new]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 111:4-111:58
+    Name pattern: [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::new]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::new"]
+def ultrahonk_core.public_inputs.PublicInputDelta.new
+  (beta : ultrahonk_core.field.Fr) (gamma : ultrahonk_core.field.Fr)
+  (offset : Std.U64) :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  let offset1 ← ultrahonk_core.field.Fr.from_u64 offset
+  let i ← ultrahonk_core.public_inputs.PERMUTATION_ARGUMENT_VALUE_SEPARATOR
+  let separator ← ultrahonk_core.field.Fr.from_u64 i
+  let f ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone beta
+  let f1 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddShared0FrFr.add separator
+      offset1
+  let f2 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul beta f1
+  let f3 ← Shared0Fr.Insts.CoreOpsArithAddFrFr.add gamma f2
+  let f4 ←
+    ultrahonk_core.field.Fr.Insts.CoreOpsArithAddFrFr.add offset1
+      ultrahonk_core.field.Fr.ONE
+  let f5 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul beta f4
+  let f6 ← Shared0Fr.Insts.CoreOpsArithSubFrFr.sub gamma f5
+  ok
+    {
+      beta := f,
+      numerator := ultrahonk_core.field.Fr.ONE,
+      denominator := ultrahonk_core.field.Fr.ONE,
+      numerator_acc := f3,
+      denominator_acc := f6
+    }
+
+/-- [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::absorb]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 125:4-125:40
+    Name pattern: [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::absorb]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::absorb"]
+def ultrahonk_core.public_inputs.PublicInputDelta.absorb
+  (self : ultrahonk_core.public_inputs.PublicInputDelta)
+  (input : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  let f ←
+    Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add self.numerator_acc input
+  let f1 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul self.numerator f
+  let f2 ←
+    Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add self.denominator_acc input
+  let f3 ← Shared0Fr.Insts.CoreOpsArithMulFrFr.mul self.denominator f2
+  let f4 ←
+    Shared1Fr.Insts.CoreOpsArithAddShared0FrFr.add self.numerator_acc self.beta
+  let f5 ←
+    Shared1Fr.Insts.CoreOpsArithSubShared0FrFr.sub self.denominator_acc
+      self.beta
+  ok
+    {
+      self
+        with
+        numerator := f1,
+        denominator := f3,
+        numerator_acc := f4,
+        denominator_acc := f5
+    }
+
+/-- [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::denominator]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 134:4-134:36
+    Name pattern: [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::denominator]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::denominator"]
+def ultrahonk_core.public_inputs.PublicInputDelta.impl.denominator
+  (self : ultrahonk_core.public_inputs.PublicInputDelta) :
+  Result ultrahonk_core.field.Fr
+  := do
+  ok self.denominator
+
+/-- [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::finish]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 141:4-141:57
+    Name pattern: [ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::finish]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::public_inputs::{ultrahonk_core::public_inputs::PublicInputDelta}::finish"]
+def ultrahonk_core.public_inputs.PublicInputDelta.finish
+  (self : ultrahonk_core.public_inputs.PublicInputDelta)
+  (inverse_hint : ultrahonk_core.field.Fr) :
+  Result (Option ultrahonk_core.field.Fr)
+  := do
+  let f ←
+    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul self.denominator
+      inverse_hint
+  let b ←
+    ultrahonk_core.field.Fr.Insts.CoreCmpPartialEqFr.eq f
+      ultrahonk_core.field.Fr.ONE
+  if b
+  then
+    let f1 ←
+      Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul self.numerator
+        inverse_hint
+    ok (some f1)
+  else ok none
+
+/-- [ultrahonk_core::public_inputs::absorb_words]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 153:4-158:5
+    Name pattern: [ultrahonk_core::public_inputs::absorb_words] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::public_inputs::absorb_words"]
+def ultrahonk_core.public_inputs.absorb_words_loop.body
+  (data : Slice Std.U8) (delta : ultrahonk_core.public_inputs.PublicInputDelta)
+  (i : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.public_inputs.PublicInputDelta ×
+    Std.Usize) ultrahonk_core.public_inputs.PublicInputDelta)
+  := do
+  let i1 := Slice.len data
+  let i2 ← i1 / ultrahonk_core.types.FIELD_ELEMENT_SIZE
+  if i < i2
+  then
+    let start ← i * ultrahonk_core.types.FIELD_ELEMENT_SIZE
+    let i3 ← start + ultrahonk_core.types.FIELD_ELEMENT_SIZE
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) data { start, «end» := i3 }
+    let r ← core.array.TryFromSharedArraySlice.try_from 32#usize s
+    let word ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError r
+    let f ← ultrahonk_core.field.Fr.from_array word
+    let delta1 ← ultrahonk_core.public_inputs.PublicInputDelta.absorb delta f
+    let i4 ← i + 1#usize
+    ok (cont (delta1, i4))
+  else ok (done delta)
+
+/-- [ultrahonk_core::public_inputs::absorb_words]: loop 0:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 153:4-158:5
+    Name pattern: [ultrahonk_core::public_inputs::absorb_words] -/
+@[rust_loop, rust_fun "ultrahonk_core::public_inputs::absorb_words"]
+def ultrahonk_core.public_inputs.absorb_words_loop
+  (delta : ultrahonk_core.public_inputs.PublicInputDelta) (data : Slice Std.U8)
+  (i : Std.Usize) :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  loop
+    (fun (delta1, i1) => ultrahonk_core.public_inputs.absorb_words_loop.body
+      data delta1 i1)
+    (delta, i)
+
+/-- [ultrahonk_core::public_inputs::absorb_words]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 151:0-151:58
+    Name pattern: [ultrahonk_core::public_inputs::absorb_words] -/
+@[reducible, rust_fun "ultrahonk_core::public_inputs::absorb_words"]
+def ultrahonk_core.public_inputs.absorb_words
+  (delta : ultrahonk_core.public_inputs.PublicInputDelta) (data : Slice Std.U8)
+  :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  ultrahonk_core.public_inputs.absorb_words_loop delta data 0#usize
+
+/-- [ultrahonk_core::public_inputs::compute_public_input_delta]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 179:4-189:5
+    Name pattern: [ultrahonk_core::public_inputs::compute_public_input_delta]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::public_inputs::compute_public_input_delta"]
+def ultrahonk_core.public_inputs.compute_public_input_delta_loop0.body
+  {H : Type _} (PublicInputsInst : ultrahonk_core.public_inputs.PublicInputs H)
+  (host : H) (len : Std.Usize)
+  (delta : ultrahonk_core.public_inputs.PublicInputDelta)
+  (buf : Array Std.U8 1024#usize) (start : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.public_inputs.PublicInputDelta × (Array
+    Std.U8 1024#usize) × Std.Usize)
+    ultrahonk_core.public_inputs.PublicInputDelta)
+  := do
+  if start < len
+  then
+    let left ← len - start
+    let count ←
+      if left < ultrahonk_core.public_inputs.BYTES_PER_READ
+      then ok left
+      else ok ultrahonk_core.public_inputs.BYTES_PER_READ
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) buf
+        { «end» := count }
+    let s1 ← PublicInputsInst.read host start s
+    let buf1 := index_mut_back s1
+    let s2 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) buf1
+        { «end» := count }
+    let delta1 ← ultrahonk_core.public_inputs.absorb_words delta s2
+    let start1 ← start + count
+    ok (cont (delta1, buf1, start1))
+  else ok (done delta)
+
+/-- [ultrahonk_core::public_inputs::compute_public_input_delta]: loop 0:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 179:4-189:5
+    Name pattern: [ultrahonk_core::public_inputs::compute_public_input_delta]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "ultrahonk_core::public_inputs::compute_public_input_delta"]
+def ultrahonk_core.public_inputs.compute_public_input_delta_loop0
+  {H : Type _} (PublicInputsInst : ultrahonk_core.public_inputs.PublicInputs H)
+  (host : H) (delta : ultrahonk_core.public_inputs.PublicInputDelta)
+  (len : Std.Usize) (buf : Array Std.U8 1024#usize) (start : Std.Usize) :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  loop
+    (fun (delta1, buf1, start1) =>
+      ultrahonk_core.public_inputs.compute_public_input_delta_loop0.body
+      PublicInputsInst host len delta1 buf1 start1)
+    (delta, buf, start)
+
+/-- [ultrahonk_core::public_inputs::compute_public_input_delta]: loop body 1:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 191:4-194:5
+    Name pattern: [ultrahonk_core::public_inputs::compute_public_input_delta]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::public_inputs::compute_public_input_delta"]
+def ultrahonk_core.public_inputs.compute_public_input_delta_loop1.body
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (delta : ultrahonk_core.public_inputs.PublicInputDelta) (i : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.public_inputs.PublicInputDelta ×
+    Std.Usize) ultrahonk_core.public_inputs.PublicInputDelta)
+  := do
+  if i < ultrahonk_core.types.PAIRING_POINTS_SIZE
+  then
+    let f ← Array.index_usize pairing_point_object i
+    let delta1 ← ultrahonk_core.public_inputs.PublicInputDelta.absorb delta f
+    let i1 ← i + 1#usize
+    ok (cont (delta1, i1))
+  else ok (done delta)
+
+/-- [ultrahonk_core::public_inputs::compute_public_input_delta]: loop 1:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 191:4-194:5
+    Name pattern: [ultrahonk_core::public_inputs::compute_public_input_delta]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "ultrahonk_core::public_inputs::compute_public_input_delta"]
+def ultrahonk_core.public_inputs.compute_public_input_delta_loop1
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (delta : ultrahonk_core.public_inputs.PublicInputDelta) (i : Std.Usize) :
+  Result ultrahonk_core.public_inputs.PublicInputDelta
+  := do
+  loop
+    (fun (delta1, i1) =>
+      ultrahonk_core.public_inputs.compute_public_input_delta_loop1.body
+      pairing_point_object delta1 i1)
+    (delta, i)
+
+/-- [ultrahonk_core::public_inputs::compute_public_input_delta]:
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 168:0-174:15
+    Name pattern: [ultrahonk_core::public_inputs::compute_public_input_delta]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::public_inputs::compute_public_input_delta"]
+def ultrahonk_core.public_inputs.compute_public_input_delta
+  {H : Type _} {Clause0_Scalar : Type _} {Clause0_Clause0_Point : Type _}
+  (hostHostInst : ultrahonk_core.host.Host H Clause0_Scalar
+  Clause0_Clause0_Point) (PublicInputsInst :
+  ultrahonk_core.public_inputs.PublicInputs H) (host : H)
+  (pairing_point_object : Array ultrahonk_core.field.Fr 8#usize)
+  (beta : ultrahonk_core.field.Fr) (gamma : ultrahonk_core.field.Fr)
+  (offset : Std.U64) :
+  Result ((Option ultrahonk_core.field.Fr) × H)
+  := do
+  let delta ←
+    ultrahonk_core.public_inputs.PublicInputDelta.new beta gamma offset
+  let len ← PublicInputsInst.byte_len host
+  let buf := Array.repeat 1024#usize 0#u8
+  let delta1 ←
+    ultrahonk_core.public_inputs.compute_public_input_delta_loop0
+      PublicInputsInst host delta len buf 0#usize
+  let delta2 ←
+    ultrahonk_core.public_inputs.compute_public_input_delta_loop1
+      pairing_point_object delta1 0#usize
+  let f ←
+    ultrahonk_core.public_inputs.PublicInputDelta.impl.denominator delta2
+  let b ← ultrahonk_core.field.Fr.is_zero f
+  if b
+  then ok (none, host)
+  else
+    let (hint, host1) ← hostHostInst.fr_inverse host f
+    let o ← ultrahonk_core.public_inputs.PublicInputDelta.finish delta2 hint
+    ok (o, host1)
 
 /-- [ultrahonk_core::types::NUMBER_UNSHIFTED]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 44:0-44:33
@@ -4706,7 +5348,7 @@ def ultrahonk_core.types.Wire.index
   ok (IScalar.hcast .Usize self1)
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 40:4-40:38
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 42:4-42:38
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -4728,7 +5370,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError.from
     ok ultrahonk_core.verify.VerifyError.PointAtInfinity
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::proof::ProofError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 39:0-39:37
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 41:0-41:37
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::proof::ProofError>"]
@@ -4740,7 +5382,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError :
 }
 
 /-- [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}::from]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 52:4-52:45
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 54:4-54:45
     Name pattern: [ultrahonk_core::verify::{core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>}::from]
     Visibility: public -/
 @[rust_fun
@@ -4757,7 +5399,7 @@ def
     ok ultrahonk_core.verify.VerifyError.NonCanonicalField
 
 /-- Trait implementation: [ultrahonk_core::verify::{impl core::convert::From<ultrahonk_core::public_inputs::PublicInputsError> for ultrahonk_core::verify::VerifyError}]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 51:0-51:44
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 53:0-53:44
     Name pattern: [core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<ultrahonk_core::verify::VerifyError, ultrahonk_core::public_inputs::PublicInputsError>"]
@@ -4769,7 +5411,7 @@ def ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError :
 }
 
 /-- [ultrahonk_core::verify::verify]:
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 79:0-85:28
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 81:0-87:28
     Name pattern: [ultrahonk_core::verify::verify]
     Visibility: public -/
 @[rust_fun "ultrahonk_core::verify::verify"]
@@ -4796,7 +5438,7 @@ def ultrahonk_core.verify.verify
     let proof ←
       ultrahonk_core.proof.Proof.empty
         hostHostInst.proofCurveInst.corecloneCloneInst infinity
-    let (r, _) ←
+    let (r, proof1) ←
       ultrahonk_core.proof.load_proof hostHostInst.proofCurveInst host zk log_n
         proof_bytes proof
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
@@ -4808,10 +5450,18 @@ def ultrahonk_core.verify.verify
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue _ =>
-        let (_, host1) ←
+        let (tp, host1) ←
           ultrahonk_core.transcript.generate_transcript transcriptKeccakInst
             host zk proof_bytes vk_hash log_n
-        ok (core.result.Result.Ok (), host1)
+        let (o, host2) ←
+          ultrahonk_core.public_inputs.compute_public_input_delta hostHostInst
+            public_inputsPublicInputsInst host1 proof1.pairing_point_object
+            tp.rel_params.beta tp.rel_params.gamma vk.pub_inputs_offset
+        match o with
+        | none =>
+          ok (core.result.Result.Err
+            ultrahonk_core.verify.VerifyError.InvertOfZero, host2)
+        | some _ => ok (core.result.Result.Ok (), host2)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -5340,7 +5990,7 @@ def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
 def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
 
 /-- [field_proof::reference_verify::word_at]: loop body 0:
-    Source: 'src/reference_verify.rs', lines 51:4-54:5
+    Source: 'src/reference_verify.rs', lines 64:4-67:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_verify.word_at_loop.body
@@ -5359,7 +6009,7 @@ def reference_verify.word_at_loop.body
   else ok (done word)
 
 /-- [field_proof::reference_verify::word_at]: loop 0:
-    Source: 'src/reference_verify.rs', lines 51:4-54:5
+    Source: 'src/reference_verify.rs', lines 64:4-67:5
     Visibility: public -/
 @[rust_loop]
 def reference_verify.word_at_loop
@@ -5373,7 +6023,7 @@ def reference_verify.word_at_loop
     (word, i)
 
 /-- [field_proof::reference_verify::word_at]:
-    Source: 'src/reference_verify.rs', lines 48:0-56:1
+    Source: 'src/reference_verify.rs', lines 61:0-69:1
     Visibility: public -/
 def reference_verify.word_at
   (bytes : Slice Std.U8) (start : Std.Usize) :
@@ -7867,14 +8517,22 @@ def reference_proof.load_proof
             reference_transcript.Proof (core.convert.FromSame
             reference_error.VerifyError) residual
 
+/-- [field_proof::reference_public_inputs::PERMUTATION_ARGUMENT_VALUE_SEPARATOR]
+    Source: 'src/reference_public_inputs.rs', lines 16:0-16:62
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_public_inputs.PERMUTATION_ARGUMENT_VALUE_SEPARATOR
+  : Result Std.U64 :=
+  1#u64 <<< 28#i32
+
 /-- [field_proof::reference_public_inputs::PAIRING_POINTS_SIZE]
-    Source: 'src/reference_public_inputs.rs', lines 15:0-15:41
+    Source: 'src/reference_public_inputs.rs', lines 18:0-18:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_public_inputs.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
 
 /-- [field_proof::reference_public_inputs::public_inputs_valid]: loop body 0:
-    Source: 'src/reference_public_inputs.rs', lines 39:4-46:1
+    Source: 'src/reference_public_inputs.rs', lines 42:4-49:1
     Visibility: public -/
 @[rust_loop_body]
 def reference_public_inputs.public_inputs_valid_loop.body
@@ -7898,7 +8556,7 @@ def reference_public_inputs.public_inputs_valid_loop.body
   else ok (done (core.result.Result.Ok ()))
 
 /-- [field_proof::reference_public_inputs::public_inputs_valid]: loop 0:
-    Source: 'src/reference_public_inputs.rs', lines 39:4-46:1
+    Source: 'src/reference_public_inputs.rs', lines 42:4-49:1
     Visibility: public -/
 @[rust_loop]
 def reference_public_inputs.public_inputs_valid_loop
@@ -7913,7 +8571,7 @@ def reference_public_inputs.public_inputs_valid_loop
     (r, i)
 
 /-- [field_proof::reference_public_inputs::public_inputs_valid]:
-    Source: 'src/reference_public_inputs.rs', lines 19:0-46:1
+    Source: 'src/reference_public_inputs.rs', lines 22:0-49:1
     Visibility: public -/
 def reference_public_inputs.public_inputs_valid
   (public_inputs : Slice Std.U8) (vk : reference_shplemini.VerificationKey) :
@@ -7948,12 +8606,223 @@ def reference_public_inputs.public_inputs_valid
           { pos := 0#usize } modulus 0#usize
 
 /-- [field_proof::reference_public_inputs::from_u64]:
-    Source: 'src/reference_public_inputs.rs', lines 49:0-51:1
+    Source: 'src/reference_public_inputs.rs', lines 52:0-54:1
     Visibility: public -/
 def reference_public_inputs.from_u64
   (x : Std.U64) : Result (crypto_bigint.uint.Uint 4#usize) := do
   crypto_bigint.uint.Uint.from_words
     (Array.make 4#usize [ x, 0#u64, 0#u64, 0#u64 ])
+
+/-- [field_proof::reference_public_inputs::absorb]:
+    Source: 'src/reference_public_inputs.rs', lines 67:0-74:1
+    Visibility: public -/
+def reference_public_inputs.absorb
+  (p : reference_public_inputs.Products)
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (input : crypto_bigint.uint.Uint 4#usize) :
+  Result reference_public_inputs.Products
+  := do
+  let u ← reference.add_mod p.numerator_acc input
+  let u1 ← reference.mul_mod p.numerator u
+  let u2 ← reference.add_mod p.denominator_acc input
+  let u3 ← reference.mul_mod p.denominator u2
+  let u4 ← reference.add_mod p.numerator_acc beta
+  let u5 ← reference.sub_mod p.denominator_acc beta
+  ok
+    {
+      numerator := u1,
+      denominator := u3,
+      numerator_acc := u4,
+      denominator_acc := u5
+    }
+
+/-- [field_proof::reference_public_inputs::products]: loop body 0:
+    Source: 'src/reference_public_inputs.rs', lines 96:4-99:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_public_inputs.products_loop0.body
+  (public_inputs : Slice (Array Std.U8 32#usize))
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (p : reference_public_inputs.Products) (i : Std.Usize) :
+  Result (ControlFlow (reference_public_inputs.Products × Std.Usize)
+    reference_public_inputs.Products)
+  := do
+  let i1 := Slice.len public_inputs
+  if i < i1
+  then
+    let a ← Slice.index_usize public_inputs i
+    let u ← reference_transcript.decode a
+    let p1 ← reference_public_inputs.absorb p beta u
+    let i2 ← i + 1#usize
+    ok (cont (p1, i2))
+  else ok (done p)
+
+/-- [field_proof::reference_public_inputs::products]: loop 0:
+    Source: 'src/reference_public_inputs.rs', lines 96:4-99:5
+    Visibility: public -/
+@[rust_loop]
+def reference_public_inputs.products_loop0
+  (public_inputs : Slice (Array Std.U8 32#usize))
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (p : reference_public_inputs.Products) (i : Std.Usize) :
+  Result reference_public_inputs.Products
+  := do
+  loop
+    (fun (p1, i1) => reference_public_inputs.products_loop0.body public_inputs
+      beta p1 i1)
+    (p, i)
+
+/-- [field_proof::reference_public_inputs::products]: loop body 1:
+    Source: 'src/reference_public_inputs.rs', lines 101:4-104:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_public_inputs.products_loop1.body
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (p : reference_public_inputs.Products) (j : Std.Usize) :
+  Result (ControlFlow (reference_public_inputs.Products × Std.Usize)
+    reference_public_inputs.Products)
+  := do
+  if j < reference_public_inputs.PAIRING_POINTS_SIZE
+  then
+    let u ← Array.index_usize pairing_point_object j
+    let p1 ← reference_public_inputs.absorb p beta u
+    let j1 ← j + 1#usize
+    ok (cont (p1, j1))
+  else ok (done p)
+
+/-- [field_proof::reference_public_inputs::products]: loop 1:
+    Source: 'src/reference_public_inputs.rs', lines 101:4-104:5
+    Visibility: public -/
+@[rust_loop]
+def reference_public_inputs.products_loop1
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (p : reference_public_inputs.Products) (j : Std.Usize) :
+  Result reference_public_inputs.Products
+  := do
+  loop
+    (fun (p1, j1) => reference_public_inputs.products_loop1.body
+      pairing_point_object beta p1 j1)
+    (p, j)
+
+/-- [field_proof::reference_public_inputs::products]:
+    Source: 'src/reference_public_inputs.rs', lines 79:0-106:1
+    Visibility: public -/
+def reference_public_inputs.products
+  (public_inputs : Slice (Array Std.U8 32#usize))
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (gamma : crypto_bigint.uint.Uint 4#usize) (offset : Std.U64) :
+  Result reference_public_inputs.Products
+  := do
+  let one ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  let offset1 ← reference_public_inputs.from_u64 offset
+  let i ← reference_public_inputs.PERMUTATION_ARGUMENT_VALUE_SEPARATOR
+  let separator ← reference_public_inputs.from_u64 i
+  let u ← reference.add_mod separator offset1
+  let u1 ← reference.mul_mod beta u
+  let u2 ← reference.add_mod gamma u1
+  let u3 ← reference.add_mod offset1 one
+  let u4 ← reference.mul_mod beta u3
+  let u5 ← reference.sub_mod gamma u4
+  let p ←
+    reference_public_inputs.products_loop0 public_inputs beta
+      {
+        numerator := one,
+        denominator := one,
+        numerator_acc := u2,
+        denominator_acc := u5
+      } 0#usize
+  reference_public_inputs.products_loop1 pairing_point_object beta p 0#usize
+
+/-- [field_proof::reference_sumcheck::is_zero]:
+    Source: 'src/reference_sumcheck.rs', lines 36:0-40:1
+    Visibility: public -/
+def reference_sumcheck.is_zero
+  (x : crypto_bigint.uint.Uint 4#usize) : Result Bool := do
+  let zero ← crypto_bigint.uint.Uint.ZERO 4#usize
+  reference.same x zero
+
+/-- [field_proof::reference_sumcheck::R_MINUS_2]
+    Source: 'src/reference_sumcheck.rs', lines 12:0-17:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_sumcheck.R_MINUS_2 : Array Std.U64 4#usize :=
+  Array.make 4#usize [
+    4891460686036598783#u64, 2896914383306846353#u64, 13281191951274694749#u64,
+    3486998266802970665#u64
+    ]
+
+/-- [field_proof::reference_sumcheck::inverse]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 25:4-31:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.inverse_loop.body
+  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let acc1 ← reference.mul_mod acc acc
+    let i2 ← i1 / 64#usize
+    let i3 ← Array.index_usize reference_sumcheck.R_MINUS_2 i2
+    let i4 ← i1 % 64#usize
+    let i5 ← i3 >>> i4
+    let i6 ← lift (i5 &&& 1#u64)
+    if i6 = 1#u64
+    then let acc2 ← reference.mul_mod acc1 x
+         ok (cont (acc2, i1))
+    else ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::reference_sumcheck::inverse]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 25:4-31:5
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.inverse_loop
+  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (acc1, i1) => reference_sumcheck.inverse_loop.body x acc1 i1)
+    (acc, i)
+
+/-- [field_proof::reference_sumcheck::inverse]:
+    Source: 'src/reference_sumcheck.rs', lines 22:0-33:1
+    Visibility: public -/
+def reference_sumcheck.inverse
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let acc ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  reference_sumcheck.inverse_loop x acc 256#usize
+
+/-- [field_proof::reference_public_inputs::compute_public_input_delta]:
+    Source: 'src/reference_public_inputs.rs', lines 109:0-121:1
+    Visibility: public -/
+def reference_public_inputs.compute_public_input_delta
+  (public_inputs : Slice (Array Std.U8 32#usize))
+  (pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize)
+  (beta : crypto_bigint.uint.Uint 4#usize)
+  (gamma : crypto_bigint.uint.Uint 4#usize) (offset : Std.U64) :
+  Result (core.result.Result (crypto_bigint.uint.Uint 4#usize)
+    reference_error.VerifyError)
+  := do
+  let p ←
+    reference_public_inputs.products public_inputs pairing_point_object beta
+      gamma offset
+  let b ← reference_sumcheck.is_zero p.denominator
+  if b
+  then ok (core.result.Result.Err reference_error.VerifyError.InvertOfZero)
+  else
+    let u ← reference_sumcheck.inverse p.denominator
+    let u1 ← reference.mul_mod p.numerator u
+    ok (core.result.Result.Ok u1)
 
 /-- [field_proof::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES]
     Source: 'src/reference_shplemini.rs', lines 16:0-16:53
@@ -8841,8 +9710,51 @@ def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   then ok (some n)
   else ok none
 
+/-- [field_proof::reference_verify::whole_words]: loop body 0:
+    Source: 'src/reference_verify.rs', lines 53:4-56:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_verify.whole_words_loop.body
+  (bytes : Slice Std.U8) (count : Std.Usize)
+  (words : alloc.vec.Vec (Array Std.U8 32#usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Array Std.U8 32#usize)) × Std.Usize)
+    (alloc.vec.Vec (Array Std.U8 32#usize)))
+  := do
+  if i < count
+  then
+    let i1 ← i * reference_transcript.FIELD_ELEMENT_SIZE
+    let a ← reference_verify.word_at bytes i1
+    let words1 ← alloc.vec.Vec.push words a
+    let i2 ← i + 1#usize
+    ok (cont (words1, i2))
+  else ok (done words)
+
+/-- [field_proof::reference_verify::whole_words]: loop 0:
+    Source: 'src/reference_verify.rs', lines 53:4-56:5
+    Visibility: public -/
+@[rust_loop]
+def reference_verify.whole_words_loop
+  (bytes : Slice Std.U8) (words : alloc.vec.Vec (Array Std.U8 32#usize))
+  (count : Std.Usize) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Array Std.U8 32#usize))
+  := do
+  loop
+    (fun (words1, i1) => reference_verify.whole_words_loop.body bytes count
+      words1 i1)
+    (words, i)
+
+/-- [field_proof::reference_verify::whole_words]:
+    Source: 'src/reference_verify.rs', lines 49:0-58:1
+    Visibility: public -/
+def reference_verify.whole_words
+  (bytes : Slice Std.U8) : Result (alloc.vec.Vec (Array Std.U8 32#usize)) := do
+  let i := Slice.len bytes
+  let count ← i / reference_transcript.FIELD_ELEMENT_SIZE
+  reference_verify.whole_words_loop bytes (alloc.vec.Vec.new (Array Std.U8
+    32#usize)) count 0#usize
+
 /-- [field_proof::reference_verify::verify]:
-    Source: 'src/reference_verify.rs', lines 61:0-79:1
+    Source: 'src/reference_verify.rs', lines 74:0-99:1
     Visibility: public -/
 def reference_verify.verify
   (host : host_log.HostLog) (zk : Bool) (verifier : reference_vk.Verifier)
@@ -8868,11 +9780,25 @@ def reference_verify.verify
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue _ =>
-        let (_, host1) ←
+        let (transcript, host1) ←
           reference_transcript.generate_transcript
             host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak host val
             public_inputs_bytes verifier.vk_hash log_n
-        ok (core.result.Result.Ok (), host1)
+        let v ← reference_verify.whole_words public_inputs_bytes
+        let s := alloc.vec.Vec.deref v
+        let r2 ←
+          reference_public_inputs.compute_public_input_delta s
+            val.pairing_point_object transcript.rel_params.beta
+            transcript.rel_params.gamma verifier.vk.pub_inputs_offset
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue _ =>
+          ok (core.result.Result.Ok (), host1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame reference_error.VerifyError) residual
+          ok (r3, host1)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

@@ -57,6 +57,13 @@ theorem index_v (w : ultrahonk_core.types.Wire) :
   rcases System.Platform.numBits_eq with h | h <;>
   cases w <;> simp [widx, ultrahonk_core.types.Wire.read_discriminant, h]
 
+/-- An in-bounds read of an array. -/
+theorem index_ok' {α : Type} [Inhabited α] {n : Usize} (p : Array α n) (i : Usize)
+    (h : i.val < n.val) : Array.index_usize p i = ok (p.val[i.val]!) := by
+  have hl : i.val < p.val.length := by simpa using h
+  simp only [Array.index_usize, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hl,
+    getElem!_pos p.val i.val hl]
+
 /-! `Fr::dot`. -/
 
 /-! The `Element` defaults on `Fr`. -/

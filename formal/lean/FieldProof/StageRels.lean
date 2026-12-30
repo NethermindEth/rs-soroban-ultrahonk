@@ -24,8 +24,19 @@ def ProofRel (zk : Bool) (n : Usize) (pf : Slice U8) (cp : CP) (rp : RP) : Prop 
 def TxRel (zk : Bool) (n : Usize) (tp : CT) (tp' : RT) : Prop :=
   ∃ D : Slice (Array U8 32#usize), Tx.CoreT D zk n.val tp ∧ Tx.RefT D zk n.val tp'
 
+/-- Both deltas hold one field element: the core's is a kernel operand, develop's is below `r`. -/
+def DeltaRel (d : Fr) (d' : U4) : Prop :=
+  ∃ x : Sumcheck.F, Rel.Core.FV d x ∧ Tx.RV d' x
+
 /-- The public inputs are as many as the key says, each below `r`. -/
 def PiOk (pi : Slice U8) (n : U64) : Prop :=
   PublicInputs.LenOk pi.val n.val ∧ Parser.Canon pi.val 0 (pi.val.length / 32)
+
+/-- The limbs of the pairing-point object, as the pairing fold reads them. -/
+theorem ProofRel.limbs {zk : Bool} {n : Usize} {pf : Slice U8} {cp : CP} {rp : RP}
+    (h : ProofRel zk n pf cp rp) (k : ℕ) (hk : k < 8) :
+    DeltaRel (cp.pairing_point_object.val[k]!) (rp.pairing_point_object.val[k]!) := by
+  obtain ⟨⟨-, L, -, ⟨_, -, hc, -⟩, ⟨_, -, hr, -⟩⟩, -⟩ := h
+  exact ⟨_, hc k hk, hr k hk⟩
 
 end StageRels

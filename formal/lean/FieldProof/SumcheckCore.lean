@@ -29,6 +29,15 @@ abbrev A9 := Array U32 9#usize
 /-- A factor operand: limbs below `3 * 2^29` and value at most `k r`. -/
 def Fac (k : ℕ) (b : A9) : Prop := (∀ j < 9, limb b j < 3 * 2^29) ∧ value b ≤ k * r
 
+/-- The field element of a value that is zero modulo `r`. -/
+theorem cast_zero_iff (n : ℕ) : n % r = 0 ↔ (n : F) = 0 := by
+  rw [ZMod.natCast_eq_zero_iff, Nat.dvd_iff_mod_eq_zero]
+
+/-- An `Fr` holds zero exactly when its value is zero in the field. -/
+theorem fv_eq_zero_iff (a : A9) : fv a = 0 ↔ (value a : F) = 0 := by
+  unfold fv
+  simp [rm_ne]
+
 /-- `pv c = pv a * fv b` gives `fv c = fv a * fv b`. -/
 theorem fv_of_pv {a b c : A9} (h : pv c = pv a * fv b) : fv c = fv a * fv b := by
   unfold fv pv at *; rw [h]; ring
@@ -42,6 +51,14 @@ theorem mul_spec (a b : A9) (ha : ∀ j < 9, limb a j < 2^30) (hb : ∀ j < 9, l
   refine ⟨hc, ?_⟩
   unfold pv fv
   rw [cast_mont e]; push_cast; ring
+
+/-- The zero test of a reduced `Fr`, in the field. -/
+theorem fr_is_zero (a : A9) (ha : Valid a) :
+    ultrahonk_core.field.Fr.is_zero a ⦃ z => (z = true ↔ fv a = 0) ⦄ := by
+  unfold ultrahonk_core.field.Fr.is_zero
+  apply spec_mono (_root_.is_zero_spec a ha)
+  intro z hz
+  rw [hz, fv_eq_zero_iff, cast_zero_iff]
 
 /-- `unsigned_abs` of a literal, step by step. -/
 macro "uabs" : tactic => `(tactic| ((simp [core.num.I32.unsigned_abs,
@@ -65,6 +82,14 @@ theorem mul_lz (a b : A9) (ha : Lz a) (hb : Fac 6 b) :
     have := Nat.mul_le_mul ha.2.le hb.2
     have : 4 * r * (6 * r) = 24 * r^2 := by ring
     omega)
+
+/-- `Fr::ONE` is reduced and holds one. -/
+theorem one_spec : Valid ultrahonk_core.field.Fr.ONE ∧ fv ultrahonk_core.field.Fr.ONE = 1 := by
+  unfold ultrahonk_core.field.Fr.ONE
+  refine ⟨⟨Products.limbs29_R, ?_⟩, ?_⟩
+  · rw [Products.value_R]; have := Claims.lt_r_of_mod (2^261); omega
+  · unfold fv; rw [Products.value_R]; push_cast [ZMod.natCast_mod]
+    exact mul_inv_cancel₀ rm_ne
 
 end Sumcheck.Round
 

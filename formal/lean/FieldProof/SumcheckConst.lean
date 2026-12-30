@@ -38,6 +38,16 @@ theorem valid_ZERO : Valid ultrahonk_core.field.mont.ZERO ∧ value ultrahonk_co
   have hv : value ultrahonk_core.field.mont.ZERO = 0 := (Carry.value_eq_zero_iff _).mpr hl
   refine ⟨⟨fun j hj => by rw [hl j hj]; norm_num, by rw [hv]; unfold r; norm_num⟩, hv⟩
 
+/-- `small x` holds `x`. -/
+theorem small_spec (x : U64) :
+    ultrahonk_core.field.small x ⦃ c => Limbs29 c ∧ value c = x.val ⦄ := by
+  unfold ultrahonk_core.field.small
+  apply spec_mono (from_words_spec _)
+  rintro c ⟨hc, hv⟩
+  refine ⟨hc, ?_⟩
+  rw [hv]
+  simp [Finset.sum_range_succ]
+
 /-- `from_i64_const (-k)` holds `-k` for a literal `k`. -/
 macro "neg_const" : tactic => `(tactic| (
   apply from_i64_const_neg_spec

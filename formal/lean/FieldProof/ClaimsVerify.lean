@@ -15,12 +15,15 @@ def stages : Stages where
   ProofRel := ProofRel
   PiOk := PiOk
   TxRel := TxRel
+  DeltaRel := DeltaRel
   key_fields := key_fields
   empty_ok := empty_field
+  words_ok := TopTx.words_ok
   key := key_field
   parse := parse_field
   pi := pi_field
   tx := TopTx.tx
+  delta := TopTx.delta
 
 end StageRels
 

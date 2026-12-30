@@ -171,6 +171,8 @@ structure Stages where
   /-- Both transcripts hold the same challenges, each of the core's valid (`CoreT`, `RefT`), for the
   flavour and `log_n`. -/
   TxRel : Bool → Usize → CT → RT → Prop
+  /-- The deltas are equal and the core's is valid. -/
+  DeltaRel : Fr → U4 → Prop
   /-- The key fields `verify` reads directly. -/
   key_fields : ∀ vk h w, KeyRel vk h w →
     vk.log_circuit_size = w.vk.log_circuit_size ∧ 1 ≤ vk.log_circuit_size.val ∧
@@ -179,6 +181,8 @@ structure Stages where
   /-- `Proof::empty` of the zero point returns. -/
   empty_ok : ∃ out, ultrahonk_core.proof.Proof.empty host_log.Bytes64.Insts.CoreCloneClone
     (Array.repeat 64#usize 0#u8) = ok out
+  /-- `whole_words` returns. -/
+  words_ok : ∀ pi : Slice U8, ∃ v, reference_verify.whole_words pi = ok v
   /-- Key load, store and reload on both sides (`Vk.key_round_trip_stage`). -/
   key : ∀ (l1 l2 : HL), SameLog l1 l2 → Small l1 0 → ∀ (pf : Slice U8),
     verify_checks.stored_key l1 pf ⦃ a ours =>
@@ -220,6 +224,25 @@ structure Stages where
         SameLog ours theirs ∧
         (∃ C, ours.calls.val = l1.calls.val ++ C ∧ theirs.calls.val = l2.calls.val ++ C) ∧
         Small ours (B + 1000) ∧ TxRel zk n tp tp' ⦄ ⦄
+  /-- Public-input delta: no call, at most one hint on the core side. A wrong hint rejects. -/
+  delta : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (B : ℕ), Small l1 B → B ≤ 10000 →
+    ∀ zk n pf cp rp tp tp' vk h w (v : alloc.vec.Vec (Array U8 32#usize)),
+    ProofRel zk n pf cp rp → TxRel zk n tp tp' → KeyRel vk h w →
+    PiOk l1.public_inputs vk.num_public_inputs →
+    reference_verify.whole_words l2.public_inputs = ok v →
+    ultrahonk_core.public_inputs.compute_public_input_delta HI PI l1 cp.pairing_point_object
+      tp.rel_params.beta tp.rel_params.gamma vk.pub_inputs_offset ⦃ d ours =>
+      reference_public_inputs.compute_public_input_delta (alloc.vec.Vec.deref v)
+        rp.pairing_point_object tp'.rel_params.beta tp'.rel_params.gamma
+        w.vk.pub_inputs_offset ⦃ d' =>
+        ∃ H, SameLog ours l2 ∧ ours.hints.val = l1.hints.val ++ H ∧ Frame l1 ours ∧
+          Small ours (B + 1000) ∧
+          (GoodHints l1.answers l1.hints.val.length H →
+            match d, d' with
+            | some x, .Ok y => DeltaRel x y
+            | none, .Err e => e = .InvertOfZero
+            | _, _ => False) ∧
+          (¬ GoodHints l1.answers l1.hints.val.length H → d = none) ⦄ ⦄
 
 /-! ### Small facts -/
 
@@ -351,10 +374,49 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
     w hp3 hk hq3 hnv)
   obtain ⟨⟨tp', lt'⟩, htb, ht3⟩ := spec_ex ht2
   obtain ⟨hft, hth, -, hst, -, hsmt, htx⟩ := ht3
+  obtain ⟨v, hv⟩ := S.words_ok l2.public_inputs
   have hpt : lt.public_inputs = l1.public_inputs := hft.2.1
   have hans_t : lt.answers = l1.answers := hft.2.2
   have hpt' : lt'.public_inputs = l2.public_inputs := by rw [hst.eq.2.1, hpt, hpi12]
-  simp only [hta, htb, spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
-  exact ⟨[], by rw [hth]; simp, fun _ => ⟨by rw [hst.eq.2.2.2], rfl⟩, fun hg => (hg (good_nil _ _)).elim⟩
+  -- Public-input delta.
+  obtain ⟨⟨d, ld⟩, hda, hd2⟩ := spec_ex (S.delta lt lt' hst (1 + 1000) hsmt (by norm_num) zk _
+    proof cp rp tp tp' vk h w v hp3 htx hk (by rw [hpt]; exact hq3) (by rw [hpt']; exact hv))
+  obtain ⟨d', hdb, H, hsd, hldh, hfd, hsmd, hgood, hbad⟩ := spec_ex hd2
+  simp only [hta, htb, hv, hda, hdb, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  have hlen : ld.hints.val.length = l1.hints.val.length + H.length := by
+    rw [hldh, hth, List.length_append]
+  have hansd : ld.answers = l1.answers := by rw [hfd.2.2, hans_t]
+  by_cases hG : GoodHints lt.answers lt.hints.val.length H
+  swap
+  · have hd0 := hbad hG
+    subst hd0
+    simp only [spec_ok, uncurry'_pair, uncurry_apply_pair]
+    refine ⟨H, by rw [hldh, hth], fun hg => ?_, fun _ => ⟨_, rfl⟩⟩
+    rw [hans_t, hth] at hG
+    exact (hG hg).elim
+  have hm := hgood hG
+  have hGl : GoodHints l1.answers l1.hints.val.length H := by rwa [hans_t, hth] at hG
+  cases d with
+  | none =>
+    cases d' with
+    | Ok y => exact hm.elim
+    | Err e' =>
+      simp only at hm
+      subst hm
+      simp only [spec_ok, uncurry'_pair, uncurry_apply_pair, bind_ok, bind_tc_ok,
+        core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame, core.convert.FromSame.from]
+      exact ⟨H, by rw [hldh, hth], fun _ => ⟨by rw [hsd.eq.2.2.2], rfl⟩,
+        fun hg => (hg hGl).elim⟩
+  | some x =>
+  cases d' with
+  | Err e' => exact hm.elim
+  | Ok y =>
+  simp only at hm
+  simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
+    uncurry_apply_pair]
+  simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  exact ⟨H, by rw [hldh, hth], fun _ => ⟨by rw [hsd.eq.2.2.2], rfl⟩, fun hg => (hg hGl).elim⟩
 
 end TopOutline

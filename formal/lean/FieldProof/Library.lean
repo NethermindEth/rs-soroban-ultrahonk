@@ -7,6 +7,47 @@ namespace Library
 
 /-! ## Library calls with a general modulus -/
 
+theorem mod_lt_two (s p : ℕ) (h : s < 2 * p) : s % p = if s < p then s else s - p := by
+  split
+  · exact Nat.mod_eq_of_lt (by assumption)
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+@[step] theorem add_mod_lib_spec (x y p : U4) (hx : u256 x < u256 p) (hy : u256 y < u256 p) :
+    crypto_bigint.uint.add_mod.Uint.add_mod x y p ⦃ z => u256 z = (u256 x + u256 y) % u256 p ⦄ := by
+  unfold crypto_bigint.uint.add_mod.Uint.add_mod crypto_bigint.limb.Limb.ZERO
+  step with adc_spec x y 0#u64 (by simp) as ⟨w, c, hc, hw⟩
+  step with sbb_spec w p 0#u64 mask_zero as ⟨w1, b, hb, hw1⟩
+  step with limb_sbb_spec c 0#u64 b as ⟨w2, b1, hb1, hw2⟩
+  step with from_words_spec as ⟨mk, hmk⟩
+  step with bitand_spec as ⟨u, hu⟩
+  have hu := masked_val p mk u b1 hb1 hmk hu
+  step with wrapping_add_spec as ⟨z, hz⟩
+  rw [hz, hu]
+  rw [bit_zero] at hw1
+  have hp := u256_lt p
+  have h1 := u256_lt w1
+  have h2 := u256_lt w
+  have hw2' := U64_lt w2
+  rw [mod_lt_two (u256 x + u256 y) (u256 p) (by omega)]
+  rcases bit_cases hb with ⟨_, e⟩ | ⟨_, e⟩ <;> rcases bit_cases hb1 with ⟨_, e1⟩ | ⟨_, e1⟩ <;>
+    rw [e] at hw1 hw2 <;> rw [e1] at hw2 ⊢ <;> split <;> omega
+
+@[step] theorem sub_mod_lib_spec (x y p : U4) (hx : u256 x < u256 p) (hy : u256 y < u256 p) :
+    crypto_bigint.uint.sub_mod.Uint.sub_mod x y p ⦃ z =>
+      u256 z = (u256 x + u256 p - u256 y) % u256 p ⦄ := by
+  unfold crypto_bigint.uint.sub_mod.Uint.sub_mod crypto_bigint.limb.Limb.ZERO
+  step with sbb_spec x y 0#u64 mask_zero as ⟨w, b, hb, hw⟩
+  step with from_words_spec as ⟨mk, hmk⟩
+  step with bitand_spec as ⟨u, hu⟩
+  have hu := masked_val p mk u b hb hmk hu
+  step with wrapping_add_spec as ⟨z, hz⟩
+  rw [hz, hu]
+  rw [bit_zero] at hw
+  have hp := u256_lt p
+  have h2 := u256_lt w
+  rw [mod_lt_two (u256 x + u256 p - u256 y) (u256 p) (by omega)]
+  rcases bit_cases hb with ⟨_, e⟩ | ⟨_, e⟩ <;> rw [e] at hw ⊢ <;> split <;> omega
+
 /-! ## The reference wrappers -/
 
 theorem r_lt : r < 2^256 := by unfold r; norm_num
@@ -66,5 +107,19 @@ theorem reduce_spec (x : U4) : reference.reduce x ⦃ u => u256 u = u256 x % r �
   dsimp only at hq
   have e : u256 q1 = u256 x % r := by rw [hq, hm]
   simp [WP.spec_ok, e]
+
+theorem add_mod_spec (x y : U4) (hx : u256 x < r) (hy : u256 y < r) :
+    reference.add_mod x y ⦃ u => u256 u = (u256 x + u256 y) % r ⦄ := by
+  unfold reference.add_mod
+  step with R_spec as ⟨m, hm⟩
+  rw [← hm] at hx hy ⊢
+  exact add_mod_lib_spec x y m hx hy
+
+theorem sub_mod_spec (x y : U4) (hx : u256 x < r) (hy : u256 y < r) :
+    reference.sub_mod x y ⦃ u => u256 u = (u256 x + r - u256 y) % r ⦄ := by
+  unfold reference.sub_mod
+  step with R_spec as ⟨m, hm⟩
+  rw [← hm] at hx hy ⊢
+  exact sub_mod_lib_spec x y m hx hy
 
 end Library

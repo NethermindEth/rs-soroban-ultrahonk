@@ -332,6 +332,32 @@ theorem u256_of_zero (z : crypto_bigint.uint.Uint 4#usize) (h : ∀ k < 4, W z.l
     · exact wN_congr _ _ _ fun j hj => by simp [hz j hj, *]
     · exact wN_congr _ _ _ fun j hj => by simp [hz j hj, *]
 
+@[step] theorem bitand_spec (a b : crypto_bigint.uint.Uint 4#usize) :
+    crypto_bigint.uint.bit_and.Uint.bitand a b ⦃ z =>
+      ∀ k < 4, W z.limbs k = W a.limbs k &&& W b.limbs k ⦄ := by
+  unfold crypto_bigint.uint.bit_and.Uint.bitand crypto_bigint.uint.bit_and.Uint.bitand_loop
+  apply WP.spec_bind (Pₘ := fun z => ∀ k < 4, W z k = W a.limbs k &&& W b.limbs k)
+  · apply loop.spec_decr_nat (measure := fun x => 4 - x.2.val)
+      (inv := fun (l, i) => i.val ≤ 4 ∧ ∀ k < i.val, W l k = W a.limbs k &&& W b.limbs k)
+    · rintro ⟨l, i⟩ ⟨hi, hl⟩
+      unfold crypto_bigint.uint.bit_and.Uint.bitand_loop.body crypto_bigint.limb.bit_and.Limb.bitand
+      dsimp only
+      split
+      · have hi4 : i.val < 4 := by scalar_tac
+        step as ⟨x, hx⟩
+        step as ⟨y, hy⟩
+        step as ⟨v, hv⟩
+        step as ⟨l', hl'⟩
+        step as ⟨i', hi'⟩
+        rw [hi', hl']
+        refine ⟨by omega, W_fill _ _ _ _ hi4 hl ?_, by omega⟩
+        rw [hv, UScalar.val_and, hx, hy, W_get, W_get]
+      · have : i.val = 4 := by scalar_tac
+        simp only [WP.spec_ok]
+        rwa [this] at hl
+    · simp
+  · intro z hz; simpa using hz
+
 @[step] theorem bitor_spec (a b : crypto_bigint.uint.Uint 4#usize) :
     crypto_bigint.uint.bit_or.Uint.bitor a b ⦃ z =>
       ∀ k < 4, W z.limbs k = W a.limbs k ||| W b.limbs k ⦄ := by
@@ -357,5 +383,19 @@ theorem u256_of_zero (z : crypto_bigint.uint.Uint 4#usize) (h : ∀ k < 4, W z.l
         rwa [this] at hl
     · simp
   · intro z hz; simpa using hz
+
+/-- `p & mask`, for a mask that repeats a borrow word. -/
+theorem masked_val (p m z : crypto_bigint.uint.Uint 4#usize) (c : U64) (hc : Mask c)
+    (hm : ∀ k < 4, W m.limbs k = W (Array.repeat 4#usize c) k)
+    (hz : ∀ k < 4, W z.limbs k = W p.limbs k &&& W m.limbs k) : u256 z = bit c * u256 p := by
+  have e : ∀ k < 4, W z.limbs k = bit c * W p.limbs k := by
+    intro k hk
+    rw [hz k hk, hm k hk, W_repeat _ _ (by simpa using hk)]
+    rcases bit_cases hc with ⟨h, h'⟩ | ⟨h, h'⟩
+    · simp [h, h']
+    · rw [h, h', Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (W_lt _ _), Nat.one_mul]
+  rw [u256_eq, u256_eq, wN_four, wN_four, e 0 (by omega), e 1 (by omega), e 2 (by omega),
+    e 3 (by omega)]
+  ring
 
 end Library

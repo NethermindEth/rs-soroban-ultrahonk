@@ -169,6 +169,18 @@ inductive ultrahonk_core.public_inputs.PublicInputsError where
 | PublicInputsLength : ultrahonk_core.public_inputs.PublicInputsError
 | NonCanonicalField : ultrahonk_core.public_inputs.PublicInputsError
 
+/-- [ultrahonk_core::public_inputs::PublicInputDelta]
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 98:0-98:27
+    Name pattern: [ultrahonk_core::public_inputs::PublicInputDelta]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::public_inputs::PublicInputDelta"]
+structure ultrahonk_core.public_inputs.PublicInputDelta where
+  beta : ultrahonk_core.field.Fr
+  numerator : ultrahonk_core.field.Fr
+  denominator : ultrahonk_core.field.Fr
+  numerator_acc : ultrahonk_core.field.Fr
+  denominator_acc : ultrahonk_core.field.Fr
+
 /-- Trait declaration: [ultrahonk_core::transcript::Keccak]
     Source: 'crates/ultrahonk-core/src/transcript.rs', lines 29:0-29:16
     Name pattern: [ultrahonk_core::transcript::Keccak]
@@ -262,7 +274,7 @@ inductive ultrahonk_core.types.Wire where
 | ZPermShift : ultrahonk_core.types.Wire
 
 /-- [ultrahonk_core::verify::VerifyError]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 14:0-14:20
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 16:0-16:20
     Name pattern: [ultrahonk_core::verify::VerifyError]
     Visibility: public -/
 @[discriminant isize, rust_type "ultrahonk_core::verify::VerifyError"]
@@ -432,6 +444,15 @@ structure reference_shplemini.VerificationKey where
   num_public_inputs : Std.U64
   pub_inputs_offset : Std.U64
   commitments : Array (Array Std.U8 64#usize) 28#usize
+
+/-- [field_proof::reference_public_inputs::Products]
+    Source: 'src/reference_public_inputs.rs', lines 57:0-62:1
+    Visibility: public -/
+structure reference_public_inputs.Products where
+  numerator : crypto_bigint.uint.Uint 4#usize
+  denominator : crypto_bigint.uint.Uint 4#usize
+  numerator_acc : crypto_bigint.uint.Uint 4#usize
+  denominator_acc : crypto_bigint.uint.Uint 4#usize
 
 /-- [field_proof::reference_transcript::Round]
     Source: 'src/reference_transcript.rs', lines 167:0-170:1
