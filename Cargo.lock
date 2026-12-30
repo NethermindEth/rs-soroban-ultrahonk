@@ -1914,6 +1914,7 @@ dependencies = [
  "hex",
  "ruint",
  "serde_json",
+ "sha3",
  "soroban-sdk",
  "ultrahonk-test-utils",
 ]

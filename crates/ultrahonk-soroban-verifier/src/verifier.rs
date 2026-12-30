@@ -367,6 +367,8 @@ impl TryFromVal<Env, Val> for UltraHonkVerifier {
 
 #[cfg(test)]
 mod tests {
+    mod corpus;
+
     use super::*;
     use crate::test_support::HarnessExt;
     use crate::types::G1Point;

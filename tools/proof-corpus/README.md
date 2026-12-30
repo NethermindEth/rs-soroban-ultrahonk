@@ -92,6 +92,24 @@ manifest, so replacing a proof with another valid proof for the same key
 and public inputs can go unnoticed. It also skips the intermediate values
 recorded by `--references`.
 
+## Check the batch challenge and pairing points
+
+Generate a set with `--references` and at least two distinct proofs for
+one key and flavour. For example, from the repository root run
+
+```bash
+tools/proof-corpus/generate.py generate --circuit identity --cases 4 --references -o tools/proof-corpus/out/batch
+PROOF_CORPUS=tools/proof-corpus/out/batch cargo test -p ultrahonk_soroban_verifier --lib batch_points_match_generated_references -- --ignored --nocapture
+```
+
+The test groups proofs by key and flavour and checks up to four at a time
+in forward and reverse order. It repeats a lone proof to fill a batch.
+For each order it computes the challenge from the files using the encoding
+in [DEVIATIONS.md](../../crates/ultrahonk-soroban-verifier/DEVIATIONS.md#batch-challenge-encoding).
+It then weights each proof's two reference points separately and compares
+both sums with the verifier's points before the pairing check. Distinct
+pairs make a change in weight order visible.
+
 ## Keep a proof that finds a bug
 
 The seed reproduces the inputs. It does not reproduce a ZK proof or either
