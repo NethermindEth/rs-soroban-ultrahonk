@@ -8,20 +8,6 @@ compared. Host calls for field arithmetic are not, because the two verifiers com
 values in different ways. `check_verify_holds` (`lean/FieldProof/ClaimsVerify.lean`) proves the
 claim. It is the only claim, and the stages of the verifier are lemmas under it.
 
-**Both verifiers are still incomplete.** Each one:
-
-- loads, stores and reloads the key
-- parses the proof
-- checks the public inputs
-- computes the transcript challenges
-- computes the public-input delta
-- runs sumcheck
-- runs the consistency check and Shplemini
-
-and then accepts. The claim covers the host calls and the errors of those stages. The value that a
-stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
-stage is added to both.
-
 ### What you trust
 
 A person has to trust five things. The proof covers none of them. The [trusted base](#trusted-base)
@@ -100,6 +86,7 @@ field of integers modulo r.
 | Transcript | `Transcript*` |
 | Relations and sumcheck | `Rel*`, `Sumcheck*`, `BatchInverse` |
 | ZK consistency check and Shplemini | `Consistency*`, `Shplemini*` |
+| Pairing fold and final check | |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
@@ -155,8 +142,9 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `src/reference_transcript.rs` | It is develop's `generate_transcript`, with the types and constants it uses. |
 | `src/reference_proof.rs` | It behaves as develop's `load_proof`, `pairing_points` and `G1Point::try_from_xy`. It is a rewrite by hand, not a copy: [this table](#how-the-reference-differs-from-develop) lists each difference. |
 | `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |
-| `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify` up to the last stage listed at the top of this file: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |
+| `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify`: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |
 | `src/reference_vk.rs` | It is develop's `load_vk`, and the reload of a stored key. |
+| `src/reference_pairing.rs` | It is develop's pairing-point fold and final pairing check. |
 | `src/reference_shplemini.rs` | It is develop's `verify_shplemini` and the functions it calls, except `check_evals_consistency`. |
 | `src/reference_error.rs` | `VerifyError` has develop's variants. |
 | `src/host_log.rs` | `HostLog` appends one `Call` with every input for each hash, MSM, addition, multiplication and pairing check, and returns the next answer of that kind. `inverse_words` appends to `hints` instead, because the two verifiers ask for different inverses: the references compute each one with crypto-bigint, and the core checks each answer. `Host::g1_msm` panics on lengths that `SorobanHost` or the host refuses. Curve checks are not logged: `Curve::point` and `CurveCheck::is_on_curve` reject exactly the points in `bad`; `same_calls` compares every input of every call. |

@@ -28,6 +28,7 @@
 
 use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
+use crate::reference_pairing::fold_and_check_pairing;
 use crate::reference_proof::load_proof;
 use crate::reference_public_inputs::{compute_public_input_delta, public_inputs_valid};
 use crate::reference_shplemini::verify_shplemini;
@@ -99,6 +100,6 @@ pub fn verify(
     )?;
 
     verify_sumcheck(&proof, &transcript, vk)?;
-    let (_p0, _p1) = verify_shplemini(host, &proof, vk, &transcript)?;
-    Ok(())
+    let (p0, p1) = verify_shplemini(host, &proof, vk, &transcript)?;
+    fold_and_check_pairing(host, &proof.pairing_point_object, &p0, &p1)
 }

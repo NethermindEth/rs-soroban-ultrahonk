@@ -7,6 +7,7 @@ pub mod host_log;
 pub mod reference;
 pub mod reference_consistency;
 pub mod reference_error;
+pub mod reference_pairing;
 pub mod reference_proof;
 pub mod reference_public_inputs;
 pub mod reference_relations;
