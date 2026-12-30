@@ -15,19 +15,13 @@ use crate::reference::reduce;
 use crypto_bigint::U256;
 
 pub const CONST_PROOF_SIZE_LOG_N: usize = 25;
-
 pub const PAIRING_POINTS_SIZE: usize = 8;
-
 pub const FIELD_ELEMENT_SIZE: usize = 32;
-
 pub const GROUP_ELEMENT_SIZE: usize = 64;
-
-/// Bytes a low limb of the pairing-point object may use: 136 bits.
-const LOW_LIMB_BYTES: usize = 17;
-
-/// Bytes a high limb of the pairing-point object may use: 120 bits.
-const HIGH_LIMB_BYTES: usize = 15;
-
+/// Bytes a low limb of the pairing-point object may use.
+pub const LOW_LIMB_BYTES: usize = 17;
+/// Bytes a high limb of the pairing-point object may use.
+pub const HIGH_LIMB_BYTES: usize = 15;
 pub type Point = [u8; GROUP_ELEMENT_SIZE];
 
 /// develop `Fr::to_bytes`: the 32 big-endian bytes of `x`.

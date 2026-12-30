@@ -119,7 +119,7 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_public_inputs.rs` | `from_u64` reads a number below 2^64. |
 | `src/reference_transcript.rs` | It has develop's types and constants. |
-| `src/reference_proof.rs` | `read_points` reads points as develop's `load_proof` does. |
+| `src/reference_proof.rs` | The readers and the pairing points behave as develop's `load_proof` and `pairing_points`. |
 | `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |
 | `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify` up to the last stage listed at the top of this file: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |
 | `src/reference_vk.rs` | It is develop's `load_vk`, and the reload of a stored key. |
