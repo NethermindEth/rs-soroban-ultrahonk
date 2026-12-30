@@ -3,8 +3,8 @@
 //! The host-independent part of the UltraHonk verifier for Barretenberg 6.1.0 Keccak proofs
 //! on BN254: the scalar field, the key and proof parsers, the Fiat–Shamir transcript, the
 //! public-input checks and delta, the relations, sumcheck, the ZK consistency check, the
-//! Shplemini batch opening, and the fold of a recursive proof's pairing points into the final
-//! pairing check.
+//! Shplemini batch opening, the fold of a recursive proof's pairing points into the final
+//! pairing check, and [`verify::verify`], which runs them all.
 //!
 //! The crate has no dependencies and makes no host call. Every host operation of the verifier
 //! is a method of [`host::Host`]. The parser takes the curve checks from the caller as a
@@ -28,6 +28,7 @@ pub mod shplemini;
 pub mod sumcheck;
 pub mod transcript;
 pub mod types;
+pub mod verify;
 pub mod vk;
 
 /// Why a check of this crate rejected a proof.
