@@ -10,11 +10,12 @@
 //! indices with the same order, and develop's slices of fixed arrays are the arrays with a
 //! length, for the translation to Lean.
 
+use crate::reference::mul_mod;
+use crate::reference_sumcheck::{inverse, is_zero};
 use crate::reference_transcript::Point;
 use crypto_bigint::U256;
 
 pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
-
 /// The BN254 base-field modulus p, least significant word first (SDK 30.0.0 `bn254.rs`,
 /// `BN254_MODULUS`).
 pub const P: U256 = U256::from_words([
@@ -32,35 +33,42 @@ pub struct VerificationKey {
     pub commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
-/// Montgomery batch inversion: compute all inverses of `vals[..n]` using a
-/// single field inversion + 3*(n-1) multiplications, writing results into `out`.
-/// Both `vals` and `out` must have the same length.
-/// Returns an error if any element is zero (the product is non-invertible).
-pub fn batch_inverse(vals: &[U256], out: &mut [U256]) -> Result<(), &'static str> {
-    let n = vals.len();
-    assert_eq!(n, out.len(), "batch_inverse: len mismatch");
-
-    if n == 0 {
-        return Ok(());
+// differs: steps 1 and 3 of `batch_inverse` are functions of their own.
+/// develop `batch_inverse`, step 1: `out[i] = vals[0] * ... * vals[i]` for `i < n`.
+fn prefix_products<const N: usize>(vals: &[U256; N], out: &mut [U256; N], n: usize) {
+    out[0] = vals[0];
+    let mut i = 1;
+    while i < n {
+        out[i] = mul_mod(&out[i - 1], &vals[i]);
+        i += 1;
     }
+}
 
-    // 1) Build prefix products in `out`: out[i] = vals[0] * vals[1] * ... * vals[i]
-    out[0] = vals[0].clone();
-    for i in 1..n {
-        out[i] = &out[i - 1] * &vals[i];
-    }
-
-    // 2) Invert the total product
-    if out[n - 1].is_zero() {
-        return Err("denominator is zero");
-    }
-    let mut inv_acc = out[n - 1].inverse();
-
-    // 3) Sweep back to recover individual inverses
-    for i in (1..n).rev() {
-        out[i] = &inv_acc * &out[i - 1];
-        inv_acc = inv_acc * &vals[i];
+/// develop `batch_inverse`, step 3.
+fn sweep<const N: usize>(vals: &[U256; N], out: &mut [U256; N], n: usize, inv: U256) {
+    let mut inv_acc = inv;
+    let mut i = n;
+    while i > 1 {
+        i -= 1;
+        out[i] = mul_mod(&inv_acc, &out[i - 1]);
+        inv_acc = mul_mod(&inv_acc, &vals[i]);
     }
     out[0] = inv_acc;
-    Ok(())
+}
+
+/// develop `batch_inverse` (`field.rs`) on `vals[..n]` and `out[..n]`; `true` on success.
+// differs: develop's `assert_eq!` of the two lengths is gone: one length `n` serves both.
+// differs: `bool` in place of `Result<(), &'static str>`; the caller maps either error alike.
+pub fn batch_inverse<const N: usize>(vals: &[U256; N], out: &mut [U256; N], n: usize) -> bool {
+    if n == 0 {
+        return true;
+    }
+    prefix_products(vals, out, n);
+    if is_zero(&out[n - 1]) {
+        return false;
+    }
+    // differs: develop inverts on the host (`bn254_fr_inv`); crypto-bigint here.
+    let inv_acc = inverse(&out[n - 1]);
+    sweep(vals, out, n, inv_acc);
+    true
 }

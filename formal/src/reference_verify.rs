@@ -30,6 +30,7 @@ use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
 use crate::reference_proof::load_proof;
 use crate::reference_public_inputs::{compute_public_input_delta, public_inputs_valid};
+use crate::reference_sumcheck::verify_sumcheck;
 use crate::reference_transcript::{generate_transcript, FIELD_ELEMENT_SIZE};
 use crate::reference_vk::Verifier;
 
@@ -86,14 +87,16 @@ pub fn verify(
     let proof = load_proof(host, zk, log_n, proof_bytes)?;
     public_inputs_valid(public_inputs_bytes, vk)?;
 
-    let transcript =
+    let mut transcript =
         generate_transcript(host, &proof, public_inputs_bytes, &verifier.vk_hash, log_n);
-    let _delta = compute_public_input_delta(
+    transcript.rel_params.public_inputs_delta = compute_public_input_delta(
         &whole_words(public_inputs_bytes),
         &proof.pairing_point_object,
         &transcript.rel_params.beta,
         &transcript.rel_params.gamma,
         vk.pub_inputs_offset,
     )?;
+
+    verify_sumcheck(&proof, &transcript, vk)?;
     Ok(())
 }

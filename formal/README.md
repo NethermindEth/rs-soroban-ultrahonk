@@ -15,6 +15,7 @@ claim. It is the only claim, and the stages of the verifier are lemmas under it.
 - checks the public inputs
 - computes the transcript challenges
 - computes the public-input delta
+- runs sumcheck
 
 and then accepts. The claim covers the host calls and the errors of those stages. The value that a
 stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
@@ -96,6 +97,7 @@ field of integers modulo r.
 | Proof parser | `Parser*`, `ClaimsParser` |
 | Public inputs and their delta | `PublicInputs*` |
 | Transcript | `Transcript*` |
+| Relations and sumcheck | `Rel*`, `Sumcheck*` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
@@ -144,7 +146,7 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | Item | What to check |
 |---|---|
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
-| `src/reference_sumcheck.rs` | `inverse` is a Fermat inverse, in place of the host's. |
+| `src/reference_sumcheck.rs` | It is develop's `compute_next_target_sum`, `partially_evaluate_pow` and `verify_sumcheck`. |
 | `src/reference_public_inputs.rs` | It is develop's `compute_public_input_delta`, with a Fermat inverse in place of the host inverse, and its check of the public inputs. |
 | `src/reference_relations.rs` | It is develop's `accumulate_relation_evaluations`. |
 | `src/reference_transcript.rs` | It is develop's `generate_transcript`, with the types and constants it uses. |
