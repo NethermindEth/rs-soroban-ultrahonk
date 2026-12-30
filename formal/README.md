@@ -147,6 +147,7 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 |---|---|
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_sumcheck.rs` | It is develop's `compute_next_target_sum`, `partially_evaluate_pow` and `verify_sumcheck`. |
+| `src/reference_consistency.rs` | It is develop's `check_evals_consistency`. |
 | `src/reference_public_inputs.rs` | It is develop's `compute_public_input_delta`, with a Fermat inverse in place of the host inverse, and its check of the public inputs. |
 | `src/reference_relations.rs` | It is develop's `accumulate_relation_evaluations`. |
 | `src/reference_transcript.rs` | It is develop's `generate_transcript`, with the types and constants it uses. |
