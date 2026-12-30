@@ -50,7 +50,7 @@ Wasm.
 CARGO_BUILD_RUSTFLAGS="-Ctarget-feature=+bulk-memory" stellar contract build
 ```
 
-With these settings, this repository's verifier contract is 105,680 bytes after
+With these settings, this repository's verifier contract is 107,440 bytes after
 `stellar contract build`, which optimises the Wasm by default in Stellar CLI
 30.0.1. The network limit is 131,072 bytes. At
 `opt-level = 3` for both crates, the contract is 113,157 bytes, and a proof
