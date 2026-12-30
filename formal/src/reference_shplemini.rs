@@ -19,20 +19,38 @@ use crate::reference_transcript::{decode, Point, Proof, Transcript};
 use crypto_bigint::U256;
 
 const CONST_PROOF_SIZE_LOG_N: usize = 25;
+
 const NUMBER_UNSHIFTED: usize = 36;
+
 const NUM_MASKING_POLYNOMIALS: usize = 1;
+
 const NUMBER_UNSHIFTED_ZK: usize = NUMBER_UNSHIFTED + NUM_MASKING_POLYNOMIALS;
+
+pub const NUMBER_TO_BE_SHIFTED: usize = 5;
+
 pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
+
 const LIBRA_COMMITMENTS: usize = 3;
+
+/// Openings of the Libra polynomials that the ZK opening check batches.
+// bb v6.1.0: honk_zk_contract.hpp, NUM_SMALL_IPA_OPENING_CLAIMS
+pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+
+// bb v6.1.0: honk_zk_contract.hpp, SMALL_IPA_BOUNDARY_OPENING_IDX
+pub const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
+
 /// develop `Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N)`.
 // differs: the sum written out; `msm_size` is not a `const fn` here.
 const MAX_MSM_SIZE: usize = NUMBER_UNSHIFTED_ZK + CONST_PROOF_SIZE_LOG_N + LIBRA_COMMITMENTS + 2;
+
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
+
 /// develop `SUBGROUP_GENERATOR`, big-endian.
 const SUBGROUP_GENERATOR: [u8; 32] = [
     0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
     0x61, 0x79, 0x42, 0x54, 0x67, 0x50, 0xf2, 0x30, 0xc8, 0x93, 0x61, 0x91, 0x74, 0xa5, 0x7a, 0x76,
 ];
+
 /// The BN254 base-field modulus p, least significant word first (SDK 30.0.0 `bn254.rs`,
 /// `BN254_MODULUS`).
 pub const P: U256 = U256::from_words([
@@ -48,6 +66,12 @@ pub struct VerificationKey {
     pub num_public_inputs: u64,
     pub pub_inputs_offset: u64,
     pub commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
+}
+
+pub struct BatchOpeningClaim {
+    commitments: [Point; MAX_MSM_SIZE],
+    scalars: [U256; MAX_MSM_SIZE],
+    len: usize,
 }
 
 /// develop `-&x` on `Fr`.
@@ -260,6 +284,213 @@ fn unshifted_evaluation(proof: &Proof, k: usize) -> U256 {
     }
 }
 
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini, up to the batchMul call
+pub fn batch_opening_claim(
+    proof: &Proof,
+    vk: &VerificationKey,
+    tp: &Transcript,
+) -> Result<BatchOpeningClaim, VerifyError> {
+    let log_n = usize::try_from(vk.log_circuit_size).map_err(|_| VerifyError::ShpleminiFailed)?;
+    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
+        return Err(VerifyError::ShpleminiFailed);
+    }
+    let zk = proof.zk.as_ref();
+    let (flavour, masking) = match zk {
+        None => (Flavour::NonZk, 0),
+        Some(_) => (Flavour::Zk, NUM_MASKING_POLYNOMIALS),
+    };
+    let one = U256::one();
+
+    let squares = compute_squares(&tp.gemini_r, log_n);
+
+    let mut scalars = U256::zero_array::<MAX_MSM_SIZE>();
+    let mut commitments: [Point; MAX_MSM_SIZE] = array::repeat(Point::infinity());
+
+    let fold_end = 3 * log_n + 1;
+    let mut denominators = U256::zero_array::<MAX_INVERSIONS>();
+    denominators[0] = &tp.shplonk_z - &squares[0];
+    denominators[1] = &tp.shplonk_z + &squares[0];
+    denominators[2] = tp.gemini_r.clone();
+    for ((denominator, challenge_power), u) in denominators[3..3 + log_n]
+        .iter_mut()
+        .zip(&squares)
+        .zip(&tp.sumcheck_u_challenges)
+    {
+        *denominator = challenge_power * &(&one - u) + u;
+    }
+    for ([pos, neg], square) in denominators[3 + log_n..fold_end]
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(&squares[1..])
+    {
+        *pos = &tp.shplonk_z - square;
+        *neg = &tp.shplonk_z + square;
+    }
+    let batch_size = match zk {
+        None => fold_end,
+        Some(_) => {
+            let generator = U256::from_array(&SUBGROUP_GENERATOR);
+            denominators[fold_end] = &tp.shplonk_z - &(&generator * &tp.gemini_r);
+            denominators[fold_end + 1] = &tp.shplonk_z - &one;
+            fold_end + 2
+        }
+    };
+    let mut inverted = U256::zero_array::<MAX_INVERSIONS>();
+    batch_inverse(&denominators[..batch_size], &mut inverted[..batch_size])
+        .map_err(|_| VerifyError::ShpleminiFailed)?;
+    if inverted[..batch_size].iter().any(U256::is_zero) {
+        return Err(VerifyError::ShpleminiFailed);
+    }
+
+    let pos_inverted_denominator = &inverted[0];
+    let neg_inverted_denominator = &inverted[1];
+    let unshifted_scalar = pos_inverted_denominator + &(&tp.shplonk_nu * neg_inverted_denominator);
+    let shifted_scalar =
+        &inverted[2] * &(pos_inverted_denominator - &(&tp.shplonk_nu * neg_inverted_denominator));
+
+    scalars[0] = one.clone();
+    commitments[0] = proof.shplonk_q.clone();
+
+    let mut batching_challenge = one;
+    let mut batched_evaluation = U256::zero();
+    let unshifted_scalar_neg = -&unshifted_scalar;
+    let shifted_scalar_neg = -&shifted_scalar;
+    let evaluations = zk
+        .map(|zk| &zk.gemini_masking_eval)
+        .into_iter()
+        .chain(&proof.sumcheck_evaluations[..NUMBER_UNSHIFTED]);
+    for (scalar, evaluation) in scalars[1..=flavour.number_unshifted()]
+        .iter_mut()
+        .zip(evaluations)
+    {
+        *scalar = &unshifted_scalar_neg * &batching_challenge;
+        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
+        batching_challenge = batching_challenge * &tp.rho;
+    }
+    let shifted_commitments_start = 1 + masking + Wire::Wl.index();
+    for (scalar, evaluation) in scalars
+        [shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
+        .iter_mut()
+        .zip(&proof.sumcheck_evaluations[NUMBER_UNSHIFTED..])
+    {
+        *scalar = &*scalar + &(&shifted_scalar_neg * &batching_challenge);
+        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
+        batching_challenge = batching_challenge * &tp.rho;
+    }
+
+    if let Some(zk) = zk {
+        commitments[1] = zk.gemini_masking_poly.clone();
+    }
+    commitments[1 + masking..=masking + NUMBER_OF_PRECOMPUTED_ENTITIES]
+        .clone_from_slice(&vk.commitments);
+    for (commitment, point) in commitments[1 + masking + Wire::Wl.index()..]
+        .iter_mut()
+        .zip([
+            &proof.w1,
+            &proof.w2,
+            &proof.w3,
+            &proof.w4,
+            &proof.z_perm,
+            &proof.lookup_inverses,
+            &proof.lookup_read_counts,
+            &proof.lookup_read_tags,
+        ])
+    {
+        *commitment = point.clone();
+    }
+
+    let fold_pos_evaluations = compute_fold_pos_evaluations(
+        env,
+        &tp.sumcheck_u_challenges,
+        batched_evaluation,
+        &proof.gemini_a_evaluations,
+        &squares,
+        &inverted[3..3 + log_n],
+        log_n,
+    );
+
+    let mut constant_term_accumulator = &fold_pos_evaluations[0] * pos_inverted_denominator;
+    constant_term_accumulator = constant_term_accumulator
+        + &(&proof.gemini_a_evaluations[0] * &tp.shplonk_nu * neg_inverted_denominator);
+
+    batching_challenge = &tp.shplonk_nu * &tp.shplonk_nu;
+
+    for (i, ([pos_inverted_denominator, neg_inverted_denominator], fold_comm)) in inverted
+        [3 + log_n..fold_end]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(&proof.gemini_fold_comms[..log_n - 1])
+        .enumerate()
+    {
+        let scaling_factor_pos = &batching_challenge * pos_inverted_denominator;
+        let scaling_factor_neg = &batching_challenge * &tp.shplonk_nu * neg_inverted_denominator;
+        scalars[flavour.number_unshifted() + 1 + i] =
+            -&scaling_factor_neg + &(-&scaling_factor_pos);
+
+        let accum_contribution = &scaling_factor_neg * &proof.gemini_a_evaluations[i + 1];
+        let accum_contribution =
+            accum_contribution + &(&scaling_factor_pos * &fold_pos_evaluations[i + 1]);
+        constant_term_accumulator = constant_term_accumulator + &accum_contribution;
+        batching_challenge = batching_challenge * &tp.shplonk_nu * &tp.shplonk_nu;
+
+        commitments[flavour.number_unshifted() + 1 + i] = fold_comm.clone();
+    }
+
+    let mut boundary = flavour.number_unshifted() + log_n;
+    if let Some(zk) = zk {
+        let claims: [(&U256, Option<&U256>); NUM_SMALL_IPA_OPENING_CLAIMS] = [
+            (&inverted[0], Some(&zk.libra_poly_evals[0])),
+            (&inverted[fold_end], Some(&zk.libra_poly_evals[1])),
+            (&inverted[0], Some(&zk.libra_poly_evals[2])),
+            (&inverted[fold_end + 1], None),
+            (&inverted[0], Some(&zk.libra_poly_evals[3])),
+        ];
+        let batching_scalars = claims.map(|(denominator, evaluation)| {
+            let scaling_factor = denominator * &batching_challenge;
+            batching_challenge = &batching_challenge * &tp.shplonk_nu;
+            if let Some(evaluation) = evaluation {
+                constant_term_accumulator =
+                    &constant_term_accumulator + &(&scaling_factor * evaluation);
+            }
+            -&scaling_factor
+        });
+
+        scalars[boundary] = batching_scalars[0].clone();
+        scalars[boundary + 1] = &batching_scalars[1]
+            + &batching_scalars[2]
+            + &batching_scalars[SMALL_IPA_BOUNDARY_OPENING_IDX];
+        scalars[boundary + 2] = batching_scalars[NUM_SMALL_IPA_OPENING_CLAIMS - 1].clone();
+
+        commitments[boundary..boundary + LIBRA_COMMITMENTS].clone_from_slice(&zk.libra_commitments);
+        boundary += LIBRA_COMMITMENTS;
+    }
+
+    commitments[boundary] = Point::generator();
+    scalars[boundary] = constant_term_accumulator;
+
+    if let Some(zk) = zk {
+        check_evals_consistency(
+            env,
+            &zk.libra_poly_evals,
+            &tp.gemini_r,
+            &tp.sumcheck_u_challenges,
+            &zk.libra_evaluation,
+            log_n,
+        )?;
+    }
+
+    commitments[boundary + 1] = proof.kzg_quotient.clone();
+    scalars[boundary + 1] = tp.shplonk_z.clone();
+
+    Ok(BatchOpeningClaim {
+        commitments,
+        scalars,
+        len: flavour.msm_size(log_n),
+    })
+}
+
 /// develop `g1_msm` (`ec.rs`) of `coms[..len]` and `scalars[..len]`: the terms with a non-zero
 /// scalar go to the host; with none, the point at infinity.
 // differs: develop returns an error when the lengths differ; one length `len` serves both.
@@ -307,4 +538,24 @@ pub fn negate(point: &Point) -> Point {
         j += 1;
     }
     out
+}
+
+// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini,
+// the batchMul call and negateInplace
+pub fn verify_shplemini(
+    proof: &Proof,
+    vk: &VerificationKey,
+    tp: &Transcript,
+) -> Result<(Point, Point), VerifyError> {
+    let claim = batch_opening_claim(proof, vk, tp)?;
+    let p0 = Point(
+        g1_msm(
+            env,
+            &claim.commitments[..claim.len],
+            &claim.scalars[..claim.len],
+        )
+        .map_err(|_| VerifyError::ShpleminiFailed)?,
+    );
+    let p1 = Point(-&proof.kzg_quotient.0);
+    Ok((p0, p1))
 }
