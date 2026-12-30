@@ -437,6 +437,14 @@ structure ultrahonk_core.vk.StoredVk where
   vk_bytes : Array Std.U8 1888#usize
   vk_hash : Array Std.U8 32#usize
 
+/-- [field_proof::group::Sum]
+    Source: 'src/group.rs', lines 17:0-21:1
+    Visibility: public -/
+structure group.Sum where
+  a : Array Std.U8 64#usize
+  b : Array Std.U8 64#usize
+  sum : Array Std.U8 64#usize
+
 /-- [field_proof::host_log::Call]
     Source: 'src/host_log.rs', lines 33:0-44:1
     Visibility: public -/

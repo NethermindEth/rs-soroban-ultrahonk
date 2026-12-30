@@ -2,6 +2,7 @@
   "challenge_module": "Challenge",
   "solution_module": "FieldProof",
   "theorem_names": [
+    "check_msm_shortcuts_holds",
     "check_verify_holds"
   ],
   "permitted_axioms": [

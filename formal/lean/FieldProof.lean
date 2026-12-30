@@ -1,2 +1,3 @@
 import FieldProof.ClaimsVerify
-/-! The solution that `lake comparator` judges: it must import `check_verify_holds`. -/
+import FieldProof.GroupShortcuts
+/-! The solution that `lake comparator` judges: it must import every theorem `check_*_holds`. -/

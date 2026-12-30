@@ -3,6 +3,8 @@
 //! [`verify_checks`] holds the claim. `ultrahonk-core` is the optimised verifier's own crate, not
 //! a copy, and the `reference_*` modules are the published verifier.
 
+pub mod group;
+pub mod group_checks;
 pub mod host_log;
 pub mod reference;
 pub mod reference_consistency;

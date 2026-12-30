@@ -11697,6 +11697,364 @@ def ultrahonk_core.vk.reload_vk
   let f ← ultrahonk_core.field.Fr.from_array stored.vk_hash
   ok (vk, f)
 
+/-- [field_proof::group::INFINITY]
+    Source: 'src/group.rs', lines 13:0-13:38
+    Visibility: public -/
+@[global_simps, irreducible]
+def group.INFINITY : Array Std.U8 64#usize := Array.repeat 64#usize 0#u8
+
+/-- [field_proof::group::{impl core::clone::Clone for field_proof::group::Sum}::clone]:
+    Source: 'src/group.rs', lines 16:9-16:14
+    Visibility: public -/
+def group.Sum.Insts.CoreCloneClone.clone
+  (self : group.Sum) : Result group.Sum := do
+  ok self
+
+/-- Trait implementation: [field_proof::group::{impl core::clone::Clone for field_proof::group::Sum}]
+    Source: 'src/group.rs', lines 16:9-16:14 -/
+@[reducible]
+def group.Sum.Insts.CoreCloneClone : core.clone.Clone group.Sum := {
+  clone := group.Sum.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [field_proof::group::{impl core::marker::Copy for field_proof::group::Sum}]
+    Source: 'src/group.rs', lines 16:16-16:20 -/
+@[reducible]
+def group.Sum.Insts.CoreMarkerCopy : core.marker.Copy group.Sum := {
+  cloneInst := group.Sum.Insts.CoreCloneClone
+}
+
+/-- [field_proof::host_log::same_point]: loop body 0:
+    Source: 'src/host_log.rs', lines 324:4-331:1
+    Visibility: public -/
+@[rust_loop_body]
+def host_log.same_point_loop.body
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
+  := do
+  if i < 64#usize
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    if i1 != i2
+    then ok (done false)
+    else let i3 ← i + 1#usize
+         ok (cont i3)
+  else ok (done true)
+
+/-- [field_proof::host_log::same_point]: loop 0:
+    Source: 'src/host_log.rs', lines 324:4-331:1
+    Visibility: public -/
+@[rust_loop]
+def host_log.same_point_loop
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => host_log.same_point_loop.body a b i1)
+    i
+
+/-- [field_proof::host_log::same_point]:
+    Source: 'src/host_log.rs', lines 322:0-331:1
+    Visibility: public -/
+@[reducible]
+def host_log.same_point
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
+  host_log.same_point_loop a b 0#usize
+
+/-- [field_proof::group::listed]: loop body 0:
+    Source: 'src/group.rs', lines 26:4-33:1 -/
+@[rust_loop_body]
+def group.listed_loop.body
+  (sums : Slice group.Sum) (a : Array Std.U8 64#usize)
+  (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize (Array Std.U8 64#usize))
+  := do
+  let i1 := Slice.len sums
+  if i < i1
+  then
+    let s ← Slice.index_usize sums i
+    let b1 ← host_log.same_point s.a a
+    if b1
+    then
+      let b2 ← host_log.same_point s.b b
+      if b2
+      then ok (done s.sum)
+      else let i2 ← i + 1#usize
+           ok (cont i2)
+    else let i2 ← i + 1#usize
+         ok (cont i2)
+  else ok (done group.INFINITY)
+
+/-- [field_proof::group::listed]: loop 0:
+    Source: 'src/group.rs', lines 26:4-33:1 -/
+@[rust_loop]
+def group.listed_loop
+  (sums : Slice group.Sum) (a : Array Std.U8 64#usize)
+  (b : Array Std.U8 64#usize) (i : Std.Usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun i1 => group.listed_loop.body sums a b i1)
+    i
+
+/-- [field_proof::group::listed]:
+    Source: 'src/group.rs', lines 24:0-33:1 -/
+@[reducible]
+def group.listed
+  (sums : Slice group.Sum) (a : Array Std.U8 64#usize)
+  (b : Array Std.U8 64#usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  group.listed_loop sums a b 0#usize
+
+/-- [field_proof::group::add]:
+    Source: 'src/group.rs', lines 36:0-44:1
+    Visibility: public -/
+def group.add
+  (sums : Slice group.Sum) (a : Array Std.U8 64#usize)
+  (b : Array Std.U8 64#usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let b1 ← host_log.same_point a group.INFINITY
+  if b1
+  then ok b
+  else
+    let b2 ← host_log.same_point b group.INFINITY
+    if b2
+    then ok a
+    else group.listed sums a b
+
+/-- [field_proof::group::mul]: loop body 0:
+    Source: 'src/group.rs', lines 50:4-56:5
+    Visibility: public -/
+@[rust_loop_body]
+def group.mul_loop.body
+  (sums : Slice group.Sum) (point : Array Std.U8 64#usize)
+  (scalar : Array Std.U64 4#usize) (acc : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let acc1 ← group.add sums acc acc
+    let i2 ← i1 / 64#usize
+    let i3 ← Array.index_usize scalar i2
+    let i4 ← i1 % 64#usize
+    let i5 ← i3 >>> i4
+    let i6 ← lift (i5 &&& 1#u64)
+    if i6 = 1#u64
+    then let acc2 ← group.add sums acc1 point
+         ok (cont (acc2, i1))
+    else ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::group::mul]: loop 0:
+    Source: 'src/group.rs', lines 50:4-56:5
+    Visibility: public -/
+@[rust_loop]
+def group.mul_loop
+  (sums : Slice group.Sum) (point : Array Std.U8 64#usize)
+  (scalar : Array Std.U64 4#usize) (acc : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (acc1, i1) => group.mul_loop.body sums point scalar acc1 i1)
+    (acc, i)
+
+/-- [field_proof::group::mul]:
+    Source: 'src/group.rs', lines 47:0-58:1
+    Visibility: public -/
+@[reducible]
+def group.mul
+  (sums : Slice group.Sum) (point : Array Std.U8 64#usize)
+  (scalar : Array Std.U64 4#usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  group.mul_loop sums point scalar group.INFINITY 256#usize
+
+/-- [field_proof::group::msm]: loop body 0:
+    Source: 'src/group.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop_body]
+def group.msm_loop.body
+  (sums : Slice group.Sum) (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (acc : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let a ← Slice.index_usize points i1
+    let a1 ← Slice.index_usize scalars i1
+    let a2 ← group.mul sums a a1
+    let acc1 ← group.add sums acc a2
+    ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::group::msm]: loop 0:
+    Source: 'src/group.rs', lines 65:4-68:5
+    Visibility: public -/
+@[rust_loop]
+def group.msm_loop
+  (sums : Slice group.Sum) (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (acc : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (acc1, i1) => group.msm_loop.body sums points scalars acc1 i1)
+    (acc, i)
+
+/-- [field_proof::group::msm]:
+    Source: 'src/group.rs', lines 62:0-70:1
+    Visibility: public -/
+def group.msm
+  (sums : Slice group.Sum) (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let i := Slice.len points
+  group.msm_loop sums points scalars group.INFINITY i
+
+/-- [field_proof::host_log::same_words]:
+    Source: 'src/host_log.rs', lines 349:0-351:1
+    Visibility: public -/
+def host_log.same_words
+  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) : Result Bool := do
+  let i ← Array.index_usize a 0#usize
+  let i1 ← Array.index_usize b 0#usize
+  if i = i1
+  then
+    let i2 ← Array.index_usize a 1#usize
+    let i3 ← Array.index_usize b 1#usize
+    if i2 = i3
+    then
+      let i4 ← Array.index_usize a 2#usize
+      let i5 ← Array.index_usize b 2#usize
+      if i4 = i5
+      then
+        let i6 ← Array.index_usize a 3#usize
+        let i7 ← Array.index_usize b 3#usize
+        ok (i6 = i7)
+      else ok false
+    else ok false
+  else ok false
+
+/-- [field_proof::group_checks::kept]: loop body 0:
+    Source: 'src/group_checks.rs', lines 17:4-25:5
+    Visibility: public -/
+@[rust_loop_body]
+def group_checks.kept_loop.body
+  (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (drop_infinity : Bool)
+  (ps : alloc.vec.Vec (Array Std.U8 64#usize))
+  (ss : alloc.vec.Vec (Array Std.U64 4#usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Array Std.U8 64#usize)) ×
+    (alloc.vec.Vec (Array Std.U64 4#usize)) × Std.Usize) ((alloc.vec.Vec
+    (Array Std.U8 64#usize)) × (alloc.vec.Vec (Array Std.U64 4#usize))))
+  := do
+  let i1 := Slice.len points
+  if i < i1
+  then
+    let a ← Slice.index_usize scalars i
+    let a1 := Array.repeat 4#usize 0#u64
+    let b ← host_log.same_words a a1
+    let skip ←
+      if b
+      then ok true
+      else
+        if drop_infinity
+        then
+          do
+          let a2 ← Slice.index_usize points i
+          host_log.same_point a2 group.INFINITY
+        else ok false
+    let (ps1, ss1) ←
+      if skip
+      then ok (ps, ss)
+      else
+        do
+        let a2 ← Slice.index_usize points i
+        let ps2 ← alloc.vec.Vec.push ps a2
+        let ss2 ← alloc.vec.Vec.push ss a
+        ok (ps2, ss2)
+    let i2 ← i + 1#usize
+    ok (cont (ps1, ss1, i2))
+  else ok (done (ps, ss))
+
+/-- [field_proof::group_checks::kept]: loop 0:
+    Source: 'src/group_checks.rs', lines 17:4-25:5
+    Visibility: public -/
+@[rust_loop]
+def group_checks.kept_loop
+  (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (drop_infinity : Bool)
+  (ps : alloc.vec.Vec (Array Std.U8 64#usize))
+  (ss : alloc.vec.Vec (Array Std.U64 4#usize)) (i : Std.Usize) :
+  Result ((alloc.vec.Vec (Array Std.U8 64#usize)) × (alloc.vec.Vec (Array
+    Std.U64 4#usize)))
+  := do
+  loop
+    (fun (ps1, ss1, i1) => group_checks.kept_loop.body points scalars
+      drop_infinity ps1 ss1 i1)
+    (ps, ss, i)
+
+/-- [field_proof::group_checks::kept]:
+    Source: 'src/group_checks.rs', lines 8:0-27:1
+    Visibility: public -/
+@[reducible]
+def group_checks.kept
+  (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (start : Std.Usize)
+  (drop_infinity : Bool) :
+  Result ((alloc.vec.Vec (Array Std.U8 64#usize)) × (alloc.vec.Vec (Array
+    Std.U64 4#usize)))
+  := do
+  group_checks.kept_loop points scalars drop_infinity (alloc.vec.Vec.new (Array
+    Std.U8 64#usize)) (alloc.vec.Vec.new (Array Std.U64 4#usize)) start
+
+/-- [field_proof::group_checks::check_msm_shortcuts]:
+    Source: 'src/group_checks.rs', lines 31:0-41:1
+    Visibility: public -/
+def group_checks.check_msm_shortcuts
+  (points : Slice (Array Std.U8 64#usize))
+  (scalars : Slice (Array Std.U64 4#usize)) (sums : Slice group.Sum) :
+  Result Bool
+  := do
+  let b ← core.slice.Slice.is_empty points
+  if b
+  then ok true
+  else
+    let i := Slice.len points
+    let i1 := Slice.len scalars
+    if i != i1
+    then ok true
+    else
+      let a ← Slice.index_usize scalars 0#usize
+      let b1 ←
+        host_log.same_words a
+          (Array.make 4#usize [ 1#u64, 0#u64, 0#u64, 0#u64 ])
+      if b1
+      then
+        let (ps, ss) ← group_checks.kept points scalars 0#usize false
+        let s := alloc.vec.Vec.deref ps
+        let s1 := alloc.vec.Vec.deref ss
+        let develop ← group.msm sums s s1
+        let (qs, ts) ← group_checks.kept points scalars 1#usize true
+        let s2 := alloc.vec.Vec.deref qs
+        let s3 := alloc.vec.Vec.deref ts
+        let a1 ← group.msm sums s2 s3
+        let a2 ← Slice.index_usize points 0#usize
+        let ours ← group.add sums a1 a2
+        host_log.same_point ours develop
+      else ok true
+
 /-- [field_proof::host_log::{impl core::clone::Clone for field_proof::host_log::Answers<'a>}::clone]:
     Source: 'src/host_log.rs', lines 48:9-48:14
     Visibility: public -/
@@ -11882,44 +12240,6 @@ def host_log.coordinates_in_range
     reference_proof.fp_in_range a1
   else ok false
 
-/-- [field_proof::host_log::same_point]: loop body 0:
-    Source: 'src/host_log.rs', lines 324:4-331:1
-    Visibility: public -/
-@[rust_loop_body]
-def host_log.same_point_loop.body
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
-  Result (ControlFlow Std.Usize Bool)
-  := do
-  if i < 64#usize
-  then
-    let i1 ← Array.index_usize a i
-    let i2 ← Array.index_usize b i
-    if i1 != i2
-    then ok (done false)
-    else let i3 ← i + 1#usize
-         ok (cont i3)
-  else ok (done true)
-
-/-- [field_proof::host_log::same_point]: loop 0:
-    Source: 'src/host_log.rs', lines 324:4-331:1
-    Visibility: public -/
-@[rust_loop]
-def host_log.same_point_loop
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) (i : Std.Usize) :
-  Result Bool
-  := do
-  loop
-    (fun i1 => host_log.same_point_loop.body a b i1)
-    i
-
-/-- [field_proof::host_log::same_point]:
-    Source: 'src/host_log.rs', lines 322:0-331:1
-    Visibility: public -/
-@[reducible]
-def host_log.same_point
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
-  host_log.same_point_loop a b 0#usize
-
 /-- [field_proof::host_log::good]: loop body 0:
     Source: 'src/host_log.rs', lines 88:4-95:1
     Visibility: public -/
@@ -12057,30 +12377,6 @@ def host_log.HostLog.keccak_vec
   let d ← host_log.digest_at self.answers.digests self.digests_used
   let i ← self.digests_used + 1#usize
   ok (d, { self with calls := v, digests_used := i })
-
-/-- [field_proof::host_log::same_words]:
-    Source: 'src/host_log.rs', lines 349:0-351:1
-    Visibility: public -/
-def host_log.same_words
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) : Result Bool := do
-  let i ← Array.index_usize a 0#usize
-  let i1 ← Array.index_usize b 0#usize
-  if i = i1
-  then
-    let i2 ← Array.index_usize a 1#usize
-    let i3 ← Array.index_usize b 1#usize
-    if i2 = i3
-    then
-      let i4 ← Array.index_usize a 2#usize
-      let i5 ← Array.index_usize b 2#usize
-      if i4 = i5
-      then
-        let i6 ← Array.index_usize a 3#usize
-        let i7 ← Array.index_usize b 3#usize
-        ok (i6 = i7)
-      else ok false
-    else ok false
-  else ok false
 
 /-- [field_proof::host_log::{field_proof::host_log::HostLog<'a>}::inverse_words]:
     Source: 'src/host_log.rs', lines 148:4-153:5
