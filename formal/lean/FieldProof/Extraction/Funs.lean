@@ -1262,6 +1262,21 @@ def crypto_bigint.uint.from.Uint.from_u32
   let limbs1 ← Array.update limbs 0#usize i
   ok { limbs := limbs1 }
 
+/-- [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<LIMBS>}::from_u64]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/from.rs', lines 48:4-48:41
+    Name pattern: [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u64]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u64"]
+def crypto_bigint.uint.from.Uint.from_u64
+  (LIMBS : Std.Usize) (n : Std.U64) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  massert (LIMBS >= 1#usize)
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let limbs1 ← Array.update limbs 0#usize n
+  ok { limbs := limbs1 }
+
 /-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]: loop body 1:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 42:12-56:13
     Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
@@ -1411,6 +1426,21 @@ def crypto_bigint.uint.mul.Uint.wrapping_mul
   Result (crypto_bigint.uint.Uint LIMBS)
   := do
   let (u, _) ← crypto_bigint.uint.mul.Uint.mul_wide self rhs
+  ok u
+
+/-- [crypto_bigint::uint::sub::{crypto_bigint::uint::Uint<LIMBS>}::wrapping_sub]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/sub.rs', lines 33:4-33:56
+    Name pattern: [crypto_bigint::uint::sub::{crypto_bigint::uint::Uint<@LIMBS>}::wrapping_sub]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::sub::{crypto_bigint::uint::Uint<@LIMBS>}::wrapping_sub"]
+def crypto_bigint.uint.sub.Uint.wrapping_sub
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (rhs : crypto_bigint.uint.Uint LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let (u, _) ←
+    crypto_bigint.uint.sub.Uint.sbb self rhs crypto_bigint.limb.Limb.ZERO
   ok u
 
 /-- [crypto_bigint::uint::sub_mod::{crypto_bigint::uint::Uint<LIMBS>}::sub_mod]:
@@ -9617,7 +9647,7 @@ def reference_transcript.be_number
   reference_transcript.be_number_loop word n 0#usize
 
 /-- [field_proof::reference_shplemini::P]
-    Source: 'src/reference_shplemini.rs', lines 21:0-26:3
+    Source: 'src/reference_shplemini.rs', lines 38:0-43:3
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_shplemini.P : Result (crypto_bigint.uint.Uint 4#usize) :=
@@ -10608,6 +10638,498 @@ def reference.reduce
   let u ← reference.R
   let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem x u
   ok u1
+
+/-- [field_proof::reference_consistency::SUBGROUP_SIZE]
+    Source: 'src/reference_consistency.rs', lines 15:0-15:37
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_consistency.SUBGROUP_SIZE : Std.Usize := 256#usize
+
+/-- [field_proof::reference_consistency::LIBRA_UNIVARIATES_LENGTH]
+    Source: 'src/reference_consistency.rs', lines 17:0-17:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_consistency.LIBRA_UNIVARIATES_LENGTH : Std.Usize := 9#usize
+
+/-- [field_proof::reference_consistency::GENERATOR_INVERSE]
+    Source: 'src/reference_consistency.rs', lines 21:0-26:3
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_consistency.GENERATOR_INVERSE
+  : Result (crypto_bigint.uint.Uint 4#usize) :=
+  crypto_bigint.uint.Uint.from_words
+    (Array.make 4#usize [
+      7578525993492149718#u64, 11911168646041470090#u64,
+      7238721496332547558#u64, 2327185798872627923#u64
+      ])
+
+/-- [field_proof::reference_consistency::pow_subgroup_size]: loop body 0:
+    Source: 'src/reference_consistency.rs', lines 33:4-36:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_consistency.pow_subgroup_size_loop.body
+  (p : crypto_bigint.uint.Uint 4#usize) (s : Std.I32) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.I32)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if s < 8#i32
+  then let p1 ← reference.mul_mod p p
+       let s1 ← s + 1#i32
+       ok (cont (p1, s1))
+  else ok (done p)
+
+/-- [field_proof::reference_consistency::pow_subgroup_size]: loop 0:
+    Source: 'src/reference_consistency.rs', lines 33:4-36:5
+    Visibility: public -/
+@[rust_loop]
+def reference_consistency.pow_subgroup_size_loop
+  (p : crypto_bigint.uint.Uint 4#usize) (s : Std.I32) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (p1, s1) => reference_consistency.pow_subgroup_size_loop.body p1 s1)
+    (p, s)
+
+/-- [field_proof::reference_consistency::pow_subgroup_size]:
+    Source: 'src/reference_consistency.rs', lines 30:0-38:1
+    Visibility: public -/
+@[reducible]
+def reference_consistency.pow_subgroup_size
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  reference_consistency.pow_subgroup_size_loop x 0#i32
+
+/-- [field_proof::reference_sumcheck::is_zero]:
+    Source: 'src/reference_sumcheck.rs', lines 142:0-146:1
+    Visibility: public -/
+def reference_sumcheck.is_zero
+  (x : crypto_bigint.uint.Uint 4#usize) : Result Bool := do
+  let zero ← crypto_bigint.uint.Uint.ZERO 4#usize
+  reference.same x zero
+
+/-- [field_proof::reference_sumcheck::R_MINUS_2]
+    Source: 'src/reference_sumcheck.rs', lines 118:0-123:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_sumcheck.R_MINUS_2 : Array Std.U64 4#usize :=
+  Array.make 4#usize [
+    4891460686036598783#u64, 2896914383306846353#u64, 13281191951274694749#u64,
+    3486998266802970665#u64
+    ]
+
+/-- [field_proof::reference_sumcheck::inverse]: loop body 0:
+    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_sumcheck.inverse_loop.body
+  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let acc1 ← reference.mul_mod acc acc
+    let i2 ← i1 / 64#usize
+    let i3 ← Array.index_usize reference_sumcheck.R_MINUS_2 i2
+    let i4 ← i1 % 64#usize
+    let i5 ← i3 >>> i4
+    let i6 ← lift (i5 &&& 1#u64)
+    if i6 = 1#u64
+    then let acc2 ← reference.mul_mod acc1 x
+         ok (cont (acc2, i1))
+    else ok (cont (acc1, i1))
+  else ok (done acc)
+
+/-- [field_proof::reference_sumcheck::inverse]: loop 0:
+    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
+    Visibility: public -/
+@[rust_loop]
+def reference_sumcheck.inverse_loop
+  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (acc1, i1) => reference_sumcheck.inverse_loop.body x acc1 i1)
+    (acc, i)
+
+/-- [field_proof::reference_sumcheck::inverse]:
+    Source: 'src/reference_sumcheck.rs', lines 128:0-139:1
+    Visibility: public -/
+def reference_sumcheck.inverse
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let acc ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  reference_sumcheck.inverse_loop x acc 256#usize
+
+/-- [field_proof::reference_sumcheck::CONST_PROOF_SIZE_LOG_N]
+    Source: 'src/reference_sumcheck.rs', lines 22:0-22:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_sumcheck.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+
+/-- [field_proof::reference_shplemini::sweep]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 146:4-150:5 -/
+@[rust_loop_body]
+def reference_shplemini.sweep_loop.body
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize) × Std.Usize) ((Array
+    (crypto_bigint.uint.Uint 4#usize) N) × (crypto_bigint.uint.Uint 4#usize)))
+  := do
+  if i > 1#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ← i1 - 1#usize
+    let u ← Array.index_usize out i2
+    let u1 ← reference.mul_mod inv_acc u
+    let a ← Array.update out i1 u1
+    let u2 ← Array.index_usize vals i1
+    let inv_acc1 ← reference.mul_mod inv_acc u2
+    ok (cont (a, inv_acc1, i1))
+  else ok (done (out, inv_acc))
+
+/-- [field_proof::reference_shplemini::sweep]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 146:4-150:5 -/
+@[rust_loop]
+def reference_shplemini.sweep_loop
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  loop
+    (fun (out1, inv_acc1, i1) => reference_shplemini.sweep_loop.body vals out1
+      inv_acc1 i1)
+    (out, inv_acc, i)
+
+/-- [field_proof::reference_shplemini::sweep]:
+    Source: 'src/reference_shplemini.rs', lines 143:0-152:1 -/
+def reference_shplemini.sweep
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
+  (inv : crypto_bigint.uint.Uint 4#usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  let (out1, inv_acc) ← reference_shplemini.sweep_loop vals out inv n
+  Array.update out1 0#usize inv_acc
+
+/-- [field_proof::reference_shplemini::prefix_products]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 136:4-139:5 -/
+@[rust_loop_body]
+def reference_shplemini.prefix_products_loop.body
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (n : Std.Usize) (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) N))
+  := do
+  if i < n
+  then
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize out i1
+    let u1 ← Array.index_usize vals i
+    let u2 ← reference.mul_mod u u1
+    let a ← Array.update out i u2
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done out)
+
+/-- [field_proof::reference_shplemini::prefix_products]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 136:4-139:5 -/
+@[rust_loop]
+def reference_shplemini.prefix_products_loop
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
+  (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  loop
+    (fun (out1, i1) => reference_shplemini.prefix_products_loop.body vals n
+      out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_shplemini::prefix_products]:
+    Source: 'src/reference_shplemini.rs', lines 133:0-140:1 -/
+def reference_shplemini.prefix_products
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
+  := do
+  let u ← Array.index_usize vals 0#usize
+  let a ← Array.update out 0#usize u
+  reference_shplemini.prefix_products_loop vals a n 1#usize
+
+/-- [field_proof::reference_shplemini::batch_inverse]:
+    Source: 'src/reference_shplemini.rs', lines 157:0-169:1
+    Visibility: public -/
+def reference_shplemini.batch_inverse
+  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
+  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
+  Result (Bool × (Array (crypto_bigint.uint.Uint 4#usize) N))
+  := do
+  if n = 0#usize
+  then ok (true, out)
+  else
+    let out1 ← reference_shplemini.prefix_products vals out n
+    let i ← n - 1#usize
+    let u ← Array.index_usize out1 i
+    let b ← reference_sumcheck.is_zero u
+    if b
+    then ok (false, out1)
+    else
+      let u1 ← Array.index_usize out1 i
+      let inv_acc ← reference_sumcheck.inverse u1
+      let out2 ← reference_shplemini.sweep vals out1 n inv_acc
+      ok (true, out2)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop body 1:
+    Source: 'src/reference_consistency.rs', lines 64:8-68:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_consistency.evals_consistency_loop0_loop0.body
+  (u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (k : Std.Usize) (chunk : Std.Usize)
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (idx : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 256#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 256#usize))
+  := do
+  if idx < reference_consistency.LIBRA_UNIVARIATES_LENGTH
+  then
+    let i ← chunk + idx
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize challenge_poly_lagrange i1
+    let u1 ← Array.index_usize u_challenges k
+    let u2 ← reference.mul_mod u u1
+    let a ← Array.update challenge_poly_lagrange i u2
+    let idx1 ← idx + 1#usize
+    ok (cont (a, idx1))
+  else ok (done challenge_poly_lagrange)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop 1:
+    Source: 'src/reference_consistency.rs', lines 64:8-68:9
+    Visibility: public -/
+@[rust_loop]
+def reference_consistency.evals_consistency_loop0_loop0
+  (u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (k : Std.Usize) (chunk : Std.Usize) (idx : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  := do
+  loop
+    (fun (challenge_poly_lagrange1, idx1) =>
+      reference_consistency.evals_consistency_loop0_loop0.body u_challenges k
+      chunk challenge_poly_lagrange1 idx1)
+    (challenge_poly_lagrange, idx)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop body 0:
+    Source: 'src/reference_consistency.rs', lines 60:4-70:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_consistency.evals_consistency_loop0.body
+  (u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) (one : crypto_bigint.uint.Uint 4#usize)
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (k : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 256#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 256#usize))
+  := do
+  if k < log_n
+  then
+    if k < reference_sumcheck.CONST_PROOF_SIZE_LOG_N
+    then
+      let i ← reference_consistency.LIBRA_UNIVARIATES_LENGTH * k
+      let chunk ← 1#usize + i
+      let a ← Array.update challenge_poly_lagrange chunk one
+      let challenge_poly_lagrange1 ←
+        reference_consistency.evals_consistency_loop0_loop0 u_challenges a k
+          chunk 1#usize
+      let k1 ← k + 1#usize
+      ok (cont (challenge_poly_lagrange1, k1))
+    else ok (done challenge_poly_lagrange)
+  else ok (done challenge_poly_lagrange)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop 0:
+    Source: 'src/reference_consistency.rs', lines 60:4-70:5
+    Visibility: public -/
+@[rust_loop]
+def reference_consistency.evals_consistency_loop0
+  (u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) (one : crypto_bigint.uint.Uint 4#usize)
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (k : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  := do
+  loop
+    (fun (challenge_poly_lagrange1, k1) =>
+      reference_consistency.evals_consistency_loop0.body u_challenges log_n one
+      challenge_poly_lagrange1 k1)
+    (challenge_poly_lagrange, k)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop body 2:
+    Source: 'src/reference_consistency.rs', lines 76:4-80:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_consistency.evals_consistency_loop1.body
+  (gemini_r : crypto_bigint.uint.Uint 4#usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (generator_inverse : crypto_bigint.uint.Uint 4#usize)
+  (root_power : crypto_bigint.uint.Uint 4#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × (Array
+    (crypto_bigint.uint.Uint 4#usize) 256#usize) × Std.Usize) (Array
+    (crypto_bigint.uint.Uint 4#usize) 256#usize))
+  := do
+  if i < reference_consistency.SUBGROUP_SIZE
+  then
+    let u ← reference.mul_mod root_power gemini_r
+    let u1 ← reference.sub_mod u one
+    let a ← Array.update denominators i u1
+    let root_power1 ← reference.mul_mod root_power generator_inverse
+    let i1 ← i + 1#usize
+    ok (cont (root_power1, a, i1))
+  else ok (done denominators)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop 2:
+    Source: 'src/reference_consistency.rs', lines 76:4-80:5
+    Visibility: public -/
+@[rust_loop]
+def reference_consistency.evals_consistency_loop1
+  (gemini_r : crypto_bigint.uint.Uint 4#usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (generator_inverse : crypto_bigint.uint.Uint 4#usize)
+  (root_power : crypto_bigint.uint.Uint 4#usize)
+  (denominators : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  := do
+  loop
+    (fun (root_power1, denominators1, i1) =>
+      reference_consistency.evals_consistency_loop1.body gemini_r one
+      generator_inverse root_power1 denominators1 i1)
+    (root_power, denominators, i)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop body 3:
+    Source: 'src/reference_consistency.rs', lines 87:4-93:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_consistency.evals_consistency_loop2.body
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (inverted : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (challenge_poly_eval : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i < reference_consistency.SUBGROUP_SIZE
+  then
+    let u ← Array.index_usize challenge_poly_lagrange i
+    let u1 ← Array.index_usize inverted i
+    let u2 ← reference.mul_mod u u1
+    let challenge_poly_eval1 ← reference.add_mod challenge_poly_eval u2
+    let i1 ← i + 1#usize
+    ok (cont (challenge_poly_eval1, i1))
+  else ok (done challenge_poly_eval)
+
+/-- [field_proof::reference_consistency::evals_consistency]: loop 3:
+    Source: 'src/reference_consistency.rs', lines 87:4-93:5
+    Visibility: public -/
+@[rust_loop]
+def reference_consistency.evals_consistency_loop2
+  (challenge_poly_lagrange : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (inverted : Array (crypto_bigint.uint.Uint 4#usize) 256#usize)
+  (challenge_poly_eval : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (challenge_poly_eval1, i1) =>
+      reference_consistency.evals_consistency_loop2.body
+      challenge_poly_lagrange inverted challenge_poly_eval1 i1)
+    (challenge_poly_eval, i)
+
+/-- [field_proof::reference_consistency::evals_consistency]:
+    Source: 'src/reference_consistency.rs', lines 42:0-125:1
+    Visibility: public -/
+def reference_consistency.evals_consistency
+  (libra_poly_evals : Array (crypto_bigint.uint.Uint 4#usize) 4#usize)
+  (gemini_r : crypto_bigint.uint.Uint 4#usize)
+  (u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (libra_eval : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result (core.result.Result Unit reference_error.VerifyError)
+  := do
+  let one ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
+  let u ← reference_consistency.pow_subgroup_size gemini_r
+  let vanishing_poly_eval ← reference.sub_mod u one
+  let b ← reference_sumcheck.is_zero vanishing_poly_eval
+  if b
+  then
+    ok (core.result.Result.Err
+      reference_error.VerifyError.GeminiChallengeInSubgroup)
+  else
+    let u1 ← crypto_bigint.uint.Uint.ZERO 4#usize
+    let challenge_poly_lagrange := Array.repeat 256#usize u1
+    let a ← Array.update challenge_poly_lagrange 0#usize one
+    let challenge_poly_lagrange1 ←
+      reference_consistency.evals_consistency_loop0 u_challenges log_n one a
+        0#usize
+    let generator_inverse ← reference_consistency.GENERATOR_INVERSE
+    let denominators := Array.repeat 256#usize u1
+    let denominators1 ←
+      reference_consistency.evals_consistency_loop1 gemini_r one
+        generator_inverse one denominators 0#usize
+    let inverted := Array.repeat 256#usize u1
+    let (b1, inverted1) ←
+      reference_shplemini.batch_inverse denominators1 inverted
+        reference_consistency.SUBGROUP_SIZE
+    if b1
+    then
+      let challenge_poly_eval ←
+        reference_consistency.evals_consistency_loop2 challenge_poly_lagrange1
+          inverted1 u1 0#usize
+      let i ← lift (UScalar.cast .U32 reference_consistency.SUBGROUP_SIZE)
+      let u2 ← crypto_bigint.uint.from.Uint.from_u32 4#usize i
+      let u3 ← reference_sumcheck.inverse u2
+      let numerator ← reference.mul_mod vanishing_poly_eval u3
+      let challenge_poly_eval1 ←
+        reference.mul_mod challenge_poly_eval numerator
+      let u4 ← Array.index_usize inverted1 0#usize
+      let lagrange_first ← reference.mul_mod u4 numerator
+      let i1 ← reference_consistency.SUBGROUP_SIZE - 1#usize
+      let u5 ← Array.index_usize inverted1 i1
+      let lagrange_last ← reference.mul_mod u5 numerator
+      let u6 ← Array.index_usize libra_poly_evals 2#usize
+      let diff ← reference.mul_mod lagrange_first u6
+      let u7 ← reference.sub_mod gemini_r generator_inverse
+      let u8 ← Array.index_usize libra_poly_evals 1#usize
+      let u9 ← reference.sub_mod u8 u6
+      let u10 ← Array.index_usize libra_poly_evals 0#usize
+      let u11 ← reference.mul_mod u10 challenge_poly_eval1
+      let u12 ← reference.sub_mod u9 u11
+      let u13 ← reference.mul_mod u7 u12
+      let diff1 ← reference.add_mod diff u13
+      let u14 ← reference.sub_mod u6 libra_eval
+      let u15 ← reference.mul_mod lagrange_last u14
+      let u16 ← reference.add_mod diff1 u15
+      let u17 ← Array.index_usize libra_poly_evals 3#usize
+      let u18 ← reference.mul_mod vanishing_poly_eval u17
+      let diff2 ← reference.sub_mod u16 u18
+      let b2 ← reference_sumcheck.is_zero diff2
+      if b2
+      then ok (core.result.Result.Ok ())
+      else
+        ok (core.result.Result.Err
+          reference_error.VerifyError.ConsistencyCheckFailed)
+    else
+      ok (core.result.Result.Err
+        reference_error.VerifyError.ConsistencyCheckFailed)
 
 /-- [field_proof::reference_error::{impl core::clone::Clone for field_proof::reference_error::VerifyError}::clone]:
     Source: 'src/reference_error.rs', lines 6:9-6:14
@@ -12274,72 +12796,6 @@ def reference_public_inputs.products
         denominator_acc := u5
       } 0#usize
   reference_public_inputs.products_loop1 pairing_point_object beta p 0#usize
-
-/-- [field_proof::reference_sumcheck::is_zero]:
-    Source: 'src/reference_sumcheck.rs', lines 142:0-146:1
-    Visibility: public -/
-def reference_sumcheck.is_zero
-  (x : crypto_bigint.uint.Uint 4#usize) : Result Bool := do
-  let zero ← crypto_bigint.uint.Uint.ZERO 4#usize
-  reference.same x zero
-
-/-- [field_proof::reference_sumcheck::R_MINUS_2]
-    Source: 'src/reference_sumcheck.rs', lines 118:0-123:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def reference_sumcheck.R_MINUS_2 : Array Std.U64 4#usize :=
-  Array.make 4#usize [
-    4891460686036598783#u64, 2896914383306846353#u64, 13281191951274694749#u64,
-    3486998266802970665#u64
-    ]
-
-/-- [field_proof::reference_sumcheck::inverse]: loop body 0:
-    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
-    Visibility: public -/
-@[rust_loop_body]
-def reference_sumcheck.inverse_loop.body
-  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
-    (crypto_bigint.uint.Uint 4#usize))
-  := do
-  if i > 0#usize
-  then
-    let i1 ← i - 1#usize
-    let acc1 ← reference.mul_mod acc acc
-    let i2 ← i1 / 64#usize
-    let i3 ← Array.index_usize reference_sumcheck.R_MINUS_2 i2
-    let i4 ← i1 % 64#usize
-    let i5 ← i3 >>> i4
-    let i6 ← lift (i5 &&& 1#u64)
-    if i6 = 1#u64
-    then let acc2 ← reference.mul_mod acc1 x
-         ok (cont (acc2, i1))
-    else ok (cont (acc1, i1))
-  else ok (done acc)
-
-/-- [field_proof::reference_sumcheck::inverse]: loop 0:
-    Source: 'src/reference_sumcheck.rs', lines 131:4-137:5
-    Visibility: public -/
-@[rust_loop]
-def reference_sumcheck.inverse_loop
-  (x : crypto_bigint.uint.Uint 4#usize) (acc : crypto_bigint.uint.Uint 4#usize)
-  (i : Std.Usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  loop
-    (fun (acc1, i1) => reference_sumcheck.inverse_loop.body x acc1 i1)
-    (acc, i)
-
-/-- [field_proof::reference_sumcheck::inverse]:
-    Source: 'src/reference_sumcheck.rs', lines 128:0-139:1
-    Visibility: public -/
-def reference_sumcheck.inverse
-  (x : crypto_bigint.uint.Uint 4#usize) :
-  Result (crypto_bigint.uint.Uint 4#usize)
-  := do
-  let acc ← crypto_bigint.uint.from.Uint.from_u32 4#usize 1#u32
-  reference_sumcheck.inverse_loop x acc 256#usize
 
 /-- [field_proof::reference_public_inputs::compute_public_input_delta]:
     Source: 'src/reference_public_inputs.rs', lines 109:0-121:1
@@ -14054,135 +14510,642 @@ def reference_relations.accumulate_relation_evaluations
       poseidon_internal_diag
   reference_relations.scale_and_batch_subrelations evaluations10 alphas
 
+/-- [field_proof::reference_shplemini::CONST_PROOF_SIZE_LOG_N]
+    Source: 'src/reference_shplemini.rs', lines 21:0-21:41 -/
+@[global_simps, irreducible]
+def reference_shplemini.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+
+/-- [field_proof::reference_shplemini::NUMBER_UNSHIFTED]
+    Source: 'src/reference_shplemini.rs', lines 22:0-22:35 -/
+@[global_simps, irreducible]
+def reference_shplemini.NUMBER_UNSHIFTED : Std.Usize := 36#usize
+
+/-- [field_proof::reference_shplemini::NUM_MASKING_POLYNOMIALS]
+    Source: 'src/reference_shplemini.rs', lines 23:0-23:41 -/
+@[global_simps, irreducible]
+def reference_shplemini.NUM_MASKING_POLYNOMIALS : Std.Usize := 1#usize
+
+/-- [field_proof::reference_shplemini::NUMBER_UNSHIFTED_ZK]
+    Source: 'src/reference_shplemini.rs', lines 24:0-24:78 -/
+@[global_simps, irreducible]
+def reference_shplemini.NUMBER_UNSHIFTED_ZK : Result Std.Usize :=
+  reference_shplemini.NUMBER_UNSHIFTED +
+    reference_shplemini.NUM_MASKING_POLYNOMIALS
+
 /-- [field_proof::reference_shplemini::NUMBER_OF_PRECOMPUTED_ENTITIES]
-    Source: 'src/reference_shplemini.rs', lines 18:0-18:53
+    Source: 'src/reference_shplemini.rs', lines 25:0-25:53
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
 
-/-- [field_proof::reference_shplemini::prefix_products]: loop body 0:
-    Source: 'src/reference_shplemini.rs', lines 41:4-44:5 -/
+/-- [field_proof::reference_shplemini::LIBRA_COMMITMENTS]
+    Source: 'src/reference_shplemini.rs', lines 26:0-26:35 -/
+@[global_simps, irreducible]
+def reference_shplemini.LIBRA_COMMITMENTS : Std.Usize := 3#usize
+
+/-- [field_proof::reference_shplemini::MAX_MSM_SIZE]
+    Source: 'src/reference_shplemini.rs', lines 29:0-29:97 -/
+@[global_simps, irreducible]
+def reference_shplemini.MAX_MSM_SIZE : Result Std.Usize := do
+  let i ← reference_shplemini.NUMBER_UNSHIFTED_ZK
+  let i1 ← i + reference_shplemini.CONST_PROOF_SIZE_LOG_N
+  let i2 ← i1 + reference_shplemini.LIBRA_COMMITMENTS
+  i2 + 2#usize
+
+/-- [field_proof::reference_shplemini::MAX_INVERSIONS]
+    Source: 'src/reference_shplemini.rs', lines 30:0-30:61 -/
+@[global_simps, irreducible]
+def reference_shplemini.MAX_INVERSIONS : Result Std.Usize := do
+  let i ← 3#usize * reference_shplemini.CONST_PROOF_SIZE_LOG_N
+  i + 3#usize
+
+/-- [field_proof::reference_shplemini::SUBGROUP_GENERATOR]
+    Source: 'src/reference_shplemini.rs', lines 32:0-35:2 -/
+@[global_simps, irreducible]
+def reference_shplemini.SUBGROUP_GENERATOR : Array Std.U8 32#usize :=
+  Array.make 32#usize [
+    7#u8, 176#u8, 197#u8, 97#u8, 166#u8, 20#u8, 132#u8, 4#u8, 240#u8, 134#u8,
+    32#u8, 74#u8, 159#u8, 54#u8, 255#u8, 176#u8, 97#u8, 121#u8, 66#u8, 84#u8,
+    103#u8, 80#u8, 242#u8, 48#u8, 200#u8, 147#u8, 97#u8, 145#u8, 116#u8,
+    165#u8, 122#u8, 118#u8
+    ]
+
+/-- [field_proof::reference_shplemini::neg]:
+    Source: 'src/reference_shplemini.rs', lines 54:0-57:1 -/
+def reference_shplemini.neg
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let zero ← crypto_bigint.uint.Uint.ZERO 4#usize
+  reference.sub_mod zero x
+
+/-- [field_proof::reference_shplemini::number_unshifted]:
+    Source: 'src/reference_shplemini.rs', lines 61:0-67:1
+    Visibility: public -/
+def reference_shplemini.number_unshifted (zk : Bool) : Result Std.Usize := do
+  if zk
+  then reference_shplemini.NUMBER_UNSHIFTED_ZK
+  else ok reference_shplemini.NUMBER_UNSHIFTED
+
+/-- [field_proof::reference_shplemini::msm_size]:
+    Source: 'src/reference_shplemini.rs', lines 71:0-77:1
+    Visibility: public -/
+def reference_shplemini.msm_size
+  (zk : Bool) (log_n : Std.Usize) : Result Std.Usize := do
+  if zk
+  then
+    let i ← reference_shplemini.NUMBER_UNSHIFTED_ZK
+    let i1 ← i + log_n
+    let i2 ← i1 + reference_shplemini.LIBRA_COMMITMENTS
+    i2 + 2#usize
+  else let i ← reference_shplemini.NUMBER_UNSHIFTED + log_n
+       i + 2#usize
+
+/-- [field_proof::reference_shplemini::generator]:
+    Source: 'src/reference_shplemini.rs', lines 80:0-85:1
+    Visibility: public -/
+def reference_shplemini.generator : Result (Array Std.U8 64#usize) := do
+  let p := Array.repeat 64#usize 0#u8
+  let p1 ← Array.update p 31#usize 1#u8
+  Array.update p1 63#usize 2#u8
+
+/-- [field_proof::reference_shplemini::compute_squares]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 92:4-95:5
+    Visibility: public -/
 @[rust_loop_body]
-def reference_shplemini.prefix_products_loop.body
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (n : Std.Usize) (out : Array (crypto_bigint.uint.Uint 4#usize) N)
+def reference_shplemini.compute_squares_loop.body
+  (log_n : Std.Usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 25#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 25#usize))
+  := do
+  if i < log_n
+  then
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize squares i1
+    let u1 ← Array.index_usize squares i1
+    let u2 ← reference.mul_mod u u1
+    let a ← Array.update squares i u2
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done squares)
+
+/-- [field_proof::reference_shplemini::compute_squares]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 92:4-95:5
+    Visibility: public -/
+@[rust_loop]
+def reference_shplemini.compute_squares_loop
+  (log_n : Std.Usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (i : Std.Usize)
+  :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  := do
+  loop
+    (fun (squares1, i1) => reference_shplemini.compute_squares_loop.body log_n
+      squares1 i1)
+    (squares, i)
+
+/-- [field_proof::reference_shplemini::compute_squares]:
+    Source: 'src/reference_shplemini.rs', lines 88:0-97:1
+    Visibility: public -/
+def reference_shplemini.compute_squares
+  (r : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let squares := Array.repeat 25#usize u
+  let a ← Array.update squares 0#usize r
+  reference_shplemini.compute_squares_loop log_n a 1#usize
+
+/-- [field_proof::reference_shplemini::compute_fold_pos_evaluations]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 114:4-127:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_shplemini.compute_fold_pos_evaluations_loop.body
+  (sumcheck_u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (gemini_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (gemini_eval_challenge_powers : Array (crypto_bigint.uint.Uint 4#usize)
+  25#usize) (inverted : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (two : crypto_bigint.uint.Uint 4#usize)
+  (acc : crypto_bigint.uint.Uint 4#usize)
+  (fold_pos_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
   (i : Std.Usize) :
-  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
-    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) N))
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × (Array
+    (crypto_bigint.uint.Uint 4#usize) 25#usize) × Std.Usize) (Array
+    (crypto_bigint.uint.Uint 4#usize) 25#usize))
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let challenge_power ← Array.index_usize gemini_eval_challenge_powers i1
+    let u ← Array.index_usize sumcheck_u_challenges i1
+    let u1 ← reference.mul_mod challenge_power acc
+    let u2 ← reference.mul_mod u1 two
+    let u3 ← Array.index_usize gemini_evaluations i1
+    let u4 ← reference.sub_mod one u
+    let u5 ← reference.mul_mod challenge_power u4
+    let u6 ← reference.sub_mod u5 u
+    let u7 ← reference.mul_mod u3 u6
+    let round ← reference.sub_mod u2 u7
+    let i2 ← 3#usize + i1
+    let u8 ← Array.index_usize inverted i2
+    let acc1 ← reference.mul_mod round u8
+    let a ← Array.update fold_pos_evaluations i1 acc1
+    ok (cont (acc1, a, i1))
+  else ok (done fold_pos_evaluations)
+
+/-- [field_proof::reference_shplemini::compute_fold_pos_evaluations]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 114:4-127:5
+    Visibility: public -/
+@[rust_loop]
+def reference_shplemini.compute_fold_pos_evaluations_loop
+  (sumcheck_u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (gemini_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (gemini_eval_challenge_powers : Array (crypto_bigint.uint.Uint 4#usize)
+  25#usize) (inverted : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (two : crypto_bigint.uint.Uint 4#usize)
+  (acc : crypto_bigint.uint.Uint 4#usize)
+  (fold_pos_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  := do
+  loop
+    (fun (acc1, fold_pos_evaluations1, i1) =>
+      reference_shplemini.compute_fold_pos_evaluations_loop.body
+      sumcheck_u_challenges gemini_evaluations gemini_eval_challenge_powers
+      inverted one two acc1 fold_pos_evaluations1 i1)
+    (acc, fold_pos_evaluations, i)
+
+/-- [field_proof::reference_shplemini::compute_fold_pos_evaluations]:
+    Source: 'src/reference_shplemini.rs', lines 101:0-129:1
+    Visibility: public -/
+def reference_shplemini.compute_fold_pos_evaluations
+  (sumcheck_u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (batched_eval_accumulator : crypto_bigint.uint.Uint 4#usize)
+  (gemini_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (gemini_eval_challenge_powers : Array (crypto_bigint.uint.Uint 4#usize)
+  25#usize) (inverted : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (log_n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  := do
+  let one ← crypto_bigint.uint.Uint.ONE 4#usize
+  let two ← crypto_bigint.uint.from.Uint.from_u64 4#usize 2#u64
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let fold_pos_evaluations := Array.repeat 25#usize u
+  reference_shplemini.compute_fold_pos_evaluations_loop sumcheck_u_challenges
+    gemini_evaluations gemini_eval_challenge_powers inverted one two
+    batched_eval_accumulator fold_pos_evaluations log_n
+
+/-- [field_proof::reference_shplemini::any_zero]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 174:4-181:1 -/
+@[rust_loop_body]
+def reference_shplemini.any_zero_loop.body
+  (xs : Array (crypto_bigint.uint.Uint 4#usize) 78#usize) (n : Std.Usize)
+  (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Bool)
   := do
   if i < n
   then
-    let i1 ← i - 1#usize
-    let u ← Array.index_usize out i1
-    let u1 ← Array.index_usize vals i
-    let u2 ← reference.mul_mod u u1
-    let a ← Array.update out i u2
-    let i2 ← i + 1#usize
-    ok (cont (a, i2))
-  else ok (done out)
-
-/-- [field_proof::reference_shplemini::prefix_products]: loop 0:
-    Source: 'src/reference_shplemini.rs', lines 41:4-44:5 -/
-@[rust_loop]
-def reference_shplemini.prefix_products_loop
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
-  (i : Std.Usize) :
-  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
-  := do
-  loop
-    (fun (out1, i1) => reference_shplemini.prefix_products_loop.body vals n
-      out1 i1)
-    (out, i)
-
-/-- [field_proof::reference_shplemini::prefix_products]:
-    Source: 'src/reference_shplemini.rs', lines 38:0-45:1 -/
-def reference_shplemini.prefix_products
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
-  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
-  := do
-  let u ← Array.index_usize vals 0#usize
-  let a ← Array.update out 0#usize u
-  reference_shplemini.prefix_products_loop vals a n 1#usize
-
-/-- [field_proof::reference_shplemini::sweep]: loop body 0:
-    Source: 'src/reference_shplemini.rs', lines 51:4-55:5 -/
-@[rust_loop_body]
-def reference_shplemini.sweep_loop.body
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
-    (crypto_bigint.uint.Uint 4#usize) × Std.Usize) ((Array
-    (crypto_bigint.uint.Uint 4#usize) N) × (crypto_bigint.uint.Uint 4#usize)))
-  := do
-  if i > 1#usize
-  then
-    let i1 ← i - 1#usize
-    let i2 ← i1 - 1#usize
-    let u ← Array.index_usize out i2
-    let u1 ← reference.mul_mod inv_acc u
-    let a ← Array.update out i1 u1
-    let u2 ← Array.index_usize vals i1
-    let inv_acc1 ← reference.mul_mod inv_acc u2
-    ok (cont (a, inv_acc1, i1))
-  else ok (done (out, inv_acc))
-
-/-- [field_proof::reference_shplemini::sweep]: loop 0:
-    Source: 'src/reference_shplemini.rs', lines 51:4-55:5 -/
-@[rust_loop]
-def reference_shplemini.sweep_loop
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (inv_acc : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
-  Result ((Array (crypto_bigint.uint.Uint 4#usize) N) ×
-    (crypto_bigint.uint.Uint 4#usize))
-  := do
-  loop
-    (fun (out1, inv_acc1, i1) => reference_shplemini.sweep_loop.body vals out1
-      inv_acc1 i1)
-    (out, inv_acc, i)
-
-/-- [field_proof::reference_shplemini::sweep]:
-    Source: 'src/reference_shplemini.rs', lines 48:0-57:1 -/
-def reference_shplemini.sweep
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize)
-  (inv : crypto_bigint.uint.Uint 4#usize) :
-  Result (Array (crypto_bigint.uint.Uint 4#usize) N)
-  := do
-  let (out1, inv_acc) ← reference_shplemini.sweep_loop vals out inv n
-  Array.update out1 0#usize inv_acc
-
-/-- [field_proof::reference_shplemini::batch_inverse]:
-    Source: 'src/reference_shplemini.rs', lines 62:0-74:1
-    Visibility: public -/
-def reference_shplemini.batch_inverse
-  {N : Std.Usize} (vals : Array (crypto_bigint.uint.Uint 4#usize) N)
-  (out : Array (crypto_bigint.uint.Uint 4#usize) N) (n : Std.Usize) :
-  Result (Bool × (Array (crypto_bigint.uint.Uint 4#usize) N))
-  := do
-  if n = 0#usize
-  then ok (true, out)
-  else
-    let out1 ← reference_shplemini.prefix_products vals out n
-    let i ← n - 1#usize
-    let u ← Array.index_usize out1 i
+    let u ← Array.index_usize xs i
     let b ← reference_sumcheck.is_zero u
     if b
-    then ok (false, out1)
-    else
-      let u1 ← Array.index_usize out1 i
-      let inv_acc ← reference_sumcheck.inverse u1
-      let out2 ← reference_shplemini.sweep vals out1 n inv_acc
-      ok (true, out2)
+    then ok (done true)
+    else let i1 ← i + 1#usize
+         ok (cont i1)
+  else ok (done false)
 
-/-- [field_proof::reference_sumcheck::CONST_PROOF_SIZE_LOG_N]
-    Source: 'src/reference_sumcheck.rs', lines 22:0-22:45
+/-- [field_proof::reference_shplemini::any_zero]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 174:4-181:1 -/
+@[rust_loop]
+def reference_shplemini.any_zero_loop
+  (xs : Array (crypto_bigint.uint.Uint 4#usize) 78#usize) (n : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun i1 => reference_shplemini.any_zero_loop.body xs n i1)
+    i
+
+/-- [field_proof::reference_shplemini::any_zero]:
+    Source: 'src/reference_shplemini.rs', lines 172:0-181:1 -/
+@[reducible]
+def reference_shplemini.any_zero
+  (xs : Array (crypto_bigint.uint.Uint 4#usize) 78#usize) (n : Std.Usize) :
+  Result Bool
+  := do
+  reference_shplemini.any_zero_loop xs n 0#usize
+
+/-- [field_proof::reference_shplemini::fold_denominators]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 192:4-195:5 -/
+@[rust_loop_body]
+def reference_shplemini.fold_denominators_loop.body
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (u : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (log_n : Std.Usize)
+  (one : crypto_bigint.uint.Uint 4#usize)
+  (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 78#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 78#usize))
+  := do
+  if i < log_n
+  then
+    let u1 ← Array.index_usize squares i
+    let u2 ← Array.index_usize u i
+    let u3 ← reference.sub_mod one u2
+    let u4 ← reference.mul_mod u1 u3
+    let u5 ← reference.add_mod u4 u2
+    let i1 ← 3#usize + i
+    let a ← Array.update den i1 u5
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done den)
+
+/-- [field_proof::reference_shplemini::fold_denominators]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 192:4-195:5 -/
+@[rust_loop]
+def reference_shplemini.fold_denominators_loop
+  (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (u : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (log_n : Std.Usize)
+  (one : crypto_bigint.uint.Uint 4#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  := do
+  loop
+    (fun (den1, i1) => reference_shplemini.fold_denominators_loop.body squares
+      u log_n one den1 i1)
+    (den, i)
+
+/-- [field_proof::reference_shplemini::fold_denominators]:
+    Source: 'src/reference_shplemini.rs', lines 184:0-196:1 -/
+def reference_shplemini.fold_denominators
+  (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (u : Array (crypto_bigint.uint.Uint 4#usize) 25#usize) (log_n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  := do
+  let one ← crypto_bigint.uint.Uint.ONE 4#usize
+  reference_shplemini.fold_denominators_loop den squares u log_n one 0#usize
+
+/-- [field_proof::reference_shplemini::pair_denominators]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 206:4-210:5 -/
+@[rust_loop_body]
+def reference_shplemini.pair_denominators_loop.body
+  (z : crypto_bigint.uint.Uint 4#usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 78#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 78#usize))
+  := do
+  let i1 ← i + 1#usize
+  if i1 < log_n
+  then
+    let u ← Array.index_usize squares i1
+    let u1 ← reference.sub_mod z u
+    let i2 ← 3#usize + log_n
+    let i3 ← 2#usize * i
+    let i4 ← i2 + i3
+    let den1 ← Array.update den i4 u1
+    let u2 ← Array.index_usize squares i1
+    let u3 ← reference.add_mod z u2
+    let i5 ← i2 + i3
+    let i6 ← i5 + 1#usize
+    let a ← Array.update den1 i6 u3
+    ok (cont (a, i1))
+  else ok (done den)
+
+/-- [field_proof::reference_shplemini::pair_denominators]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 206:4-210:5 -/
+@[rust_loop]
+def reference_shplemini.pair_denominators_loop
+  (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (z : crypto_bigint.uint.Uint 4#usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  := do
+  loop
+    (fun (den1, i1) => reference_shplemini.pair_denominators_loop.body z
+      squares log_n den1 i1)
+    (den, i)
+
+/-- [field_proof::reference_shplemini::pair_denominators]:
+    Source: 'src/reference_shplemini.rs', lines 199:0-211:1 -/
+@[reducible]
+def reference_shplemini.pair_denominators
+  (den : Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  (z : crypto_bigint.uint.Uint 4#usize)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 78#usize)
+  := do
+  reference_shplemini.pair_denominators_loop den z squares log_n 0#usize
+
+/-- [field_proof::reference_shplemini::inverted_denominators]:
+    Source: 'src/reference_shplemini.rs', lines 215:0-245:1 -/
+def reference_shplemini.inverted_denominators
+  (zk : Bool) (tp : reference_transcript.Transcript)
+  (squares : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (log_n : Std.Usize) :
+  Result (Option (Array (crypto_bigint.uint.Uint 4#usize) 78#usize))
+  := do
+  let one ← crypto_bigint.uint.Uint.ONE 4#usize
+  let i ← 3#usize * log_n
+  let fold_end ← i + 1#usize
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let denominators := Array.repeat 78#usize u
+  let u1 ← Array.index_usize squares 0#usize
+  let u2 ← reference.sub_mod tp.shplonk_z u1
+  let denominators1 ← Array.update denominators 0#usize u2
+  let u3 ← reference.add_mod tp.shplonk_z u1
+  let denominators2 ← Array.update denominators1 1#usize u3
+  let denominators3 ← Array.update denominators2 2#usize tp.gemini_r
+  let denominators4 ←
+    reference_shplemini.fold_denominators denominators3 squares
+      tp.sumcheck_u_challenges log_n
+  let denominators5 ←
+    reference_shplemini.pair_denominators denominators4 tp.shplonk_z squares
+      log_n
+  let (denominators6, batch_size) ←
+    if zk
+    then
+      do
+      let generator ←
+        reference_transcript.decode reference_shplemini.SUBGROUP_GENERATOR
+      let u4 ← reference.mul_mod generator tp.gemini_r
+      let u5 ← reference.sub_mod tp.shplonk_z u4
+      let denominators7 ← Array.update denominators5 fold_end u5
+      let u6 ← reference.sub_mod tp.shplonk_z one
+      let i1 ← fold_end + 1#usize
+      let a ← Array.update denominators7 i1 u6
+      let batch_size1 ← fold_end + 2#usize
+      ok (a, batch_size1)
+    else ok (denominators5, fold_end)
+  let inverted := Array.repeat 78#usize u
+  let (b, inverted1) ←
+    reference_shplemini.batch_inverse denominators6 inverted batch_size
+  if b
+  then
+    let b1 ← reference_shplemini.any_zero inverted1 batch_size
+    if b1
+    then ok none
+    else ok (some inverted1)
+  else ok none
+
+/-- [field_proof::reference_shplemini::unshifted_evaluation]:
+    Source: 'src/reference_shplemini.rs', lines 250:0-261:1 -/
+def reference_shplemini.unshifted_evaluation
+  (proof : reference_transcript.Proof) (k : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  match proof.zk with
+  | none => Array.index_usize proof.sumcheck_evaluations k
+  | some zk =>
+    if k = 0#usize
+    then ok zk.gemini_masking_eval
+    else let i ← k - 1#usize
+         Array.index_usize proof.sumcheck_evaluations i
+
+/-- [field_proof::reference_shplemini::g1_msm]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 275:4-281:5
     Visibility: public -/
-@[global_simps, irreducible]
-def reference_sumcheck.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
+@[rust_loop_body]
+def reference_shplemini.g1_msm_loop.body
+  (coms : Array (Array Std.U8 64#usize) 67#usize)
+  (scalars : Array (crypto_bigint.uint.Uint 4#usize) 67#usize)
+  (len : Std.Usize) (vp : alloc.vec.Vec (Array Std.U8 64#usize))
+  (vs : alloc.vec.Vec (crypto_bigint.uint.Uint 4#usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Array Std.U8 64#usize)) ×
+    (alloc.vec.Vec (crypto_bigint.uint.Uint 4#usize)) × Std.Usize)
+    ((alloc.vec.Vec (Array Std.U8 64#usize)) × (alloc.vec.Vec
+    (crypto_bigint.uint.Uint 4#usize))))
+  := do
+  if i < len
+  then
+    let u ← Array.index_usize scalars i
+    let b ← reference_sumcheck.is_zero u
+    let (vp1, vs1) ←
+      if b
+      then ok (vp, vs)
+      else
+        do
+        let a ← Array.index_usize coms i
+        let vp2 ← alloc.vec.Vec.push vp a
+        let vs2 ← alloc.vec.Vec.push vs u
+        ok (vp2, vs2)
+    let i1 ← i + 1#usize
+    ok (cont (vp1, vs1, i1))
+  else ok (done (vp, vs))
+
+/-- [field_proof::reference_shplemini::g1_msm]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 275:4-281:5
+    Visibility: public -/
+@[rust_loop]
+def reference_shplemini.g1_msm_loop
+  (coms : Array (Array Std.U8 64#usize) 67#usize)
+  (scalars : Array (crypto_bigint.uint.Uint 4#usize) 67#usize)
+  (len : Std.Usize) (vp : alloc.vec.Vec (Array Std.U8 64#usize))
+  (vs : alloc.vec.Vec (crypto_bigint.uint.Uint 4#usize)) (i : Std.Usize) :
+  Result ((alloc.vec.Vec (Array Std.U8 64#usize)) × (alloc.vec.Vec
+    (crypto_bigint.uint.Uint 4#usize)))
+  := do
+  loop
+    (fun (vp1, vs1, i1) => reference_shplemini.g1_msm_loop.body coms scalars
+      len vp1 vs1 i1)
+    (vp, vs, i)
+
+/-- [field_proof::reference_shplemini::g1_msm]:
+    Source: 'src/reference_shplemini.rs', lines 266:0-286:1
+    Visibility: public -/
+def reference_shplemini.g1_msm
+  (host : host_log.HostLog) (coms : Array (Array Std.U8 64#usize) 67#usize)
+  (scalars : Array (crypto_bigint.uint.Uint 4#usize) 67#usize)
+  (len : Std.Usize) :
+  Result ((Array Std.U8 64#usize) × host_log.HostLog)
+  := do
+  let (vp, vs) ←
+    reference_shplemini.g1_msm_loop coms scalars len (alloc.vec.Vec.new (Array
+      Std.U8 64#usize)) (alloc.vec.Vec.new (crypto_bigint.uint.Uint 4#usize))
+      0#usize
+  let b ← alloc.vec.Vec.is_empty vp
+  if b
+  then let a := Array.repeat 64#usize 0#u8
+       ok (a, host)
+  else
+    let s := alloc.vec.Vec.deref vp
+    let s1 := alloc.vec.Vec.deref vs
+    host_log.HostLog.msm_u256 host s s1
+
+/-- [field_proof::reference_transcript::encode]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.encode_loop.body
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← i / 8#usize
+    let i2 ← 3#usize - i1
+    let word ← Array.index_usize words i2
+    let i3 ← i % 8#usize
+    let i4 ← 8#usize * i3
+    let i5 ← 56#usize - i4
+    let i6 ← word >>> i5
+    let i7 ← lift (UScalar.cast .U8 i6)
+    let a ← Array.update out i i7
+    let i8 ← i + 1#usize
+    ok (cont (a, i8))
+  else ok (done out)
+
+/-- [field_proof::reference_transcript::encode]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.encode_loop
+  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => reference_transcript.encode_loop.body words out1 i1)
+    (out, i)
+
+/-- [field_proof::reference_transcript::encode]:
+    Source: 'src/reference_transcript.rs', lines 44:0-54:1
+    Visibility: public -/
+def reference_transcript.encode
+  (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
+  let words ← crypto_bigint.uint.Uint.to_words x
+  let out := Array.repeat 32#usize 0#u8
+  reference_transcript.encode_loop words out 0#usize
+
+/-- [field_proof::reference_shplemini::negate]: loop body 0:
+    Source: 'src/reference_shplemini.rs', lines 294:4-297:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_shplemini.negate_loop0.body
+  (point : Array Std.U8 64#usize) (y_bytes : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 32#usize
+  then
+    let i1 ← 32#usize + i
+    let i2 ← Array.index_usize point i1
+    let a ← Array.update y_bytes i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
+  else ok (done y_bytes)
+
+/-- [field_proof::reference_shplemini::negate]: loop 0:
+    Source: 'src/reference_shplemini.rs', lines 294:4-297:5
+    Visibility: public -/
+@[rust_loop]
+def reference_shplemini.negate_loop0
+  (point : Array Std.U8 64#usize) (y_bytes : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (y_bytes1, i1) => reference_shplemini.negate_loop0.body point y_bytes1
+      i1)
+    (y_bytes, i)
+
+/-- [field_proof::reference_shplemini::negate]: loop body 1:
+    Source: 'src/reference_shplemini.rs', lines 305:4-308:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_shplemini.negate_loop1.body
+  (neg_y : Array Std.U8 32#usize) (out : Array Std.U8 64#usize) (j : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if j < 32#usize
+  then
+    let i ← Array.index_usize neg_y j
+    let i1 ← 32#usize + j
+    let a ← Array.update out i1 i
+    let j1 ← j + 1#usize
+    ok (cont (a, j1))
+  else ok (done out)
+
+/-- [field_proof::reference_shplemini::negate]: loop 1:
+    Source: 'src/reference_shplemini.rs', lines 305:4-308:5
+    Visibility: public -/
+@[rust_loop]
+def reference_shplemini.negate_loop1
+  (neg_y : Array Std.U8 32#usize) (out : Array Std.U8 64#usize) (j : Std.Usize)
+  :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (out1, j1) => reference_shplemini.negate_loop1.body neg_y out1 j1)
+    (out, j)
+
+/-- [field_proof::reference_shplemini::negate]:
+    Source: 'src/reference_shplemini.rs', lines 291:0-310:1
+    Visibility: public -/
+def reference_shplemini.negate
+  (point : Array Std.U8 64#usize) : Result (Array Std.U8 64#usize) := do
+  let y_bytes := Array.repeat 32#usize 0#u8
+  let y_bytes1 ← reference_shplemini.negate_loop0 point y_bytes 0#usize
+  let y ← reference_transcript.be_number y_bytes1
+  let b ← reference_sumcheck.is_zero y
+  if b
+  then ok point
+  else
+    let u ← reference_shplemini.P
+    let u1 ← crypto_bigint.uint.sub.Uint.wrapping_sub u y
+    let neg_y ← reference_transcript.encode u1
+    reference_shplemini.negate_loop1 neg_y point 0#usize
 
 /-- [field_proof::reference_sumcheck::BARY_BYTES]
     Source: 'src/reference_sumcheck.rs', lines 25:0-66:2 -/
@@ -14868,53 +15831,6 @@ def reference_transcript.ROUND_BYTES : Result Std.Usize := do
 @[global_simps, irreducible]
 def reference_transcript.FOLD_COMMS : Result Std.Usize :=
   reference_transcript.CONST_PROOF_SIZE_LOG_N - 1#usize
-
-/-- [field_proof::reference_transcript::encode]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 48:4-52:5
-    Visibility: public -/
-@[rust_loop_body]
-def reference_transcript.encode_loop.body
-  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 32#usize
-  then
-    let i1 ← i / 8#usize
-    let i2 ← 3#usize - i1
-    let word ← Array.index_usize words i2
-    let i3 ← i % 8#usize
-    let i4 ← 8#usize * i3
-    let i5 ← 56#usize - i4
-    let i6 ← word >>> i5
-    let i7 ← lift (UScalar.cast .U8 i6)
-    let a ← Array.update out i i7
-    let i8 ← i + 1#usize
-    ok (cont (a, i8))
-  else ok (done out)
-
-/-- [field_proof::reference_transcript::encode]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 48:4-52:5
-    Visibility: public -/
-@[rust_loop]
-def reference_transcript.encode_loop
-  (words : Array Std.U64 4#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (out1, i1) => reference_transcript.encode_loop.body words out1 i1)
-    (out, i)
-
-/-- [field_proof::reference_transcript::encode]:
-    Source: 'src/reference_transcript.rs', lines 44:0-54:1
-    Visibility: public -/
-def reference_transcript.encode
-  (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
-  let words ← crypto_bigint.uint.Uint.to_words x
-  let out := Array.repeat 32#usize 0#u8
-  reference_transcript.encode_loop words out 0#usize
 
 /-- [field_proof::reference_transcript::hash_to_fr]:
     Source: 'src/reference_transcript.rs', lines 162:0-164:1

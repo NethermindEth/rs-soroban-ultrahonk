@@ -543,7 +543,7 @@ structure reference_transcript.Proof where
   zk : Option reference_transcript.ZkProof
 
 /-- [field_proof::reference_shplemini::VerificationKey]
-    Source: 'src/reference_shplemini.rs', lines 29:0-34:1
+    Source: 'src/reference_shplemini.rs', lines 46:0-51:1
     Visibility: public -/
 structure reference_shplemini.VerificationKey where
   log_circuit_size : Std.U64
