@@ -76,20 +76,6 @@ structure crypto_bigint.uint.Uint (LIMBS : Std.Usize) where
 @[reducible, rust_type "ultrahonk_core::field::Fr"]
 def ultrahonk_core.field.Fr := Array Std.U32 9#usize
 
-/-- [ultrahonk_core::field::Plain]
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 30:0-30:16
-    Name pattern: [ultrahonk_core::field::Plain]
-    Visibility: public -/
-@[reducible, rust_type "ultrahonk_core::field::Plain"]
-def ultrahonk_core.field.Plain := Array Std.U32 9#usize
-
-/-- [ultrahonk_core::field::Sum]
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 259:0-259:14
-    Name pattern: [ultrahonk_core::field::Sum]
-    Visibility: public -/
-@[reducible, rust_type "ultrahonk_core::field::Sum"]
-def ultrahonk_core.field.Sum := Array Std.U32 9#usize
-
 /-- [ultrahonk_core::field::Difference]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 263:0-263:21
     Name pattern: [ultrahonk_core::field::Difference]
@@ -104,16 +90,6 @@ def ultrahonk_core.field.Difference := Array Std.U32 9#usize
 @[rust_trait "ultrahonk_core::field::sealed::Repr"]
 structure ultrahonk_core.field.sealed.Repr (Self : Type _) where
   limbs : Self → Result (Array Std.U32 9#usize)
-
-/-- Trait declaration: [ultrahonk_core::field::sealed::Wrap]
-    Source: 'crates/ultrahonk-core/src/field.rs', lines 274:4-274:32
-    Name pattern: [ultrahonk_core::field::sealed::Wrap]
-    Visibility: public -/
-@[rust_trait "ultrahonk_core::field::sealed::Wrap"
-  (parentClauses := ["ReprInst"])]
-structure ultrahonk_core.field.sealed.Wrap (Self : Type _) where
-  ReprInst : ultrahonk_core.field.sealed.Repr Self
-  wrap : Array Std.U32 9#usize → Result Self
 
 /-- Trait declaration: [ultrahonk_core::field::sealed::Bound]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 278:4-278:25
@@ -134,6 +110,16 @@ structure ultrahonk_core.field.sealed.Bound (Self : Type _) where
 structure ultrahonk_core.field.Factor (Self : Type _) where
   sealedBoundInst : ultrahonk_core.field.sealed.Bound Self
 
+/-- Trait declaration: [ultrahonk_core::field::sealed::Wrap]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 274:4-274:32
+    Name pattern: [ultrahonk_core::field::sealed::Wrap]
+    Visibility: public -/
+@[rust_trait "ultrahonk_core::field::sealed::Wrap"
+  (parentClauses := ["ReprInst"])]
+structure ultrahonk_core.field.sealed.Wrap (Self : Type _) where
+  ReprInst : ultrahonk_core.field.sealed.Repr Self
+  wrap : Array Std.U32 9#usize → Result Self
+
 /-- Trait declaration: [ultrahonk_core::field::Element]
     Source: 'crates/ultrahonk-core/src/field.rs', lines 288:0-288:31
     Name pattern: [ultrahonk_core::field::Element]
@@ -150,6 +136,31 @@ structure ultrahonk_core.field.Element (Self : Type _) where
   mul_add_scaled : forall {B : Type} {D : Type} (KA : Std.I32) (KC : Std.I32)
     (FactorInst : ultrahonk_core.field.Factor B) (FactorInst1 :
     ultrahonk_core.field.Factor D), Self → B → Self → D → Result Self
+
+/-- [ultrahonk_core::CheckError]
+    Source: 'crates/ultrahonk-core/src/lib.rs', lines 36:0-36:19
+    Name pattern: [ultrahonk_core::CheckError]
+    Visibility: public -/
+@[discriminant isize, rust_type "ultrahonk_core::CheckError"]
+inductive ultrahonk_core.CheckError where
+| SumcheckFailed : ultrahonk_core.CheckError
+| GeminiChallengeInSubgroup : ultrahonk_core.CheckError
+| ConsistencyCheckFailed : ultrahonk_core.CheckError
+| ShpleminiFailed : ultrahonk_core.CheckError
+
+/-- [ultrahonk_core::field::Plain]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 30:0-30:16
+    Name pattern: [ultrahonk_core::field::Plain]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Plain"]
+def ultrahonk_core.field.Plain := Array Std.U32 9#usize
+
+/-- [ultrahonk_core::field::Sum]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 259:0-259:14
+    Name pattern: [ultrahonk_core::field::Sum]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Sum"]
+def ultrahonk_core.field.Sum := Array Std.U32 9#usize
 
 /-- Trait declaration: [ultrahonk_core::proof::Curve]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 47:0-47:15
@@ -188,17 +199,6 @@ structure ultrahonk_core.host.Host (Self : Type _) (Self_Scalar : Type _)
     (Self_Clause0_Point × Self)
   pairing_check : Self → Self_Clause0_Point → Self_Clause0_Point → Result
     (Bool × Self)
-
-/-- [ultrahonk_core::CheckError]
-    Source: 'crates/ultrahonk-core/src/lib.rs', lines 36:0-36:19
-    Name pattern: [ultrahonk_core::CheckError]
-    Visibility: public -/
-@[discriminant isize, rust_type "ultrahonk_core::CheckError"]
-inductive ultrahonk_core.CheckError where
-| SumcheckFailed : ultrahonk_core.CheckError
-| GeminiChallengeInSubgroup : ultrahonk_core.CheckError
-| ConsistencyCheckFailed : ultrahonk_core.CheckError
-| ShpleminiFailed : ultrahonk_core.CheckError
 
 /-- [ultrahonk_core::proof::ProofError]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 62:0-62:19
@@ -347,6 +347,16 @@ structure ultrahonk_core.types.RelationParameters where
   gamma : ultrahonk_core.field.Fr
   public_inputs_delta : ultrahonk_core.field.Fr
 
+/-- [ultrahonk_core::shplemini::BatchOpeningClaim]
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 37:0-37:31
+    Name pattern: [ultrahonk_core::shplemini::BatchOpeningClaim]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::shplemini::BatchOpeningClaim"]
+structure ultrahonk_core.shplemini.BatchOpeningClaim (P : Type _) where
+  commitments : Array P 67#usize
+  scalars : Array ultrahonk_core.field.Plain 67#usize
+  len : Std.Usize
+
 /-- [ultrahonk_core::types::Transcript]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 160:0-160:21
     Name pattern: [ultrahonk_core::types::Transcript]
@@ -380,7 +390,7 @@ structure ultrahonk_core.transcript.Keccak (Self : Type _) where
 def ultrahonk_core.transcript.Words := Slice Std.U8
 
 /-- [ultrahonk_core::verify::VerifyError]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 17:0-17:20
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 19:0-19:20
     Name pattern: [ultrahonk_core::verify::VerifyError]
     Visibility: public -/
 @[discriminant isize, rust_type "ultrahonk_core::verify::VerifyError"]
@@ -543,7 +553,7 @@ structure reference_transcript.Proof where
   zk : Option reference_transcript.ZkProof
 
 /-- [field_proof::reference_shplemini::VerificationKey]
-    Source: 'src/reference_shplemini.rs', lines 46:0-51:1
+    Source: 'src/reference_shplemini.rs', lines 51:0-56:1
     Visibility: public -/
 structure reference_shplemini.VerificationKey where
   log_circuit_size : Std.U64
@@ -575,6 +585,14 @@ structure reference_relations.RelationParameters where
   beta : reference_relations.Zr
   gamma : reference_relations.Zr
   public_inputs_delta : reference_relations.Zr
+
+/-- [field_proof::reference_shplemini::BatchOpeningClaim]
+    Source: 'src/reference_shplemini.rs', lines 59:0-63:1
+    Visibility: public -/
+structure reference_shplemini.BatchOpeningClaim where
+  commitments : Array (Array Std.U8 64#usize) 67#usize
+  scalars : Array (crypto_bigint.uint.Uint 4#usize) 67#usize
+  len : Std.Usize
 
 /-- [field_proof::reference_transcript::RelationParameters]
     Source: 'src/reference_transcript.rs', lines 215:0-221:1

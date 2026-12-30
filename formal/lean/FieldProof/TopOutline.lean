@@ -145,6 +145,9 @@ def coreOut : core.result.Result Unit ultrahonk_core.verify.VerifyError → Out
 def Frame (l l' : HL) : Prop :=
   l'.bad = l.bad ∧ l'.public_inputs = l.public_inputs ∧ l'.answers = l.answers
 
+/-- The G1 generator `(1, 2)`, as `ShpleminiDefs.genPoint`. -/
+def genPoint : Pt := ((Array.repeat 64#usize 0#u8).set 31#usize 1#u8).set 63#usize 2#u8
+
 /-- `tp` with the public-input delta `d`, as the core's `verify` sets it. -/
 def withDelta (tp : CT) (d : Fr) : CT :=
   { tp with rel_params := { tp.rel_params with public_inputs_delta := d } }
@@ -152,6 +155,25 @@ def withDelta (tp : CT) (d : Fr) : CT :=
 /-- `tp` with the public-input delta `d`, as develop's `verify` sets it. -/
 def refWithDelta (tp : RT) (d : U4) : RT :=
   { tp with rel_params := { tp.rel_params with public_inputs_delta := d } }
+
+/-- The core's `P0` or error is develop's, and the core's negated `kzg` is develop's `P1`
+(`Shplemini.SameResult`, 8b19151). -/
+def SameResult (kzg : Pt) (a : core.result.Result Pt ultrahonk_core.CheckError)
+    (b : core.result.Result (Pt × Pt) reference_error.VerifyError) : Prop :=
+  match a with
+  | .Ok p0 => ∃ p1, b = .Ok (p0, p1) ∧ ∀ h : HL, ultrahonk_core.verify.negate HI h kzg = ok p1
+  | .Err e => b = .Err (checkName e)
+
+/-- The Shplemini stage's conclusion (`Shplemini.Joined`, 8b19151). -/
+def Joined (kzg : Pt) (l1 l2 : HL) (a : core.result.Result Pt ultrahonk_core.CheckError)
+    (ours : HL) (b : core.result.Result (Pt × Pt) reference_error.VerifyError)
+    (theirs : HL) : Prop :=
+  ∃ H, ours.hints.val = l1.hints.val ++ H ∧ theirs.hints = l2.hints ∧
+    (GoodHints l1.answers l1.hints.val.length H →
+      (∃ C, ours.calls.val = l1.calls.val ++ C ∧ theirs.calls.val = l2.calls.val ++ C) ∧
+      SameLog ours theirs ∧ SameResult kzg a b) ∧
+    (¬ GoodHints l1.answers l1.hints.val.length H →
+      a = .Err .ShpleminiFailed ∧ ours = { l1 with hints := ours.hints })
 
 /-! ### The two sides -/
 
@@ -198,6 +220,8 @@ structure Stages where
     (Array.repeat 64#usize 0#u8) = ok out
   /-- `whole_words` returns. -/
   words_ok : ∀ pi : Slice U8, ∃ v, reference_verify.whole_words pi = ok v
+  /-- `generator_bytes` is `(1, 2)`. -/
+  gen_ok : ultrahonk_core.verify.generator_bytes = ok genPoint
   /-- Key load, store and reload on both sides (`Vk.key_round_trip_stage`). -/
   key : ∀ (l1 l2 : HL), SameLog l1 l2 → Small l1 0 → ∀ (pf : Slice U8),
     verify_checks.stored_key l1 pf ⦃ a ours =>
@@ -268,6 +292,15 @@ structure Stages where
         | .Ok (), .Ok () => True
         | .Err e, .Err e' => checkName e = e'
         | _, _ => False ⦄ ⦄
+  /-- Shplemini, P0 and P1 (`Shplemini.shplemini_stage`, 8b19151, with its `href`). -/
+  shplemini : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (B : ℕ), Small l1 B → B ≤ 10000 →
+    ∀ zk n pf cp rp tp tp' d d' vk h w, ProofRel zk n pf cp rp → TxRel zk n tp tp' →
+    DeltaRel d d' → KeyRel vk h w → n.val = vk.log_circuit_size.val →
+    ultrahonk_core.shplemini.verify_shplemini HI l1 cp vk.log_circuit_size vk.commitments
+      (withDelta tp d) genPoint ⦃ a ours =>
+      reference_shplemini.verify_shplemini l2 rp w.vk (refWithDelta tp' d') ⦃ b theirs =>
+        Joined cp.kzg_quotient l1 l2 a ours b theirs ∧ Frame l1 ours ∧
+          Small ours (B + 1000) ⦄ ⦄
 
 /-! ### Small facts -/
 
@@ -475,7 +508,48 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
   cases u'
   simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
     uncurry_apply_pair]
+  -- Shplemini, P0 and P1.
+  obtain ⟨⟨a3, ls⟩, hsha, hsh2⟩ := spec_ex (S.shplemini ld lt' hsd (1 + 1000 + 1000) hsmd
+    (by norm_num) zk _ proof cp rp tp tp' x y vk h w hp3 htx hm hk hnv)
+  obtain ⟨⟨b3, ls'⟩, hshb, hJ, -, hsms⟩ := spec_ex hsh2
+  simp only [refWithDelta] at hshb
+  simp only [withDelta] at hsha
+  simp only [S.gen_ok, pfb, hsha, hshb, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  obtain ⟨H2, hls, -, hJg, hJb⟩ := hJ
+  have hhs : ls.hints.val = l1.hints.val ++ (H ++ H2) := by
+    rw [hls, hldh, hth, List.append_assoc]
+  by_cases hG2 : GoodHints ld.answers ld.hints.val.length H2
+  swap
+  · obtain ⟨ha3, -⟩ := hJb hG2
+    subst ha3
+    obtain ⟨ve, hve, -⟩ := from_check_name .ShpleminiFailed
+    simp only [hve, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+      core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    refine ⟨H ++ H2, hhs, fun hg => ?_, fun _ => ⟨_, rfl⟩⟩
+    exfalso
+    apply hG2
+    rw [hansd, hlen]
+    exact ((good_append _ _ _ _).mp hg).2
+  have good_all : GoodHints l1.answers l1.hints.val.length (H ++ H2) :=
+    (good_append _ _ _ _).mpr ⟨hGl, by rw [← hansd, ← hlen]; exact hG2⟩
+  obtain ⟨-, hsl, hsr⟩ := hJg hG2
+  cases a3 with
+  | Err e =>
+    simp only [SameResult] at hsr
+    subst hsr
+    obtain ⟨ve, hve, hn'⟩ := from_check_name e
+    simp only [hve, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+      core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame, core.convert.FromSame.from]
+    exact ⟨H ++ H2, hhs, fun _ => ⟨by rw [hsl.eq.2.2.2], by simp [coreOut, refOut, hn']⟩,
+      fun hg => (hg good_all).elim⟩
+  | Ok p0 =>
+  obtain ⟨p1, hb3, hneg⟩ := hsr
+  subst hb3
+  simp only [hneg, bind_ok, bind_tc_ok, core.result.Result.Insts.CoreOpsTry.branch]
   simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
-  exact ⟨H, by rw [hldh, hth], fun _ => ⟨by rw [hsd.eq.2.2.2], rfl⟩, fun hg => (hg hGl).elim⟩
+  exact ⟨H ++ H2, hhs, fun _ => ⟨by rw [hsl.eq.2.2.2], rfl⟩, fun hg => (hg good_all).elim⟩
 
 end TopOutline
