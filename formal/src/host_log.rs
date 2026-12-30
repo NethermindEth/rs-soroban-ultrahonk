@@ -15,8 +15,16 @@
 //!
 //! One `HostLog` passes through every stage of a verification, so the stage logs concatenate.
 
+use crate::reference_proof::{fp_in_range, CurveCheck};
 use crate::reference_transcript::Point;
+use crate::reference_verify::word_at;
 use crypto_bigint::U256;
+use ultrahonk_core::field::{Fr, Plain};
+use ultrahonk_core::host::Host;
+use ultrahonk_core::proof::{Curve, Word};
+use ultrahonk_core::public_inputs::PublicInputs;
+use ultrahonk_core::shplemini::MAX_MSM_SIZE;
+use ultrahonk_core::transcript::Keccak;
 
 /// A scalar as the host takes it: its canonical value, least significant 64-bit word first.
 pub type Words = [u64; 4];
@@ -66,6 +74,37 @@ pub struct HostLog<'a> {
 /// A point as the core holds it here: the 64 bytes `x || y`.
 #[derive(Clone, Copy)]
 pub struct Bytes64(pub Point);
+
+/// Whether both coordinates of `x || y` are below p.
+pub fn coordinates_in_range(point: &Point) -> bool {
+    fp_in_range(&word_at(point, 0)) && fp_in_range(&word_at(point, 32))
+}
+
+/// Whether `p` is not in `bad`. The real host traps on a coordinate of p or more, so this
+/// panics there: a claim can hold only if no verifier asks about such a point.
+pub fn good(bad: &[Point], p: &Point) -> bool {
+    assert!(coordinates_in_range(p), "coordinate not below p");
+    let mut i = 0;
+    while i < bad.len() {
+        if same_point(&bad[i], p) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// The 64 bytes `x || y`.
+pub fn join(x: &Word, y: &Word) -> Point {
+    let mut p = [0u8; 64];
+    let mut i = 0;
+    while i < 32 {
+        p[i] = x[i];
+        p[32 + i] = y[i];
+        i += 1;
+    }
+    p
+}
 
 /// Entry `i` of `a`, or zeros past the end.
 fn digest_at(a: &[[u8; 32]], i: usize) -> [u8; 32] {
@@ -167,6 +206,115 @@ impl<'a> HostLog<'a> {
     /// For the references: [`Self::mul_words`] of a canonical `scalar`.
     pub fn mul_u256(&mut self, point: &Point, scalar: &U256) -> Point {
         self.mul_words(point, words(scalar))
+    }
+}
+
+impl CurveCheck for HostLog<'_> {
+    fn is_on_curve(&self, point: &Point) -> bool {
+        good(self.bad, point)
+    }
+}
+
+impl Curve for HostLog<'_> {
+    type Point = Bytes64;
+
+    fn point(&self, x: &Word, y: &Word) -> Option<Bytes64> {
+        let p = join(x, y);
+        if good(self.bad, &p) {
+            Some(Bytes64(p))
+        } else {
+            None
+        }
+    }
+
+    fn is_infinity(&self, point: &Bytes64) -> bool {
+        same_point(&point.0, &[0u8; 64])
+    }
+}
+
+/// The core reads the public inputs from the same bytes that [`Keccak::hash_first`] hashes. A
+/// read is not logged: it only copies.
+impl PublicInputs for HostLog<'_> {
+    fn byte_len(&self) -> usize {
+        self.public_inputs.len()
+    }
+
+    fn read(&self, start: usize, out: &mut [u8]) {
+        let stop = start + out.len();
+        out.copy_from_slice(&self.public_inputs[start..stop]);
+    }
+}
+
+impl Keccak for HostLog<'_> {
+    /// [`Host::keccak`] of `vk_hash`, then `public_inputs`, then `tail`.
+    fn hash_first(&mut self, vk_hash: &[u8; 32], tail: &[u8]) -> [u8; 32] {
+        let mut data = Vec::new();
+        data.extend_from_slice(vk_hash);
+        data.extend_from_slice(self.public_inputs);
+        data.extend_from_slice(tail);
+        self.keccak_vec(data)
+    }
+
+    fn hash(&mut self, data: &[u8]) -> [u8; 32] {
+        self.keccak(data)
+    }
+}
+
+impl Host for HostLog<'_> {
+    type Scalar = Words;
+
+    fn scalar(&self, s: &Plain) -> Words {
+        s.to_words()
+    }
+
+    fn point_bytes(&self, point: &Bytes64) -> [u8; 64] {
+        point.0
+    }
+
+    fn point_from_bytes(&self, bytes: &[u8; 64]) -> Bytes64 {
+        Bytes64(*bytes)
+    }
+
+    fn keccak(&mut self, data: &[u8]) -> [u8; 32] {
+        let mut v = Vec::new();
+        v.extend_from_slice(data);
+        self.keccak_vec(v)
+    }
+
+    /// The answer is reduced modulo r, as the verifier reads the host's bytes.
+    fn fr_inverse(&mut self, x: &Fr) -> Fr {
+        Fr::from_array(&self.inverse_words(x.to_plain().to_words()))
+    }
+
+    /// Panics unless the lengths are equal and from 1 to [`MAX_MSM_SIZE`]: the real host needs
+    /// that, so a claim can hold only if the core never asks for another MSM.
+    fn g1_msm(&mut self, points: &[Bytes64], scalars: &[Plain]) -> Bytes64 {
+        let n = points.len();
+        assert!(
+            n == scalars.len() && n != 0 && n <= MAX_MSM_SIZE,
+            "msm length"
+        );
+        let mut ps = Vec::new();
+        let mut ss = Vec::new();
+        let mut i = 0;
+        while i < n {
+            ps.push(points[i].0);
+            ss.push(scalars[i].to_words());
+            i += 1;
+        }
+        Bytes64(self.msm_vec(ps, ss))
+    }
+
+    fn g1_add(&mut self, a: &Bytes64, b: &Bytes64) -> Bytes64 {
+        Bytes64(self.add_points(&a.0, &b.0))
+    }
+
+    fn g1_mul(&mut self, point: &Bytes64, scalar: &Words) -> Bytes64 {
+        Bytes64(self.mul_words(&point.0, *scalar))
+    }
+
+    fn pairing_check(&mut self, p0: &Bytes64, p1: &Bytes64) -> bool {
+        self.pairing_points(&p0.0, &p1.0)
     }
 }
 

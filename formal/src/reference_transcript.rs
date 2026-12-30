@@ -15,14 +15,20 @@ use crate::reference::reduce;
 use crypto_bigint::U256;
 
 pub const FIELD_ELEMENT_SIZE: usize = 32;
-
 pub const GROUP_ELEMENT_SIZE: usize = 64;
-
 pub type Point = [u8; GROUP_ELEMENT_SIZE];
 
-/// Convert to 32-byte big-endian representation.
-pub fn to_bytes(&self) -> Word {
-    self.0.to_bytes().to_array()
+/// develop `Fr::to_bytes`: the 32 big-endian bytes of `x`.
+pub fn encode(x: &U256) -> [u8; 32] {
+    let words = x.to_words();
+    let mut out = [0u8; 32];
+    let mut i = 0;
+    while i < 32 {
+        let word = words[3 - i / 8];
+        out[i] = (word >> (56 - 8 * (i % 8))) as u8;
+        i += 1;
+    }
+    out
 }
 
 /// The number that 32 big-endian bytes hold.
@@ -43,17 +49,24 @@ pub fn decode(word: &[u8; 32]) -> U256 {
     reduce(&be_number(word))
 }
 
-/// Takes the proof's words one after another and checks each as the kind of
-/// element the caller asks for.
-struct Reader<'a> {
-    env: &'a Env,
-    words: core::slice::Iter<'a, Word>,
+/// develop `proof.rs`, `Reader`: where the next word starts.
+// differs: a position in bytes that each call gets, for develop's iterator over the words.
+pub struct Reader {
+    pub pos: usize,
 }
 
-impl<'a> Reader<'a> {
-    /// The length check in [`load_proof`] means the words never run out, but
-    /// if they did this would be an error and not a panic.
-    fn word(&mut self) -> Result<&'a Word, VerifyError> {
-        self.words.next().ok_or(VerifyError::ProofLength)
+impl Reader {
+    /// develop `Reader::word`.
+    // differs: past the end this panics, and develop returns `ProofLength`. The exact length
+    // check before the first read makes both unreachable.
+    pub fn word(&mut self, bytes: &[u8]) -> [u8; 32] {
+        let mut out = [0u8; 32];
+        let mut i = 0;
+        while i < 32 {
+            out[i] = bytes[self.pos + i];
+            i += 1;
+        }
+        self.pos += FIELD_ELEMENT_SIZE;
+        out
     }
 }

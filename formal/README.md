@@ -25,6 +25,10 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `src/field_checks.rs` | `check_mul` says what its doc comment says. |
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_transcript.rs` | `decode` reads 32 big-endian bytes as a number modulo r. |
+| `src/reference_proof.rs` | The point readers behave as the ones that develop's `load_proof` uses. |
+| `src/reference_verify.rs` | `word_at` returns the 32 bytes from `start`. |
+| `src/reference_shplemini.rs` | `P` is the BN254 base-field modulus. |
+| `src/reference_error.rs` | `VerifyError` has develop's variants. |
 | `src/host_log.rs` | `HostLog` appends one `Call` with every input for each hash, MSM, addition, multiplication and pairing check, and returns the next answer of that kind. `inverse_words` appends to `hints` instead, because the two verifiers ask for different inverses: the references compute each one with crypto-bigint, and the core checks each answer. `Host::g1_msm` panics on lengths that `SorobanHost` or the host refuses. Curve checks are not logged: `Curve::point` and `CurveCheck::is_on_curve` reject exactly the points in `bad`; `same_calls` compares every input of every call. |
 | `crates/ultrahonk-core/src/host.rs` | The `Host` trait: declarations only, no code. |
 | `crates/ultrahonk-core/src/`, except `host.rs` | `check_mul` covers the multiplication in `field.rs`. No claim covers the rest yet. |

@@ -1,70 +1,108 @@
-/// Why a G1 point encoding was rejected at parse time.
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+//! Reference parser: develop's (f5b60dd, 0.2.0-beta.1) `load_proof` and `pairing_points` in
+//! `proof.rs`, and the point constructors of `types.rs` that they use. It keeps the order of the
+//! checks and their errors.
+//!
+//! Values and points are those of `reference_transcript`: an `Fr` is its canonical value
+//! (`U256`) and a point the 64 bytes `x || y` that develop's `G1Point` holds. [`Reader`] is
+//! develop's, with the bytes passed to each call. The host's curve check is [`CurveCheck`].
+//!
+//! develop's `for` loops over iterators are `while` loops over indices with the same order, and
+//! each loop is a function, because Aeneas translates no return from a nested loop. In those
+//! loops a `match` stands for `?`. Each other change is marked `// differs:`.
+
+use crate::reference::less;
+use crate::reference_error::VerifyError;
+use crate::reference_shplemini::P;
+use crate::reference_transcript::{
+    be_number, Point, Reader, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE,
+};
+
+/// The host's `bn254_g1_is_on_curve`, for coordinates below p.
+// differs: a trait, so that a claim supplies the answers. The check is not a logged call: it is
+// a pure function of the point.
+pub trait CurveCheck {
+    /// Whether the point `x || y` is on the curve or at infinity.
+    fn is_on_curve(&self, point: &Point) -> bool;
+}
+
+/// develop `PointError`.
+#[derive(Clone, Copy)]
 pub enum PointError {
-    /// A coordinate was greater than or equal to the base-field modulus.
     CoordinateOutOfRange,
-    /// Coordinates were in range but the point is not on the curve.
     NotOnCurve,
 }
 
-/// True when `v` is a canonical base-field element, i.e. strictly below `p`.
-///
-/// Big-endian lexicographic comparison is the same as numeric comparison for
-/// fixed-width big-endian encodings, so this is a constant-shape byte compare.
-#[inline]
-pub fn fp_in_range(v: &Word) -> bool {
-    *v < BN254_FP_MODULUS_BE
+/// develop `fp_in_range`.
+// differs: compares numbers; develop compares the big-endian bytes, which is the same order.
+pub fn fp_in_range(v: &[u8; 32]) -> bool {
+    let modulus = P;
+    less(&be_number(v), &modulus)
 }
 
-/// Unchecked. Crate-internal only: it performs no range or curve validation, so
-/// exposing it would let a consumer build a point from untrusted bytes and reach
-/// the host operations without the checks audit finding L-04 exists to add. Use
-/// [`Self::try_from_xy`] for anything derived from caller-supplied data.
-pub fn from_xy(x: &Word, y: &Word) -> Self {
-    let mut bytes: [u8; 64] = [0u8; 64];
-    bytes[..32].copy_from_slice(x);
-    bytes[32..].copy_from_slice(y);
-    Self::from_bytes(&bytes)
+/// develop `G1Point::from_xy`: the bytes `x || y`, unchecked.
+pub fn from_xy(x: &[u8; 32], y: &[u8; 32]) -> Point {
+    let mut bytes = [0u8; GROUP_ELEMENT_SIZE];
+    bytes[..FIELD_ELEMENT_SIZE].copy_from_slice(x);
+    bytes[FIELD_ELEMENT_SIZE..].copy_from_slice(y);
+    bytes
 }
 
-/// Validating constructor: rejects malformed encodings instead of deferring
-/// the failure to a host trap.
-///
-/// The order of the two checks is load-bearing. `Bn254G1Affine::from_array`
-/// performs no validation at all, and the host's `g1_is_on_curve` is *not*
-/// a safe first check: it deserialises with `PointValidationMode::NoCheck`,
-/// but `NoCheck` still parses each coordinate as an `Fp`, so a coordinate at
-/// or above the base modulus makes that call itself error — which is a trap
-/// in the guest, i.e. exactly the failure mode we are removing. The guest-side
-/// range check must therefore come first.
-pub fn try_from_xy(x: &Word, y: &Word) -> Result<Self, PointError> {
-    // 1) Guest-side range check against the BN254 base modulus. Cannot trap.
+/// develop `G1Point::try_from_xy`.
+pub fn try_from_xy<H: CurveCheck>(
+    host: &H,
+    x: &[u8; 32],
+    y: &[u8; 32],
+) -> Result<Point, PointError> {
     if !fp_in_range(x) || !fp_in_range(y) {
         return Err(PointError::CoordinateOutOfRange);
     }
-    let mut bytes: [u8; 64] = [0u8; 64];
-    bytes[..32].copy_from_slice(x);
-    bytes[32..].copy_from_slice(y);
-    let pt = Point(Bn254G1Affine::from_array(&bytes));
-    // 2) Only now is the host curve check safe to call. It accepts infinity.
-    if !env.crypto().bn254().g1_is_on_curve(pt.as_bn254()) {
+    let pt = from_xy(x, y);
+    if !host.is_on_curve(&pt) {
         return Err(PointError::NotOnCurve);
     }
     Ok(pt)
 }
 
-/// Validating constructor for the 64-byte `x || y` verification-key layout.
-pub fn try_from_bytes(bytes: &[u8; 64]) -> Result<Self, PointError> {
-    let x: &Word = bytes[..32].try_into().expect("x");
-    let y: &Word = bytes[32..].try_into().expect("y");
-    Self::try_from_xy(x, y)
+/// develop `Reader::g1`.
+pub fn g1<H: CurveCheck>(r: &mut Reader, b: &[u8], host: &H) -> Result<Point, VerifyError> {
+    let x = r.word(b);
+    let y = r.word(b);
+    // differs: a `match` for develop's `map_err`.
+    match try_from_xy(host, &x, &y) {
+        Ok(point) => Ok(point),
+        Err(_) => Err(VerifyError::InvalidPoint),
+    }
 }
 
-/// A G1 point with both coordinates below the base-field modulus, on the
-/// curve or at infinity.
-// bb v6.1.0: honk_contract.hpp, bytesToG1Point; honk_zk_contract.hpp, bytesToG1Point
-fn g1(&mut self) -> Result<Point, VerifyError> {
-    let x = self.word()?;
-    let y = self.word()?;
-    Point::try_from_xy(x, y).map_err(|_| VerifyError::InvalidPoint)
+/// develop's test `*point == &infinity`: the point's bytes are zero.
+// differs: develop compares host objects; the point at infinity has zero bytes.
+pub fn is_infinity(p: &Point) -> bool {
+    let mut i = 0;
+    while i < GROUP_ELEMENT_SIZE {
+        if p[i] != 0 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// develop `load_proof`, the loop that reads `count` fold commitments into `out`.
+#[allow(clippy::question_mark, reason = "Aeneas translates no `?` in a loop")]
+pub fn read_points<H: CurveCheck, const N: usize>(
+    r: &mut Reader,
+    b: &[u8],
+    host: &H,
+    out: &mut [Point; N],
+    count: usize,
+) -> Result<(), VerifyError> {
+    let mut i = 0;
+    while i < count {
+        match g1(r, b, host) {
+            Ok(point) => out[i] = point,
+            Err(e) => return Err(e),
+        }
+        i += 1;
+    }
+    Ok(())
 }
