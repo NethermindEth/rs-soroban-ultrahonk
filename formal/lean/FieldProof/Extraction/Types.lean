@@ -179,6 +179,40 @@ structure ultrahonk_core.transcript.Keccak (Self : Type _) where
     ((Array Std.U8 32#usize) × Self)
   hash : Self → Slice Std.U8 → Result ((Array Std.U8 32#usize) × Self)
 
+/-- [ultrahonk_core::transcript::Words]
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 62:0-62:16
+    Name pattern: [ultrahonk_core::transcript::Words] -/
+@[reducible, rust_type "ultrahonk_core::transcript::Words"]
+def ultrahonk_core.transcript.Words := Slice Std.U8
+
+/-- [ultrahonk_core::types::RelationParameters]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 147:0-147:29
+    Name pattern: [ultrahonk_core::types::RelationParameters]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::types::RelationParameters"]
+structure ultrahonk_core.types.RelationParameters where
+  eta : ultrahonk_core.field.Fr
+  rom_logup_gamma : ultrahonk_core.field.Fr
+  beta : ultrahonk_core.field.Fr
+  gamma : ultrahonk_core.field.Fr
+  public_inputs_delta : ultrahonk_core.field.Fr
+
+/-- [ultrahonk_core::types::Transcript]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 160:0-160:21
+    Name pattern: [ultrahonk_core::types::Transcript]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::types::Transcript"]
+structure ultrahonk_core.types.Transcript where
+  rel_params : ultrahonk_core.types.RelationParameters
+  alphas : Array ultrahonk_core.field.Fr 30#usize
+  gate_challenges : Array ultrahonk_core.field.Fr 25#usize
+  libra_challenge : Option ultrahonk_core.field.Fr
+  sumcheck_u_challenges : Array ultrahonk_core.field.Fr 25#usize
+  rho : ultrahonk_core.field.Fr
+  gemini_r : ultrahonk_core.field.Fr
+  shplonk_nu : ultrahonk_core.field.Fr
+  shplonk_z : ultrahonk_core.field.Fr
+
 /-- [ultrahonk_core::types::Wire]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 91:0-91:13
     Name pattern: [ultrahonk_core::types::Wire]
@@ -352,13 +386,13 @@ inductive reference_proof.PointError where
 | NotOnCurve : reference_proof.PointError
 
 /-- [field_proof::reference_transcript::Reader]
-    Source: 'src/reference_transcript.rs', lines 134:0-136:1
+    Source: 'src/reference_transcript.rs', lines 141:0-143:1
     Visibility: public -/
 structure reference_transcript.Reader where
   pos : Std.Usize
 
 /-- [field_proof::reference_transcript::ZkProof]
-    Source: 'src/reference_transcript.rs', lines 103:0-110:1
+    Source: 'src/reference_transcript.rs', lines 110:0-117:1
     Visibility: public -/
 structure reference_transcript.ZkProof where
   gemini_masking_poly : Array Std.U8 64#usize
@@ -369,7 +403,7 @@ structure reference_transcript.ZkProof where
   libra_poly_evals : Array (crypto_bigint.uint.Uint 4#usize) 4#usize
 
 /-- [field_proof::reference_transcript::Proof]
-    Source: 'src/reference_transcript.rs', lines 113:0-130:1
+    Source: 'src/reference_transcript.rs', lines 120:0-137:1
     Visibility: public -/
 structure reference_transcript.Proof where
   pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize
@@ -398,6 +432,37 @@ structure reference_shplemini.VerificationKey where
   num_public_inputs : Std.U64
   pub_inputs_offset : Std.U64
   commitments : Array (Array Std.U8 64#usize) 28#usize
+
+/-- [field_proof::reference_transcript::Round]
+    Source: 'src/reference_transcript.rs', lines 167:0-170:1
+    Visibility: public -/
+structure reference_transcript.Round where
+  bytes : Array Std.U8 1568#usize
+  len : Std.Usize
+
+/-- [field_proof::reference_transcript::RelationParameters]
+    Source: 'src/reference_transcript.rs', lines 215:0-221:1
+    Visibility: public -/
+structure reference_transcript.RelationParameters where
+  eta : crypto_bigint.uint.Uint 4#usize
+  rom_logup_gamma : crypto_bigint.uint.Uint 4#usize
+  beta : crypto_bigint.uint.Uint 4#usize
+  gamma : crypto_bigint.uint.Uint 4#usize
+  public_inputs_delta : crypto_bigint.uint.Uint 4#usize
+
+/-- [field_proof::reference_transcript::Transcript]
+    Source: 'src/reference_transcript.rs', lines 224:0-234:1
+    Visibility: public -/
+structure reference_transcript.Transcript where
+  rel_params : reference_transcript.RelationParameters
+  alphas : Array (crypto_bigint.uint.Uint 4#usize) 30#usize
+  gate_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize
+  libra_challenge : Option (crypto_bigint.uint.Uint 4#usize)
+  sumcheck_u_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize
+  rho : crypto_bigint.uint.Uint 4#usize
+  gemini_r : crypto_bigint.uint.Uint 4#usize
+  shplonk_nu : crypto_bigint.uint.Uint 4#usize
+  shplonk_z : crypto_bigint.uint.Uint 4#usize
 
 /-- [field_proof::reference_vk::Verifier]
     Source: 'src/reference_vk.rs', lines 40:0-43:1

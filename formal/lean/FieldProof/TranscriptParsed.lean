@@ -1,8 +1,5 @@
 import FieldProof.VkHost
-import FieldProof.TranscriptBytes
-import FieldProof.TranscriptHostLog
-import FieldProof.TranscriptRefDefs
-import FieldProof.TranscriptCore
+import FieldProof.TranscriptRefMain
 /-! A proof that develop's parser accepts holds the words that the transcript reads (`Tx.PP`):
 each scalar the parser returns encodes back to its word, because the parser checked that the
 word is below `r`. -/

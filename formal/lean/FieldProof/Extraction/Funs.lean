@@ -2437,6 +2437,19 @@ def ultrahonk_core.field.Plain.to_words
   let a ← ultrahonk_core.field.mont.canonical self
   ultrahonk_core.field.mont.to_words a
 
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<&'_0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for &'_1 ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<&'1 ultrahonk_core::field::Fr, &'0 ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
 /-- [ultrahonk_core::proof::LOW_LIMB_BYTES]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 26:0-26:27
     Name pattern: [ultrahonk_core::proof::LOW_LIMB_BYTES] -/
@@ -4143,6 +4156,537 @@ def ultrahonk_core.shplemini.MAX_MSM_SIZE : Result Std.Usize :=
   "ultrahonk_core::types::GROUP_ELEMENT_SIZE"]
 def ultrahonk_core.types.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
 
+/-- [ultrahonk_core::transcript::POINT]
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 39:0-39:18
+    Name pattern: [ultrahonk_core::transcript::POINT] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::transcript::POINT"]
+def ultrahonk_core.transcript.POINT : Result Std.Usize :=
+  ultrahonk_core.types.GROUP_ELEMENT_SIZE /
+    ultrahonk_core.types.FIELD_ELEMENT_SIZE
+
+/-- [ultrahonk_core::transcript::to_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 51:0-51:40
+    Name pattern: [ultrahonk_core::transcript::to_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::to_challenge"]
+def ultrahonk_core.transcript.to_challenge
+  (digest : Array Std.U8 32#usize) : Result ultrahonk_core.field.Fr := do
+  ultrahonk_core.field.Fr.from_array digest
+
+/-- [ultrahonk_core::transcript::rehash]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 56:0-56:57
+    Name pattern: [ultrahonk_core::transcript::rehash] -/
+@[rust_fun "ultrahonk_core::transcript::rehash"]
+def ultrahonk_core.transcript.rehash
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.field.Fr × K)
+  := do
+  let a ← ultrahonk_core.field.Fr.to_bytes previous
+  let s ← lift (Array.to_slice a)
+  let (a1, keccak1) ← KeccakInst.hash keccak s
+  let f ← ultrahonk_core.transcript.to_challenge a1
+  ok (f, keccak1)
+
+/-- [ultrahonk_core::transcript::{ultrahonk_core::transcript::Words<'a>}::take]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 67:4-67:48
+    Name pattern: [ultrahonk_core::transcript::{ultrahonk_core::transcript::Words<'a>}::take] -/
+@[rust_fun
+  "ultrahonk_core::transcript::{ultrahonk_core::transcript::Words<'a>}::take"]
+def ultrahonk_core.transcript.Words.take
+  (self : ultrahonk_core.transcript.Words) (count : Std.Usize) :
+  Result ((Slice Std.U8) × ultrahonk_core.transcript.Words)
+  := do
+  let i ← count * ultrahonk_core.types.FIELD_ELEMENT_SIZE
+  let (head, tail) ← core.slice.Slice.split_at self i
+  ok (head, tail)
+
+/-- [ultrahonk_core::transcript::round_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 77:0-77:90
+    Name pattern: [ultrahonk_core::transcript::round_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::round_challenge"]
+def ultrahonk_core.transcript.round_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : ultrahonk_core.field.Fr) (words : Slice Std.U8) :
+  Result (ultrahonk_core.field.Fr × K)
+  := do
+  let bytes := Array.repeat 1568#usize 0#u8
+  let i := Slice.len words
+  let len ← ultrahonk_core.types.FIELD_ELEMENT_SIZE + i
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) bytes
+      { «end» := ultrahonk_core.types.FIELD_ELEMENT_SIZE }
+  let a ← ultrahonk_core.field.Fr.to_bytes previous_challenge
+  let s1 ← lift (Array.to_slice a)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let bytes1 := index_mut_back s2
+  let (s3, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) bytes1
+      { start := ultrahonk_core.types.FIELD_ELEMENT_SIZE, «end» := len }
+  let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 words
+  let bytes2 := index_mut_back1 s4
+  let s5 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) bytes2
+      { «end» := len }
+  let (a1, keccak1) ← KeccakInst.hash keccak s5
+  let f ← ultrahonk_core.transcript.to_challenge a1
+  ok (f, keccak1)
+
+/-- [ultrahonk_core::transcript::generate_eta_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 88:0-93:13
+    Name pattern: [ultrahonk_core::transcript::generate_eta_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_eta_challenge"]
+def ultrahonk_core.transcript.generate_eta_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (words : ultrahonk_core.transcript.Words)
+  (vk_hash : ultrahonk_core.field.Fr) :
+  Result ((ultrahonk_core.field.Fr × ultrahonk_core.field.Fr) × K ×
+    ultrahonk_core.transcript.Words)
+  := do
+  let masking ← if zk
+                  then ultrahonk_core.transcript.POINT
+                  else ok 0#usize
+  let i ← ultrahonk_core.types.PAIRING_POINTS_SIZE + masking
+  let i1 ← ultrahonk_core.transcript.POINT
+  let i2 ← 3#usize * i1
+  let i3 ← i + i2
+  let (tail, words1) ← ultrahonk_core.transcript.Words.take words i3
+  let a ← ultrahonk_core.field.Fr.to_bytes vk_hash
+  let (a1, keccak1) ← KeccakInst.hash_first keccak a tail
+  let eta ← ultrahonk_core.transcript.to_challenge a1
+  let (rom_logup_gamma, keccak2) ←
+    ultrahonk_core.transcript.rehash KeccakInst keccak1 eta
+  ok ((eta, rom_logup_gamma), keccak2, words1)
+
+/-- [ultrahonk_core::transcript::generate_beta_gamma_challenges]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 103:0-107:13
+    Name pattern: [ultrahonk_core::transcript::generate_beta_gamma_challenges] -/
+@[rust_fun "ultrahonk_core::transcript::generate_beta_gamma_challenges"]
+def ultrahonk_core.transcript.generate_beta_gamma_challenges
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous : ultrahonk_core.field.Fr) :
+  Result ((ultrahonk_core.field.Fr × ultrahonk_core.field.Fr) × K ×
+    ultrahonk_core.transcript.Words)
+  := do
+  let i ← ultrahonk_core.transcript.POINT
+  let i1 ← 3#usize * i
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words i1
+  let (beta, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak previous s
+  let (gamma, keccak2) ←
+    ultrahonk_core.transcript.rehash KeccakInst keccak1 beta
+  ok ((beta, gamma), keccak2, words1)
+
+/-- [ultrahonk_core::transcript::generate_relation_parameters_challenges]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 116:0-121:23
+    Name pattern: [ultrahonk_core::transcript::generate_relation_parameters_challenges] -/
+@[rust_fun
+  "ultrahonk_core::transcript::generate_relation_parameters_challenges"]
+def ultrahonk_core.transcript.generate_relation_parameters_challenges
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (words : ultrahonk_core.transcript.Words)
+  (vk_hash : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.types.RelationParameters × K ×
+    ultrahonk_core.transcript.Words)
+  := do
+  let ((eta, rom_logup_gamma), keccak1, words1) ←
+    ultrahonk_core.transcript.generate_eta_challenge KeccakInst keccak zk words
+      vk_hash
+  let ((beta, gamma), keccak2, words2) ←
+    ultrahonk_core.transcript.generate_beta_gamma_challenges KeccakInst keccak1
+      words1 rom_logup_gamma
+  ok
+    ({
+       eta,
+       rom_logup_gamma,
+       beta,
+       gamma,
+       public_inputs_delta := ultrahonk_core.field.Fr.ZERO
+     }, keccak2, words2)
+
+/-- [ultrahonk_core::types::NUMBER_OF_SUBRELATIONS]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 15:0-15:39
+    Name pattern: [ultrahonk_core::types::NUMBER_OF_SUBRELATIONS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUMBER_OF_SUBRELATIONS"]
+def ultrahonk_core.types.NUMBER_OF_SUBRELATIONS : Std.Usize := 31#usize
+
+/-- [ultrahonk_core::types::NUMBER_OF_ALPHAS]
+    Source: 'crates/ultrahonk-core/src/types.rs', lines 17:0-17:33
+    Name pattern: [ultrahonk_core::types::NUMBER_OF_ALPHAS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "ultrahonk_core::types::NUMBER_OF_ALPHAS"]
+def ultrahonk_core.types.NUMBER_OF_ALPHAS : Result Std.Usize :=
+  ultrahonk_core.types.NUMBER_OF_SUBRELATIONS - 1#usize
+
+/-- [ultrahonk_core::transcript::generate_alpha_challenges]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 145:4-148:5
+    Name pattern: [ultrahonk_core::transcript::generate_alpha_challenges] -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::transcript::generate_alpha_challenges"]
+def ultrahonk_core.transcript.generate_alpha_challenges_loop.body
+  (alpha : ultrahonk_core.field.Fr) (words : ultrahonk_core.transcript.Words)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) (i : Std.Usize) :
+  Result (ControlFlow (ultrahonk_core.transcript.Words × (Array
+    ultrahonk_core.field.Fr 30#usize) × Std.Usize) ((Slice Std.U8) × (Array
+    ultrahonk_core.field.Fr 30#usize)))
+  := do
+  let i1 ← ultrahonk_core.types.NUMBER_OF_ALPHAS
+  if i < i1
+  then
+    let i2 ← i - 1#usize
+    let f ← Array.index_usize alphas i2
+    let f1 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f alpha
+    let a ← Array.update alphas i f1
+    let i3 ← i + 1#usize
+    ok (cont (words, a, i3))
+  else ok (done (words, alphas))
+
+/-- [ultrahonk_core::transcript::generate_alpha_challenges]: loop 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 145:4-148:5
+    Name pattern: [ultrahonk_core::transcript::generate_alpha_challenges] -/
+@[rust_loop, rust_fun "ultrahonk_core::transcript::generate_alpha_challenges"]
+def ultrahonk_core.transcript.generate_alpha_challenges_loop
+  (words : ultrahonk_core.transcript.Words) (alpha : ultrahonk_core.field.Fr)
+  (alphas : Array ultrahonk_core.field.Fr 30#usize) (i : Std.Usize) :
+  Result ((Slice Std.U8) × (Array ultrahonk_core.field.Fr 30#usize))
+  := do
+  loop
+    (fun (words1, alphas1, i1) =>
+      ultrahonk_core.transcript.generate_alpha_challenges_loop.body alpha
+      words1 alphas1 i1)
+    (words, alphas, i)
+
+/-- [ultrahonk_core::transcript::generate_alpha_challenges]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 135:0-139:27
+    Name pattern: [ultrahonk_core::transcript::generate_alpha_challenges] -/
+@[rust_fun "ultrahonk_core::transcript::generate_alpha_challenges"]
+def ultrahonk_core.transcript.generate_alpha_challenges
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) :
+  Result ((Array ultrahonk_core.field.Fr 30#usize) × K ×
+    ultrahonk_core.transcript.Words)
+  := do
+  let i ← ultrahonk_core.transcript.POINT
+  let i1 ← 2#usize * i
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words i1
+  let (alpha, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge s
+  let alphas ← ultrahonk_core.field.Fr.zero_array 30#usize
+  let f ← ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone alpha
+  let a ← Array.update alphas 0#usize f
+  let (s1, alphas1) ←
+    ultrahonk_core.transcript.generate_alpha_challenges_loop words1 alpha a
+      1#usize
+  ok (alphas1, keccak1, s1)
+
+/-- [ultrahonk_core::transcript::generate_gate_challenges]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 163:4-166:5
+    Name pattern: [ultrahonk_core::transcript::generate_gate_challenges] -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::transcript::generate_gate_challenges"]
+def ultrahonk_core.transcript.generate_gate_challenges_loop.body
+  (log_n : Std.Usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array ultrahonk_core.field.Fr 25#usize) × Std.Usize)
+    (Array ultrahonk_core.field.Fr 25#usize))
+  := do
+  if i < log_n
+  then
+    if i < ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
+    then
+      let i1 ← i - 1#usize
+      let f ← Array.index_usize gate_challenges i1
+      let f1 ← Array.index_usize gate_challenges i1
+      let f2 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f f1
+      let a ← Array.update gate_challenges i f2
+      let i2 ← i + 1#usize
+      ok (cont (a, i2))
+    else ok (done gate_challenges)
+  else ok (done gate_challenges)
+
+/-- [ultrahonk_core::transcript::generate_gate_challenges]: loop 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 163:4-166:5
+    Name pattern: [ultrahonk_core::transcript::generate_gate_challenges] -/
+@[rust_loop, rust_fun "ultrahonk_core::transcript::generate_gate_challenges"]
+def ultrahonk_core.transcript.generate_gate_challenges_loop
+  (log_n : Std.Usize)
+  (gate_challenges : Array ultrahonk_core.field.Fr 25#usize) (i : Std.Usize) :
+  Result (Array ultrahonk_core.field.Fr 25#usize)
+  := do
+  loop
+    (fun (gate_challenges1, i1) =>
+      ultrahonk_core.transcript.generate_gate_challenges_loop.body log_n
+      gate_challenges1 i1)
+    (gate_challenges, i)
+
+/-- [ultrahonk_core::transcript::generate_gate_challenges]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 155:0-159:33
+    Name pattern: [ultrahonk_core::transcript::generate_gate_challenges] -/
+@[rust_fun "ultrahonk_core::transcript::generate_gate_challenges"]
+def ultrahonk_core.transcript.generate_gate_challenges
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : ultrahonk_core.field.Fr) (log_n : Std.Usize) :
+  Result ((Array ultrahonk_core.field.Fr 25#usize) × K)
+  := do
+  let gate_challenges ← ultrahonk_core.field.Fr.zero_array 25#usize
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.rehash KeccakInst keccak previous_challenge
+  let a ← Array.update gate_challenges 0#usize f
+  let gate_challenges1 ←
+    ultrahonk_core.transcript.generate_gate_challenges_loop log_n a 1#usize
+  ok (gate_challenges1, keccak1)
+
+/-- [ultrahonk_core::transcript::generate_libra_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 172:0-176:7
+    Name pattern: [ultrahonk_core::transcript::generate_libra_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_libra_challenge"]
+def ultrahonk_core.transcript.generate_libra_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.field.Fr × K × ultrahonk_core.transcript.Words)
+  := do
+  let i ← ultrahonk_core.transcript.POINT
+  let i1 ← i + 1#usize
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words i1
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge s
+  ok (f, keccak1, words1)
+
+/-- [ultrahonk_core::transcript::generate_sumcheck_challenges]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 197:4-202:5
+    Name pattern: [ultrahonk_core::transcript::generate_sumcheck_challenges] -/
+@[rust_loop_body, rust_fun
+  "ultrahonk_core::transcript::generate_sumcheck_challenges"]
+def ultrahonk_core.transcript.generate_sumcheck_challenges_loop.body
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K)
+  (log_n : Std.Usize) (length : Std.Usize) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr)
+  (challenges : Array ultrahonk_core.field.Fr 25#usize) (i : Std.Usize) :
+  Result (ControlFlow (K × ultrahonk_core.transcript.Words ×
+    ultrahonk_core.field.Fr × (Array ultrahonk_core.field.Fr 25#usize) ×
+    Std.Usize) (K × (Slice Std.U8) × ultrahonk_core.field.Fr × (Array
+    ultrahonk_core.field.Fr 25#usize)))
+  := do
+  if i < log_n
+  then
+    if i < ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N
+    then
+      let (univariate, words1) ←
+        ultrahonk_core.transcript.Words.take words length
+      let (previous_challenge1, keccak1) ←
+        ultrahonk_core.transcript.round_challenge KeccakInst keccak
+          previous_challenge univariate
+      let f ←
+        ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone previous_challenge1
+      let a ← Array.update challenges i f
+      let i1 ← i + 1#usize
+      ok (cont (keccak1, words1, previous_challenge1, a, i1))
+    else ok (done (keccak, words, previous_challenge, challenges))
+  else ok (done (keccak, words, previous_challenge, challenges))
+
+/-- [ultrahonk_core::transcript::generate_sumcheck_challenges]: loop 0:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 197:4-202:5
+    Name pattern: [ultrahonk_core::transcript::generate_sumcheck_challenges] -/
+@[rust_loop, rust_fun
+  "ultrahonk_core::transcript::generate_sumcheck_challenges"]
+def ultrahonk_core.transcript.generate_sumcheck_challenges_loop
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) (log_n : Std.Usize)
+  (length : Std.Usize) (challenges : Array ultrahonk_core.field.Fr 25#usize)
+  (i : Std.Usize) :
+  Result (K × (Slice Std.U8) × ultrahonk_core.field.Fr × (Array
+    ultrahonk_core.field.Fr 25#usize))
+  := do
+  loop
+    (fun (keccak1, words1, previous_challenge1, challenges1, i1) =>
+      ultrahonk_core.transcript.generate_sumcheck_challenges_loop.body
+      KeccakInst log_n length keccak1 words1 previous_challenge1 challenges1
+      i1)
+    (keccak, words, previous_challenge, challenges, i)
+
+/-- [ultrahonk_core::transcript::generate_sumcheck_challenges]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 183:0-189:39
+    Name pattern: [ultrahonk_core::transcript::generate_sumcheck_challenges] -/
+@[rust_fun "ultrahonk_core::transcript::generate_sumcheck_challenges"]
+def ultrahonk_core.transcript.generate_sumcheck_challenges
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) (log_n : Std.Usize) :
+  Result (((Array ultrahonk_core.field.Fr 25#usize) × ultrahonk_core.field.Fr)
+    × K × ultrahonk_core.transcript.Words)
+  := do
+  let length ←
+    if zk
+    then ok ultrahonk_core.types.ZK_BATCHED_RELATION_PARTIAL_LENGTH
+    else ok ultrahonk_core.types.BATCHED_RELATION_PARTIAL_LENGTH
+  let challenges ← ultrahonk_core.field.Fr.zero_array 25#usize
+  let (keccak1, s, previous_challenge1, challenges1) ←
+    ultrahonk_core.transcript.generate_sumcheck_challenges_loop KeccakInst
+      keccak words previous_challenge log_n length challenges 0#usize
+  ok ((challenges1, previous_challenge1), keccak1, s)
+
+/-- [ultrahonk_core::transcript::generate_rho_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 209:0-214:7
+    Name pattern: [ultrahonk_core::transcript::generate_rho_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_rho_challenge"]
+def ultrahonk_core.transcript.generate_rho_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.field.Fr × K × ultrahonk_core.transcript.Words)
+  := do
+  let count ←
+    if zk
+    then
+      do
+      let i ← ultrahonk_core.types.NUMBER_OF_ENTITIES_ZK
+      let i1 ← i + 1#usize
+      let i2 ← ultrahonk_core.transcript.POINT
+      let i3 ← 2#usize * i2
+      i1 + i3
+    else ok ultrahonk_core.types.NUMBER_OF_ENTITIES
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words count
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge s
+  ok (f, keccak1, words1)
+
+/-- [ultrahonk_core::transcript::generate_gemini_r_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 225:0-230:7
+    Name pattern: [ultrahonk_core::transcript::generate_gemini_r_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_gemini_r_challenge"]
+def ultrahonk_core.transcript.generate_gemini_r_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) (log_n : Std.Usize) :
+  Result (ultrahonk_core.field.Fr × K × ultrahonk_core.transcript.Words)
+  := do
+  let i ← lift (core.num.Usize.saturating_sub log_n 1#usize)
+  let i1 ← ultrahonk_core.transcript.POINT
+  let i2 ← i1 * i
+  let (round, words1) ← ultrahonk_core.transcript.Words.take words i2
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge round
+  ok (f, keccak1, words1)
+
+/-- [ultrahonk_core::transcript::generate_shplonk_nu_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 237:0-243:7
+    Name pattern: [ultrahonk_core::transcript::generate_shplonk_nu_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_shplonk_nu_challenge"]
+def ultrahonk_core.transcript.generate_shplonk_nu_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) (log_n : Std.Usize) :
+  Result (ultrahonk_core.field.Fr × K × ultrahonk_core.transcript.Words)
+  := do
+  let libra ←
+    if zk
+    then ok ultrahonk_core.types.LIBRA_EVALUATIONS
+    else ok 0#usize
+  let i ← log_n + libra
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words i
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge s
+  ok (f, keccak1, words1)
+
+/-- [ultrahonk_core::transcript::generate_shplonk_z_challenge]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 250:0-254:7
+    Name pattern: [ultrahonk_core::transcript::generate_shplonk_z_challenge] -/
+@[rust_fun "ultrahonk_core::transcript::generate_shplonk_z_challenge"]
+def ultrahonk_core.transcript.generate_shplonk_z_challenge
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (words : ultrahonk_core.transcript.Words)
+  (previous_challenge : ultrahonk_core.field.Fr) :
+  Result (ultrahonk_core.field.Fr × K × ultrahonk_core.transcript.Words)
+  := do
+  let i ← ultrahonk_core.transcript.POINT
+  let (s, words1) ← ultrahonk_core.transcript.Words.take words i
+  let (f, keccak1) ←
+    ultrahonk_core.transcript.round_challenge KeccakInst keccak
+      previous_challenge s
+  ok (f, keccak1, words1)
+
+/-- [ultrahonk_core::transcript::generate_transcript]:
+    Source: 'crates/ultrahonk-core/src/transcript.rs', lines 272:0-278:15
+    Name pattern: [ultrahonk_core::transcript::generate_transcript]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::transcript::generate_transcript"]
+def ultrahonk_core.transcript.generate_transcript
+  {K : Type _} (KeccakInst : ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (zk : Bool) (proof : Slice Std.U8) (vk_hash : ultrahonk_core.field.Fr)
+  (log_n : Std.Usize) :
+  Result (ultrahonk_core.types.Transcript × K)
+  := do
+  let (rel_params, keccak1, words) ←
+    ultrahonk_core.transcript.generate_relation_parameters_challenges
+      KeccakInst keccak zk proof vk_hash
+  let (alphas, keccak2, words1) ←
+    ultrahonk_core.transcript.generate_alpha_challenges KeccakInst keccak1
+      words rel_params.gamma
+  let f ← Array.index_usize alphas 0#usize
+  let (gate_challenges, keccak3) ←
+    ultrahonk_core.transcript.generate_gate_challenges KeccakInst keccak2 f
+      log_n
+  let (keccak4, words2, libra_challenge) ←
+    if zk
+    then
+      do
+      let f1 ← Array.index_usize gate_challenges 0#usize
+      let (f2, keccak5, words3) ←
+        ultrahonk_core.transcript.generate_libra_challenge KeccakInst keccak3
+          words1 f1
+      ok (keccak5, words3, some f2)
+    else ok (keccak3, words1, none)
+  let before_sumcheck ←
+    match libra_challenge with
+    | none =>
+      do
+      let f1 ← Array.index_usize gate_challenges 0#usize
+      ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone f1
+    | some challenge =>
+      ultrahonk_core.field.Fr.Insts.CoreCloneClone.clone challenge
+  let ((sumcheck_u_challenges, previous_challenge), keccak5, words3) ←
+    ultrahonk_core.transcript.generate_sumcheck_challenges KeccakInst keccak4
+      zk words2 before_sumcheck log_n
+  let (rho, keccak6, words4) ←
+    ultrahonk_core.transcript.generate_rho_challenge KeccakInst keccak5 zk
+      words3 previous_challenge
+  let (gemini_r, keccak7, words5) ←
+    ultrahonk_core.transcript.generate_gemini_r_challenge KeccakInst keccak6
+      words4 rho log_n
+  let (shplonk_nu, keccak8, words6) ←
+    ultrahonk_core.transcript.generate_shplonk_nu_challenge KeccakInst keccak7
+      zk words5 gemini_r log_n
+  let (shplonk_z, keccak9, _) ←
+    ultrahonk_core.transcript.generate_shplonk_z_challenge KeccakInst keccak8
+      words6 shplonk_nu
+  ok
+    ({
+       rel_params,
+       alphas,
+       gate_challenges,
+       libra_challenge,
+       sumcheck_u_challenges,
+       rho,
+       gemini_r,
+       shplonk_nu,
+       shplonk_z
+     }, keccak9)
+
 /-- [ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES]
     Source: 'crates/ultrahonk-core/src/types.rs', lines 51:0-51:47
     Name pattern: [ultrahonk_core::types::NUMBER_OF_PRECOMPUTED_ENTITIES]
@@ -4236,7 +4780,7 @@ def ultrahonk_core.verify.verify
   ultrahonk_core.transcript.Keccak H) (public_inputsPublicInputsInst :
   ultrahonk_core.public_inputs.PublicInputs H) (host : H) (zk : Bool)
   (vk : ultrahonk_core.vk.VerificationKey Clause0_Clause0_Point)
-  (_vk_hash : ultrahonk_core.field.Fr) (proof_bytes : Slice Std.U8) :
+  (vk_hash : ultrahonk_core.field.Fr) (proof_bytes : Slice Std.U8) :
   Result ((core.result.Result Unit ultrahonk_core.verify.VerifyError) × H)
   := do
   let i ←
@@ -4264,7 +4808,10 @@ def ultrahonk_core.verify.verify
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue _ =>
-        ok (core.result.Result.Ok (), host)
+        let (_, host1) ←
+          ultrahonk_core.transcript.generate_transcript transcriptKeccakInst
+            host zk proof_bytes vk_hash log_n
+        ok (core.result.Result.Ok (), host1)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -4787,7 +5334,7 @@ def host_log.Bytes64.Insts.CoreMarkerCopy : core.marker.Copy host_log.Bytes64
 }
 
 /-- [field_proof::reference_transcript::FIELD_ELEMENT_SIZE]
-    Source: 'src/reference_transcript.rs', lines 26:0-26:41
+    Source: 'src/reference_transcript.rs', lines 28:0-28:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.FIELD_ELEMENT_SIZE : Std.Usize := 32#usize
@@ -4836,7 +5383,7 @@ def reference_verify.word_at
   reference_verify.word_at_loop bytes start word 0#usize
 
 /-- [field_proof::reference_transcript::be_number]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 53:4-58:5
+    Source: 'src/reference_transcript.rs', lines 60:4-65:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.be_number_loop.body
@@ -4858,7 +5405,7 @@ def reference_transcript.be_number_loop.body
   else ok (done n)
 
 /-- [field_proof::reference_transcript::be_number]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 53:4-58:5
+    Source: 'src/reference_transcript.rs', lines 60:4-65:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.be_number_loop
@@ -4871,7 +5418,7 @@ def reference_transcript.be_number_loop
     (n, i)
 
 /-- [field_proof::reference_transcript::be_number]:
-    Source: 'src/reference_transcript.rs', lines 50:0-60:1
+    Source: 'src/reference_transcript.rs', lines 57:0-67:1
     Visibility: public -/
 def reference_transcript.be_number
   (word : Array Std.U8 32#usize) :
@@ -5971,7 +6518,7 @@ def reference_proof.try_from_xy
     ok (core.result.Result.Err reference_proof.PointError.CoordinateOutOfRange)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 145:8-148:9
+    Source: 'src/reference_transcript.rs', lines 152:8-155:9
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.Reader.word_loop.body
@@ -5990,7 +6537,7 @@ def reference_transcript.Reader.word_loop.body
   else ok (done (self, out))
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 145:8-148:9
+    Source: 'src/reference_transcript.rs', lines 152:8-155:9
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.Reader.word_loop
@@ -6004,7 +6551,7 @@ def reference_transcript.Reader.word_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::{field_proof::reference_transcript::Reader}::word]:
-    Source: 'src/reference_transcript.rs', lines 142:4-151:5
+    Source: 'src/reference_transcript.rs', lines 149:4-158:5
     Visibility: public -/
 def reference_transcript.Reader.word
   (self : reference_transcript.Reader) (bytes : Slice Std.U8) :
@@ -6017,7 +6564,7 @@ def reference_transcript.Reader.word
   ok (out1, { pos := i })
 
 /-- [field_proof::reference_transcript::decode]:
-    Source: 'src/reference_transcript.rs', lines 63:0-65:1
+    Source: 'src/reference_transcript.rs', lines 70:0-72:1
     Visibility: public -/
 def reference_transcript.decode
   (word : Array Std.U8 32#usize) :
@@ -6092,13 +6639,13 @@ def reference_proof.g1_if
        ok (core.result.Result.Ok a, r)
 
 /-- [field_proof::reference_transcript::HIGH_LIMB_BYTES]
-    Source: 'src/reference_transcript.rs', lines 31:0-31:38
+    Source: 'src/reference_transcript.rs', lines 33:0-33:38
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.HIGH_LIMB_BYTES : Std.Usize := 15#usize
 
 /-- [field_proof::reference_transcript::LOW_LIMB_BYTES]
-    Source: 'src/reference_transcript.rs', lines 29:0-29:37
+    Source: 'src/reference_transcript.rs', lines 31:0-31:37
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.LOW_LIMB_BYTES : Std.Usize := 17#usize
@@ -6200,7 +6747,7 @@ def reference_proof.any_nonzero
   reference_proof.any_nonzero_loop limb «end» 0#usize
 
 /-- [field_proof::reference_transcript::PAIRING_POINTS_SIZE]
-    Source: 'src/reference_transcript.rs', lines 23:0-23:41
+    Source: 'src/reference_transcript.rs', lines 25:0-25:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.PAIRING_POINTS_SIZE : Std.Usize := 8#usize
@@ -6282,7 +6829,7 @@ def reference_proof.pairing_points
   reference_proof.pairing_points_loop CurveCheckInst host limbs 0#usize
 
 /-- [field_proof::reference_transcript::GROUP_ELEMENT_SIZE]
-    Source: 'src/reference_transcript.rs', lines 27:0-27:41
+    Source: 'src/reference_transcript.rs', lines 29:0-29:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.GROUP_ELEMENT_SIZE : Std.Usize := 64#usize
@@ -6322,20 +6869,20 @@ def reference_proof.is_infinity (p : Array Std.U8 64#usize) : Result Bool := do
   reference_proof.is_infinity_loop p 0#usize
 
 /-- [field_proof::reference_transcript::ZK_BATCHED_RELATION_PARTIAL_LENGTH]
-    Source: 'src/reference_transcript.rs', lines 19:0-19:56
+    Source: 'src/reference_transcript.rs', lines 21:0-21:56
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.ZK_BATCHED_RELATION_PARTIAL_LENGTH : Std.Usize :=
   9#usize
 
 /-- [field_proof::reference_transcript::BATCHED_RELATION_PARTIAL_LENGTH]
-    Source: 'src/reference_transcript.rs', lines 18:0-18:53
+    Source: 'src/reference_transcript.rs', lines 20:0-20:53
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.BATCHED_RELATION_PARTIAL_LENGTH : Std.Usize := 8#usize
 
 /-- [field_proof::reference_transcript::batched_relation_partial_length]:
-    Source: 'src/reference_transcript.rs', lines 68:0-74:1
+    Source: 'src/reference_transcript.rs', lines 75:0-81:1
     Visibility: public -/
 def reference_transcript.batched_relation_partial_length
   (zk : Bool) : Result Std.Usize := do
@@ -6943,7 +7490,7 @@ def reference_proof.read_witnesses
     ok (r3, r2, proof, extra)
 
 /-- [field_proof::reference_transcript::NUMBER_OF_ENTITIES]
-    Source: 'src/reference_transcript.rs', lines 20:0-20:41
+    Source: 'src/reference_transcript.rs', lines 22:0-22:41
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.NUMBER_OF_ENTITIES : Std.Usize := 41#usize
@@ -7063,7 +7610,7 @@ def reference_proof.read_sumcheck
     ok (r3, r2, { proof with sumcheck_univariates := a }, extra)
 
 /-- [field_proof::reference_transcript::LIBRA_EVALUATIONS]
-    Source: 'src/reference_transcript.rs', lines 25:0-25:39
+    Source: 'src/reference_transcript.rs', lines 27:0-27:39
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.LIBRA_EVALUATIONS : Std.Usize := 4#usize
@@ -7159,13 +7706,13 @@ def reference_proof.read_opening
     ok (r3, r2, { proof with gemini_fold_comms := a }, extra)
 
 /-- [field_proof::reference_transcript::NUMBER_OF_ENTITIES_ZK]
-    Source: 'src/reference_transcript.rs', lines 21:0-21:44
+    Source: 'src/reference_transcript.rs', lines 23:0-23:44
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.NUMBER_OF_ENTITIES_ZK : Std.Usize := 42#usize
 
 /-- [field_proof::reference_transcript::number_of_entities]:
-    Source: 'src/reference_transcript.rs', lines 77:0-83:1
+    Source: 'src/reference_transcript.rs', lines 84:0-90:1
     Visibility: public -/
 def reference_transcript.number_of_entities
   (zk : Bool) : Result Std.Usize := do
@@ -7174,19 +7721,19 @@ def reference_transcript.number_of_entities
   else ok reference_transcript.NUMBER_OF_ENTITIES
 
 /-- [field_proof::reference_transcript::LIBRA_COMMITMENTS]
-    Source: 'src/reference_transcript.rs', lines 24:0-24:39
+    Source: 'src/reference_transcript.rs', lines 26:0-26:39
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.LIBRA_COMMITMENTS : Std.Usize := 3#usize
 
 /-- [field_proof::reference_transcript::NUMBER_OF_WITNESS_ENTITIES]
-    Source: 'src/reference_transcript.rs', lines 22:0-22:48
+    Source: 'src/reference_transcript.rs', lines 24:0-24:48
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.NUMBER_OF_WITNESS_ENTITIES : Std.Usize := 8#usize
 
 /-- [field_proof::reference_transcript::proof_fields]:
-    Source: 'src/reference_transcript.rs', lines 86:0-100:1
+    Source: 'src/reference_transcript.rs', lines 93:0-107:1
     Visibility: public -/
 def reference_transcript.proof_fields
   (zk : Bool) (log_n : Std.Usize) : Result Std.Usize := do
@@ -7213,7 +7760,7 @@ def reference_transcript.proof_fields
   else ok common
 
 /-- [field_proof::reference_transcript::CONST_PROOF_SIZE_LOG_N]
-    Source: 'src/reference_transcript.rs', lines 17:0-17:45
+    Source: 'src/reference_transcript.rs', lines 18:0-18:45
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.CONST_PROOF_SIZE_LOG_N : Std.Usize := 25#usize
@@ -7414,15 +7961,38 @@ def reference_public_inputs.from_u64
 @[global_simps, irreducible]
 def reference_shplemini.NUMBER_OF_PRECOMPUTED_ENTITIES : Std.Usize := 28#usize
 
+/-- [field_proof::reference_transcript::NUMBER_OF_ALPHAS]
+    Source: 'src/reference_transcript.rs', lines 19:0-19:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.NUMBER_OF_ALPHAS : Std.Usize := 30#usize
+
+/-- [field_proof::reference_transcript::MAX_ROUND_WORDS]
+    Source: 'src/reference_transcript.rs', lines 35:0-35:72
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.MAX_ROUND_WORDS : Result Std.Usize := do
+  let i ← reference_transcript.CONST_PROOF_SIZE_LOG_N - 1#usize
+  let i1 ← 2#usize * i
+  1#usize + i1
+
+/-- [field_proof::reference_transcript::ROUND_BYTES]
+    Source: 'src/reference_transcript.rs', lines 38:0-38:68
+    Visibility: public -/
+@[global_simps, irreducible]
+def reference_transcript.ROUND_BYTES : Result Std.Usize := do
+  let i ← reference_transcript.MAX_ROUND_WORDS
+  i * reference_transcript.FIELD_ELEMENT_SIZE
+
 /-- [field_proof::reference_transcript::FOLD_COMMS]
-    Source: 'src/reference_transcript.rs', lines 32:0-32:57
+    Source: 'src/reference_transcript.rs', lines 39:0-39:57
     Visibility: public -/
 @[global_simps, irreducible]
 def reference_transcript.FOLD_COMMS : Result Std.Usize :=
   reference_transcript.CONST_PROOF_SIZE_LOG_N - 1#usize
 
 /-- [field_proof::reference_transcript::encode]: loop body 0:
-    Source: 'src/reference_transcript.rs', lines 41:4-45:5
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
     Visibility: public -/
 @[rust_loop_body]
 def reference_transcript.encode_loop.body
@@ -7447,7 +8017,7 @@ def reference_transcript.encode_loop.body
   else ok (done out)
 
 /-- [field_proof::reference_transcript::encode]: loop 0:
-    Source: 'src/reference_transcript.rs', lines 41:4-45:5
+    Source: 'src/reference_transcript.rs', lines 48:4-52:5
     Visibility: public -/
 @[rust_loop]
 def reference_transcript.encode_loop
@@ -7460,13 +8030,806 @@ def reference_transcript.encode_loop
     (out, i)
 
 /-- [field_proof::reference_transcript::encode]:
-    Source: 'src/reference_transcript.rs', lines 37:0-47:1
+    Source: 'src/reference_transcript.rs', lines 44:0-54:1
     Visibility: public -/
 def reference_transcript.encode
   (x : crypto_bigint.uint.Uint 4#usize) : Result (Array Std.U8 32#usize) := do
   let words ← crypto_bigint.uint.Uint.to_words x
   let out := Array.repeat 32#usize 0#u8
   reference_transcript.encode_loop words out 0#usize
+
+/-- [field_proof::reference_transcript::hash_to_fr]:
+    Source: 'src/reference_transcript.rs', lines 162:0-164:1
+    Visibility: public -/
+def reference_transcript.hash_to_fr
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K) (bytes : Slice Std.U8) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let (a, keccak1) ← ultrahonk_coretranscriptKeccakInst.hash keccak bytes
+  let u ← reference_transcript.decode a
+  ok (u, keccak1)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::new]:
+    Source: 'src/reference_transcript.rs', lines 177:4-182:5
+    Visibility: public -/
+def reference_transcript.Round.new : Result reference_transcript.Round := do
+  let a := Array.repeat 1568#usize 0#u8
+  ok { bytes := a, len := 0#usize }
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::fr]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 193:8-196:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.Round.fr_loop.body
+  (bytes : Array Std.U8 32#usize) (self : reference_transcript.Round)
+  (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  if i < reference_transcript.FIELD_ELEMENT_SIZE
+  then
+    let i1 ← Array.index_usize bytes i
+    let i2 ← self.len + i
+    let a ← Array.update self.bytes i2 i1
+    let i3 ← i + 1#usize
+    ok (cont ({ self with bytes := a }, i3))
+  else ok (done self)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::fr]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 193:8-196:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.Round.fr_loop
+  (self : reference_transcript.Round) (bytes : Array Std.U8 32#usize)
+  (i : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (self1, i1) => reference_transcript.Round.fr_loop.body bytes self1 i1)
+    (self, i)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::fr]:
+    Source: 'src/reference_transcript.rs', lines 190:4-198:5
+    Visibility: public -/
+def reference_transcript.Round.fr
+  (self : reference_transcript.Round) (value : crypto_bigint.uint.Uint 4#usize)
+  :
+  Result reference_transcript.Round
+  := do
+  let bytes ← reference_transcript.encode value
+  let self1 ← reference_transcript.Round.fr_loop self bytes 0#usize
+  let i ← self1.len + reference_transcript.FIELD_ELEMENT_SIZE
+  ok { self1 with len := i }
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::after]:
+    Source: 'src/reference_transcript.rs', lines 184:4-188:5
+    Visibility: public -/
+def reference_transcript.Round.after
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) :
+  Result reference_transcript.Round
+  := do
+  let round ← reference_transcript.Round.new
+  reference_transcript.Round.fr round previous_challenge
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::point]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 202:8-205:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.Round.point_loop.body
+  (point : Array Std.U8 64#usize) (self : reference_transcript.Round)
+  (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  if i < reference_transcript.GROUP_ELEMENT_SIZE
+  then
+    let i1 ← Array.index_usize point i
+    let i2 ← self.len + i
+    let a ← Array.update self.bytes i2 i1
+    let i3 ← i + 1#usize
+    ok (cont ({ self with bytes := a }, i3))
+  else ok (done self)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::point]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 202:8-205:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.Round.point_loop
+  (self : reference_transcript.Round) (point : Array Std.U8 64#usize)
+  (i : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (self1, i1) => reference_transcript.Round.point_loop.body point self1
+      i1)
+    (self, i)
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::point]:
+    Source: 'src/reference_transcript.rs', lines 200:4-207:5
+    Visibility: public -/
+def reference_transcript.Round.point
+  (self : reference_transcript.Round) (point : Array Std.U8 64#usize) :
+  Result reference_transcript.Round
+  := do
+  let self1 ← reference_transcript.Round.point_loop self point 0#usize
+  let i ← self1.len + reference_transcript.GROUP_ELEMENT_SIZE
+  ok { self1 with len := i }
+
+/-- [field_proof::reference_transcript::{field_proof::reference_transcript::Round}::challenge]:
+    Source: 'src/reference_transcript.rs', lines 209:4-211:5
+    Visibility: public -/
+def reference_transcript.Round.challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (self : reference_transcript.Round)
+  (keccak : K) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let s ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) self.bytes
+      { «end» := self.len }
+  reference_transcript.hash_to_fr ultrahonk_coretranscriptKeccakInst keccak s
+
+/-- [field_proof::reference_transcript::generate_eta_challenge]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 245:4-248:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_eta_challenge_loop.body
+  (proof : reference_transcript.Proof) (tail : reference_transcript.Round)
+  (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    (reference_transcript.Proof × reference_transcript.Round))
+  := do
+  if i < reference_transcript.PAIRING_POINTS_SIZE
+  then
+    let u ← Array.index_usize proof.pairing_point_object i
+    let tail1 ← reference_transcript.Round.fr tail u
+    let i1 ← i + 1#usize
+    ok (cont (tail1, i1))
+  else ok (done (proof, tail))
+
+/-- [field_proof::reference_transcript::generate_eta_challenge]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 245:4-248:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_eta_challenge_loop
+  (proof : reference_transcript.Proof) (tail : reference_transcript.Round)
+  (i : Std.Usize) :
+  Result (reference_transcript.Proof × reference_transcript.Round)
+  := do
+  loop
+    (fun (tail1, i1) => reference_transcript.generate_eta_challenge_loop.body
+      proof tail1 i1)
+    (tail, i)
+
+/-- [field_proof::reference_transcript::generate_eta_challenge]:
+    Source: 'src/reference_transcript.rs', lines 237:0-264:1
+    Visibility: public -/
+def reference_transcript.generate_eta_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof) (public_inputs : Slice Std.U8)
+  (vk_hash : crypto_bigint.uint.Uint 4#usize) :
+  Result (((crypto_bigint.uint.Uint 4#usize) × (crypto_bigint.uint.Uint
+    4#usize)) × K)
+  := do
+  let tail ← reference_transcript.Round.new
+  let (proof1, tail1) ←
+    reference_transcript.generate_eta_challenge_loop proof tail 0#usize
+  let tail2 ←
+    match proof1.zk with
+    | none => ok tail1
+    | some zk => reference_transcript.Round.point tail1 zk.gemini_masking_poly
+  let tail3 ← reference_transcript.Round.point tail2 proof1.w1
+  let tail4 ← reference_transcript.Round.point tail3 proof1.w2
+  let tail5 ← reference_transcript.Round.point tail4 proof1.w3
+  let a ← reference_transcript.encode vk_hash
+  let s ← lift (Array.to_slice a)
+  let round0 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s
+  let round01 ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 round0 public_inputs
+  let s1 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) tail5.bytes
+      { «end» := tail5.len }
+  let round02 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 round01 s1
+  let s2 := alloc.vec.Vec.deref round02
+  let (eta, keccak1) ←
+    reference_transcript.hash_to_fr ultrahonk_coretranscriptKeccakInst keccak
+      s2
+  let a1 ← reference_transcript.encode eta
+  let s3 ← lift (Array.to_slice a1)
+  let (rom_logup_gamma, keccak2) ←
+    reference_transcript.hash_to_fr ultrahonk_coretranscriptKeccakInst keccak1
+      s3
+  ok ((eta, rom_logup_gamma), keccak2)
+
+/-- [field_proof::reference_transcript::generate_beta_gamma_challenges]:
+    Source: 'src/reference_transcript.rs', lines 267:0-279:1
+    Visibility: public -/
+def reference_transcript.generate_beta_gamma_challenges
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize)
+  (proof : reference_transcript.Proof) :
+  Result (((crypto_bigint.uint.Uint 4#usize) × (crypto_bigint.uint.Uint
+    4#usize)) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let round1 ←
+    reference_transcript.Round.point round proof.lookup_read_counts
+  let round2 ← reference_transcript.Round.point round1 proof.lookup_read_tags
+  let round3 ← reference_transcript.Round.point round2 proof.w4
+  let (beta, keccak1) ←
+    reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+      round3 keccak
+  let a ← reference_transcript.encode beta
+  let s ← lift (Array.to_slice a)
+  let (gamma, keccak2) ←
+    reference_transcript.hash_to_fr ultrahonk_coretranscriptKeccakInst keccak1
+      s
+  ok ((beta, gamma), keccak2)
+
+/-- [field_proof::reference_transcript::generate_relation_parameters_challenges]:
+    Source: 'src/reference_transcript.rs', lines 282:0-297:1
+    Visibility: public -/
+def reference_transcript.generate_relation_parameters_challenges
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof) (public_inputs : Slice Std.U8)
+  (vk_hash : crypto_bigint.uint.Uint 4#usize) :
+  Result (reference_transcript.RelationParameters × K)
+  := do
+  let ((eta, rom_logup_gamma), keccak1) ←
+    reference_transcript.generate_eta_challenge
+      ultrahonk_coretranscriptKeccakInst keccak proof public_inputs vk_hash
+  let ((beta, gamma), keccak2) ←
+    reference_transcript.generate_beta_gamma_challenges
+      ultrahonk_coretranscriptKeccakInst keccak1 rom_logup_gamma proof
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  ok ({ eta, rom_logup_gamma, beta, gamma, public_inputs_delta := u }, keccak2)
+
+/-- [field_proof::reference_transcript::generate_alpha_challenges]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 313:4-316:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_alpha_challenges_loop.body
+  (alpha : crypto_bigint.uint.Uint 4#usize)
+  (alphas : Array (crypto_bigint.uint.Uint 4#usize) 30#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 30#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 30#usize))
+  := do
+  if i < reference_transcript.NUMBER_OF_ALPHAS
+  then
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize alphas i1
+    let u1 ← reference.mul_mod u alpha
+    let a ← Array.update alphas i u1
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done alphas)
+
+/-- [field_proof::reference_transcript::generate_alpha_challenges]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 313:4-316:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_alpha_challenges_loop
+  (alpha : crypto_bigint.uint.Uint 4#usize)
+  (alphas : Array (crypto_bigint.uint.Uint 4#usize) 30#usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 30#usize)
+  := do
+  loop
+    (fun (alphas1, i1) =>
+      reference_transcript.generate_alpha_challenges_loop.body alpha alphas1
+      i1)
+    (alphas, i)
+
+/-- [field_proof::reference_transcript::generate_alpha_challenges]:
+    Source: 'src/reference_transcript.rs', lines 300:0-318:1
+    Visibility: public -/
+def reference_transcript.generate_alpha_challenges
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize)
+  (proof : reference_transcript.Proof) :
+  Result ((Array (crypto_bigint.uint.Uint 4#usize) 30#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let round1 ← reference_transcript.Round.point round proof.lookup_inverses
+  let round2 ← reference_transcript.Round.point round1 proof.z_perm
+  let (alpha, keccak1) ←
+    reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+      round2 keccak
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let alphas := Array.repeat 30#usize u
+  let a ← Array.update alphas 0#usize alpha
+  let alphas1 ←
+    reference_transcript.generate_alpha_challenges_loop alpha a 1#usize
+  ok (alphas1, keccak1)
+
+/-- [field_proof::reference_transcript::generate_gate_challenges]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 335:4-338:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_gate_challenges_loop.body
+  («end» : Std.Usize)
+  (gate_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array (crypto_bigint.uint.Uint 4#usize) 25#usize) ×
+    Std.Usize) (Array (crypto_bigint.uint.Uint 4#usize) 25#usize))
+  := do
+  if i < «end»
+  then
+    let i1 ← i - 1#usize
+    let u ← Array.index_usize gate_challenges i1
+    let u1 ← Array.index_usize gate_challenges i1
+    let u2 ← reference.mul_mod u u1
+    let a ← Array.update gate_challenges i u2
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done gate_challenges)
+
+/-- [field_proof::reference_transcript::generate_gate_challenges]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 335:4-338:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_gate_challenges_loop
+  (gate_challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  («end» : Std.Usize) (i : Std.Usize) :
+  Result (Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  := do
+  loop
+    (fun (gate_challenges1, i1) =>
+      reference_transcript.generate_gate_challenges_loop.body «end»
+      gate_challenges1 i1)
+    (gate_challenges, i)
+
+/-- [field_proof::reference_transcript::generate_gate_challenges]:
+    Source: 'src/reference_transcript.rs', lines 321:0-340:1
+    Visibility: public -/
+def reference_transcript.generate_gate_challenges
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result ((Array (crypto_bigint.uint.Uint 4#usize) 25#usize) × K)
+  := do
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let gate_challenges := Array.repeat 25#usize u
+  let a ← reference_transcript.encode previous_challenge
+  let s ← lift (Array.to_slice a)
+  let (u1, keccak1) ←
+    reference_transcript.hash_to_fr ultrahonk_coretranscriptKeccakInst keccak s
+  let a1 ← Array.update gate_challenges 0#usize u1
+  let «end» ←
+    if log_n < reference_transcript.CONST_PROOF_SIZE_LOG_N
+    then ok log_n
+    else ok reference_transcript.CONST_PROOF_SIZE_LOG_N
+  let gate_challenges1 ←
+    reference_transcript.generate_gate_challenges_loop a1 «end» 1#usize
+  ok (gate_challenges1, keccak1)
+
+/-- [field_proof::reference_transcript::generate_libra_challenge]:
+    Source: 'src/reference_transcript.rs', lines 343:0-353:1
+    Visibility: public -/
+def reference_transcript.generate_libra_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize)
+  (libra_commitment : Array Std.U8 64#usize)
+  (libra_sum : crypto_bigint.uint.Uint 4#usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let round1 ← reference_transcript.Round.point round libra_commitment
+  let round2 ← reference_transcript.Round.fr round1 libra_sum
+  reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+    round2 keccak
+
+/-- [field_proof::reference_transcript::generate_sumcheck_challenges]: loop body 1:
+    Source: 'src/reference_transcript.rs', lines 369:8-372:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_sumcheck_challenges_loop0_loop0.body
+  (a : Array (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) 25#usize)
+  (length : Std.Usize) (i : Std.Usize) (round : reference_transcript.Round)
+  (j : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  if j < length
+  then
+    let a1 ← Array.index_usize a i
+    let u ← Array.index_usize a1 j
+    let round1 ← reference_transcript.Round.fr round u
+    let j1 ← j + 1#usize
+    ok (cont (round1, j1))
+  else ok (done round)
+
+/-- [field_proof::reference_transcript::generate_sumcheck_challenges]: loop 1:
+    Source: 'src/reference_transcript.rs', lines 369:8-372:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_sumcheck_challenges_loop0_loop0
+  (a : Array (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) 25#usize)
+  (length : Std.Usize) (i : Std.Usize) (round : reference_transcript.Round)
+  (j : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (round1, j1) =>
+      reference_transcript.generate_sumcheck_challenges_loop0_loop0.body a
+      length i round1 j1)
+    (round, j)
+
+/-- [field_proof::reference_transcript::generate_sumcheck_challenges]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 366:4-376:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_sumcheck_challenges_loop0.body
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K)
+  (a : Array (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) 25#usize)
+  (log_n : Std.Usize) (length : Std.Usize) (keccak : K)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize)
+  (challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow (K × (crypto_bigint.uint.Uint 4#usize) × (Array
+    (crypto_bigint.uint.Uint 4#usize) 25#usize) × Std.Usize) (K ×
+    (crypto_bigint.uint.Uint 4#usize) × (Array (crypto_bigint.uint.Uint
+    4#usize) 25#usize)))
+  := do
+  if i < reference_transcript.CONST_PROOF_SIZE_LOG_N
+  then
+    if i < log_n
+    then
+      let round ← reference_transcript.Round.after previous_challenge
+      let round1 ←
+        reference_transcript.generate_sumcheck_challenges_loop0_loop0 a length
+          i round 0#usize
+      let (previous_challenge1, keccak1) ←
+        reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+          round1 keccak
+      let a1 ← Array.update challenges i previous_challenge1
+      let i1 ← i + 1#usize
+      ok (cont (keccak1, previous_challenge1, a1, i1))
+    else ok (done (keccak, previous_challenge, challenges))
+  else ok (done (keccak, previous_challenge, challenges))
+
+/-- [field_proof::reference_transcript::generate_sumcheck_challenges]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 366:4-376:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_sumcheck_challenges_loop0
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (a : Array (Array (crypto_bigint.uint.Uint 4#usize) 9#usize) 25#usize)
+  (log_n : Std.Usize) (length : Std.Usize)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize)
+  (challenges : Array (crypto_bigint.uint.Uint 4#usize) 25#usize)
+  (i : Std.Usize) :
+  Result (K × (crypto_bigint.uint.Uint 4#usize) × (Array
+    (crypto_bigint.uint.Uint 4#usize) 25#usize))
+  := do
+  loop
+    (fun (keccak1, previous_challenge1, challenges1, i1) =>
+      reference_transcript.generate_sumcheck_challenges_loop0.body
+      ultrahonk_coretranscriptKeccakInst a log_n length keccak1
+      previous_challenge1 challenges1 i1)
+    (keccak, previous_challenge, challenges, i)
+
+/-- [field_proof::reference_transcript::generate_sumcheck_challenges]:
+    Source: 'src/reference_transcript.rs', lines 356:0-378:1
+    Visibility: public -/
+def reference_transcript.generate_sumcheck_challenges
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof)
+  (previous : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result (((Array (crypto_bigint.uint.Uint 4#usize) 25#usize) ×
+    (crypto_bigint.uint.Uint 4#usize)) × K)
+  := do
+  let b := core.option.Option.is_some proof.zk
+  let length ← reference_transcript.batched_relation_partial_length b
+  let u ← crypto_bigint.uint.Uint.ZERO 4#usize
+  let challenges := Array.repeat 25#usize u
+  let (keccak1, previous_challenge, challenges1) ←
+    reference_transcript.generate_sumcheck_challenges_loop0
+      ultrahonk_coretranscriptKeccakInst keccak proof.sumcheck_univariates
+      log_n length previous challenges 0#usize
+  ok ((challenges1, previous_challenge), keccak1)
+
+/-- [field_proof::reference_transcript::generate_rho_challenge]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 391:4-394:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_rho_challenge_loop.body
+  (a : Array (crypto_bigint.uint.Uint 4#usize) 41#usize)
+  (round : reference_transcript.Round) (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  if i < reference_transcript.NUMBER_OF_ENTITIES
+  then
+    let u ← Array.index_usize a i
+    let round1 ← reference_transcript.Round.fr round u
+    let i1 ← i + 1#usize
+    ok (cont (round1, i1))
+  else ok (done round)
+
+/-- [field_proof::reference_transcript::generate_rho_challenge]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 391:4-394:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_rho_challenge_loop
+  (a : Array (crypto_bigint.uint.Uint 4#usize) 41#usize)
+  (round : reference_transcript.Round) (i : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (round1, i1) => reference_transcript.generate_rho_challenge_loop.body
+      a round1 i1)
+    (round, i)
+
+/-- [field_proof::reference_transcript::generate_rho_challenge]:
+    Source: 'src/reference_transcript.rs', lines 381:0-401:1
+    Visibility: public -/
+def reference_transcript.generate_rho_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let round1 ←
+    match proof.zk with
+    | none => ok round
+    | some zk => reference_transcript.Round.fr round zk.gemini_masking_eval
+  let round2 ←
+    reference_transcript.generate_rho_challenge_loop proof.sumcheck_evaluations
+      round1 0#usize
+  let round3 ←
+    match proof.zk with
+    | none => ok round2
+    | some zk =>
+      do
+      let round4 ← reference_transcript.Round.fr round2 zk.libra_evaluation
+      let a ← Array.index_usize zk.libra_commitments 1#usize
+      let round5 ← reference_transcript.Round.point round4 a
+      let a1 ← Array.index_usize zk.libra_commitments 2#usize
+      reference_transcript.Round.point round5 a1
+  reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+    round3 keccak
+
+/-- [field_proof::reference_transcript::generate_gemini_r_challenge]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 413:4-416:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_gemini_r_challenge_loop.body
+  (proof : reference_transcript.Proof) (count : Std.Usize)
+  (round : reference_transcript.Round) (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  let i1 ← reference_transcript.FOLD_COMMS
+  if i < i1
+  then
+    if i < count
+    then
+      let a ← Array.index_usize proof.gemini_fold_comms i
+      let round1 ← reference_transcript.Round.point round a
+      let i2 ← i + 1#usize
+      ok (cont (round1, i2))
+    else ok (done round)
+  else ok (done round)
+
+/-- [field_proof::reference_transcript::generate_gemini_r_challenge]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 413:4-416:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_gemini_r_challenge_loop
+  (proof : reference_transcript.Proof) (round : reference_transcript.Round)
+  (count : Std.Usize) (i : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (round1, i1) =>
+      reference_transcript.generate_gemini_r_challenge_loop.body proof count
+      round1 i1)
+    (round, i)
+
+/-- [field_proof::reference_transcript::generate_gemini_r_challenge]:
+    Source: 'src/reference_transcript.rs', lines 404:0-418:1
+    Visibility: public -/
+def reference_transcript.generate_gemini_r_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let count ← lift (core.num.Usize.saturating_sub log_n 1#usize)
+  let round1 ←
+    reference_transcript.generate_gemini_r_challenge_loop proof round count
+      0#usize
+  reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+    round1 keccak
+
+/-- [field_proof::reference_transcript::generate_shplonk_nu_challenge]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 429:4-432:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_shplonk_nu_challenge_loop0.body
+  (proof : reference_transcript.Proof) (log_n : Std.Usize)
+  (round : reference_transcript.Round) (i : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    (reference_transcript.Proof × reference_transcript.Round))
+  := do
+  if i < reference_transcript.CONST_PROOF_SIZE_LOG_N
+  then
+    if i < log_n
+    then
+      let u ← Array.index_usize proof.gemini_a_evaluations i
+      let round1 ← reference_transcript.Round.fr round u
+      let i1 ← i + 1#usize
+      ok (cont (round1, i1))
+    else ok (done (proof, round))
+  else ok (done (proof, round))
+
+/-- [field_proof::reference_transcript::generate_shplonk_nu_challenge]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 429:4-432:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_shplonk_nu_challenge_loop0
+  (proof : reference_transcript.Proof) (log_n : Std.Usize)
+  (round : reference_transcript.Round) (i : Std.Usize) :
+  Result (reference_transcript.Proof × reference_transcript.Round)
+  := do
+  loop
+    (fun (round1, i1) =>
+      reference_transcript.generate_shplonk_nu_challenge_loop0.body proof log_n
+      round1 i1)
+    (round, i)
+
+/-- [field_proof::reference_transcript::generate_shplonk_nu_challenge]: loop body 1:
+    Source: 'src/reference_transcript.rs', lines 435:8-438:9
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.generate_shplonk_nu_challenge_loop1.body
+  (zk : reference_transcript.ZkProof) (round : reference_transcript.Round)
+  (j : Std.Usize) :
+  Result (ControlFlow (reference_transcript.Round × Std.Usize)
+    reference_transcript.Round)
+  := do
+  if j < reference_transcript.LIBRA_EVALUATIONS
+  then
+    let u ← Array.index_usize zk.libra_poly_evals j
+    let round1 ← reference_transcript.Round.fr round u
+    let j1 ← j + 1#usize
+    ok (cont (round1, j1))
+  else ok (done round)
+
+/-- [field_proof::reference_transcript::generate_shplonk_nu_challenge]: loop 1:
+    Source: 'src/reference_transcript.rs', lines 435:8-438:9
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.generate_shplonk_nu_challenge_loop1
+  (round : reference_transcript.Round) (zk : reference_transcript.ZkProof)
+  (j : Std.Usize) :
+  Result reference_transcript.Round
+  := do
+  loop
+    (fun (round1, j1) =>
+      reference_transcript.generate_shplonk_nu_challenge_loop1.body zk round1
+      j1)
+    (round, j)
+
+/-- [field_proof::reference_transcript::generate_shplonk_nu_challenge]:
+    Source: 'src/reference_transcript.rs', lines 421:0-441:1
+    Visibility: public -/
+def reference_transcript.generate_shplonk_nu_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let (proof1, round1) ←
+    reference_transcript.generate_shplonk_nu_challenge_loop0 proof log_n round
+      0#usize
+  match proof1.zk with
+  | none =>
+    reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+      round1 keccak
+  | some zk =>
+    let round2 ←
+      reference_transcript.generate_shplonk_nu_challenge_loop1 round1 zk
+        0#usize
+    reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+      round2 keccak
+
+/-- [field_proof::reference_transcript::generate_shplonk_z_challenge]:
+    Source: 'src/reference_transcript.rs', lines 444:0-452:1
+    Visibility: public -/
+def reference_transcript.generate_shplonk_z_challenge
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof)
+  (previous_challenge : crypto_bigint.uint.Uint 4#usize) :
+  Result ((crypto_bigint.uint.Uint 4#usize) × K)
+  := do
+  let round ← reference_transcript.Round.after previous_challenge
+  let round1 ← reference_transcript.Round.point round proof.shplonk_q
+  reference_transcript.Round.challenge ultrahonk_coretranscriptKeccakInst
+    round1 keccak
+
+/-- [field_proof::reference_transcript::generate_transcript]:
+    Source: 'src/reference_transcript.rs', lines 455:0-499:1
+    Visibility: public -/
+def reference_transcript.generate_transcript
+  {K : Type _} (ultrahonk_coretranscriptKeccakInst :
+  ultrahonk_core.transcript.Keccak K) (keccak : K)
+  (proof : reference_transcript.Proof) (public_inputs : Slice Std.U8)
+  (vk_hash : crypto_bigint.uint.Uint 4#usize) (log_n : Std.Usize) :
+  Result (reference_transcript.Transcript × K)
+  := do
+  let (rel_params, keccak1) ←
+    reference_transcript.generate_relation_parameters_challenges
+      ultrahonk_coretranscriptKeccakInst keccak proof public_inputs vk_hash
+  let (alphas, keccak2) ←
+    reference_transcript.generate_alpha_challenges
+      ultrahonk_coretranscriptKeccakInst keccak1 rel_params.gamma proof
+  let u ← Array.index_usize alphas 0#usize
+  let (gate_challenges, keccak3) ←
+    reference_transcript.generate_gate_challenges
+      ultrahonk_coretranscriptKeccakInst keccak2 u log_n
+  let (keccak4, libra_challenge) ←
+    match proof.zk with
+    | none => ok (keccak3, none)
+    | some zk =>
+      do
+      let u1 ← Array.index_usize gate_challenges 0#usize
+      let a ← Array.index_usize zk.libra_commitments 0#usize
+      let (u2, keccak5) ←
+        reference_transcript.generate_libra_challenge
+          ultrahonk_coretranscriptKeccakInst keccak3 u1 a zk.libra_sum
+      ok (keccak5, some u2)
+  let before_sumcheck ←
+    match libra_challenge with
+    | none => Array.index_usize gate_challenges 0#usize
+    | some challenge => ok challenge
+  let ((sumcheck_u_challenges, previous_challenge), keccak5) ←
+    reference_transcript.generate_sumcheck_challenges
+      ultrahonk_coretranscriptKeccakInst keccak4 proof before_sumcheck log_n
+  let (rho, keccak6) ←
+    reference_transcript.generate_rho_challenge
+      ultrahonk_coretranscriptKeccakInst keccak5 proof previous_challenge
+  let (gemini_r, keccak7) ←
+    reference_transcript.generate_gemini_r_challenge
+      ultrahonk_coretranscriptKeccakInst keccak6 proof rho log_n
+  let (shplonk_nu, keccak8) ←
+    reference_transcript.generate_shplonk_nu_challenge
+      ultrahonk_coretranscriptKeccakInst keccak7 proof gemini_r log_n
+  let (shplonk_z, keccak9) ←
+    reference_transcript.generate_shplonk_z_challenge
+      ultrahonk_coretranscriptKeccakInst keccak8 proof shplonk_nu
+  ok
+    ({
+       rel_params,
+       alphas,
+       gate_challenges,
+       libra_challenge,
+       sumcheck_u_challenges,
+       rho,
+       gemini_r,
+       shplonk_nu,
+       shplonk_z
+     }, keccak9)
 
 /-- [field_proof::reference_verify::to_usize]:
     Source: 'src/reference_verify.rs', lines 38:0-45:1
@@ -7479,7 +8842,7 @@ def reference_verify.to_usize (x : Std.U64) : Result (Option Std.Usize) := do
   else ok none
 
 /-- [field_proof::reference_verify::verify]:
-    Source: 'src/reference_verify.rs', lines 61:0-76:1
+    Source: 'src/reference_verify.rs', lines 61:0-79:1
     Visibility: public -/
 def reference_verify.verify
   (host : host_log.HostLog) (zk : Bool) (verifier : reference_vk.Verifier)
@@ -7498,14 +8861,18 @@ def reference_verify.verify
         log_n proof_bytes
     let cf ← core.result.Result.Insts.CoreOpsTry.branch r
     match cf with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
+    | core.ops.control_flow.ControlFlow.Continue val =>
       let r1 ←
         reference_public_inputs.public_inputs_valid public_inputs_bytes
           verifier.vk
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue _ =>
-        ok (core.result.Result.Ok (), host)
+        let (_, host1) ←
+          reference_transcript.generate_transcript
+            host_log.HostLog.Insts.Ultrahonk_coreTranscriptKeccak host val
+            public_inputs_bytes verifier.vk_hash log_n
+        ok (core.result.Result.Ok (), host1)
       | core.ops.control_flow.ControlFlow.Break residual =>
         let r2 ←
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

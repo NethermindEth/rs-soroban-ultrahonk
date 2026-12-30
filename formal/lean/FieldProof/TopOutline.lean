@@ -20,6 +20,8 @@ abbrev Fr := ultrahonk_core.field.Fr
 abbrev U4 := crypto_bigint.uint.Uint 4#usize
 abbrev CP := ultrahonk_core.proof.Proof host_log.Bytes64
 abbrev RP := reference_transcript.Proof
+abbrev CT := ultrahonk_core.types.Transcript
+abbrev RT := reference_transcript.Transcript
 abbrev CK := ultrahonk_core.vk.VerificationKey host_log.Bytes64
 abbrev RV := reference_vk.Verifier
 
@@ -166,6 +168,9 @@ structure Stages where
   ProofRel : Bool → Usize → Slice U8 → CP → RP → Prop
   /-- The public inputs passed both checks (`PublicInputs.LenOk`, `Parser.Canon`). -/
   PiOk : Slice U8 → U64 → Prop
+  /-- Both transcripts hold the same challenges, each of the core's valid (`CoreT`, `RefT`), for the
+  flavour and `log_n`. -/
+  TxRel : Bool → Usize → CT → RT → Prop
   /-- The key fields `verify` reads directly. -/
   key_fields : ∀ vk h w, KeyRel vk h w →
     vk.log_circuit_size = w.vk.log_circuit_size ∧ 1 ≤ vk.log_circuit_size.val ∧
@@ -203,6 +208,18 @@ structure Stages where
         | .Ok (), .Ok () => PiOk l1.public_inputs n
         | .Err e, .Err e' => piName e = e'
         | _, _ => False ⦄ ⦄
+  /-- Transcript: the same hash calls, no hint. The bound is the guard of `check_verify`. -/
+  tx : ∀ (l1 l2 : HL), SameLog l1 l2 → l1.public_inputs.val.length ≤ 2 ^ 31 →
+    ∀ (B : ℕ), Small l1 B → B ≤ 10000 →
+    ∀ zk n pf cp rp vk h w, ProofRel zk n pf cp rp → KeyRel vk h w →
+    PiOk l1.public_inputs vk.num_public_inputs → n.val = vk.log_circuit_size.val →
+    ultrahonk_core.transcript.generate_transcript KI l1 zk pf h n ⦃ tp ours =>
+      reference_transcript.generate_transcript KI l2 rp l2.public_inputs w.vk_hash n
+        ⦃ tp' theirs =>
+        Frame l1 ours ∧ ours.hints = l1.hints ∧ theirs.hints = l2.hints ∧
+        SameLog ours theirs ∧
+        (∃ C, ours.calls.val = l1.calls.val ++ C ∧ theirs.calls.val = l2.calls.val ++ C) ∧
+        Small ours (B + 1000) ∧ TxRel zk n tp tp' ⦄ ⦄
 
 /-! ### Small facts -/
 
@@ -329,7 +346,15 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
   simp only at hq3
   simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
     uncurry_apply_pair]
-  simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
-  exact ⟨[], by simp, fun _ => ⟨by rw [hc12], rfl⟩, fun hg => (hg (good_nil _ _)).elim⟩
+  -- Transcript.
+  obtain ⟨⟨tp, lt⟩, hta, ht2⟩ := spec_ex (S.tx l1 l2 hl hP 1 hS (by norm_num) zk _ proof cp rp vk h
+    w hp3 hk hq3 hnv)
+  obtain ⟨⟨tp', lt'⟩, htb, ht3⟩ := spec_ex ht2
+  obtain ⟨hft, hth, -, hst, -, hsmt, htx⟩ := ht3
+  have hpt : lt.public_inputs = l1.public_inputs := hft.2.1
+  have hans_t : lt.answers = l1.answers := hft.2.2
+  have hpt' : lt'.public_inputs = l2.public_inputs := by rw [hst.eq.2.1, hpt, hpi12]
+  simp only [hta, htb, spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  exact ⟨[], by rw [hth]; simp, fun _ => ⟨by rw [hst.eq.2.2.2], rfl⟩, fun hg => (hg (good_nil _ _)).elim⟩
 
 end TopOutline

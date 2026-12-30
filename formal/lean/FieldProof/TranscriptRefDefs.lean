@@ -45,4 +45,19 @@ def PP (zk : Bool) (n : ℕ) (pf : List U8) (P : reference_transcript.Proof) : P
 /-- The reference value `x` is canonical and equals `v`. -/
 def RV (x : U4) (v : F) : Prop := u256 x < r ∧ (u256 x : F) = v
 
+/-- The reference transcript `t` holds the model challenges, as `CoreT` states them for the
+core. -/
+def RefT (D : Slice (Array U8 32#usize)) (zk : Bool) (n : ℕ)
+    (t : reference_transcript.Transcript) : Prop :=
+  RV t.rel_params.eta (chal D 0 : F) ∧ RV t.rel_params.rom_logup_gamma (chal D 1 : F) ∧
+  RV t.rel_params.beta (chal D 2 : F) ∧ RV t.rel_params.gamma (chal D 3 : F) ∧
+  (∀ i < 30, RV (t.alphas.val[i]!) (alphaV D i)) ∧
+  (∀ j < 25, RV (t.gate_challenges.val[j]!) (gateV D n j)) ∧
+  (match t.libra_challenge with
+    | none => zk = false
+    | some l => zk = true ∧ RV l (chal D 6 : F)) ∧
+  (∀ j < 25, RV (t.sumcheck_u_challenges.val[j]!) (uV D zk n j)) ∧
+  RV t.rho (chal D (6 + zb zk + n) : F) ∧ RV t.gemini_r (chal D (7 + zb zk + n) : F) ∧
+  RV t.shplonk_nu (chal D (8 + zb zk + n) : F) ∧ RV t.shplonk_z (chal D (9 + zb zk + n) : F)
+
 end Tx

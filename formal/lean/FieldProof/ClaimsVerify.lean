@@ -1,5 +1,6 @@
 import FieldProof.TopCheck
 import FieldProof.StageFields
+import FieldProof.TopTranscript
 /-! The claim of `src/verify_checks.rs`: the optimised verifier equals develop's, for every input.
 `stages` holds the lemma of every stage, and `check_verify_of_stages` joins them. -/
 set_option exponentiation.threshold 600
@@ -13,11 +14,13 @@ def stages : Stages where
   KeyRel := KeyRel
   ProofRel := ProofRel
   PiOk := PiOk
+  TxRel := TxRel
   key_fields := key_fields
   empty_ok := empty_field
   key := key_field
   parse := parse_field
   pi := pi_field
+  tx := TopTx.tx
 
 end StageRels
 

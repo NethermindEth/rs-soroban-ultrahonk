@@ -10,7 +10,7 @@ set_option exponentiation.threshold 600
 open Aeneas Aeneas.Std Result field_proof WP
 
 namespace StageRels
-open TopOutline (CP RP CK RV U4 Fr)
+open TopOutline (CP RP CT RT CK RV U4 Fr)
 
 /-- The core key and hash, and develop's reloaded verifier, hold one accepted key. -/
 def KeyRel (vk : CK) (h : Fr) (w : RV) : Prop := ∃ k : List U8, Vk.KeyRel k vk h w
@@ -19,6 +19,10 @@ def KeyRel (vk : CK) (h : Fr) (w : RV) : Prop := ∃ k : List U8, Vk.KeyRel k vk
 decoding of `pf` that the transcript reads: its scalars encode back to the bytes of `pf`. -/
 def ProofRel (zk : Bool) (n : Usize) (pf : Slice U8) (cp : CP) (rp : RP) : Prop :=
   Parser.SameLoad zk n.val pf.val (.Ok ()) cp (.Ok rp) ∧ Tx.PP zk n.val pf.val rp
+
+/-- Both transcripts hold the challenges of one list of digests. -/
+def TxRel (zk : Bool) (n : Usize) (tp : CT) (tp' : RT) : Prop :=
+  ∃ D : Slice (Array U8 32#usize), Tx.CoreT D zk n.val tp ∧ Tx.RefT D zk n.val tp'
 
 /-- The public inputs are as many as the key says, each below `r`. -/
 def PiOk (pi : Slice U8) (n : U64) : Prop :=

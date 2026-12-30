@@ -217,4 +217,26 @@ theorem decode_spec (w : Array U8 32#usize) :
   intro u hu
   rw [hu, hn]
 
+/-- Develop's `hash_to_fr` hashes `x` and gives the challenge of the call. -/
+theorem hash_to_fr_of {κ : Type} (I : ultrahonk_core.transcript.Keccak κ) (R : κ → Prop)
+    (D : Slice (Array U8 32#usize)) (k : ℕ) (s : κ) (x : Slice U8)
+    (h : I.hash s x ⦃ d s' => d = dig D k ∧ R s' ⦄) :
+    reference_transcript.hash_to_fr I s x ⦃ u s' => u256 u = chal D k ∧ R s' ⦄ := by
+  unfold reference_transcript.hash_to_fr
+  apply spec_bind h
+  rintro ⟨d, s'⟩ ⟨hd, hs'⟩
+  subst hd
+  apply spec_bind (decode_spec _)
+  intro u hu
+  exact (spec_ok _).mpr ⟨hu, hs'⟩
+
+/-- The core's `to_challenge` of digest `k` holds challenge `k`. -/
+theorem to_challenge_spec (D : Slice (Array U8 32#usize)) (k : ℕ) :
+    ultrahonk_core.transcript.to_challenge (dig D k) ⦃ f => FV f (chal D k : F) ⦄ := by
+  unfold ultrahonk_core.transcript.to_challenge
+  apply spec_mono (PublicInputs.from_array_v _)
+  intro f hf
+  refine ⟨hf.1, ?_⟩
+  rw [hf.2, chal, Sumcheck.cast_mod]
+
 end Tx
