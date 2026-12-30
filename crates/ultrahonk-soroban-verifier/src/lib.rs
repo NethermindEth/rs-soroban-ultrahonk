@@ -64,12 +64,19 @@ mod ec;
 mod field;
 mod flavour;
 mod hash;
+mod host;
+#[cfg(test)]
 mod pairing;
+#[cfg(test)]
 mod proof;
+#[cfg(test)]
 mod public_inputs;
 mod relations;
+#[cfg(test)]
 mod shplemini;
+#[cfg(test)]
 mod sumcheck;
+#[cfg(test)]
 mod transcript;
 mod types;
 mod verifier;

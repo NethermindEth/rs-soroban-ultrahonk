@@ -17,6 +17,9 @@ targets = ["x86_64-unknown-linux-gnu"]
 
 [dependencies]
 soroban-sdk = { workspace = true }
+# The SDK re-exports neither the raw BN254 host calls nor `vec_new_from_slice`.
+soroban-env-common = { version = "30.0.1", default-features = false }
+ultrahonk-core = { version = "0.1.1", path = "../ultrahonk-core" }
 
 [dev-dependencies]
 hex = "0.4"

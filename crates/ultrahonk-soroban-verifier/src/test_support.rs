@@ -3,12 +3,12 @@
 use core::{array, cell::Cell};
 
 use crate::{
-    field::Fr,
-    proof::load_proof,
+    field::{Fr, Plain},
+    proof::read_proof,
     public_inputs::compute_public_input_delta,
     transcript::generate_transcript,
     types::{
-        G1Point, Proof, RelationParameters, Transcript, VerificationKey, Word, ZkProof,
+        G1Point, Proof, ProofBytes, RelationParameters, Transcript, VerificationKey, ZkProof,
         CONST_PROOF_SIZE_LOG_N,
     },
     vk::load_vk_from_bytes,
@@ -24,6 +24,19 @@ pub(crate) fn split_limbs(coordinate: U256) -> (U256, U256) {
         coordinate & ((U256::ONE << 136) - U256::ONE),
         coordinate >> 136,
     )
+}
+
+/// Host inversion for tests, which panics where the verifier would reject.
+pub(crate) trait InverseExt {
+    /// `1 / self`. Panics on zero.
+    fn inverse(&self, env: &Env) -> Fr;
+}
+
+impl InverseExt for Fr {
+    fn inverse(&self, env: &Env) -> Fr {
+        self.checked_inverse(crate::field::host_inverse(env, self))
+            .expect("the host inverse is checked")
+    }
 }
 
 /// Methods of the test-utils [`Harness`] that return types of this test build of the
@@ -50,17 +63,20 @@ pub(crate) trait HarnessExt {
 
 impl HarnessExt for Harness {
     fn vk(&self) -> VerificationKey {
-        load_vk_from_bytes(&self.env, &self.bytes(&self.fixture.vk)).unwrap()
+        load_vk_from_bytes(&self.env, &self.bytes(&self.fixture.vk))
+            .unwrap()
+            .0
     }
 
     fn vk_hash(&self) -> Fr {
-        Fr::from_array(&self.env, &self.verifier.vk_hash())
+        Fr::from_array(&self.verifier.vk_hash())
     }
 
     fn transcript_of(&self, proof: &Proof, public_inputs: &[u8], vk_hash: &Fr) -> Transcript {
         generate_transcript(
             &self.env,
-            proof,
+            self.verifier.flavour().into(),
+            &proof.to_bytes(self.log_n()),
             &self.bytes(public_inputs),
             vk_hash,
             self.log_n(),
@@ -72,7 +88,7 @@ impl HarnessExt for Harness {
     }
 
     fn load(&self, proof: &[u8]) -> Result<Proof, VerifyError> {
-        load_proof(
+        read_proof(
             &self.env,
             self.verifier.flavour().into(),
             self.log_n(),
@@ -110,16 +126,16 @@ pub(crate) fn zero_inputs(
     let filler = Cell::new(0xdead_0000u64);
     let unread = || {
         filler.set(filler.get() + 1);
-        Fr::from_u64(env, filler.get())
+        Fr::from_u64(filler.get())
     };
-    let zero = || Fr::zero(env);
+    let zero = || Fr::ZERO;
     let width = flavour.batched_relation_partial_length();
     let sumcheck_univariates = array::from_fn(|r| {
         array::from_fn(|j| {
             if r < log_n && j < width {
-                zero()
+                Plain::ZERO
             } else {
-                unread()
+                unread().to_plain()
             }
         })
     });
@@ -132,13 +148,13 @@ pub(crate) fn zero_inputs(
             gemini_masking_poly: G1Point::infinity(env),
             gemini_masking_eval: unread(),
             libra_commitments: array::from_fn(|_| G1Point::infinity(env)),
-            libra_sum: zero(),
+            libra_sum: Plain::ZERO,
             libra_evaluation: zero(),
             libra_poly_evals: array::from_fn(|_| unread()),
         }),
     };
     let proof = Proof {
-        pairing_point_object: Fr::zero_array(env),
+        pairing_point_object: Fr::zero_array(),
         w1: G1Point::infinity(env),
         w2: G1Point::infinity(env),
         w3: G1Point::infinity(env),
@@ -148,7 +164,7 @@ pub(crate) fn zero_inputs(
         lookup_inverses: G1Point::infinity(env),
         z_perm: G1Point::infinity(env),
         sumcheck_univariates,
-        sumcheck_evaluations: Fr::zero_array(env),
+        sumcheck_evaluations: Fr::zero_array(),
         gemini_fold_comms: array::from_fn(|i| {
             if i + 1 < log_n {
                 G1Point::infinity(env)
@@ -169,7 +185,7 @@ pub(crate) fn zero_inputs(
             gamma: zero(),
             public_inputs_delta: zero(),
         },
-        alphas: Fr::zero_array(env),
+        alphas: Fr::zero_array(),
         gate_challenges: per_round(),
         libra_challenge: flavour.is_zk().then(zero),
         sumcheck_u_challenges: per_round(),
@@ -198,10 +214,10 @@ pub(crate) fn reference_inputs(
     let r = &f.bb_values;
     let log_n = r.log_n();
     let proof =
-        load_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
-    let vk = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
+        read_proof(env, flavour, log_n, &Bytes::from_slice(env, &f.proof)).expect("bb's proof");
+    let (vk, _) = load_vk_from_bytes(env, &Bytes::from_slice(env, &f.vk)).expect("bb's key");
     let (_, mut tp, _) = zero_inputs(env, flavour, log_n);
-    let fr = |w: &Word| Fr::from_array(env, w);
+    let fr = |w: &[u8; 32]| Fr::from_array(w);
 
     let alphas = r.words("challenges.alphas");
     tp.alphas = array::from_fn(|i| fr(&alphas[i]));

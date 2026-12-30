@@ -10,15 +10,19 @@ claim. It is the only claim, and the stages of the verifier are lemmas under it.
 
 ### What you trust
 
-A person has to trust five things. The proof covers none of them. The [trusted base](#trusted-base)
+A person has to trust six things. The proof covers none of them. The [trusted base](#trusted-base)
 has a row for each file.
 
 1. **The claim:** `check_verify` and the code it calls to compare the two sides.
 2. **The tools:** Charon, Aeneas, Lean and the gate.
 3. **The published verifier as rewritten:** `src/reference_verify.rs` and the `reference_*` files
    that it names.
-4. **The host:** the Soroban host meets the conditions below.
-5. **The build from Rust to Wasm:** the theorem is about the Rust source, so the Rust compiler and
+4. **The host:** `SorobanHost` turns each `Host` method into the Soroban call that it names, and
+   the Soroban host meets the conditions below.
+5. **The code around the core:** the contract, and in the verifier crate `verifier.rs` (the proof
+   length limit and the error codes), `vk.rs`, `field.rs`, `types.rs`, `hash.rs`, `ec.rs` and
+   `Flavour::is_zk`.
+6. **The build from Rust to Wasm:** the theorem is about the Rust source, so the Rust compiler and
    `wasm-opt`, which `stellar contract build --optimize` runs on the compiler's output, must keep
    its behaviour.
 
@@ -154,7 +158,21 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 | `check.sh`, `gen_challenge.sh`, jq 1.7 or later | The gate, and the statement of each claim, as [The gate](#the-gate) says. |
 | `lean/lakefile.toml` | The build. It decides what `Challenge` and `FieldProof` are. |
 | Charon `nightly-2026.12.15`, Aeneas `nightly-2026.12.22-6aaefc2` | The translation of Rust to Lean. |
+| `rustc` for `wasm32v1-none`, and `wasm-opt` | The contract's Wasm behaves as the Rust source. No proof covers this step. |
 | Lean 4.36.0: `lake comparator`, the kernel and nanoda | Compare the statements and check every proof. |
+| Verifier `src/verifier.rs` `verify` (no claim) | Rejects a proof longer than `MAX_PROOF_BYTES` with `ProofLength` (develop rejects it too: no valid length is above it), copies the bytes and calls the core's `verify`. `From<verify::VerifyError>` maps each error to the variant of the same name. |
+| Host `bn254_fr_inv` (no claim) | Returns the inverse of a non-zero value. After a wrong result the optimised verifier rejects the proof. The claim does not say with which error. |
+| Host `bn254_g1_msm` (no claim) | Both verifiers drop terms with a zero scalar before the call, so the host gets the same terms from both. Dropping them keeps the sum if: the host returns the encoding of Σ sᵢ·Pᵢ for n ≥ 1 valid points and scalars below r without trapping; (0, 0) encodes the identity in and out, and a term is always left, because the scalar of `shplonk_q` is 1; every point reaching the MSM was range- and curve-checked or is a constant. |
+| Verifier `src/vk.rs` wrapper (no claim) | `load_vk_from_bytes` rejects a key that is not `VK_BYTES` long with `InvalidLength`, as the core does, copies the bytes, and calls the core's `load_vk` with `SorobanHost` and the infinity point. `From<VkError>` maps each error to the `VkLoadError` of the same name. `store` and `reload` call the core's `store_vk` and `reload_vk`; `StoredVerifier` (`src/verifier.rs`) holds their two byte arrays and the flavour, and the ledger returns what it was given. The getters `vk_hash()`, `vk_bytes()` and `flavour()` are outside every claim. |
+| Verifier `src/host.rs` `Keccak` and `PublicInputs` for `SorobanHost` (no claim) | `hash_first` hashes `vk_hash \|\| public inputs \|\| tail`, as `HostLog::hash_first` and develop's `round0` do; `hash` is `SorobanHost::keccak`. `read` copies the same public inputs. |
+| Verifier `src/host.rs` `SorobanHost` (no claim) | Each `Host` method is the host call it names: `keccak256`, `bn254_fr_inv` (`host_inverse`), `bn254_g1_msm` (`host_msm`, every term given), `g1_add`, `bn254_g1_mul`, `bn254_multi_pairing_check` with the two G2 constants of `ec.rs`. `SorobanHost::point` is `g1_is_on_curve` of the point `x \|\| y`. The host traps on a coordinate of p or more, so the core tests that first (`checked_point` in `proof.rs`). `SorobanHost::is_infinity` tests the point's bytes for zero, as develop's test against `G1Point::infinity` does. |
+| `Host::point_bytes` and `Host::point_from_bytes` (no claim) | They convert a point to its 64 bytes `x \|\| y` and back, and are not logged. `point_from_bytes` takes the bytes of a point on the curve, or 64 zero bytes for the point at infinity. It validates nothing. The core's `verify` calls it three times: with zeros, with the generator `(1, 2)`, and with the negation of the KZG quotient, which the parser has already checked. `load_vk_unchecked` also calls it, once for each of the 28 points of a stored key, which `load_vk` checked before the key was stored. On other bytes `SorobanHost` still returns a point, and the first MSM, addition, multiplication or pairing check that takes it traps; `HostLog` returns the bytes as they are. Bytes from a caller must go through `checked_point`. |
+| Verifier `src/types.rs` `G1Point` (no claim) | `from_bytes` and `to_bytes` convert between the 64 bytes `x \|\| y` and the host's point and keep every byte. `infinity` is 64 zero bytes. The constants only size buffers. |
+| Verifier `src/hash.rs` `hash32` (no claim) | It is the host's Keccak-256 of exactly the bytes it gets. |
+| Verifier `src/ec.rs` (no claim) | `host_msm` is one `bn254_g1_msm` call with the points and scalars in the order given. `RHS_G2_BYTES` is `[1]_2` and `LHS_G2_BYTES` is `[x]_2` of bb v6.1.0. |
+| Verifier `src/field.rs` (no claim) | `to_u256` keeps the value, and `host_inverse` returns the host's inverse of `x` as an `Fr`. |
+| Verifier `src/flavour.rs` `Flavour::is_zk` (no claim) | It is true for `Zk` only. The core gets the flavour as this `bool`. |
+| Host `bn254_g1_is_on_curve` (no claim) | Its answer depends only on the point, and it does not trap when both coordinates are below p. |
 
 When the Aeneas version changes, compare the prebuilt Lean library from the release once with a build from source (`lake build` in `backends/lean`): all `.olean` files must be identical.
 
@@ -232,8 +250,9 @@ Not covered for `crates/ultrahonk-core`:
 
 - Code under `#[cfg(test)]`. It is not translated and not proven. It runs only in
   `cargo test`.
-- The contract build itself: `crates/ultrahonk-soroban-verifier` and the contracts, which will
-  call the core, the root `Cargo.toml` profiles and the flags that the build scripts pass to `rustc`.
+- The contract build itself: `crates/ultrahonk-soroban-verifier` and the contracts, which call
+  the core, the root `Cargo.toml` profiles and the flags that the build scripts pass to `rustc`.
+  The rows marked "no claim" in the [trusted base](#trusted-base) list what the verifier must do.
 - The compiler. Charon reads the MIR of its own nightly `rustc` for the build machine; the
   contract build uses its own `rustc` for `wasm32v1-none`, then `wasm-opt` with `--optimize`. The source is the same, because no
   other `cfg` is allowed. Aeneas leaves the width of `usize` open (32 or 64 bits), so the
@@ -269,6 +288,7 @@ on Linux (`.github/workflows/formal.yml`) is authoritative.
 | `check.sh`, `gen_challenge.sh` | When they change. |
 | `lean/lakefile.toml`, `lean/lake-manifest.json`, `lean/lean-toolchain` | When they change. |
 | `.github/workflows/formal.yml` (Charon and Aeneas versions and hashes) | When it changes. |
+| The "no claim" rows of the [trusted base](#trusted-base) | When the verifier code they name changes. |
 
 No person reads the other files. The proofs and the `gen_*.py` helpers are
 checked by the gate. The generated files are compared with what the tools generate. There are no Rust tests in `formal/`:

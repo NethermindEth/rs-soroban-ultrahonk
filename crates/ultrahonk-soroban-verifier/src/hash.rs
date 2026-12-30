@@ -1,5 +1,5 @@
+#[cfg(test)]
 use crate::field::Fr;
-use soroban_sdk::crypto::bn254::Bn254Fr;
 use soroban_sdk::{Bytes, BytesN};
 
 /// Compute Keccak-256 using the Soroban host function.
@@ -10,8 +10,9 @@ pub(crate) fn hash32(data: &Bytes) -> BytesN<32> {
 
 /// Reduces the Keccak-256 digest modulo the scalar-field modulus.
 // bb v6.1.0: honk_contract.hpp, TranscriptLib; honk_zk_contract.hpp, ZKTranscriptLib
+#[cfg(test)]
 pub(crate) fn hash_to_fr(bytes: &Bytes) -> Fr {
-    Fr(Bn254Fr::from_bytes(hash32(bytes)))
+    Fr::from_array(&hash32(bytes).to_array())
 }
 
 #[cfg(test)]

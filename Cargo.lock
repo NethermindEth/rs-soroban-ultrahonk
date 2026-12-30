@@ -1920,7 +1920,9 @@ version = "0.2.0-beta.1"
 dependencies = [
  "hex",
  "ruint",
+ "soroban-env-common",
  "soroban-sdk",
+ "ultrahonk-core",
  "ultrahonk-test-utils",
 ]
 

@@ -1,8 +1,8 @@
-use crate::field::Fr;
-use crate::types::G1Point;
+use soroban_env_common::{Env as _, EnvBase as _};
 use soroban_sdk::{
-    crypto::bn254::{Bn254Fr, Bn254G1Affine},
-    Env, Vec,
+    crypto::bn254::Bn254G1Affine,
+    unwrap::{UnwrapInfallible, UnwrapOptimized},
+    BytesN, Env, TryFromVal, Val,
 };
 
 /// Standard BN254 G2 generator point `[1]_2`.
@@ -42,40 +42,16 @@ pub(crate) const LHS_G2_BYTES: [u8; 128] = [
     0x11, 0xe6, 0xdd, 0x3f, 0x96, 0xe6, 0xce, 0xa2, 0x85, 0x4a, 0x87, 0xd4, 0xda, 0xcc, 0x5e, 0x55,
 ];
 
-/// Multi-scalar multiplication on G1: ∑ sᵢ·Cᵢ
+/// The host's `bn254_g1_msm` of the points and `U256` scalars, as host values.
 ///
-/// Thin shim over the host-native `Bn254::g1_msm` which dispatches to a
-/// Pippenger-style multi-scalar multiplication in a single host boundary
-/// crossing. Zero-scalar terms are filtered out before the host call because
-/// the `Bn254G1Msm` budget cost is charged per input term — skipping them
-/// trims both compute and metered budget. Falls back to the point at infinity
-/// for empty input because the host's `bn254_g1_msm` returns `InvalidInput`
-/// on empty vectors.
-///
-/// bb v6.1.0: honk_contract.hpp, batchMul
+/// `point_vals` and `scalar_vals` must have the same length.
 #[inline(always)]
-pub(crate) fn g1_msm(
-    env: &Env,
-    coms: &[G1Point],
-    scalars: &[Fr],
-) -> Result<Bn254G1Affine, &'static str> {
-    if coms.len() != scalars.len() {
-        return Err("msm len mismatch");
-    }
-    let zero = Fr::zero(env);
-    let mut vp: Vec<Bn254G1Affine> = Vec::new(env);
-    let mut vs: Vec<Bn254Fr> = Vec::new(env);
-    for (c, s) in coms.iter().zip(scalars.iter()) {
-        if *s == zero {
-            continue;
-        }
-        vp.push_back(c.0.clone());
-        vs.push_back(s.0.clone());
-    }
-    if vp.is_empty() {
-        return Ok(G1Point::infinity(env).0);
-    }
-    Ok(env.crypto().bn254().g1_msm(vp, vs))
+pub(crate) fn host_msm(env: &Env, point_vals: &[Val], scalar_vals: &[Val]) -> Bn254G1Affine {
+    let point_vec = env.vec_new_from_slice(point_vals).unwrap_infallible();
+    let scalar_vec = env.vec_new_from_slice(scalar_vals).unwrap_infallible();
+    let sum = env.bn254_g1_msm(point_vec, scalar_vec).unwrap_infallible();
+    let sum = BytesN::<64>::try_from_val(env, &sum).unwrap_optimized();
+    Bn254G1Affine::from_bytes(sum)
 }
 
 #[cfg(test)]
@@ -98,40 +74,5 @@ mod tests {
             "SRS G2 element must not share the generator's x-coordinate; if it did, it \
              could plausibly be +/-[1]_2 and the LHS_G2_BYTES label would be defensible"
         );
-    }
-
-    #[test]
-    fn g1_msm_with_only_zero_scalars_is_identity() {
-        let env = Env::default();
-        let g = G1Point::generator(&env);
-        let zero = Fr::zero(&env);
-        let sum = g1_msm(&env, &[g.clone(), g], &[zero.clone(), zero]).expect("equal lengths");
-        assert_eq!(G1Point(sum).to_bytes(), [0u8; 64]);
-    }
-
-    #[test]
-    fn g1_msm_skips_zero_scalar_terms() {
-        let env = Env::default();
-        let g = G1Point::generator(&env);
-        let three = Fr::from_u64(&env, 3);
-        let expected = G1Point(env.crypto().bn254().g1_mul(g.as_bn254(), &three.0)).to_bytes();
-        let with_zero = g1_msm(
-            &env,
-            &[g.clone(), g.clone()],
-            &[three.clone(), Fr::zero(&env)],
-        )
-        .expect("equal lengths");
-        let without = g1_msm(&env, &[g], &[three]).expect("equal lengths");
-        assert_eq!(G1Point(with_zero).to_bytes(), expected);
-        assert_eq!(G1Point(without).to_bytes(), expected);
-    }
-
-    #[test]
-    fn g1_msm_rejects_length_mismatch() {
-        let env = Env::default();
-        let g = G1Point::generator(&env);
-        let one = Fr::one(&env);
-        let result = g1_msm(&env, &[g.clone(), g], &[one.clone(), one.clone(), one]);
-        assert!(matches!(result, Err("msm len mismatch")));
     }
 }

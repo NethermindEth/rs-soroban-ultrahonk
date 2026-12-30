@@ -1,93 +1,63 @@
-use crate::types::{
-    G1Point, VerificationKey, Wire, Word, CONST_PROOF_SIZE_LOG_N, FIELD_ELEMENT_SIZE,
-    GROUP_ELEMENT_SIZE, NUMBER_OF_PRECOMPUTED_ENTITIES, PAIRING_POINTS_SIZE,
-};
+use crate::field::Fr;
+use crate::host::SorobanHost;
+use crate::types::{G1Point, VerificationKey};
 use crate::verifier::VkLoadError;
 use soroban_sdk::{Bytes, Env};
+use ultrahonk_core::vk::{load_vk, reload_vk, store_vk, StoredVk, VK_BYTES};
 
-const VK_HEADER_WORDS: usize = 3;
-pub(crate) const VK_BYTES: usize =
-    VK_HEADER_WORDS * FIELD_ELEMENT_SIZE + NUMBER_OF_PRECOMPUTED_ENTITIES * GROUP_ELEMENT_SIZE;
-const _: () = assert!(VK_BYTES.is_multiple_of(FIELD_ELEMENT_SIZE));
-
-// bb v6.1.0: honk_contract.hpp, loadVerificationKey; flavor.hpp, to_field_elements
-pub(crate) fn load_vk_from_bytes(env: &Env, bytes: &Bytes) -> Result<VerificationKey, VkLoadError> {
+/// [`load_vk`] of the host's bytes: the parsed key and its hash.
+pub(crate) fn load_vk_from_bytes(
+    env: &Env,
+    bytes: &Bytes,
+) -> Result<(VerificationKey, Fr), VkLoadError> {
     if bytes.len() as usize != VK_BYTES {
         return Err(VkLoadError::InvalidLength);
     }
-    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
-    bytes.copy_into_slice(buf.as_flattened_mut());
-    let [w0, w1, w2, points @ ..] = &buf;
-
-    let log_circuit_size = header_word(w0)?;
-    let num_public_inputs = header_word(w1)?;
-    let pub_inputs_offset = header_word(w2)?;
-    if !(1..=CONST_PROOF_SIZE_LOG_N as u64).contains(&log_circuit_size)
-        || num_public_inputs < PAIRING_POINTS_SIZE as u64
-        || pub_inputs_offset != 5
-    {
-        return Err(VkLoadError::InvalidParameters);
-    }
-
-    let infinity = G1Point::infinity(env);
-    let mut commitments: [G1Point; NUMBER_OF_PRECOMPUTED_ENTITIES] =
-        core::array::from_fn(|_| infinity.clone());
-    for (commitment, point) in commitments
-        .iter_mut()
-        .zip(points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0)
-    {
-        *commitment = G1Point::try_from_bytes(env, point).map_err(|_| VkLoadError::InvalidPoint)?;
-    }
-    // An all-zero key accepts an all-zero proof for any public inputs. bb never puts these
-    // commitments at infinity, only those of unused selectors and tables, so the rest may be.
-    if commitments[Wire::Sigma1.index()..=Wire::LagrangeLast.index()].contains(&infinity) {
-        return Err(VkLoadError::InvalidPoint);
-    }
-
-    Ok(VerificationKey {
-        log_circuit_size,
-        num_public_inputs,
-        pub_inputs_offset,
-        commitments,
-    })
+    let mut buf = [0u8; VK_BYTES];
+    bytes.copy_into_slice(&mut buf);
+    Ok(load_vk(
+        &mut SorobanHost(env, ()),
+        &G1Point::infinity(env),
+        &buf,
+    )?)
 }
 
-/// Reads a key that [`load_vk_from_bytes`] accepted. Panics on a wrong length, its only check.
-pub(crate) fn load_vk_unchecked(env: &Env, bytes: &Bytes) -> VerificationKey {
-    let mut buf = [Word::default(); VK_BYTES / FIELD_ELEMENT_SIZE];
-    bytes.copy_into_slice(buf.as_flattened_mut());
-    let [w0, w1, w2, points @ ..] = &buf;
-    let points = points.as_flattened().as_chunks::<GROUP_ELEMENT_SIZE>().0;
-    let low_u64 = |w: &Word| u64::from_be_bytes(*w.last_chunk().expect("a word has 32 bytes"));
-
-    VerificationKey {
-        log_circuit_size: low_u64(w0),
-        num_public_inputs: low_u64(w1),
-        pub_inputs_offset: low_u64(w2),
-        commitments: core::array::from_fn(|i| G1Point::from_bytes(env, &points[i])),
-    }
+/// The bytes that a contract stores for a key that [`load_vk_from_bytes`] accepted.
+pub(crate) fn store(env: &Env, vk: &VerificationKey, vk_hash: &Fr) -> StoredVk {
+    store_vk(&SorobanHost(env, ()), vk, vk_hash)
 }
 
-fn header_word(w: &Word) -> Result<u64, VkLoadError> {
-    match w.split_last_chunk::<8>() {
-        Some((high, low)) if high.iter().all(|&b| b == 0) => Ok(u64::from_be_bytes(*low)),
-        _ => Err(VkLoadError::InvalidParameters),
-    }
+/// The key and hash of [`store`], unchecked.
+pub(crate) fn reload(env: &Env, stored: &StoredVk) -> (VerificationKey, Fr) {
+    reload_vk(&SorobanHost(env, ()), &G1Point::infinity(env), stored)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::{
+        VkBytes, Wire, FIELD_ELEMENT_SIZE, GROUP_ELEMENT_SIZE, NUMBER_OF_PRECOMPUTED_ENTITIES,
+        PAIRING_POINTS_SIZE,
+    };
     use crate::{Flavour, UltraHonkVerifier};
     use ultrahonk_test_utils::{
         circuits, test_env, with_bytes, Fixture, Flavour as FixtureFlavour,
     };
 
+    const VK_HEADER_WORDS: usize = 3;
     const FIRST_POINT: usize = VK_HEADER_WORDS * FIELD_ELEMENT_SIZE;
 
     fn load(env: &Env, vk: &[u8]) -> Result<VerificationKey, VkLoadError> {
         UltraHonkVerifier::new(env, Flavour::NonZk, &Bytes::from_slice(env, vk))
             .map(|v| v.vk().clone())
+    }
+
+    /// The bytes of an accepted key after [`store`] and [`reload`].
+    fn reloaded(env: &Env, vk: &[u8]) -> Vec<u8> {
+        let (key, hash) = load_vk_from_bytes(env, &Bytes::from_slice(env, vk)).unwrap();
+        let (key, reloaded_hash) = reload(env, &store(env, &key, &hash));
+        assert_eq!(reloaded_hash.to_bytes(), hash.to_bytes());
+        key.to_bytes()
     }
 
     #[test]
@@ -112,8 +82,7 @@ mod tests {
                     "{name} {flavour:?}"
                 );
                 assert_eq!(vk.pub_inputs_offset, 5, "{name}");
-                let bytes = Bytes::from_slice(&env, &f.vk);
-                assert_eq!(vk.to_bytes(&env), bytes, "{name} {flavour:?}");
+                assert_eq!(vk.to_bytes(), f.vk, "{name} {flavour:?}: not re-serialised");
             }
         }
     }
@@ -172,10 +141,8 @@ mod tests {
                 ),
             }
             if let Ok(key) = got {
-                let vk = Bytes::from_slice(&env, &vk);
-                assert_eq!(key.to_bytes(&env), vk, "byte {b}");
-                let unchecked = load_vk_unchecked(&env, &vk);
-                assert_eq!(unchecked.to_bytes(&env), vk, "byte {b}");
+                assert_eq!(key.to_bytes(), vk, "byte {b}");
+                assert_eq!(reloaded(&env, &vk), vk, "byte {b}");
             }
         }
     }
@@ -194,8 +161,8 @@ mod tests {
             let got = load(&env, &vk);
             assert_eq!(got.as_ref().err(), expected.as_ref(), "slot {slot}");
             if let Ok(key) = got {
-                let vk = Bytes::from_slice(&env, &vk);
-                assert_eq!(key.to_bytes(&env), vk, "slot {slot}");
+                assert_eq!(key.to_bytes(), vk, "slot {slot}");
+                assert_eq!(reloaded(&env, &vk), vk, "slot {slot}");
             }
         }
     }

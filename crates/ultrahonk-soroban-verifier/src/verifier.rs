@@ -2,18 +2,17 @@
 
 use crate::field::Fr;
 use crate::flavour::Flavour;
-use crate::pairing::fold_and_check_pairing;
-use crate::proof::load_proof;
-use crate::public_inputs::{check_public_inputs, compute_public_input_delta};
-use crate::shplemini::verify_shplemini;
-use crate::sumcheck::verify_sumcheck;
-use crate::transcript::generate_transcript;
-use crate::types::VerificationKey;
+use crate::host::SorobanHost;
+use crate::types::{VerificationKey, CONST_PROOF_SIZE_LOG_N};
 use crate::vk;
-use soroban_sdk::crypto::bn254::Bn254Fr;
 use soroban_sdk::{
     contracterror, contracttype, Bytes, BytesN, ConversionError, Env, IntoVal, TryFromVal, Val,
 };
+use ultrahonk_core::verify;
+use ultrahonk_core::vk::{vk_to_bytes, StoredVk, VkError, VK_BYTES};
+
+/// The longest proof there is: a ZK proof of the largest circuit.
+pub(crate) const MAX_PROOF_BYTES: usize = Flavour::Zk.proof_bytes(CONST_PROOF_SIZE_LOG_N);
 
 /// Why a verification key could not be loaded from bytes.
 ///
@@ -86,6 +85,53 @@ pub enum VerifyError {
     ShpleminiFailed = 9211,
 }
 
+impl From<verify::VerifyError> for VerifyError {
+    fn from(error: verify::VerifyError) -> Self {
+        use verify::VerifyError as Core;
+        match error {
+            Core::ProofLength => Self::ProofLength,
+            Core::PublicInputsLength => Self::PublicInputsLength,
+            Core::NonCanonicalField => Self::NonCanonicalField,
+            Core::LimbOutOfRange => Self::LimbOutOfRange,
+            Core::InvalidPoint => Self::InvalidPoint,
+            Core::PointAtInfinity => Self::PointAtInfinity,
+            Core::InvertOfZero => Self::InvertOfZero,
+            Core::SumcheckFailed => Self::SumcheckFailed,
+            Core::GeminiChallengeInSubgroup => Self::GeminiChallengeInSubgroup,
+            Core::ConsistencyCheckFailed => Self::ConsistencyCheckFailed,
+            Core::ShpleminiFailed => Self::ShpleminiFailed,
+        }
+    }
+}
+
+/// The error of a single stage, for the tests that run one.
+#[cfg(test)]
+macro_rules! from_stage_error {
+    ($($error:ty),*) => {$(
+        impl From<$error> for VerifyError {
+            fn from(error: $error) -> Self {
+                verify::VerifyError::from(error).into()
+            }
+        }
+    )*};
+}
+#[cfg(test)]
+from_stage_error!(
+    ultrahonk_core::proof::ProofError,
+    ultrahonk_core::public_inputs::PublicInputsError,
+    ultrahonk_core::CheckError
+);
+
+impl From<VkError> for VkLoadError {
+    fn from(error: VkError) -> Self {
+        match error {
+            VkError::InvalidLength => Self::InvalidLength,
+            VkError::InvalidParameters => Self::InvalidParameters,
+            VkError::InvalidPoint => Self::InvalidPoint,
+        }
+    }
+}
+
 /// Conversion from the test-utils `VerifyError`, which is a separate type
 /// because the dev-dependency builds its own copy of this crate.
 #[cfg(test)]
@@ -147,12 +193,12 @@ impl UltraHonkVerifier {
     /// commitment has a coordinate at or above p or is off the curve, or if a
     /// sigma, ID or Lagrange commitment is at infinity.
     pub fn new(env: &Env, flavour: Flavour, vk_bytes: &Bytes) -> Result<Self, VkLoadError> {
+        let (vk, vk_hash) = vk::load_vk_from_bytes(env, vk_bytes)?;
         Ok(Self {
             env: env.clone(),
             flavour,
-            vk: vk::load_vk_from_bytes(env, vk_bytes)?,
-            // bb v6.1.0: flavor.hpp, NativeVerificationKey_::hash
-            vk_hash: crate::hash::hash_to_fr(vk_bytes),
+            vk,
+            vk_hash,
         })
     }
 
@@ -163,7 +209,8 @@ impl UltraHonkVerifier {
 
     /// The verification key's bytes, as passed to [`Self::new`].
     pub fn vk_bytes(&self) -> Bytes {
-        self.vk.to_bytes(&self.env)
+        let bytes = vk_to_bytes(&SorobanHost(&self.env, ()), &self.vk);
+        Bytes::from_slice(&self.env, &bytes)
     }
 
     /// The parsed verification key.
@@ -202,26 +249,22 @@ impl UltraHonkVerifier {
         proof_bytes: &Bytes,
         public_inputs_bytes: &Bytes,
     ) -> Result<(), VerifyError> {
-        let env = &self.env;
-        let log_n =
-            usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
-        let proof = load_proof(env, self.flavour, log_n, proof_bytes)?;
-        check_public_inputs(public_inputs_bytes, &self.vk)?;
-
-        let mut transcript =
-            generate_transcript(env, &proof, public_inputs_bytes, &self.vk_hash, log_n);
-        transcript.rel_params.public_inputs_delta = compute_public_input_delta(
-            env,
-            public_inputs_bytes,
-            &proof.pairing_point_object,
-            &transcript.rel_params.beta,
-            &transcript.rel_params.gamma,
-            self.vk.pub_inputs_offset,
+        let len = proof_bytes.len() as usize;
+        if len > MAX_PROOF_BYTES {
+            return Err(VerifyError::ProofLength);
+        }
+        // One host call copies the proof; everything after reads guest memory.
+        let mut buf = [0u8; MAX_PROOF_BYTES];
+        let proof = &mut buf[..len];
+        proof_bytes.copy_into_slice(proof);
+        verify::verify(
+            &mut SorobanHost(&self.env, public_inputs_bytes),
+            self.flavour.is_zk(),
+            &self.vk,
+            &self.vk_hash,
+            proof,
         )?;
-
-        verify_sumcheck(env, &proof, &transcript, &self.vk)?;
-        let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
-        fold_and_check_pairing(env, &proof.pairing_point_object, &p0, &p1)
+        Ok(())
     }
 }
 
@@ -229,7 +272,7 @@ impl UltraHonkVerifier {
 #[contracttype]
 struct StoredVerifier {
     flavour: Flavour,
-    vk_bytes: BytesN<{ vk::VK_BYTES }>,
+    vk_bytes: BytesN<{ VK_BYTES }>,
     vk_hash: BytesN<32>,
 }
 
@@ -237,25 +280,32 @@ impl TryFromVal<Env, UltraHonkVerifier> for Val {
     type Error = ConversionError;
 
     fn try_from_val(env: &Env, verifier: &UltraHonkVerifier) -> Result<Self, Self::Error> {
+        let stored = vk::store(env, &verifier.vk, &verifier.vk_hash);
         let stored = StoredVerifier {
             flavour: verifier.flavour,
-            vk_bytes: verifier.vk.to_bytes(env).try_into()?,
-            vk_hash: verifier.vk_hash.0.to_bytes(),
+            vk_bytes: BytesN::from_array(env, &stored.vk_bytes),
+            vk_hash: BytesN::from_array(env, &stored.vk_hash),
         };
         Ok(stored.into_val(env))
     }
 }
 
+/// The verifier from the contract's own storage. The key is not checked again.
 impl TryFromVal<Env, Val> for UltraHonkVerifier {
     type Error = ConversionError;
 
     fn try_from_val(env: &Env, val: &Val) -> Result<Self, Self::Error> {
         let stored = StoredVerifier::try_from_val(env, val)?;
+        let key = StoredVk {
+            vk_bytes: stored.vk_bytes.to_array(),
+            vk_hash: stored.vk_hash.to_array(),
+        };
+        let (vk, vk_hash) = vk::reload(env, &key);
         Ok(Self {
             env: env.clone(),
             flavour: stored.flavour,
-            vk: vk::load_vk_unchecked(env, stored.vk_bytes.as_bytes()),
-            vk_hash: Fr(Bn254Fr::from_bytes(stored.vk_hash)),
+            vk,
+            vk_hash,
         })
     }
 }
