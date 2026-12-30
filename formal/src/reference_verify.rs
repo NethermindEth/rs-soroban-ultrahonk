@@ -30,6 +30,7 @@ use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
 use crate::reference_proof::load_proof;
 use crate::reference_public_inputs::{compute_public_input_delta, public_inputs_valid};
+use crate::reference_shplemini::verify_shplemini;
 use crate::reference_sumcheck::verify_sumcheck;
 use crate::reference_transcript::{generate_transcript, FIELD_ELEMENT_SIZE};
 use crate::reference_vk::Verifier;
@@ -98,5 +99,6 @@ pub fn verify(
     )?;
 
     verify_sumcheck(&proof, &transcript, vk)?;
+    let (_p0, _p1) = verify_shplemini(host, &proof, vk, &transcript)?;
     Ok(())
 }

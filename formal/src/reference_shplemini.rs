@@ -10,47 +10,34 @@
 //! indices with the same order, and develop's slices of fixed arrays are the arrays with a
 //! length, for the translation to Lean.
 
-#![allow(dead_code, reason = "the next step calls these functions")]
-
 use crate::host_log::HostLog;
 use crate::reference::{add_mod, mul_mod, sub_mod};
+use crate::reference_consistency::evals_consistency;
+use crate::reference_error::VerifyError;
 use crate::reference_sumcheck::{inverse, is_zero};
 use crate::reference_transcript::{decode, Point, Proof, Transcript};
 use crypto_bigint::U256;
 
 const CONST_PROOF_SIZE_LOG_N: usize = 25;
-
 const NUMBER_UNSHIFTED: usize = 36;
-
 const NUM_MASKING_POLYNOMIALS: usize = 1;
-
 const NUMBER_UNSHIFTED_ZK: usize = NUMBER_UNSHIFTED + NUM_MASKING_POLYNOMIALS;
-
-pub const NUMBER_TO_BE_SHIFTED: usize = 5;
-
+const NUMBER_TO_BE_SHIFTED: usize = 5;
 pub const NUMBER_OF_PRECOMPUTED_ENTITIES: usize = 28;
-
 const LIBRA_COMMITMENTS: usize = 3;
-
-/// Openings of the Libra polynomials that the ZK opening check batches.
-// bb v6.1.0: honk_zk_contract.hpp, NUM_SMALL_IPA_OPENING_CLAIMS
-pub const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
-
-// bb v6.1.0: honk_zk_contract.hpp, SMALL_IPA_BOUNDARY_OPENING_IDX
-pub const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
-
+const NUM_SMALL_IPA_OPENING_CLAIMS: usize = 5;
+const SMALL_IPA_BOUNDARY_OPENING_IDX: usize = 3;
+/// develop `Wire::Wl.index()`.
+const WL: usize = 28;
 /// develop `Flavour::Zk.msm_size(CONST_PROOF_SIZE_LOG_N)`.
 // differs: the sum written out; `msm_size` is not a `const fn` here.
 const MAX_MSM_SIZE: usize = NUMBER_UNSHIFTED_ZK + CONST_PROOF_SIZE_LOG_N + LIBRA_COMMITMENTS + 2;
-
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
-
 /// develop `SUBGROUP_GENERATOR`, big-endian.
 const SUBGROUP_GENERATOR: [u8; 32] = [
     0x07, 0xb0, 0xc5, 0x61, 0xa6, 0x14, 0x84, 0x04, 0xf0, 0x86, 0x20, 0x4a, 0x9f, 0x36, 0xff, 0xb0,
     0x61, 0x79, 0x42, 0x54, 0x67, 0x50, 0xf2, 0x30, 0xc8, 0x93, 0x61, 0x91, 0x74, 0xa5, 0x7a, 0x76,
 ];
-
 /// The BN254 base-field modulus p, least significant word first (SDK 30.0.0 `bn254.rs`,
 /// `BN254_MODULUS`).
 pub const P: U256 = U256::from_words([
@@ -68,10 +55,11 @@ pub struct VerificationKey {
     pub commitments: [Point; NUMBER_OF_PRECOMPUTED_ENTITIES],
 }
 
+/// develop `BatchOpeningClaim`.
 pub struct BatchOpeningClaim {
-    commitments: [Point; MAX_MSM_SIZE],
-    scalars: [U256; MAX_MSM_SIZE],
-    len: usize,
+    pub commitments: [Point; MAX_MSM_SIZE],
+    pub scalars: [U256; MAX_MSM_SIZE],
+    pub len: usize,
 }
 
 /// develop `-&x` on `Fr`.
@@ -284,195 +272,297 @@ fn unshifted_evaluation(proof: &Proof, k: usize) -> U256 {
     }
 }
 
-// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini, up to the batchMul call
+/// develop `batch_opening_claim`, the loop over the unshifted scalars: returns the batched
+/// evaluation and the batching challenge after it.
+fn unshifted_terms(
+    scalars: &mut [U256; MAX_MSM_SIZE],
+    proof: &Proof,
+    rho: &U256,
+    unshifted_scalar_neg: &U256,
+    unshifted: usize,
+) -> (U256, U256) {
+    let mut batching_challenge = U256::ONE;
+    let mut batched_evaluation = U256::ZERO;
+    let mut k = 0;
+    while k < unshifted {
+        scalars[1 + k] = mul_mod(unshifted_scalar_neg, &batching_challenge);
+        batched_evaluation = add_mod(
+            &batched_evaluation,
+            &mul_mod(&unshifted_evaluation(proof, k), &batching_challenge),
+        );
+        batching_challenge = mul_mod(&batching_challenge, rho);
+        k += 1;
+    }
+    (batched_evaluation, batching_challenge)
+}
+
+// differs: the loops of `batch_opening_claim` are functions of their own, to keep its translation
+// small, so the running values go in and out as a pair.
+/// develop `batch_opening_claim`, the loop over the shifted scalars: returns the batched
+/// evaluation.
+fn shifted_terms(
+    scalars: &mut [U256; MAX_MSM_SIZE],
+    proof: &Proof,
+    rho: &U256,
+    shifted_scalar_neg: &U256,
+    start: usize,
+    batched: (U256, U256),
+) -> U256 {
+    let (mut batched_evaluation, mut batching_challenge) = batched;
+    let mut k = 0;
+    while k < NUMBER_TO_BE_SHIFTED {
+        scalars[start + k] = add_mod(
+            &scalars[start + k],
+            &mul_mod(shifted_scalar_neg, &batching_challenge),
+        );
+        batched_evaluation = add_mod(
+            &batched_evaluation,
+            &mul_mod(
+                &proof.sumcheck_evaluations[NUMBER_UNSHIFTED + k],
+                &batching_challenge,
+            ),
+        );
+        batching_challenge = mul_mod(&batching_challenge, rho);
+        k += 1;
+    }
+    batched_evaluation
+}
+
+/// develop `batch_opening_claim`, the `clone_from_slice` of the key's commitments.
+fn key_commitments(commitments: &mut [Point; MAX_MSM_SIZE], vk: &VerificationKey, start: usize) {
+    let mut i = 0;
+    while i < NUMBER_OF_PRECOMPUTED_ENTITIES {
+        commitments[start + i] = vk.commitments[i];
+        i += 1;
+    }
+}
+
+/// develop `batch_opening_claim`, the commitments of the unshifted entities.
+fn entity_commitments(
+    commitments: &mut [Point; MAX_MSM_SIZE],
+    proof: &Proof,
+    vk: &VerificationKey,
+    masking: usize,
+) {
+    if let Some(zk) = &proof.zk {
+        commitments[1] = zk.gemini_masking_poly;
+    }
+    key_commitments(commitments, vk, 1 + masking);
+    // differs: develop zips the eight witness commitments with the slots from `w`.
+    let w = 1 + masking + WL;
+    commitments[w] = proof.w1;
+    commitments[w + 1] = proof.w2;
+    commitments[w + 2] = proof.w3;
+    commitments[w + 3] = proof.w4;
+    commitments[w + 4] = proof.z_perm;
+    commitments[w + 5] = proof.lookup_inverses;
+    commitments[w + 6] = proof.lookup_read_counts;
+    commitments[w + 7] = proof.lookup_read_tags;
+}
+
+/// develop `batch_opening_claim`, the loop over the fold rounds: returns the constant term and
+/// the batching challenge after it.
+#[allow(clippy::too_many_arguments)]
+fn fold_terms(
+    claim: &mut BatchOpeningClaim,
+    proof: &Proof,
+    tp: &Transcript,
+    inverted: &[U256; MAX_INVERSIONS],
+    fold_pos_evaluations: &[U256; CONST_PROOF_SIZE_LOG_N],
+    constant_term: U256,
+    log_n: usize,
+    unshifted: usize,
+) -> (U256, U256) {
+    let nu = &tp.shplonk_nu;
+    let mut constant_term_accumulator = constant_term;
+    let mut batching_challenge = mul_mod(nu, nu);
+    let mut i = 0;
+    while i + 1 < log_n {
+        let pos_inverted_denominator = &inverted[3 + log_n + 2 * i];
+        let neg_inverted_denominator = &inverted[3 + log_n + 2 * i + 1];
+        let scaling_factor_pos = mul_mod(&batching_challenge, pos_inverted_denominator);
+        let scaling_factor_neg =
+            mul_mod(&mul_mod(&batching_challenge, nu), neg_inverted_denominator);
+        claim.scalars[unshifted + 1 + i] =
+            add_mod(&neg(&scaling_factor_neg), &neg(&scaling_factor_pos));
+        let accum_contribution = mul_mod(&scaling_factor_neg, &proof.gemini_a_evaluations[i + 1]);
+        let accum_contribution = add_mod(
+            &accum_contribution,
+            &mul_mod(&scaling_factor_pos, &fold_pos_evaluations[i + 1]),
+        );
+        constant_term_accumulator = add_mod(&constant_term_accumulator, &accum_contribution);
+        batching_challenge = mul_mod(&mul_mod(&batching_challenge, nu), nu);
+        claim.commitments[unshifted + 1 + i] = proof.gemini_fold_comms[i];
+        i += 1;
+    }
+    (constant_term_accumulator, batching_challenge)
+}
+
+/// develop's closure over one Libra opening claim: returns `-scaling_factor`, and updates the
+/// batching challenge and the constant term.
+fn libra_claim(
+    denominator: &U256,
+    evaluation: Option<&U256>,
+    nu: &U256,
+    state: (U256, U256),
+) -> (U256, (U256, U256)) {
+    let (batching_challenge, constant_term_accumulator) = state;
+    let scaling_factor = mul_mod(denominator, &batching_challenge);
+    let batching_challenge = mul_mod(&batching_challenge, nu);
+    let constant_term_accumulator = match evaluation {
+        Some(evaluation) => add_mod(
+            &constant_term_accumulator,
+            &mul_mod(&scaling_factor, evaluation),
+        ),
+        None => constant_term_accumulator,
+    };
+    (
+        neg(&scaling_factor),
+        (batching_challenge, constant_term_accumulator),
+    )
+}
+
+/// develop `batch_opening_claim`, the Libra opening claims of a ZK proof: returns the constant
+/// term.
+// differs: develop maps a closure over an array of five claims; here five calls in order.
+fn libra_terms(
+    claim: &mut BatchOpeningClaim,
+    zk: &crate::reference_transcript::ZkProof,
+    tp: &Transcript,
+    inverted: &[U256; MAX_INVERSIONS],
+    state: (U256, U256),
+    boundary: usize,
+    fold_end: usize,
+) -> U256 {
+    let nu = &tp.shplonk_nu;
+    let evals = &zk.libra_poly_evals;
+    let (b0, state) = libra_claim(&inverted[0], Some(&evals[0]), nu, state);
+    let (b1, state) = libra_claim(&inverted[fold_end], Some(&evals[1]), nu, state);
+    let (b2, state) = libra_claim(&inverted[0], Some(&evals[2]), nu, state);
+    let (b3, state) = libra_claim(&inverted[fold_end + 1], None, nu, state);
+    let (b4, state) = libra_claim(&inverted[0], Some(&evals[3]), nu, state);
+    let batching_scalars = [b0, b1, b2, b3, b4];
+    claim.scalars[boundary] = batching_scalars[0];
+    claim.scalars[boundary + 1] = add_mod(
+        &add_mod(&batching_scalars[1], &batching_scalars[2]),
+        &batching_scalars[SMALL_IPA_BOUNDARY_OPENING_IDX],
+    );
+    claim.scalars[boundary + 2] = batching_scalars[NUM_SMALL_IPA_OPENING_CLAIMS - 1];
+    claim.commitments[boundary] = zk.libra_commitments[0];
+    claim.commitments[boundary + 1] = zk.libra_commitments[1];
+    claim.commitments[boundary + 2] = zk.libra_commitments[2];
+    state.1
+}
+
+/// develop `batch_opening_claim`.
+// differs: split into the functions above, at develop's statement boundaries. The claim's arrays
+// are filled in place; develop fills locals and builds the claim from them at the end.
 pub fn batch_opening_claim(
     proof: &Proof,
     vk: &VerificationKey,
     tp: &Transcript,
 ) -> Result<BatchOpeningClaim, VerifyError> {
-    let log_n = usize::try_from(vk.log_circuit_size).map_err(|_| VerifyError::ShpleminiFailed)?;
-    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n) {
+    // differs: develop's `usize::try_from` and `(1..=25).contains` as one comparison.
+    if vk.log_circuit_size == 0 || vk.log_circuit_size > CONST_PROOF_SIZE_LOG_N as u64 {
         return Err(VerifyError::ShpleminiFailed);
     }
-    let zk = proof.zk.as_ref();
-    let (flavour, masking) = match zk {
-        None => (Flavour::NonZk, 0),
-        Some(_) => (Flavour::Zk, NUM_MASKING_POLYNOMIALS),
-    };
-    let one = U256::one();
-
+    let log_n = vk.log_circuit_size as usize;
+    let zk = proof.zk.is_some();
+    let masking = if zk { NUM_MASKING_POLYNOMIALS } else { 0 };
+    let unshifted = number_unshifted(zk);
     let squares = compute_squares(&tp.gemini_r, log_n);
-
-    let mut scalars = U256::zero_array::<MAX_MSM_SIZE>();
-    let mut commitments: [Point; MAX_MSM_SIZE] = array::repeat(Point::infinity());
-
-    let fold_end = 3 * log_n + 1;
-    let mut denominators = U256::zero_array::<MAX_INVERSIONS>();
-    denominators[0] = &tp.shplonk_z - &squares[0];
-    denominators[1] = &tp.shplonk_z + &squares[0];
-    denominators[2] = tp.gemini_r.clone();
-    for ((denominator, challenge_power), u) in denominators[3..3 + log_n]
-        .iter_mut()
-        .zip(&squares)
-        .zip(&tp.sumcheck_u_challenges)
-    {
-        *denominator = challenge_power * &(&one - u) + u;
-    }
-    for ([pos, neg], square) in denominators[3 + log_n..fold_end]
-        .as_chunks_mut::<2>()
-        .0
-        .iter_mut()
-        .zip(&squares[1..])
-    {
-        *pos = &tp.shplonk_z - square;
-        *neg = &tp.shplonk_z + square;
-    }
-    let batch_size = match zk {
-        None => fold_end,
-        Some(_) => {
-            let generator = U256::from_array(&SUBGROUP_GENERATOR);
-            denominators[fold_end] = &tp.shplonk_z - &(&generator * &tp.gemini_r);
-            denominators[fold_end + 1] = &tp.shplonk_z - &one;
-            fold_end + 2
-        }
+    let mut claim = BatchOpeningClaim {
+        commitments: [[0u8; 64]; MAX_MSM_SIZE],
+        scalars: [U256::ZERO; MAX_MSM_SIZE],
+        len: 0,
     };
-    let mut inverted = U256::zero_array::<MAX_INVERSIONS>();
-    batch_inverse(&denominators[..batch_size], &mut inverted[..batch_size])
-        .map_err(|_| VerifyError::ShpleminiFailed)?;
-    if inverted[..batch_size].iter().any(U256::is_zero) {
-        return Err(VerifyError::ShpleminiFailed);
-    }
+    let fold_end = 3 * log_n + 1;
+    let inverted = match inverted_denominators(zk, tp, &squares, log_n) {
+        Some(inverted) => inverted,
+        None => return Err(VerifyError::ShpleminiFailed),
+    };
 
     let pos_inverted_denominator = &inverted[0];
     let neg_inverted_denominator = &inverted[1];
-    let unshifted_scalar = pos_inverted_denominator + &(&tp.shplonk_nu * neg_inverted_denominator);
-    let shifted_scalar =
-        &inverted[2] * &(pos_inverted_denominator - &(&tp.shplonk_nu * neg_inverted_denominator));
+    let unshifted_scalar = add_mod(
+        pos_inverted_denominator,
+        &mul_mod(&tp.shplonk_nu, neg_inverted_denominator),
+    );
+    let shifted_scalar = mul_mod(
+        &inverted[2],
+        &sub_mod(
+            pos_inverted_denominator,
+            &mul_mod(&tp.shplonk_nu, neg_inverted_denominator),
+        ),
+    );
+    claim.scalars[0] = U256::ONE;
+    claim.commitments[0] = proof.shplonk_q;
 
-    scalars[0] = one.clone();
-    commitments[0] = proof.shplonk_q.clone();
-
-    let mut batching_challenge = one;
-    let mut batched_evaluation = U256::zero();
-    let unshifted_scalar_neg = -&unshifted_scalar;
-    let shifted_scalar_neg = -&shifted_scalar;
-    let evaluations = zk
-        .map(|zk| &zk.gemini_masking_eval)
-        .into_iter()
-        .chain(&proof.sumcheck_evaluations[..NUMBER_UNSHIFTED]);
-    for (scalar, evaluation) in scalars[1..=flavour.number_unshifted()]
-        .iter_mut()
-        .zip(evaluations)
-    {
-        *scalar = &unshifted_scalar_neg * &batching_challenge;
-        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
-        batching_challenge = batching_challenge * &tp.rho;
-    }
-    let shifted_commitments_start = 1 + masking + Wire::Wl.index();
-    for (scalar, evaluation) in scalars
-        [shifted_commitments_start..shifted_commitments_start + NUMBER_TO_BE_SHIFTED]
-        .iter_mut()
-        .zip(&proof.sumcheck_evaluations[NUMBER_UNSHIFTED..])
-    {
-        *scalar = &*scalar + &(&shifted_scalar_neg * &batching_challenge);
-        batched_evaluation = batched_evaluation + &(evaluation * &batching_challenge);
-        batching_challenge = batching_challenge * &tp.rho;
-    }
-
-    if let Some(zk) = zk {
-        commitments[1] = zk.gemini_masking_poly.clone();
-    }
-    commitments[1 + masking..=masking + NUMBER_OF_PRECOMPUTED_ENTITIES]
-        .clone_from_slice(&vk.commitments);
-    for (commitment, point) in commitments[1 + masking + Wire::Wl.index()..]
-        .iter_mut()
-        .zip([
-            &proof.w1,
-            &proof.w2,
-            &proof.w3,
-            &proof.w4,
-            &proof.z_perm,
-            &proof.lookup_inverses,
-            &proof.lookup_read_counts,
-            &proof.lookup_read_tags,
-        ])
-    {
-        *commitment = point.clone();
-    }
+    let unshifted_scalar_neg = neg(&unshifted_scalar);
+    let shifted_scalar_neg = neg(&shifted_scalar);
+    let batched = unshifted_terms(
+        &mut claim.scalars,
+        proof,
+        &tp.rho,
+        &unshifted_scalar_neg,
+        unshifted,
+    );
+    let batched_evaluation = shifted_terms(
+        &mut claim.scalars,
+        proof,
+        &tp.rho,
+        &shifted_scalar_neg,
+        1 + masking + WL,
+        batched,
+    );
+    entity_commitments(&mut claim.commitments, proof, vk, masking);
 
     let fold_pos_evaluations = compute_fold_pos_evaluations(
-        env,
         &tp.sumcheck_u_challenges,
-        batched_evaluation,
+        &batched_evaluation,
         &proof.gemini_a_evaluations,
         &squares,
-        &inverted[3..3 + log_n],
+        &inverted,
         log_n,
     );
+    let constant_term = mul_mod(&fold_pos_evaluations[0], pos_inverted_denominator);
+    let constant_term = add_mod(
+        &constant_term,
+        &mul_mod(
+            &mul_mod(&proof.gemini_a_evaluations[0], &tp.shplonk_nu),
+            neg_inverted_denominator,
+        ),
+    );
+    let (mut constant_term_accumulator, batching_challenge) = fold_terms(
+        &mut claim,
+        proof,
+        tp,
+        &inverted,
+        &fold_pos_evaluations,
+        constant_term,
+        log_n,
+        unshifted,
+    );
 
-    let mut constant_term_accumulator = &fold_pos_evaluations[0] * pos_inverted_denominator;
-    constant_term_accumulator = constant_term_accumulator
-        + &(&proof.gemini_a_evaluations[0] * &tp.shplonk_nu * neg_inverted_denominator);
-
-    batching_challenge = &tp.shplonk_nu * &tp.shplonk_nu;
-
-    for (i, ([pos_inverted_denominator, neg_inverted_denominator], fold_comm)) in inverted
-        [3 + log_n..fold_end]
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .zip(&proof.gemini_fold_comms[..log_n - 1])
-        .enumerate()
-    {
-        let scaling_factor_pos = &batching_challenge * pos_inverted_denominator;
-        let scaling_factor_neg = &batching_challenge * &tp.shplonk_nu * neg_inverted_denominator;
-        scalars[flavour.number_unshifted() + 1 + i] =
-            -&scaling_factor_neg + &(-&scaling_factor_pos);
-
-        let accum_contribution = &scaling_factor_neg * &proof.gemini_a_evaluations[i + 1];
-        let accum_contribution =
-            accum_contribution + &(&scaling_factor_pos * &fold_pos_evaluations[i + 1]);
-        constant_term_accumulator = constant_term_accumulator + &accum_contribution;
-        batching_challenge = batching_challenge * &tp.shplonk_nu * &tp.shplonk_nu;
-
-        commitments[flavour.number_unshifted() + 1 + i] = fold_comm.clone();
-    }
-
-    let mut boundary = flavour.number_unshifted() + log_n;
-    if let Some(zk) = zk {
-        let claims: [(&U256, Option<&U256>); NUM_SMALL_IPA_OPENING_CLAIMS] = [
-            (&inverted[0], Some(&zk.libra_poly_evals[0])),
-            (&inverted[fold_end], Some(&zk.libra_poly_evals[1])),
-            (&inverted[0], Some(&zk.libra_poly_evals[2])),
-            (&inverted[fold_end + 1], None),
-            (&inverted[0], Some(&zk.libra_poly_evals[3])),
-        ];
-        let batching_scalars = claims.map(|(denominator, evaluation)| {
-            let scaling_factor = denominator * &batching_challenge;
-            batching_challenge = &batching_challenge * &tp.shplonk_nu;
-            if let Some(evaluation) = evaluation {
-                constant_term_accumulator =
-                    &constant_term_accumulator + &(&scaling_factor * evaluation);
-            }
-            -&scaling_factor
-        });
-
-        scalars[boundary] = batching_scalars[0].clone();
-        scalars[boundary + 1] = &batching_scalars[1]
-            + &batching_scalars[2]
-            + &batching_scalars[SMALL_IPA_BOUNDARY_OPENING_IDX];
-        scalars[boundary + 2] = batching_scalars[NUM_SMALL_IPA_OPENING_CLAIMS - 1].clone();
-
-        commitments[boundary..boundary + LIBRA_COMMITMENTS].clone_from_slice(&zk.libra_commitments);
+    let mut boundary = unshifted + log_n;
+    if let Some(zk) = &proof.zk {
+        constant_term_accumulator = libra_terms(
+            &mut claim,
+            zk,
+            tp,
+            &inverted,
+            (batching_challenge, constant_term_accumulator),
+            boundary,
+            fold_end,
+        );
         boundary += LIBRA_COMMITMENTS;
     }
 
-    commitments[boundary] = Point::generator();
-    scalars[boundary] = constant_term_accumulator;
+    claim.commitments[boundary] = generator();
+    claim.scalars[boundary] = constant_term_accumulator;
 
-    if let Some(zk) = zk {
-        check_evals_consistency(
-            env,
+    if let Some(zk) = &proof.zk {
+        evals_consistency(
             &zk.libra_poly_evals,
             &tp.gemini_r,
             &tp.sumcheck_u_challenges,
@@ -481,14 +571,10 @@ pub fn batch_opening_claim(
         )?;
     }
 
-    commitments[boundary + 1] = proof.kzg_quotient.clone();
-    scalars[boundary + 1] = tp.shplonk_z.clone();
-
-    Ok(BatchOpeningClaim {
-        commitments,
-        scalars,
-        len: flavour.msm_size(log_n),
-    })
+    claim.commitments[boundary + 1] = proof.kzg_quotient;
+    claim.scalars[boundary + 1] = tp.shplonk_z;
+    claim.len = msm_size(zk, log_n);
+    Ok(claim)
 }
 
 /// develop `g1_msm` (`ec.rs`) of `coms[..len]` and `scalars[..len]`: the terms with a non-zero
@@ -540,22 +626,16 @@ pub fn negate(point: &Point) -> Point {
     out
 }
 
-// bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, verifyShplemini,
-// the batchMul call and negateInplace
+/// develop `verify_shplemini`: `(P0, P1)`, the batch opening MSM and the negated KZG quotient.
+// differs: the MSM goes to `host`.
 pub fn verify_shplemini(
+    host: &mut HostLog,
     proof: &Proof,
     vk: &VerificationKey,
     tp: &Transcript,
 ) -> Result<(Point, Point), VerifyError> {
     let claim = batch_opening_claim(proof, vk, tp)?;
-    let p0 = Point(
-        g1_msm(
-            env,
-            &claim.commitments[..claim.len],
-            &claim.scalars[..claim.len],
-        )
-        .map_err(|_| VerifyError::ShpleminiFailed)?,
-    );
-    let p1 = Point(-&proof.kzg_quotient.0);
+    let p0 = g1_msm(host, &claim.commitments, &claim.scalars, claim.len);
+    let p1 = negate(&proof.kzg_quotient);
     Ok((p0, p1))
 }
