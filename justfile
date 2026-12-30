@@ -4,6 +4,10 @@
 set dotenv-load := true
 set shell := ["bash", "-cu"]
 
+# Wasm flags for every contract build. Soroban's VM accepts bulk memory, which `wasm32v1-none`
+# leaves off. `stellar contract build` adds its path-hiding flag to this variable.
+wasm_rustflags := "-Ctarget-feature=+bulk-memory"
+
 # =============================================================================
 # General
 # =============================================================================
@@ -53,7 +57,7 @@ build-circuits *names="":
 
 # Build the Soroban contract WASM (pass extra args to `stellar contract build`)
 build-contract *args="":
-    stellar contract build {{args}}
+    CARGO_BUILD_RUSTFLAGS="{{wasm_rustflags}}" stellar contract build {{args}}
 
 # =============================================================================
 # Verifier contract (simple_circuit)
@@ -82,7 +86,8 @@ testnet:
 
 # Build only the Identity contract WASM
 build-identity-contract:
-    cargo build --release --target wasm32v1-none --package identity
+    CARGO_BUILD_RUSTFLAGS="{{wasm_rustflags}}" \
+      cargo build --release --target wasm32v1-none --package identity
 
 # Deploy the Identity contract with the identity circuit's VK
 deploy-identity:
@@ -95,7 +100,7 @@ deploy-identity:
       echo "Missing $CIRCUIT_DIR/fixtures/vk. Run bash circuits/scripts/build_all.sh identity" >&2
       exit 1
     fi
-    stellar contract build
+    CARGO_BUILD_RUSTFLAGS="{{wasm_rustflags}}" stellar contract build
     ./scripts/fund_account.sh
     CONTRACT_ID=$(stellar contract deploy \
       --wasm "$CONTRACT_WASM" \

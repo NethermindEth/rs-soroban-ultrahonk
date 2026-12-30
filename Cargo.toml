@@ -22,3 +22,11 @@ codegen-units = 1
 panic = "abort"
 strip = true
 overflow-checks = true
+
+# Speed opt-level for the field arithmetic: 2 costs the same as 3 and builds smaller.
+# The contracts around it stay at "z" for size.
+[profile.release.package.ultrahonk_soroban_verifier]
+opt-level = 2
+
+[profile.release.package.ultrahonk-core]
+opt-level = 2

@@ -1,11 +1,15 @@
 # Releasing the UltraHonk verifier
 
-Only `ultrahonk_soroban_verifier` goes to crates.io. For a tag-only release,
-skip steps 5 and 6.
+Two crates go to crates.io: `ultrahonk-core`, then `ultrahonk_soroban_verifier`,
+which depends on it. Publish the core first. For a tag-only release, skip
+steps 5 and 6.
 
-1. **Open a release PR.** Bump the version in the
-   [manifest](crates/ultrahonk-soroban-verifier/Cargo.toml), refresh
-   `Cargo.lock` and date the [changelog](CHANGELOG.md) entry. Check that the
+1. **Open a release PR.** Bump the version in the verifier's
+   [manifest](crates/ultrahonk-soroban-verifier/Cargo.toml). If the core
+   changed since its last release, bump the version in the core's
+   [manifest](crates/ultrahonk-core/Cargo.toml) and in the verifier's
+   `ultrahonk-core` dependency. Refresh `Cargo.lock` and `formal/Cargo.lock`,
+   and date the [changelog](CHANGELOG.md) entry. Check that the
    install example in the [crate README](crates/ultrahonk-soroban-verifier/README.md)
    selects the new version, or the Git tag for a tag-only release. Check the
    [migration guide](MIGRATION.md) and the audit wording in both READMEs. Merge
@@ -44,15 +48,18 @@ skip steps 5 and 6.
    PROOF_FLAVOUR=zk MEASURE_COSTS=1 MEASURE_SUBMIT=1 just testnet
    ```
 
-5. **Do a dry run.**
+5. **Do a dry run.** Cargo builds the packaged verifier against the packaged
+   core, so the dry run works before the core is on crates.io.
 
    ```bash
-   cargo publish -p ultrahonk_soroban_verifier --locked --dry-run
+   cargo publish -p ultrahonk-core -p ultrahonk_soroban_verifier --locked --dry-run
    ```
 
-6. **Publish.** A published version cannot be overwritten.
+6. **Publish the core, then the verifier.** A published version cannot be
+   overwritten. Skip the core if its version is already on crates.io.
 
    ```bash
+   cargo publish -p ultrahonk-core --locked
    cargo publish -p ultrahonk_soroban_verifier --locked
    ```
 

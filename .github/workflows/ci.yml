@@ -12,6 +12,9 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  # Contract builds pass this as CARGO_BUILD_RUSTFLAGS, as the justfile does. Set per step:
+  # without --target, Cargo applies that variable to host builds too.
+  WASM_RUSTFLAGS: -Ctarget-feature=+bulk-memory
 
 jobs:
   clippy:
@@ -85,11 +88,12 @@ jobs:
           rustup toolchain install 1.92.0 --profile minimal --target wasm32v1-none --no-self-update
           rustup default 1.92.0
 
-      - name: Verify packaged verifier with default features
-        run: cargo package -p ultrahonk_soroban_verifier --locked
+      # Packaged together, the verifier builds against the packaged core, which is not published.
+      - name: Verify packaged core and verifier with default features
+        run: cargo package -p ultrahonk-core -p ultrahonk_soroban_verifier --locked
 
-      - name: Verify packaged verifier with all features
-        run: cargo package -p ultrahonk_soroban_verifier --locked --all-features
+      - name: Verify packaged core and verifier with all features
+        run: cargo package -p ultrahonk-core -p ultrahonk_soroban_verifier --locked --all-features
 
       - name: Compile tests on Rust 1.92.0
         run: cargo test -p ultrahonk_soroban_verifier --locked --no-run --all-features
@@ -101,6 +105,12 @@ jobs:
 
       - name: Build verifier contract Wasm on Rust 1.92.0
         run: stellar contract build --package rs-soroban-ultrahonk --locked
+        env:
+          CARGO_BUILD_RUSTFLAGS: ${{ env.WASM_RUSTFLAGS }}
+
+      # Stellar CLI 30.0.1 optimises by default; scripts/deploy.sh deploys this build.
+      - name: Check the verifier contract size
+        run: bash scripts/check_wasm_size.sh target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm
 
   docs:
     name: API docs (cargo doc)
@@ -153,10 +163,17 @@ jobs:
 
       - name: Build optimized contract Wasm
         run: stellar contract build --optimize
+        env:
+          CARGO_BUILD_RUSTFLAGS: ${{ env.WASM_RUSTFLAGS }}
+
+      - name: Check contract Wasm sizes
+        run: bash scripts/check_wasm_size.sh target/wasm32v1-none/release/*.wasm
 
       - name: Build tornado contracts Wasm (wasm-cost)
         run: stellar contract build --optimize --features wasm-cost
         working-directory: contracts/tornado_classic/contracts
+        env:
+          CARGO_BUILD_RUSTFLAGS: ${{ env.WASM_RUSTFLAGS }}
 
       - name: Restore pinned toolchain
         id: toolchain-cache

@@ -131,6 +131,8 @@ fn ensure_release_wasm(file_name: &str, package: &str, extra_args: &[&str]) -> V
     // and the wasm-cost test needs the test-only exports enabled.
     let mut cmd = Command::new("cargo");
     cmd.current_dir(workspace_root());
+    // The flags of the justfile's contract builds.
+    cmd.env("CARGO_BUILD_RUSTFLAGS", "-Ctarget-feature=+bulk-memory");
     cmd.args([
         "build",
         "--release",

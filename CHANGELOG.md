@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+The verification steps moved into a new crate, `ultrahonk-core`, which the
+verifier depends on. The verifier's public API is unchanged, apart from new
+`From` conversions from the core's error types.
+
+- `verify_proof` uses fewer CPU instructions. For the ZK recursive fixture
+  the cost falls from 124.5M to 50.6M instructions.
+- A Lean proof, which CI checks, shows that for every input the new verifier
+  makes the same host calls as 0.2.0-beta.1 and gives the same result. See
+  [formal/README.md](formal/README.md) for what it covers and what it trusts.
+- Build `ultrahonk_soroban_verifier` and `ultrahonk-core` at `opt-level = 2`
+  or `3`, which cost the same. At `opt-level = 2` the optimised verifier
+  contract grows from 29,328 to 105,680 bytes, against a limit of 131,072 bytes.
+- `verify` needs 63.5 KiB of Wasm stack, up from 26.4 KiB. The verifier contract sets a
+  128 KiB stack instead of the linker's 1 MiB default.
+- Publish `ultrahonk-core` before the verifier. See [PUBLISHING.md](PUBLISHING.md).
+
 ## 0.2.0-beta.1 (unreleased)
 
 The verifier now targets Noir 1.0.0 and Barretenberg 6.1.0. Existing

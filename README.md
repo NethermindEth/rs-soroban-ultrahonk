@@ -157,7 +157,8 @@ To test only the verifier, run `cargo test -p ultrahonk_soroban_verifier --locke
 
 ## Publishing the verifier library
 
-See [PUBLISHING.md](PUBLISHING.md) for the release steps of `ultrahonk_soroban_verifier`.
+See [PUBLISHING.md](PUBLISHING.md) for the release steps of `ultrahonk-core` and
+`ultrahonk_soroban_verifier`.
 
 ## Acknowledgements
 

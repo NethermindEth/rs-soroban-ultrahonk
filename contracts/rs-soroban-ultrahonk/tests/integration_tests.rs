@@ -32,6 +32,8 @@ static WASM: LazyLock<Vec<u8>> = LazyLock::new(|| {
         ])
         .arg("--out-dir")
         .arg(&out_dir)
+        // The flags of the justfile's contract builds; the CLI adds its path-hiding flag.
+        .env("CARGO_BUILD_RUSTFLAGS", "-Ctarget-feature=+bulk-memory")
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .status()
         .expect("run the stellar CLI");

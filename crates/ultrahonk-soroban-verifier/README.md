@@ -26,6 +26,43 @@ soroban-sdk = { version = "30.0.0", default-features = false }
 The library is `no_std` and needs Rust 1.92 or newer. Contracts built with this
 SDK require Stellar protocol 30 or newer.
 
+## Build the contract
+
+Build the verifier and its `ultrahonk-core` dependency at `opt-level = 2`, as
+this repository does. Cargo reads profiles only from the workspace root's
+`Cargo.toml`.
+
+```toml
+[profile.release.package.ultrahonk_soroban_verifier]
+opt-level = 2
+
+[profile.release.package.ultrahonk-core]
+opt-level = 2
+```
+
+Enable bulk memory through `CARGO_BUILD_RUSTFLAGS`. Without it the contract
+works, but a proof costs about 4 to 5% more CPU instructions (measured at
+`opt-level = 3`). Do not set the flag in `.cargo/config.toml`, because Cargo
+then ignores the flag with which the Stellar CLI removes local paths from the
+Wasm.
+
+```sh
+CARGO_BUILD_RUSTFLAGS="-Ctarget-feature=+bulk-memory" stellar contract build
+```
+
+With these settings, this repository's verifier contract is 105,680 bytes after
+`stellar contract build`, which optimises the Wasm by default in Stellar CLI
+30.0.1. The network limit is 131,072 bytes. At
+`opt-level = 3` for both crates, the contract is 113,157 bytes, and a proof
+costs the same to within 0.02%. At `opt-level = "s"` for both crates, the
+contract is 73,363 bytes, and a proof costs 2.7 to 4.7% more CPU instructions.
+
+At `opt-level = 2`, `verify` uses 65,024 bytes (63.5 KiB) of Wasm stack, by a
+static count of the stack frames in the contract Wasm. With a 64 KiB stack the
+contract passes every test proof, and with 63 KiB it aborts. A contract with a
+stack below 64 KiB therefore traps. The linker's default stack is 1 MiB. This
+repository's verifier contract sets 128 KiB.
+
 ## Verify a proof
 
 Choose the verification key and flavour in the contract. Both flavours use

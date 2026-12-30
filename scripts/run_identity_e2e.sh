@@ -71,7 +71,7 @@ fi
 # 1. Build contract
 # ---------------------------------------------------------------------------
 echo -e "${BLUE}=== Step 1: Building identity contract ===${NC}"
-stellar contract build
+CARGO_BUILD_RUSTFLAGS="$WASM_RUSTFLAGS" stellar contract build
 
 if [[ ! -f "${CONTRACT_WASM}" ]]; then
   echo -e "${RED}Contract WASM not found: ${CONTRACT_WASM}${NC}"

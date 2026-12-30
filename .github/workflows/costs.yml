@@ -3,6 +3,7 @@ name: Costs
 on:
   pull_request:
     paths:
+      - 'crates/ultrahonk-core/**'
       - 'crates/ultrahonk-soroban-verifier/src/**'
       - 'crates/ultrahonk-soroban-verifier/Cargo.toml'
       - 'crates/test-utils/**'

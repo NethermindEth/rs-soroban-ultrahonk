@@ -4,7 +4,8 @@
    their reference values with `just build-circuits`.
 2. Compare `honk_contract.hpp` and `honk_zk_contract.hpp` between the two
    versions. Port each change into `crates/ultrahonk-soroban-verifier`,
-   constants included. A function goes into the Rust function whose
+   constants included. Port a change to the field, relations, sumcheck or
+   ZK consistency check into `crates/ultrahonk-core`. A function goes into the Rust function whose
    `// bb v6.1.0:` line names it. A constant goes into `src/types.rs`.
 3. Check that the transcript absorbs the same values as bb, in the same order
    and encoding. A changed order is a soundness bug even when every test passes.

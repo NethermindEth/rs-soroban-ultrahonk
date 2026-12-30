@@ -63,6 +63,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CONTRACT_WASM="$ROOT_DIR/target/wasm32v1-none/release/rs_soroban_ultrahonk.wasm"
 export CONTRACT_ID_FILE="$ROOT_DIR/.contract_id"
 export DATASET_DIR="$ROOT_DIR/circuits/simple_circuit/fixtures"
+# Pass as CARGO_BUILD_RUSTFLAGS to each contract build, which the justfile also does.
+# `stellar contract build` adds its path-hiding flag to that variable.
+export WASM_RUSTFLAGS="-Ctarget-feature=+bulk-memory"
 
 # Proof flavour the verifier contract is deployed with and checked against:
 #   non_zk (default) - fixtures/non_zk.proof
