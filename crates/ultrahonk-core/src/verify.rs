@@ -2,9 +2,10 @@
 
 use crate::field::Fr;
 use crate::host::Host;
-use crate::proof::ProofError;
-use crate::public_inputs::{PublicInputs, PublicInputsError};
+use crate::proof::{load_proof, Proof, ProofError};
+use crate::public_inputs::{check_public_inputs, PublicInputs, PublicInputsError};
 use crate::transcript::Keccak;
+use crate::types::{CONST_PROOF_SIZE_LOG_N, GROUP_ELEMENT_SIZE};
 use crate::vk::VerificationKey;
 use crate::CheckError;
 
@@ -76,11 +77,20 @@ impl From<CheckError> for VerifyError {
 /// The error of the first check that fails, in the order of the calls below.
 // bb v6.1.0: honk_contract.hpp, verify; honk_zk_contract.hpp, verify
 pub fn verify<H: Host + Keccak + PublicInputs>(
-    _host: &mut H,
-    _zk: bool,
-    _vk: &VerificationKey<H::Point>,
+    host: &mut H,
+    zk: bool,
+    vk: &VerificationKey<H::Point>,
     _vk_hash: &Fr,
-    _proof_bytes: &[u8],
+    proof_bytes: &[u8],
 ) -> Result<(), VerifyError> {
+    // Checked before the cast, which would drop the high bits on a 32-bit target.
+    if vk.log_circuit_size > CONST_PROOF_SIZE_LOG_N as u64 {
+        return Err(VerifyError::ProofLength);
+    }
+    let log_n = vk.log_circuit_size as usize;
+    let infinity = host.point_from_bytes(&[0u8; GROUP_ELEMENT_SIZE]);
+    let mut proof = Proof::empty(&infinity);
+    load_proof(host, zk, log_n, proof_bytes, &mut proof)?;
+    check_public_inputs(host, vk.num_public_inputs)?;
     Ok(())
 }
