@@ -18,6 +18,8 @@ abbrev Pt := Array U8 64#usize
 abbrev W4 := Array U64 4#usize
 abbrev Fr := ultrahonk_core.field.Fr
 abbrev U4 := crypto_bigint.uint.Uint 4#usize
+abbrev CP := ultrahonk_core.proof.Proof host_log.Bytes64
+abbrev RP := reference_transcript.Proof
 abbrev CK := ultrahonk_core.vk.VerificationKey host_log.Bytes64
 abbrev RV := reference_vk.Verifier
 
@@ -104,6 +106,19 @@ def errName : ultrahonk_core.verify.VerifyError → reference_error.VerifyError
   | .ConsistencyCheckFailed => .ConsistencyCheckFailed
   | .ShpleminiFailed => .ShpleminiFailed
 
+/-- The core verifier error that `From<ProofError>` gives. -/
+def proofErr : ultrahonk_core.proof.ProofError → ultrahonk_core.verify.VerifyError
+  | .ProofLength => .ProofLength
+  | .LimbOutOfRange => .LimbOutOfRange
+  | .NonCanonicalField => .NonCanonicalField
+  | .InvalidPoint => .InvalidPoint
+  | .PointAtInfinity => .PointAtInfinity
+
+/-- The develop verifier error of the same name as a public-input error. -/
+def piName : ultrahonk_core.public_inputs.PublicInputsError → reference_error.VerifyError
+  | .PublicInputsLength => .PublicInputsLength
+  | .NonCanonicalField => .NonCanonicalField
+
 /-- The outcome of a develop verifier result. -/
 def refOut : core.result.Result Unit reference_error.VerifyError → Out
   | .Ok () => .accept
@@ -146,11 +161,19 @@ structure Stages where
   /-- The core key and hash hold develop's reloaded verifier (`Vk.CoreVk`, `Vk.RefVk`,
   `Vk.HdrOk`, `FV h vk_hash`). -/
   KeyRel : CK → Fr → RV → Prop
+  /-- Both parsers accepted `pf` for `zk` and `log_n` and hold the same values
+  (`Parser.CoreOut`, `Parser.RefOut`, and develop's decoding `PP` the transcript reads). -/
+  ProofRel : Bool → Usize → Slice U8 → CP → RP → Prop
+  /-- The public inputs passed both checks (`PublicInputs.LenOk`, `Parser.Canon`). -/
+  PiOk : Slice U8 → U64 → Prop
   /-- The key fields `verify` reads directly. -/
   key_fields : ∀ vk h w, KeyRel vk h w →
     vk.log_circuit_size = w.vk.log_circuit_size ∧ 1 ≤ vk.log_circuit_size.val ∧
       vk.log_circuit_size.val ≤ 25 ∧ vk.num_public_inputs = w.vk.num_public_inputs ∧
       vk.pub_inputs_offset = w.vk.pub_inputs_offset
+  /-- `Proof::empty` of the zero point returns. -/
+  empty_ok : ∃ out, ultrahonk_core.proof.Proof.empty host_log.Bytes64.Insts.CoreCloneClone
+    (Array.repeat 64#usize 0#u8) = ok out
   /-- Key load, store and reload on both sides (`Vk.key_round_trip_stage`). -/
   key : ∀ (l1 l2 : HL), SameLog l1 l2 → Small l1 0 → ∀ (pf : Slice U8),
     verify_checks.stored_key l1 pf ⦃ a ours =>
@@ -159,6 +182,26 @@ structure Stages where
         match a, b with
         | .Ok (vk, h), .Ok w => KeyRel vk h w
         | .Err e, .Err e' => vkName e = e'
+        | _, _ => False ⦄ ⦄
+  /-- Proof parse (`Parser.load_proof_spec`, `Parser.ref_load_proof_spec`): no log change. -/
+  parse : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (zk : Bool) (n : Usize) (pf : Slice U8) (out : CP),
+    1 ≤ n.val → n.val ≤ 25 →
+    ultrahonk_core.proof.Proof.empty host_log.Bytes64.Insts.CoreCloneClone
+      (Array.repeat 64#usize 0#u8) = ok out →
+    ultrahonk_core.proof.load_proof CI l1 zk n pf out ⦃ a cp =>
+      reference_proof.load_proof CC l2 zk n pf ⦃ b =>
+        match a, b with
+        | .Ok (), .Ok rp => ProofRel zk n pf cp rp
+        | .Err e, .Err e' => errName (proofErr e) = e'
+        | _, _ => False ⦄ ⦄
+  /-- Public-input check (`PublicInputs.check_stage`): no log change. -/
+  pi : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (n : U64) (vk : reference_shplemini.VerificationKey),
+    vk.num_public_inputs = n →
+    ultrahonk_core.public_inputs.check_public_inputs PI l1 n ⦃ a =>
+      reference_public_inputs.public_inputs_valid l2.public_inputs vk ⦃ b =>
+        match a, b with
+        | .Ok (), .Ok () => PiOk l1.public_inputs n
+        | .Err e, .Err e' => piName e = e'
         | _, _ => False ⦄ ⦄
 
 /-! ### Small facts -/
@@ -173,6 +216,42 @@ theorem SameLog.eq {a b : HL} (h : SameLog a b) :
       b.calls = a.calls := by
   unfold SameLog at h; rw [h]; exact ⟨rfl, rfl, rfl, rfl⟩
 
+theorem pfb (l : HL) (x : Pt) :
+    host_log.HostLog.Insts.Ultrahonk_coreHostHostArrayU644Bytes64.point_from_bytes l x = ok x := rfl
+
+theorem max_log : UScalar.cast .U64 ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N = 25#u64 := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (by
+    simp only [ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N]; decide)]
+  simp only [ultrahonk_core.types.CONST_PROOF_SIZE_LOG_N]
+  rfl
+
+theorem usize_big (x : U64) (hx : x.val ≤ 25) : x.val < 2 ^ UScalarTy.Usize.numBits := by
+  rcases System.Platform.numBits_eq with h | h <;>
+    simp only [UScalarTy.numBits, h] <;> omega
+
+theorem cast_val (x : U64) (hx : x.val ≤ 25) : (UScalar.cast .Usize x).val = x.val :=
+  UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (usize_big x hx)
+
+theorem to_usize_small (x : U64) (hx : x.val ≤ 25) :
+    reference_verify.to_usize x = ok (some (UScalar.cast .Usize x)) := by
+  unfold reference_verify.to_usize
+  have h2 : UScalar.cast .U64 (UScalar.cast .Usize x) = x := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (by rw [cast_val x hx]; scalar_tac),
+      cast_val x hx]
+  simp [lift, h2]
+
+theorem from_proof (e : ultrahonk_core.proof.ProofError) :
+    ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromProofError.from e =
+      ok (proofErr e) := by
+  cases e <;> rfl
+
+theorem from_pi_name (e : ultrahonk_core.public_inputs.PublicInputsError) :
+    ∃ ve, ultrahonk_core.verify.VerifyError.Insts.CoreConvertFromPublicInputsError.from e =
+      ok ve ∧ errName ve = piName e := by
+  cases e <;> exact ⟨_, rfl, rfl⟩
+
 /-! ### The composition -/
 
 /-- The core's `verify` from `l1` against develop's `verify` from `l2`. Develop's side runs only
@@ -186,9 +265,71 @@ theorem verify_part (S : Stages) (l1 l2 : HL) (hl : SameLog l1 l2) (hS : Small l
           reference_verify.verify l2 zk w proof l2.public_inputs ⦃ rr lr =>
             lc.calls.val = lr.calls.val ∧ coreOut rc = refOut rr ⦄) ∧
         (¬ GoodHints l1.answers l1.hints.val.length Hr → ∃ e, coreOut rc = .err e) ⦄ := by
-  obtain ⟨-, -, -, hc12⟩ := hl.eq
+  obtain ⟨-, hpi12, -, hc12⟩ := hl.eq
+  obtain ⟨hlcs, hlo, hhi, hnpi, -⟩ := S.key_fields vk h w hk
+  have hn : ¬ (vk.log_circuit_size > 25#u64) := by intro hc; scalar_tac
+  have hnv : (UScalar.cast .Usize vk.log_circuit_size).val = vk.log_circuit_size.val :=
+    cast_val _ hhi
+  obtain ⟨out, hout⟩ := S.empty_ok
   unfold coreVerify ultrahonk_core.verify.verify reference_verify.verify
-  simp only [spec_ok, uncurry'_pair, uncurry_apply_pair]
+  rw [max_log, ← hlcs, to_usize_small _ hhi]
+  simp only [lift, bind_ok, bind_tc_ok, ite_eq_right hn]
+  simp only [pfb, bind_ok, bind_tc_ok, hout]
+  -- Proof parse.
+  obtain ⟨⟨a, cp⟩, hpa, hp2⟩ := spec_ex (S.parse l1 l2 hl zk
+    (UScalar.cast .Usize vk.log_circuit_size) proof out (by rw [hnv]; omega) (by rw [hnv]; omega) hout)
+  obtain ⟨b, hpb, hp3⟩ := spec_ex hp2
+  rw [hpa, hpb]
+  simp only [bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  cases a with
+  | Err e =>
+    cases b with
+    | Ok rp => exact hp3.elim
+    | Err e' =>
+      simp only at hp3
+      subst hp3
+      simp only [from_proof, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+        core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame, core.convert.FromSame.from]
+      exact ⟨[], by simp, fun _ => ⟨by rw [hc12], rfl⟩, fun hg => (hg (good_nil _ _)).elim⟩
+  | Ok u =>
+  cases b with
+  | Err e' => exact hp3.elim
+  | Ok rp =>
+  cases u
+  simp only at hp3
+  simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
+    uncurry_apply_pair]
+  -- Public inputs.
+  obtain ⟨a1, hqa, hq2⟩ := spec_ex (S.pi l1 l2 hl vk.num_public_inputs w.vk hnpi.symm)
+  obtain ⟨b1, hqb, hq3⟩ := spec_ex hq2
+  rw [hqa, hqb]
+  simp only [bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
+  cases a1 with
+  | Err e =>
+    cases b1 with
+    | Ok u => exact hq3.elim
+    | Err e' =>
+      simp only at hq3
+      subst hq3
+      obtain ⟨ve, hve, hn'⟩ := from_pi_name e
+      simp only [hve, bind_ok, bind_tc_ok, spec_ok, uncurry'_pair, uncurry_apply_pair,
+        core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        core.convert.FromSame, core.convert.FromSame.from]
+      exact ⟨[], by simp, fun _ => ⟨by rw [hc12], by simp [coreOut, refOut, hn']⟩,
+        fun hg => (hg (good_nil _ _)).elim⟩
+  | Ok u =>
+  cases b1 with
+  | Err e' => exact hq3.elim
+  | Ok u' =>
+  cases u
+  cases u'
+  simp only at hq3
+  simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok, bind_tc_ok, uncurry'_pair,
+    uncurry_apply_pair]
+  simp only [spec_ok, bind_ok, bind_tc_ok, uncurry'_pair, uncurry_apply_pair]
   exact ⟨[], by simp, fun _ => ⟨by rw [hc12], rfl⟩, fun hg => (hg (good_nil _ _)).elim⟩
 
 end TopOutline

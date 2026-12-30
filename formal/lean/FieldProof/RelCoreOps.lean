@@ -61,6 +61,12 @@ theorem index_v (w : ultrahonk_core.types.Wire) :
 
 /-! The `Element` defaults on `Fr`. -/
 
+/-- `Fr::ZERO` holds `0`. -/
+theorem zero_v : FV ultrahonk_core.field.Fr.ZERO 0 := by
+  unfold ultrahonk_core.field.Fr.ZERO
+  refine ⟨valid_ZERO.1, ?_⟩
+  unfold fv; rw [valid_ZERO.2]; simp
+
 /-! The constants of `ultrahonk_core::relations`. -/
 
 end Rel.Core

@@ -32,6 +32,58 @@ theorem key_field : ∀ (l1 l2 : HL), SameLog l1 l2 → Small l1 0 → ∀ (pf :
   · obtain ⟨rfl, he⟩ := h4
     refine ⟨⟨rfl, rfl, rfl⟩, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩ <;> first | omega | (subst he; cases e' <;> rfl)
 
+/-- Proof parse. -/
+theorem parse_field : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (zk : Bool) (n : Usize) (pf : Slice U8) (out : CP),
+    1 ≤ n.val → n.val ≤ 25 →
+    ultrahonk_core.proof.Proof.empty host_log.Bytes64.Insts.CoreCloneClone
+      (Array.repeat 64#usize 0#u8) = ok out →
+    ultrahonk_core.proof.load_proof HI.proofCurveInst l1 zk n pf out ⦃ a cp =>
+      reference_proof.load_proof CC l2 zk n pf ⦃ b =>
+        match a, b with
+        | .Ok (), .Ok rp => ProofRel zk n pf cp rp
+        | .Err e, .Err e' => errName (proofErr e) = e'
+        | _, _ => False ⦄ ⦄ := by
+  intro l1 l2 hl zk n pf out _ _ ho
+  apply spec_mono (Vk.parse_stage l1 l2 hl zk n pf out ho)
+  rintro ⟨a, cp⟩ h
+  obtain ⟨b, hload, hb⟩ := spec_ex h
+  rw [show reference_proof.load_proof CC l2 zk n pf = ok b from hload]
+  simp only [uncurry'_pair, spec_ok]
+  rcases a with _ | e <;> rcases b with v | e'
+  · exact ⟨hb, TopTx.pp l2 zk n pf v hload⟩
+  · exact hb
+  · exact hb
+  · obtain rfl : e' = Parser.ofPE e := hb
+    cases e <;> rfl
+
+/-- Public-input check. -/
+theorem pi_field : ∀ (l1 l2 : HL), SameLog l1 l2 → ∀ (n : U64) (vk : reference_shplemini.VerificationKey),
+    vk.num_public_inputs = n →
+    ultrahonk_core.public_inputs.check_public_inputs PI l1 n ⦃ a =>
+      reference_public_inputs.public_inputs_valid l2.public_inputs vk ⦃ b =>
+        match a, b with
+        | .Ok (), .Ok () => PiOk l1.public_inputs n
+        | .Err e, .Err e' => piName e = e'
+        | _, _ => False ⦄ ⦄ := by
+  intro l1 l2 hl n vk hn
+  have hp : l2.public_inputs = l1.public_inputs := by unfold SameLog at hl; rw [hl]
+  rw [hp]
+  apply spec_mono (PublicInputs.check_stage l1 n)
+  intro a ha
+  apply spec_mono (ha vk hn)
+  intro b hb
+  rcases a with _ | e <;> rcases b with _ | e'
+  · exact hb
+  · exact hb
+  · exact hb
+  · cases e <;> exact hb
+
+/-- `Proof::empty` of the zero point returns. -/
+theorem empty_field : ∃ out, ultrahonk_core.proof.Proof.empty
+    host_log.Bytes64.Insts.CoreCloneClone (Array.repeat 64#usize 0#u8) = ok out := by
+  obtain ⟨x, hx, -⟩ := spec_ex Parser.empty_spec
+  exact ⟨x, hx⟩
+
 /-- The key fields that `verify` reads directly. -/
 theorem key_fields (vk : CK) (h : Fr) (w : RV) (hk : KeyRel vk h w) :
     vk.log_circuit_size = w.vk.log_circuit_size ∧ 1 ≤ vk.log_circuit_size.val ∧

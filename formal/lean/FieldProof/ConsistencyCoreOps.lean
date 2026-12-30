@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result field_proof WP
 
 namespace Consistency.Core
 
-open Sumcheck (F fv Rm)
+open Sumcheck (F fv pv Rm)
 open Sumcheck.Round
 
 /-- The big-endian number of 32 bytes. -/

@@ -70,4 +70,16 @@ theorem key_round_trip_stage (l1 l2 : host_log.HostLog) (hl : SameLog l1 l2) (pf
   · refine (spec_ok _).mpr ?_
     exact ⟨hs, h1, h2, hm⟩
 
+/-- The parser stage from the empty proof that the core's `verify` starts with. -/
+theorem parse_stage (l1 l2 : host_log.HostLog) (hl : SameLog l1 l2) (zk : Bool) (n : Usize)
+    (pf : Slice U8) (out : Parser.CP)
+    (ho : ultrahonk_core.proof.Proof.empty host_log.Bytes64.Insts.CoreCloneClone
+      (Array.repeat 64#usize 0#u8) = ok out) :
+    ultrahonk_core.proof.load_proof LC l1 zk n pf out ⦃ r ours1 =>
+      reference_proof.load_proof LR l2 zk n pf ⦃ r1 =>
+        Parser.SameLoad zk n.val pf.val r ours1 r1 ⦄ ⦄ := by
+  have h := Parser.empty_spec
+  rw [ho] at h
+  exact load_proof_stage l1 l2 hl zk n pf out (by simpa using h)
+
 end Vk

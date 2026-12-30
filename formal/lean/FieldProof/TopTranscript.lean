@@ -1,19 +1,23 @@
 import FieldProof.TopOutline
 import FieldProof.StageRels
-import FieldProof.VkHost
+import FieldProof.PublicInputsCheck
 import FieldProof.PublicInputsCore
 import FieldProof.SumcheckDefs
 import FieldProof.Mathlib
 import FieldProof.SumcheckRef
 import FieldProof.RelCoreOps
+import FieldProof.SumcheckLoopCore
 import FieldProof.ClaimsBase
-import FieldProof.SumcheckConst
-import FieldProof.SumcheckCore
 import FieldProof.ConsistencyCoreOps
+import FieldProof.SumcheckConst
 import FieldProof.TranscriptBytes
 import FieldProof.ParserCore
 import FieldProof.TranscriptReader
+import FieldProof.TranscriptCoreSum
 import FieldProof.TranscriptHostLog
+import FieldProof.TranscriptRefDefs
+import FieldProof.TranscriptCore
+import FieldProof.TranscriptParsed
 /-! The transcript and public-input delta stages in the shape of the `tx` and `delta` fields of
 `TopOutline.Stages`. -/
 set_option exponentiation.threshold 600
@@ -22,9 +26,14 @@ open Aeneas Aeneas.Std Result field_proof WP
 namespace TopTx
 
 open TopOutline (HL HI KI PI CC SameLog Small Frame)
-open StageRels (KeyRel)
+open StageRels (KeyRel ProofRel PiOk)
 open Rel.Core (FV)
 open Sumcheck (F)
+
+/-- develop's parser accepted `pf`, so its proof holds the words that the transcript reads. -/
+theorem pp (l2 : HL) (zk : Bool) (n : Usize) (pf : Slice U8) (rp : TopOutline.RP)
+    (hr : reference_proof.load_proof CC l2 zk n pf = ok (.Ok rp)) : Tx.PP zk n.val pf.val rp :=
+  (Tx.pp_of_load l2 zk n pf rp hr).2.2.2
 
 /-! ### Hints -/
 

@@ -60,4 +60,32 @@ theorem get_set_eq {α : Type} [Inhabited α] {n : Usize} (a : Array α n) (i : 
     (h : i.val < n.val) : (a.set i x).val[i.val]! = x := by
   simp [h]
 
+/-- `1` in a ZK proof, else `0`. -/
+def zb (zk : Bool) : ℕ := if zk then 1 else 0
+
+/-- Words of the first round's tail: the pairing-point limbs, the Gemini masking commitment
+of a ZK proof, w1, w2 and w3. -/
+def a0 (zk : Bool) : ℕ := 14 + 2 * zb zk
+
+/-- Words of a sumcheck univariate. -/
+def ulen (zk : Bool) : ℕ := 8 + zb zk
+
+/-- Words of the round of ρ. -/
+def rholen (zk : Bool) : ℕ := 41 + 6 * zb zk
+
+/-- The first word of the sumcheck univariates. -/
+def u0 (zk : Bool) : ℕ := a0 zk + 10 + 3 * zb zk
+
+/-- The first word of the round of ρ. -/
+def e0 (zk : Bool) (n : ℕ) : ℕ := u0 zk + ulen zk * n
+
+/-- The first word of the Gemini fold commitments. -/
+def f0 (zk : Bool) (n : ℕ) : ℕ := e0 zk n + rholen zk
+
+/-- The first word of the Gemini evaluations. -/
+def g0 (zk : Bool) (n : ℕ) : ℕ := f0 zk n + 2 * (n - 1)
+
+/-- The Shplonk quotient. -/
+def h0 (zk : Bool) (n : ℕ) : ℕ := g0 zk n + n + 4 * zb zk
+
 end Tx

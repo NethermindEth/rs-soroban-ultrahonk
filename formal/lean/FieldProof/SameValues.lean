@@ -1,7 +1,5 @@
 import FieldProof.SumcheckConst
-import FieldProof.TranscriptBytes
-import FieldProof.TranscriptHostLog
-import FieldProof.RelCoreOps
+import FieldProof.TranscriptRefDefs
 /-! Specs of the comparisons in `src/host_log.rs`: each returns `true` on equal values. -/
 set_option exponentiation.threshold 600
 open Aeneas Aeneas.Std Result field_proof WP

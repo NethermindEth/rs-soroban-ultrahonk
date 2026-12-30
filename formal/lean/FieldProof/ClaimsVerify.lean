@@ -11,8 +11,13 @@ open TopOutline
 /-- Every stage lemma of the end-to-end proof. -/
 def stages : Stages where
   KeyRel := KeyRel
+  ProofRel := ProofRel
+  PiOk := PiOk
   key_fields := key_fields
+  empty_ok := empty_field
   key := key_field
+  parse := parse_field
+  pi := pi_field
 
 end StageRels
 

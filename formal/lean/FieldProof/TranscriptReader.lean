@@ -1,6 +1,5 @@
+import FieldProof.TranscriptRefDefs
 import FieldProof.TranscriptBytes
-import FieldProof.TranscriptHostLog
-import FieldProof.RelCoreOps
 /-! Specs of develop's `Reader` in `src/reference_transcript.rs`: each read takes the next
 words of the proof, and an accepted scalar or limb encodes back to its word. -/
 set_option exponentiation.threshold 600
@@ -44,6 +43,16 @@ theorem beAcc_lt_zero (b : ℕ → ℕ) (hb : ∀ k, b k < 256) (m : ℕ) (hz : 
       simp only [beAcc]
       rw [show n + 1 - m = (n - m) + 1 by omega, pow_succ]
       nlinarith
+
+/-- The 32 big-endian bytes of the number of `w` are `w`. -/
+theorem be32_beNum (w : Array U8 32#usize) : be32 (Consistency.Core.beNum w) = w.val := by
+  symm
+  apply eq_be32 _ _ (by simp)
+  intro i hi
+  rw [← beAcc_32]
+  have hb : ∀ k, bytes w k < 256 := fun k => by unfold bytes; scalar_tac
+  rw [show 31 - i = 32 - 1 - i by omega, beAcc_byte _ hb 32 i hi]
+  rfl
 
 /-- Words `o` and `o + 1`, entry by entry. -/
 theorem seg_get (pf : List U8) (o c k : ℕ) (hk : k < 32 * c) (hl : 32 * (o + c) ≤ pf.length) :

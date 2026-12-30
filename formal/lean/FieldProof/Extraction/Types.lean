@@ -106,6 +106,43 @@ inductive ultrahonk_core.proof.ProofError where
 | InvalidPoint : ultrahonk_core.proof.ProofError
 | PointAtInfinity : ultrahonk_core.proof.ProofError
 
+/-- [ultrahonk_core::proof::ZkProof]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 80:0-80:21
+    Name pattern: [ultrahonk_core::proof::ZkProof]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::proof::ZkProof"]
+structure ultrahonk_core.proof.ZkProof (P : Type _) where
+  gemini_masking_poly : P
+  gemini_masking_eval : ultrahonk_core.field.Fr
+  libra_commitments : Array P 3#usize
+  libra_sum : ultrahonk_core.field.Plain
+  libra_evaluation : ultrahonk_core.field.Fr
+  libra_poly_evals : Array ultrahonk_core.field.Fr 4#usize
+
+/-- [ultrahonk_core::proof::Proof]
+    Source: 'crates/ultrahonk-core/src/proof.rs', lines 103:0-103:19
+    Name pattern: [ultrahonk_core::proof::Proof]
+    Visibility: public -/
+@[rust_type "ultrahonk_core::proof::Proof"]
+structure ultrahonk_core.proof.Proof (P : Type _) where
+  pairing_point_object : Array ultrahonk_core.field.Fr 8#usize
+  w1 : P
+  w2 : P
+  w3 : P
+  w4 : P
+  lookup_read_counts : P
+  lookup_read_tags : P
+  lookup_inverses : P
+  z_perm : P
+  sumcheck_univariates : Array (Array ultrahonk_core.field.Plain 9#usize)
+    25#usize
+  sumcheck_evaluations : Array ultrahonk_core.field.Fr 41#usize
+  gemini_fold_comms : Array P 24#usize
+  gemini_a_evaluations : Array ultrahonk_core.field.Fr 25#usize
+  shplonk_q : P
+  kzg_quotient : P
+  zk : Option (ultrahonk_core.proof.ZkProof P)
+
 /-- [ultrahonk_core::proof::Reader]
     Source: 'crates/ultrahonk-core/src/proof.rs', lines 343:0-343:24
     Name pattern: [ultrahonk_core::proof::Reader] -/
@@ -121,6 +158,16 @@ structure ultrahonk_core.proof.Reader where
 structure ultrahonk_core.public_inputs.PublicInputs (Self : Type _) where
   byte_len : Self → Result Std.Usize
   read : Self → Std.Usize → Slice Std.U8 → Result (Slice Std.U8)
+
+/-- [ultrahonk_core::public_inputs::PublicInputsError]
+    Source: 'crates/ultrahonk-core/src/public_inputs.rs', lines 33:0-33:26
+    Name pattern: [ultrahonk_core::public_inputs::PublicInputsError]
+    Visibility: public -/
+@[discriminant isize, rust_type
+  "ultrahonk_core::public_inputs::PublicInputsError"]
+inductive ultrahonk_core.public_inputs.PublicInputsError where
+| PublicInputsLength : ultrahonk_core.public_inputs.PublicInputsError
+| NonCanonicalField : ultrahonk_core.public_inputs.PublicInputsError
 
 /-- Trait declaration: [ultrahonk_core::transcript::Keccak]
     Source: 'crates/ultrahonk-core/src/transcript.rs', lines 29:0-29:16
@@ -181,7 +228,7 @@ inductive ultrahonk_core.types.Wire where
 | ZPermShift : ultrahonk_core.types.Wire
 
 /-- [ultrahonk_core::verify::VerifyError]
-    Source: 'crates/ultrahonk-core/src/verify.rs', lines 13:0-13:20
+    Source: 'crates/ultrahonk-core/src/verify.rs', lines 14:0-14:20
     Name pattern: [ultrahonk_core::verify::VerifyError]
     Visibility: public -/
 @[discriminant isize, rust_type "ultrahonk_core::verify::VerifyError"]
@@ -274,7 +321,7 @@ structure host_log.HostLog where
 def host_log.Bytes64 := Array Std.U8 64#usize
 
 /-- Trait declaration: [field_proof::reference_proof::CurveCheck]
-    Source: 'src/reference_proof.rs', lines 25:0-28:1
+    Source: 'src/reference_proof.rs', lines 27:0-30:1
     Visibility: public -/
 structure reference_proof.CurveCheck (Self : Type _) where
   is_on_curve : Self → Array Std.U8 64#usize → Result Bool
@@ -297,7 +344,7 @@ inductive reference_error.VerifyError where
 | ShpleminiFailed : reference_error.VerifyError
 
 /-- [field_proof::reference_proof::PointError]
-    Source: 'src/reference_proof.rs', lines 32:0-35:1
+    Source: 'src/reference_proof.rs', lines 34:0-37:1
     Visibility: public -/
 @[discriminant isize]
 inductive reference_proof.PointError where
@@ -305,10 +352,43 @@ inductive reference_proof.PointError where
 | NotOnCurve : reference_proof.PointError
 
 /-- [field_proof::reference_transcript::Reader]
-    Source: 'src/reference_transcript.rs', lines 60:0-62:1
+    Source: 'src/reference_transcript.rs', lines 134:0-136:1
     Visibility: public -/
 structure reference_transcript.Reader where
   pos : Std.Usize
+
+/-- [field_proof::reference_transcript::ZkProof]
+    Source: 'src/reference_transcript.rs', lines 103:0-110:1
+    Visibility: public -/
+structure reference_transcript.ZkProof where
+  gemini_masking_poly : Array Std.U8 64#usize
+  gemini_masking_eval : crypto_bigint.uint.Uint 4#usize
+  libra_commitments : Array (Array Std.U8 64#usize) 3#usize
+  libra_sum : crypto_bigint.uint.Uint 4#usize
+  libra_evaluation : crypto_bigint.uint.Uint 4#usize
+  libra_poly_evals : Array (crypto_bigint.uint.Uint 4#usize) 4#usize
+
+/-- [field_proof::reference_transcript::Proof]
+    Source: 'src/reference_transcript.rs', lines 113:0-130:1
+    Visibility: public -/
+structure reference_transcript.Proof where
+  pairing_point_object : Array (crypto_bigint.uint.Uint 4#usize) 8#usize
+  w1 : Array Std.U8 64#usize
+  w2 : Array Std.U8 64#usize
+  w3 : Array Std.U8 64#usize
+  w4 : Array Std.U8 64#usize
+  lookup_read_counts : Array Std.U8 64#usize
+  lookup_read_tags : Array Std.U8 64#usize
+  lookup_inverses : Array Std.U8 64#usize
+  z_perm : Array Std.U8 64#usize
+  sumcheck_univariates : Array (Array (crypto_bigint.uint.Uint 4#usize)
+    9#usize) 25#usize
+  sumcheck_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 41#usize
+  gemini_fold_comms : Array (Array Std.U8 64#usize) 24#usize
+  gemini_a_evaluations : Array (crypto_bigint.uint.Uint 4#usize) 25#usize
+  shplonk_q : Array Std.U8 64#usize
+  kzg_quotient : Array Std.U8 64#usize
+  zk : Option reference_transcript.ZkProof
 
 /-- [field_proof::reference_shplemini::VerificationKey]
     Source: 'src/reference_shplemini.rs', lines 27:0-32:1

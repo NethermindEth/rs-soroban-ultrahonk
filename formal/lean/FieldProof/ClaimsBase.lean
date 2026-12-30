@@ -1,5 +1,6 @@
 import FieldProof.Library
-import FieldProof.CarryBase
+import FieldProof.CarryArith
+import FieldProof.CarryCmp
 import FieldProof.CarryWords
 import FieldProof.Products
 import FieldProof.Extraction.Funs

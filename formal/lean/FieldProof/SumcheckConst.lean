@@ -29,6 +29,15 @@ theorem fv_of_modEq (c : Array U32 9#usize) (x : ℕ) (h : value c ≡ x * 2^261
   rw [(ZMod.natCast_eq_natCast_iff _ _ _).mpr h, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
   rfl
 
+/-- `ZERO` is a kernel operand of value `0`. -/
+theorem valid_ZERO : Valid ultrahonk_core.field.mont.ZERO ∧ value ultrahonk_core.field.mont.ZERO = 0 := by
+  have hl : ∀ j < 9, limb ultrahonk_core.field.mont.ZERO j = 0 := by
+    intro j hj
+    unfold limb ultrahonk_core.field.mont.ZERO
+    interval_cases j <;> simp [Array.repeat]
+  have hv : value ultrahonk_core.field.mont.ZERO = 0 := (Carry.value_eq_zero_iff _).mpr hl
+  refine ⟨⟨fun j hj => by rw [hl j hj]; norm_num, by rw [hv]; unfold r; norm_num⟩, hv⟩
+
 /-- `from_i64_const (-k)` holds `-k` for a literal `k`. -/
 macro "neg_const" : tactic => `(tactic| (
   apply from_i64_const_neg_spec

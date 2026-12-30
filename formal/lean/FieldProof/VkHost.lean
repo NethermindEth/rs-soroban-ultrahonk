@@ -97,4 +97,13 @@ theorem same_calls_true (a b : Slice host_log.Call) (hl : a.length = b.length)
     · simp
   · simp
 
+/-- The parser stage from two logs that differ at most in their hints. Both parsers only read
+their log, so the logs after the stage are `l1` and `l2`. -/
+theorem load_proof_stage (l1 l2 : host_log.HostLog) (hl : SameLog l1 l2) (zk : Bool) (n : Usize)
+    (pf : Slice U8) (ours : Parser.CP) (hE : Parser.Empty0 ours) :
+    ultrahonk_core.proof.load_proof LC l1 zk n pf ours ⦃ r ours1 =>
+      reference_proof.load_proof LR l2 zk n pf ⦃ r1 =>
+        Parser.SameLoad zk n.val pf.val r ours1 r1 ⦄ ⦄ := by
+  exact Parser.load_proof_both l1 l2 (by rw [hl]) zk n pf ours hE
+
 end Vk
