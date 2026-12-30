@@ -65,6 +65,24 @@ pub fn try_from_xy<H: CurveCheck>(
     Ok(pt)
 }
 
+/// A scalar below the scalar-field modulus. `U256::from_array` reduces a
+/// larger value instead of rejecting it, so `v` and `v + r` would give
+/// the same proof; the check here makes the encoding unique.
+// bb v6.1.0: honk_contract.hpp, bytesToFr; honk_zk_contract.hpp, bytesToFr
+fn fr(&mut self) -> Result<U256, VerifyError> {
+    let word = self.word()?;
+    if !fr_is_canonical(word) {
+        return Err(VerifyError::NonCanonicalField);
+    }
+    Ok(U256::from_array(word))
+}
+
+/// True when `v` is a canonical scalar-field element, i.e. strictly below `r`.
+#[inline]
+pub fn fr_is_canonical(v: &Word) -> bool {
+    *v < BN254_FR_MODULUS_BE
+}
+
 /// develop `Reader::g1`.
 pub fn g1<H: CurveCheck>(r: &mut Reader, b: &[u8], host: &H) -> Result<Point, VerifyError> {
     let x = r.word(b);
@@ -219,4 +237,153 @@ pub fn read_pairing_object<H: CurveCheck>(
         return Err(VerifyError::PointAtInfinity);
     }
     Ok(decode_limbs(&limbs))
+}
+
+/// Parse a proof of the given flavour for a circuit with `log_n` sumcheck
+/// rounds.
+///
+/// The elements are read in the order bb writes them. A ZK proof has the
+/// Gemini masking commitment after the pairing-point object, the first Libra
+/// commitment and the Libra sum before the sumcheck rounds, the masking
+/// evaluation in front of the entity evaluations, the claimed Libra
+/// evaluation and the other two Libra commitments after them, and the four
+/// Libra polynomial evaluations before the Shplonk quotient.
+///
+/// # Errors
+///
+/// - [`VerifyError::ProofLength`] unless the proof is exactly
+///   [`Flavour::proof_bytes`] long, or when `log_n` is outside
+///   `1..=CONST_PROOF_SIZE_LOG_N`.
+/// - [`VerifyError::LimbOutOfRange`] when a low limb of the pairing-point
+///   object is 2^136 or more, or a high limb 2^120 or more.
+/// - [`VerifyError::NonCanonicalField`] when a scalar is at or above the
+///   scalar-field modulus.
+/// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
+///   base-field modulus or the point is not on the curve. This holds for
+///   the two points of the pairing-point object as well, once their limbs
+///   are put together.
+/// - [`VerifyError::PointAtInfinity`] when exactly one pairing point is at
+///   infinity. Eight zero limbs encode the default pair and are accepted.
+// bb v6.1.0: honk_contract.hpp, loadProof, verifyShplemini; honk_zk_contract.hpp, loadProof, verifyShplemini
+pub fn load_proof(
+    flavour: Flavour,
+    log_n: usize,
+    proof_bytes: &Bytes,
+) -> Result<Proof, VerifyError> {
+    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n)
+        || proof_bytes.len() as usize != flavour.proof_bytes(log_n)
+    {
+        return Err(VerifyError::ProofLength);
+    }
+    // One host call copies the proof; everything after reads guest memory.
+    let mut buf = [0u8; MAX_PROOF_BYTES];
+    let data = &mut buf[..flavour.proof_bytes(log_n)];
+    proof_bytes.copy_into_slice(data);
+    let mut r = Reader {
+        env,
+        words: data.as_chunks::<FIELD_ELEMENT_SIZE>().0.iter(),
+    };
+
+    let infinity = Point::infinity();
+    let mut zk = flavour.is_zk().then(|| ZkProof {
+        gemini_masking_poly: infinity.clone(),
+        gemini_masking_eval: U256::zero(),
+        libra_commitments: array::from_fn(|_| infinity.clone()),
+        libra_sum: U256::zero(),
+        libra_evaluation: U256::zero(),
+        libra_poly_evals: U256::zero_array::<LIBRA_EVALUATIONS>(),
+    });
+
+    let mut limbs = [&[0u8; FIELD_ELEMENT_SIZE]; PAIRING_POINTS_SIZE];
+    for limb in &mut limbs {
+        *limb = r.word()?;
+    }
+    let points = pairing_points(limbs)?;
+    let infinity_count = points.iter().filter(|point| *point == &infinity).count();
+    if infinity_count == 1 {
+        return Err(VerifyError::PointAtInfinity);
+    }
+    let pairing_point_object = limbs.map(|limb| U256::from_array(limb));
+
+    if let Some(zk) = &mut zk {
+        zk.gemini_masking_poly = r.g1()?;
+    }
+
+    let w1 = r.g1()?;
+    let w2 = r.g1()?;
+    let w3 = r.g1()?;
+    let lookup_read_counts = r.g1()?;
+    let lookup_read_tags = r.g1()?;
+    let w4 = r.g1()?;
+    let lookup_inverses = r.g1()?;
+    let z_perm = r.g1()?;
+
+    if let Some(zk) = &mut zk {
+        zk.libra_commitments[0] = r.g1()?;
+        zk.libra_sum = r.fr()?;
+    }
+
+    let mut sumcheck_univariates: [_; CONST_PROOF_SIZE_LOG_N] =
+        array::from_fn(|_| U256::zero_array());
+    for round in sumcheck_univariates.iter_mut().take(log_n) {
+        for coefficient in round
+            .iter_mut()
+            .take(flavour.batched_relation_partial_length())
+        {
+            *coefficient = r.fr()?;
+        }
+    }
+
+    if let Some(zk) = &mut zk {
+        zk.gemini_masking_eval = r.fr()?;
+    }
+    let mut sumcheck_evaluations = U256::zero_array::<NUMBER_OF_ENTITIES>();
+    for evaluation in sumcheck_evaluations.iter_mut() {
+        *evaluation = r.fr()?;
+    }
+
+    if let Some(zk) = &mut zk {
+        zk.libra_evaluation = r.fr()?;
+        zk.libra_commitments[1] = r.g1()?;
+        zk.libra_commitments[2] = r.g1()?;
+    }
+
+    let mut gemini_fold_comms: [_; CONST_PROOF_SIZE_LOG_N - 1] =
+        array::from_fn(|_| infinity.clone());
+    for commitment in gemini_fold_comms.iter_mut().take(log_n - 1) {
+        *commitment = r.g1()?;
+    }
+    let mut gemini_a_evaluations = U256::zero_array::<CONST_PROOF_SIZE_LOG_N>();
+    for evaluation in gemini_a_evaluations.iter_mut().take(log_n) {
+        *evaluation = r.fr()?;
+    }
+
+    if let Some(zk) = &mut zk {
+        for evaluation in zk.libra_poly_evals.iter_mut() {
+            *evaluation = r.fr()?;
+        }
+    }
+
+    let shplonk_q = r.g1()?;
+    let kzg_quotient = r.g1()?;
+    debug_assert!(r.words.next().is_none());
+
+    Ok(Proof {
+        pairing_point_object,
+        w1,
+        w2,
+        w3,
+        w4,
+        lookup_read_counts,
+        lookup_read_tags,
+        lookup_inverses,
+        z_perm,
+        sumcheck_univariates,
+        sumcheck_evaluations,
+        gemini_fold_comms,
+        gemini_a_evaluations,
+        shplonk_q,
+        kzg_quotient,
+        zk,
+    })
 }
