@@ -242,6 +242,20 @@ theorem prefix_v {α : Type} [Inhabited α] {n : Usize} (a : Array α n) (m : Us
   rw [getElem!_pos s.val k (by omega), getElem!_pos a.val k (by simp; omega)]
   simp only [e, List.getElem_take]
 
+/-- The range `lo..hi` of an array. -/
+theorem range_v {α : Type} [Inhabited α] {n : Usize} (a : Array α n) (lo hi : Usize)
+    (h : lo.val ≤ hi.val) (hn : hi.val ≤ n.val) :
+    core.slice.index.SliceIndexRangeUsizeSlice.index { start := lo, «end» := hi } a.to_slice ⦃ s =>
+        s.val.length = hi.val - lo.val ∧
+          ∀ k < hi.val - lo.val, s.val[k]! = a.val[lo.val + k]! ⦄ := by
+  step with core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec as ⟨s, hs, hsl⟩
+  have e : s.val = (a.val.drop lo.val).take (hi.val - lo.val) := by
+    rw [hs]; simp [Array.val_to_slice, List.slice]
+  have hl : s.val.length = hi.val - lo.val := hsl
+  refine ⟨hl, fun k hk => ?_⟩
+  rw [getElem!_pos s.val k (by omega), getElem!_pos a.val (lo.val + k) (by simp; omega)]
+  simp only [e, List.getElem_drop, List.getElem_take]
+
 /-- `Fr::dot_slices` of reduced operands: the sum of the products, at most 42 terms. -/
 theorem dots_v (a b : Slice A9) (X Y : ℕ → F) (hab : a.val.length = b.val.length)
     (h42 : a.val.length ≤ 42) (ha : ∀ k < a.val.length, FV (a.val[k]!) (X k))

@@ -47,25 +47,60 @@ theorem mask_eq (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp
   | none => left; rw [hz] at h; simp at h; simp [h]
   | some x => right; rw [hz] at h; simp at h; exact ⟨x, rfl, by simp [h], h⟩
 
+/-- `D k` below `m`, and `0` from `m` on. -/
+def cut (D : ℕ → F) (m k : ℕ) : F := if k < m then D k else 0
+
+theorem cut_zero (D : ℕ → F) :
+    Pre (Array.repeat 42#usize ultrahonk_core.field.Fr.ZERO) (cut D 0) 42 := by
+  intro k hk
+  simp only [Array.repeat, Array.from_val]
+  rw [cut, ite_eq_right (by omega), getElem!_pos _ k (by simpa using hk), List.getElem_replicate]
+  exact zero_v
+
+/-- Writing entry `m` moves the cut past it. -/
+theorem cut_set {d : Array A9 42#usize} {D : ℕ → F} {m : ℕ} (h : Pre d (cut D m) 42) (i : Usize)
+    (x : A9) (hi : i.val = m) (hN : m < 42) (hx : FV x (D m)) :
+    Pre (d.set i x) (cut D (m + 1)) 42 := by
+  intro k hk
+  rw [set_get d i x k (by scalar_tac)]
+  split
+  · rename_i e
+    rw [e, hi, cut, ite_eq_left (by omega)]; exact hx
+  · have := h k hk
+    unfold cut at this ⊢
+    by_cases e : k < m
+    · rw [ite_eq_left (by omega)]; rwa [ite_eq_left e] at this
+    · rw [ite_eq_right (by omega)]; rwa [ite_eq_right e] at this
+
+/-- The sum over all 42 entries is the batched evaluation. -/
+theorem cut_batched (s : Scalars) :
+    ∑ k ∈ Finset.range 42, cut (E s) (U s + 5) k * s.rho ^ k = batched s := by
+  have hm1 := mask_le s
+  rw [← batched_eq, show 42 = U s + 5 + (1 - mask s) by unfold U; omega, Finset.sum_range_add,
+    Finset.sum_eq_zero (s := Finset.range (1 - mask s)) fun k _ => by
+      rw [cut, ite_eq_right (by omega), zero_mul], add_zero]
+  exact Finset.sum_congr rfl fun k hk => by rw [cut, ite_eq_left (Finset.mem_range.mp hk)]
+
 theorem evaluations_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp)
     (m : Usize) (hm : m.val = mask s) :
-    ultrahonk_core.shplemini.batched_evaluations pf m ⦃ o => Pre o (E s) (U s + 5) ⦄ := by
+    ultrahonk_core.shplemini.batched_evaluations pf m ⦃ o =>
+      Pre o (cut (E s) (U s + 5)) 42 ⦄ := by
   unfold ultrahonk_core.shplemini.batched_evaluations ultrahonk_core.field.Fr.zero_array
   have hm1 := mask_le s
   simp only [bind_ok]
-  apply spec_bind (Pₘ := fun (o : Array A9 42#usize) => Pre o (E s) (mask s))
+  apply spec_bind (Pₘ := fun (o : Array A9 42#usize) => Pre o (cut (E s) (mask s)) 42)
   · rcases mask_eq s p pf vk tp hr with ⟨h, h0, -⟩ | ⟨x, h, h1, hz⟩
-    · rw [h, h0]; simp only [spec_ok]; exact Pre.zero _ _
+    · rw [h, h0]; simp only [spec_ok]; exact cut_zero _
     · rw [h, h1]; dsimp only
       step with clone_v _ _ (hr.zkp x h).2.1 as ⟨f, hf⟩
       rw [update_ok _ _ _ (by simp)]; simp only [spec_ok]
-      refine (Pre.zero _ (E s)).set 0#usize f (by simp) (by simp) ?_
+      refine cut_set (cut_zero (E s)) 0#usize f (by simp) (by simp) ?_
       have : E s 0 = s.me := by simp [E, U, ue, hz]
       rw [this]; exact hf
   intro o ho
   unfold ultrahonk_core.shplemini.batched_evaluations_loop
   apply loop.spec_decr_nat (measure := fun x => 41 - x.2.val)
-    (inv := fun x => x.2.val ≤ 41 ∧ Pre x.1 (E s) (mask s + x.2.val))
+    (inv := fun x => x.2.val ≤ 41 ∧ Pre x.1 (cut (E s) (mask s + x.2.val)) 42)
   · rintro ⟨o, i⟩ ⟨hi, ho⟩
     unfold ultrahonk_core.shplemini.batched_evaluations_loop.body
     dsimp only at hi ho ⊢
@@ -80,115 +115,184 @@ theorem evaluations_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf
       step as ⟨i3, hi3⟩
       refine ⟨by omega, ?_, by omega⟩
       rw [hi3, ← Nat.add_assoc]
-      refine ho.set i2 f1 (by omega) (by scalar_tac) ?_
+      refine cut_set ho i2 f1 (by omega) (by omega) ?_
       rw [E_shift s _ (by omega), Nat.add_sub_cancel_left]; exact hf1
     · rename_i hge
       have : i.val = 41 := by simp at hge; omega
       simp only [spec_ok]
-      rw [this] at ho
-      exact ho.mono (by unfold U; omega)
+      rwa [this, show mask s + 41 = U s + 5 by unfold U; omega] at ho
   · exact ⟨by simp, by simpa using ho⟩
 
-theorem rho_powers_v (R : F) (g : A9) (hg : FV g R) (n : Usize) (hn : n.val ≤ 42) :
-    ultrahonk_core.shplemini.rho_powers g n ⦃ o => Pre o (fun k => R ^ k) n.val ⦄ := by
-  unfold ultrahonk_core.shplemini.rho_powers ultrahonk_core.field.Fr.zero_array
-    ultrahonk_core.shplemini.rho_powers_loop
-  simp only [bind_ok]
-  apply loop.spec_decr_nat (measure := fun x => n.val - x.2.2.val)
-    (inv := fun x => x.2.2.val ≤ n.val ∧ Pre x.1 (fun k => R ^ k) x.2.2.val ∧
-      FV x.2.1 (R ^ x.2.2.val))
-  · rintro ⟨o, c, i⟩ ⟨hi, ho, hc⟩
-    unfold ultrahonk_core.shplemini.rho_powers_loop.body
-    dsimp only at hi ho hc ⊢
+theorem rho_powers_v (R : F) (g : A9) (hg : FV g R) :
+    ultrahonk_core.shplemini.rho_powers g ⦃ o => Pre o (fun k => R ^ k) 7 ⦄ := by
+  unfold ultrahonk_core.shplemini.rho_powers
+  step with square_v g _ hg as ⟨p2, h2⟩
+  step with mul_ff_ss p2 g _ _ h2 hg as ⟨p3, h3⟩
+  step with square_v p2 _ h2 as ⟨p4, h4⟩
+  step with mul_ff_ss p2 p3 _ _ h2 h3 as ⟨p5, h5⟩
+  step with square_v p3 _ h3 as ⟨p6, h6⟩
+  step with clone_v g _ hg as ⟨p1, h1⟩
+  intro k hk
+  interval_cases k
+  · exact FV.of_eq one_v (by ring)
+  · exact FV.of_eq h1 (by ring)
+  · exact FV.of_eq h2 (by ring)
+  · exact FV.of_eq h3 (by ring)
+  · exact FV.of_eq h4 (by ring)
+  · exact FV.of_eq h5 (by ring)
+  · exact FV.of_eq h6 (by ring)
+
+/-- One Horner step: six terms join the sum of the terms above them. -/
+theorem horner_step (D : ℕ → F) (R : F) (a n : ℕ) :
+    (∑ k ∈ Finset.range n, D (a + 6 + k) * R ^ k) * R ^ 6 +
+      ∑ k ∈ Finset.range 6, D (a + k) * R ^ k =
+    ∑ k ∈ Finset.range (6 + n), D (a + k) * R ^ k := by
+  rw [Finset.sum_range_add, add_comm, Finset.sum_mul]
+  congr 1
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [pow_add, ← Nat.add_assoc]; ring
+
+theorem batch_evaluations_v (D : ℕ → F) (R : F) (ev : Array A9 42#usize) (hev : Pre ev D 42)
+    (w : Array A9 7#usize) (hw : Pre w (fun k => R ^ k) 7) :
+    ultrahonk_core.shplemini.batch_evaluations ev w ⦃ b =>
+      FV b (∑ k ∈ Finset.range 42, D k * R ^ k) ⦄ := by
+  unfold ultrahonk_core.shplemini.batch_evaluations
+  apply spec_bind (Pₘ := fun (g : Usize) => g.val = 7)
+  · simp only [ultrahonk_core.shplemini.RHO_GROUPS, ultrahonk_core.shplemini.MAX_BATCHED,
+      ultrahonk_core.shplemini.RHO_GROUP, ultrahonk_core.types.NUMBER_UNSHIFTED_ZK,
+      ultrahonk_core.types.NUMBER_UNSHIFTED, ultrahonk_core.types.NUM_MASKING_POLYNOMIALS,
+      ultrahonk_core.types.NUMBER_TO_BE_SHIFTED]
+    step as ⟨i, hi⟩
+    step as ⟨j, hj⟩
+    step as ⟨g, hg⟩
+    simp at hi hj; omega
+  intro g hg
+  unfold ultrahonk_core.shplemini.batch_evaluations_loop
+  apply loop.spec_decr_nat (measure := fun x => x.2.val)
+    (inv := fun x => x.2.val ≤ 7 ∧
+      FV x.1 (∑ k ∈ Finset.range (42 - 6 * x.2.val), D (6 * x.2.val + k) * R ^ k))
+  · rintro ⟨c, i⟩ ⟨hi, hc⟩
+    unfold ultrahonk_core.shplemini.batch_evaluations_loop.body
+    simp only [ultrahonk_core.shplemini.RHO_GROUP, Array.index_SliceIndexRangeUsizeSlice,
+      Array.index_SliceIndexRangeToUsizeSlice]
+    dsimp only at hi hc ⊢
     split
-    · have hlt : i.val < n.val := by scalar_tac
-      step with clone_v c _ hc as ⟨f, hf⟩
-      rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
-      step with mul_ff_os c g _ _ hc hg as ⟨c1, hc1⟩
+    · have hpos : 0 < i.val := by scalar_tac
       step as ⟨i1, hi1⟩
-      refine ⟨by omega, ?_, ?_, by omega⟩
-      · rw [hi1]; exact ho.set i f rfl (by scalar_tac) hf
-      · rw [hi1, pow_succ]; exact hc1
-    · have : i.val = n.val := by scalar_tac
+      step as ⟨st, hst⟩
+      step as ⟨en, hen⟩
+      step with range_v ev st en (by omega) (by scalar_tac) as ⟨x, hxl, hx⟩
+      step with prefix_v w 6#usize (by simp) as ⟨y, hyl, _, hy⟩
+      have hxl : x.val.length = 6 := by omega
+      have hyl : y.val.length = 6 := by simpa using hyl
+      step with dots_v x y (fun k => D (st.val + k)) (fun k => R ^ k) (by omega) (by omega)
+        (fun k hk => by rw [hx k (by omega)]; exact hev _ (by omega))
+        (fun k hk => by rw [hy k (by omega)]; exact hw k (by omega)) as ⟨t, ht⟩
+      step with rd_v w 6#usize _ (by simp) (hw 6 (by omega)) as ⟨f, hf⟩
+      step with mul_ff_os c f _ _ hc hf as ⟨c1, hc1⟩
+      step with add_os c1 t _ _ hc1 ht as ⟨c2, hc2⟩
+      refine ⟨by omega, FV.of_eq hc2 ?_, by omega⟩
+      rw [hxl, show 6 * i.val = st.val + 6 by omega, horner_step,
+        show 6 + (42 - (st.val + 6)) = 42 - 6 * i1.val by omega, show st.val = 6 * i1.val by omega]
+    · have h0 : i.val = 0 := by scalar_tac
       simp only [spec_ok]
-      rwa [this] at ho
-  · exact ⟨by simp, Pre.zero _ _, by simpa using one_v⟩
+      simpa [h0] using hc
+  · refine ⟨by dsimp only; omega, ?_⟩
+    dsimp only
+    rw [hg]; simpa using zero_v
+
+theorem rho_unshifted_v (s : Scalars) (g : A9) (hg : FV g s.rho) (w : Array A9 7#usize)
+    (hw : Pre w (fun k => s.rho ^ k) 7) :
+    ultrahonk_core.shplemini.rho_unshifted g w s.zk ⦃ c => FV c (s.rho ^ U s) ⦄ := by
+  unfold ultrahonk_core.shplemini.rho_unshifted
+  simp only [ultrahonk_core.shplemini.RHO_GROUP]
+  step with rd_v w 6#usize _ (by simp) (hw 6 (by omega)) as ⟨p6, h6⟩
+  step with square_v p6 _ h6 as ⟨p12, h12⟩
+  step with mul_ff_ss p12 p6 _ _ h12 h6 as ⟨p18, h18⟩
+  step with square_v p18 _ h18 as ⟨p36, h36⟩
+  unfold U mask
+  split
+  · step with mul_ff_os p36 g _ _ h36 hg as ⟨p37, h37⟩
+    exact FV.of_eq h37 (by simp; ring)
+  · simp only [spec_ok]
+    exact FV.of_eq h36 (by simp; ring)
 
 /-- Reading an entry of a `Plain` array. -/
 theorem rdp_v {N : Usize} (d : Array A9 N) (i : Usize) (x : F) (h : i.val < N.val)
     (hx : PV (d.val[i.val]!) x) : Array.index_usize d i ⦃ y => PV y x ⦄ := by
   rw [index_ok' d i h]; exact (spec_ok _).mpr hx
 
-theorem unshifted_v (c : Array A9 67#usize) (g : A9) (G R : F) (hg : PV g G)
-    (w : Array A9 42#usize) (n : Usize) (hn : n.val ≤ 42) (hw : Pre w (fun k => R ^ k) n.val) :
-    ultrahonk_core.shplemini.unshifted_scalars c g w n ⦃ o =>
+theorem unshifted_v (c : Array A9 67#usize) (g r : A9) (G R : F) (hg : PV g G) (hr : FV r R)
+    (n : Usize) (hn : n.val ≤ 42) :
+    ultrahonk_core.shplemini.unshifted_scalars c g r n ⦃ o =>
       (∀ k < n.val, PV (o.val[1 + k]!) (G * R ^ k)) ∧ o.val[0]! = c.val[0]! ⦄ := by
   unfold ultrahonk_core.shplemini.unshifted_scalars
     ultrahonk_core.shplemini.unshifted_scalars_loop
-  apply loop.spec_decr_nat (measure := fun x => n.val - x.2.val)
-    (inv := fun x => x.2.val ≤ n.val ∧ (∀ k < x.2.val, PV (x.1.val[1 + k]!) (G * R ^ k)) ∧
-      x.1.val[0]! = c.val[0]!)
-  · rintro ⟨o, i⟩ ⟨hi, ho, h0⟩
+  apply loop.spec_decr_nat (measure := fun x => n.val - x.2.2.val)
+    (inv := fun x => x.2.2.val ≤ n.val ∧ (∀ k < x.2.2.val, PV (x.1.val[1 + k]!) (G * R ^ k)) ∧
+      x.1.val[0]! = c.val[0]! ∧ PV x.2.1 (G * R ^ x.2.2.val))
+  · rintro ⟨o, y, i⟩ ⟨hi, ho, h0, hy⟩
     unfold ultrahonk_core.shplemini.unshifted_scalars_loop.body
-    dsimp only at hi ho h0 ⊢
+    dsimp only at hi ho h0 hy ⊢
     split
     · have hlt : i.val < n.val := by scalar_tac
-      step with rd_v w i _ (by scalar_tac) (hw i.val hlt) as ⟨f, hf⟩
-      step with pmul_s g f _ _ hg hf as ⟨y, hy⟩
+      step with pclone_v y as ⟨f, hf⟩
+      subst hf
       step as ⟨i1, hi1⟩
       rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
+      step with pmul_o _ r _ _ hy hr as ⟨y1, hy1⟩
       step as ⟨i2, hi2⟩
-      refine ⟨by omega, fun k hk => ?_, ?_, by omega⟩
+      refine ⟨by omega, fun k hk => ?_, ?_, ?_, by omega⟩
       · rw [set_get (n := 67#usize) _ i1 _ _ (by scalar_tac)]
         split
         · have : k = i.val := by omega
           subst this; exact hy
         · exact ho k (by omega)
       · rw [set_get (n := 67#usize) _ i1 _ _ (by scalar_tac), ite_eq_right (by omega)]; exact h0
+      · rw [hi2, pow_succ, ← mul_assoc]; exact hy1
     · have : i.val = n.val := by scalar_tac
       simp only [spec_ok]
       rw [this] at ho; exact ⟨ho, h0⟩
-  · exact ⟨by simp, fun k hk => by simp at hk, rfl⟩
+  · exact ⟨by simp, fun k hk => by simp at hk, rfl, by simpa using hg⟩
 
-theorem shifted_v (c : Array A9 67#usize) (g : A9) (G R : F) (hg : PV g G)
-    (w : Array A9 42#usize) (st un : Usize) (hst : st.val + 5 ≤ 67) (hun : un.val + 5 ≤ 42)
-    (hw : Pre w (fun k => R ^ k) (un.val + 5)) (X : ℕ → F)
+theorem shifted_v (c : Array A9 67#usize) (g r : A9) (G R : F) (hg : PV g G) (hr : FV r R)
+    (st : Usize) (hst : st.val + 5 ≤ 67) (X : ℕ → F)
     (hc : ∀ k < 5, PV (c.val[st.val + k]!) (X k)) :
-    ultrahonk_core.shplemini.shifted_scalars c g w st un ⦃ o =>
-      (∀ k < 5, PV (o.val[st.val + k]!) (X k + G * R ^ (un.val + k))) ∧
+    ultrahonk_core.shplemini.shifted_scalars c g r st ⦃ o =>
+      (∀ k < 5, PV (o.val[st.val + k]!) (X k + G * R ^ k)) ∧
         ∀ k, ¬(st.val ≤ k ∧ k < st.val + 5) → o.val[k]! = c.val[k]! ⦄ := by
   unfold ultrahonk_core.shplemini.shifted_scalars
     ultrahonk_core.shplemini.shifted_scalars_loop
-  apply loop.spec_decr_nat (measure := fun x => 5 - x.2.val)
-    (inv := fun x => x.2.val ≤ 5 ∧
-      (∀ k < x.2.val, PV (x.1.val[st.val + k]!) (X k + G * R ^ (un.val + k))) ∧
-      ∀ k, ¬(st.val ≤ k ∧ k < st.val + x.2.val) → x.1.val[k]! = c.val[k]!)
-  · rintro ⟨o, i⟩ ⟨hi, ho, h0⟩
+  apply loop.spec_decr_nat (measure := fun x => 5 - x.2.2.val)
+    (inv := fun x => x.2.2.val ≤ 5 ∧
+      (∀ k < x.2.2.val, PV (x.1.val[st.val + k]!) (X k + G * R ^ k)) ∧
+      (∀ k, ¬(st.val ≤ k ∧ k < st.val + x.2.2.val) → x.1.val[k]! = c.val[k]!) ∧
+      PV x.2.1 (G * R ^ x.2.2.val))
+  · rintro ⟨o, y1, i⟩ ⟨hi, ho, h0, hy1⟩
     unfold ultrahonk_core.shplemini.shifted_scalars_loop.body
     simp only [ultrahonk_core.types.NUMBER_TO_BE_SHIFTED]
-    dsimp only at hi ho h0 ⊢
+    dsimp only at hi ho h0 hy1 ⊢
     split
     · have hlt : i.val < 5 := by scalar_tac
       step as ⟨i1, hi1⟩
       step with rdp_v o i1 (X i.val) (by scalar_tac)
         (by rw [h0 _ (by omega), hi1]; exact hc _ hlt) as ⟨y, hy⟩
-      step as ⟨i2, hi2⟩
-      step with rd_v w i2 _ (by scalar_tac) (hw i2.val (by omega)) as ⟨f, hf⟩
-      step with pmul_s g f _ _ hg hf as ⟨y1, hy1⟩
       step with padd_s y y1 _ _ hy hy1 as ⟨y2, hy2⟩
       rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
+      step with pmul_o y1 r _ _ hy1 hr as ⟨y3, hy3⟩
       step as ⟨i3, hi3⟩
-      refine ⟨by omega, fun k hk => ?_, fun k hk => ?_, by omega⟩
+      refine ⟨by omega, fun k hk => ?_, fun k hk => ?_, ?_, by omega⟩
       · rw [set_get (n := 67#usize) _ i1 _ _ (by scalar_tac)]
         split
         · have : k = i.val := by omega
-          subst this; rw [hi2] at hy2; exact hy2
+          subst this; exact hy2
         · exact ho k (by omega)
       · rw [set_get (n := 67#usize) _ i1 _ _ (by scalar_tac), ite_eq_right (by omega)]; exact h0 k (by omega)
+      · rw [hi3, pow_succ, ← mul_assoc]; exact hy3
     · have : i.val = 5 := by scalar_tac
       simp only [spec_ok]
       rw [this] at ho h0; exact ⟨ho, h0⟩
-  · exact ⟨by simp, fun k hk => by simp at hk, fun k _ => rfl⟩
+  · exact ⟨by simp, fun k hk => by simp at hk, fun k _ => rfl, by simpa using hg⟩
 
 theorem keys_v (c : Array Point 67#usize) (vk : Array Point 28#usize) (st : Usize)
     (hst : st.val + 28 ≤ 67) :
@@ -338,31 +442,26 @@ theorem entity_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk t
   step with pone_v as ⟨o, ho⟩
   rw [update_ok _ _ _ (by simp)]; simp only [bind_ok]
   rw [put_ok _ _ _ (by simp)]; simp only [bind_ok]
-  simp only [ultrahonk_core.types.NUMBER_TO_BE_SHIFTED]
-  step as ⟨ba, hba⟩
   step with evaluations_v s p pf vk tp hr m hm as ⟨ev, hev⟩
-  step with rho_powers_v _ _ hr.rho ba (by omega) as ⟨w, hw⟩
-  have hbU : ba.val = U s + 5 := by omega
-  step with prefix_v ev ba (by simp; omega) as ⟨x, hxl, _, hx⟩
-  step with prefix_v w ba (by simp; omega) as ⟨y, hyl, _, hy⟩
-  step with dots_v x y (E s) (fun k => s.rho ^ k) (by omega) (by omega)
-    (fun k hk => by rw [hx k (by omega)]; exact hev k (by omega))
-    (fun k hk => by rw [hy k (by omega)]; exact hw k (by omega)) as ⟨b, hb⟩
-  rw [hxl, hbU, batched_eq] at hb
+  step with rho_powers_v _ _ hr.rho as ⟨w, hw⟩
+  step with batch_evaluations_v _ _ ev hev w hw as ⟨b, hb⟩
+  rw [cut_batched] at hb
   step with fneg_v us' _ hus as ⟨f3, hf3⟩
   step with to_plain_v f3 _ hf3 as ⟨un', hun'⟩
   step with fneg_v ss' _ hss as ⟨f4, hf4⟩
-  step with to_plain_v f4 _ hf4 as ⟨sn, hsn⟩
+  step with rho_unshifted_v s _ hr.rho w hw as ⟨f5, hf5⟩
+  step with mul_ff_os f4 f5 _ _ hf4 hf5 as ⟨f6, hf6⟩
+  step with to_plain_v f6 _ hf6 as ⟨sn, hsn⟩
   have hun' : PV un' (-us s) := hun'
-  have hsn : PV sn (-ss s) := hsn
-  step with unshifted_v _ un' _ s.rho hun' w un (by omega) (hw.mono (by omega)) as ⟨c2, hc2, hc20⟩
+  have hsn : PV sn (-ss s * s.rho ^ U s) := hsn
+  step with unshifted_v _ un' _ _ s.rho hun' hr.rho un (by omega) as ⟨c2, hc2, hc20⟩
   step as ⟨i, hi⟩
   step with index_v _ as ⟨i1, hi1, _⟩
   have hi1 : i1.val = 28 := hi1
   step as ⟨i2, hi2⟩
   have hS : i2.val = S s := by unfold S; omega
   have hS' : S s = 29 + mask s := by unfold S; omega
-  step with shifted_v c2 sn _ s.rho hsn w i2 un (by omega) (by omega) (hw.mono (by omega))
+  step with shifted_v c2 sn _ _ s.rho hsn hr.rho i2 (by omega)
     (fun k => -us s * s.rho ^ (S s + k - 1))
     (fun k hk => by
       have := hc2 (S s + k - 1) (by omega)
@@ -382,8 +481,8 @@ theorem entity_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk t
     · rename_i h
       obtain ⟨j, rfl⟩ : ∃ j, k = S s + j := ⟨k - S s, by omega⟩
       have := hc3 j (by omega)
-      rw [hS, hun] at this
-      rw [Nat.add_sub_cancel_left]; exact this
+      rw [hS] at this
+      rw [Nat.add_sub_cancel_left, pow_add, ← mul_assoc]; exact this
     · rename_i h
       rw [hc30 k (by omega)]
       have := hc2 (k - 1) (by omega)

@@ -16,7 +16,7 @@ use crate::host::Host;
 use crate::proof::{Proof, ZkProof};
 use crate::types::{
     msm_size, number_unshifted, Transcript, Wire, CONST_PROOF_SIZE_LOG_N, LIBRA_COMMITMENTS,
-    NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED_ZK,
+    NUMBER_OF_PRECOMPUTED_ENTITIES, NUMBER_TO_BE_SHIFTED, NUMBER_UNSHIFTED, NUMBER_UNSHIFTED_ZK,
     NUM_MASKING_POLYNOMIALS,
 };
 use crate::CheckError;
@@ -27,9 +27,17 @@ pub const MAX_MSM_SIZE: usize = msm_size(true, CONST_PROOF_SIZE_LOG_N);
 const MAX_INVERSIONS: usize = 3 * CONST_PROOF_SIZE_LOG_N + 3;
 /// Evaluations batched by `rho`: the masking evaluation of a ZK proof and every entity's.
 const MAX_BATCHED: usize = NUMBER_UNSHIFTED_ZK + NUMBER_TO_BE_SHIFTED;
+/// Evaluations per step of [`batch_evaluations`].
+const RHO_GROUP: usize = 6;
+/// Steps of [`batch_evaluations`].
+const RHO_GROUPS: usize = MAX_BATCHED / RHO_GROUP;
 const _: () = assert!(
-    MAX_BATCHED <= MAX_DOT_TERMS,
-    "rho batch exceeds Fr::dot_slices"
+    RHO_GROUPS * RHO_GROUP == MAX_BATCHED && RHO_GROUP <= MAX_DOT_TERMS,
+    "RHO_GROUP must divide the rho batch and fit Fr::dot_slices"
+);
+const _: () = assert!(
+    NUMBER_UNSHIFTED == 6 * RHO_GROUP && NUM_MASKING_POLYNOMIALS == 1,
+    "rho_unshifted computes another power"
 );
 
 /// The terms of the batch opening MSM. The first `len` entries are the terms; the others are
@@ -197,7 +205,7 @@ fn inverted_denominators<H: Host>(
 }
 
 /// The evaluations in batching order: the masking evaluation of a ZK proof, then the 41 entity
-/// evaluations.
+/// evaluations. The last entry is zero for a proof without a masking evaluation.
 fn batched_evaluations<P>(proof: &Proof<P>, masking: usize) -> [Fr; MAX_BATCHED] {
     let mut evaluations = Fr::zero_array::<MAX_BATCHED>();
     if let Some(zk) = &proof.zk {
@@ -211,44 +219,65 @@ fn batched_evaluations<P>(proof: &Proof<P>, masking: usize) -> [Fr; MAX_BATCHED]
     evaluations
 }
 
-/// `rho^k` for `k < batched`; the other entries are zero.
-fn rho_powers(rho: &Fr, batched: usize) -> [Fr; MAX_BATCHED] {
-    let mut powers = Fr::zero_array::<MAX_BATCHED>();
-    let mut challenge = Fr::ONE;
-    let mut i = 0;
-    while i < batched {
-        powers[i] = challenge.clone();
-        challenge = challenge * rho;
-        i += 1;
-    }
-    powers
+/// `rho^k` for `k <= RHO_GROUP`.
+fn rho_powers(rho: &Fr) -> [Fr; RHO_GROUP + 1] {
+    let two = rho.square();
+    let three = &two * rho;
+    let four = two.square();
+    let five = &two * &three;
+    let six = three.square();
+    [Fr::ONE, rho.clone(), two, three, four, five, six]
 }
 
-/// Writes `neg * powers[i]` to `scalars[1 + i]` for `i < unshifted`.
+/// `Σ rho^k * evaluations[k]`, [`RHO_GROUP`] terms per step, from the last step to the first.
+/// `powers[k]` must be `rho^k`.
+fn batch_evaluations(evaluations: &[Fr; MAX_BATCHED], powers: &[Fr; RHO_GROUP + 1]) -> Fr {
+    let mut acc = Fr::ZERO;
+    let mut group = RHO_GROUPS;
+    while group > 0 {
+        group -= 1;
+        let start = group * RHO_GROUP;
+        let step = Fr::dot_slices(&evaluations[start..start + RHO_GROUP], &powers[..RHO_GROUP]);
+        acc = acc * &powers[RHO_GROUP] + &step;
+    }
+    acc
+}
+
+/// `rho^number_unshifted(zk)`: `rho^36`, times `rho` for a ZK proof. `powers[RHO_GROUP]` must
+/// be `rho^RHO_GROUP`.
+fn rho_unshifted(rho: &Fr, powers: &[Fr; RHO_GROUP + 1], zk: bool) -> Fr {
+    let six = &powers[RHO_GROUP];
+    let power = (&six.square() * six).square();
+    if zk {
+        power * rho
+    } else {
+        power
+    }
+}
+
+/// Writes `first * rho^i` to `scalars[1 + i]` for `i < unshifted`.
 fn unshifted_scalars(
     scalars: &mut [Plain; MAX_MSM_SIZE],
-    neg: &Plain,
-    powers: &[Fr; MAX_BATCHED],
+    first: Plain,
+    rho: &Fr,
     unshifted: usize,
 ) {
+    let mut scalar = first;
     let mut i = 0;
     while i < unshifted {
-        scalars[1 + i] = neg * &powers[i];
+        scalars[1 + i] = scalar.clone();
+        scalar = scalar * rho;
         i += 1;
     }
 }
 
-/// Adds `neg * powers[unshifted + i]` to `scalars[start + i]` for each shifted entity `i`.
-fn shifted_scalars(
-    scalars: &mut [Plain; MAX_MSM_SIZE],
-    neg: &Plain,
-    powers: &[Fr; MAX_BATCHED],
-    start: usize,
-    unshifted: usize,
-) {
+/// Adds `first * rho^i` to `scalars[start + i]` for each shifted entity `i`.
+fn shifted_scalars(scalars: &mut [Plain; MAX_MSM_SIZE], first: Plain, rho: &Fr, start: usize) {
+    let mut scalar = first;
     let mut i = 0;
     while i < NUMBER_TO_BE_SHIFTED {
-        scalars[start + i] = &scalars[start + i] + &(neg * &powers[unshifted + i]);
+        scalars[start + i] = &scalars[start + i] + &scalar;
+        scalar = scalar * rho;
         i += 1;
     }
 }
@@ -310,25 +339,18 @@ fn entity_terms<P: Clone>(
     claim.scalars[0] = Plain::ONE;
     put(&mut claim.commitments, 0, &proof.shplonk_q);
 
-    let batched = unshifted + NUMBER_TO_BE_SHIFTED;
     let evaluations = batched_evaluations(proof, masking);
-    let powers = rho_powers(&tp.rho, batched);
-    let batched_evaluation = Fr::dot_slices(&evaluations[..batched], &powers[..batched]);
+    let powers = rho_powers(&tp.rho);
+    let batched_evaluation = batch_evaluations(&evaluations, &powers);
 
-    let unshifted_scalar_neg = (-&unshifted_scalar).to_plain();
-    let shifted_scalar_neg = (-&shifted_scalar).to_plain();
-    unshifted_scalars(
-        &mut claim.scalars,
-        &unshifted_scalar_neg,
-        &powers,
-        unshifted,
-    );
+    let first_unshifted = (-&unshifted_scalar).to_plain();
+    let first_shifted = (-&shifted_scalar * &rho_unshifted(&tp.rho, &powers, zk)).to_plain();
+    unshifted_scalars(&mut claim.scalars, first_unshifted, &tp.rho, unshifted);
     shifted_scalars(
         &mut claim.scalars,
-        &shifted_scalar_neg,
-        &powers,
+        first_shifted,
+        &tp.rho,
         1 + masking + Wire::Wl.index(),
-        unshifted,
     );
     entity_commitments(&mut claim.commitments, proof, vk_commitments, masking);
     batched_evaluation

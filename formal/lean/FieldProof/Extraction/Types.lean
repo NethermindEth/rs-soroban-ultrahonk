@@ -357,7 +357,7 @@ structure ultrahonk_core.types.RelationParameters where
   public_inputs_delta : ultrahonk_core.field.Fr
 
 /-- [ultrahonk_core::shplemini::BatchOpeningClaim]
-    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 37:0-37:31
+    Source: 'crates/ultrahonk-core/src/shplemini.rs', lines 45:0-45:31
     Name pattern: [ultrahonk_core::shplemini::BatchOpeningClaim]
     Visibility: public -/
 @[rust_type "ultrahonk_core::shplemini::BatchOpeningClaim"]
