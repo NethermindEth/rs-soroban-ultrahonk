@@ -161,7 +161,7 @@ fn generate_gate_challenges<K: Keccak>(
     gate_challenges[0] = rehash(keccak, previous_challenge);
     let mut i = 1;
     while i < log_n && i < CONST_PROOF_SIZE_LOG_N {
-        gate_challenges[i] = &gate_challenges[i - 1] * &gate_challenges[i - 1];
+        gate_challenges[i] = gate_challenges[i - 1].square();
         i += 1;
     }
     gate_challenges

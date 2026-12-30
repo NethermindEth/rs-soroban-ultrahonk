@@ -64,7 +64,7 @@ pub fn compute_squares(r: &Fr, log_n: usize) -> [Fr; CONST_PROOF_SIZE_LOG_N] {
     squares[0] = r.clone();
     let mut i = 1;
     while i < log_n {
-        squares[i] = &squares[i - 1] * &squares[i - 1];
+        squares[i] = squares[i - 1].square();
         i += 1;
     }
     squares
@@ -382,7 +382,7 @@ fn fold_terms<P: Clone>(
     log_n: usize,
     unshifted: usize,
 ) -> (Plain, Plain) {
-    let nu_squared = &tp.shplonk_nu * &tp.shplonk_nu;
+    let nu_squared = tp.shplonk_nu.square();
     let mut acc = constant_term;
     let mut batching_challenge = nu_squared.to_plain();
     let mut i = 0;

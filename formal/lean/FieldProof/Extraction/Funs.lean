@@ -8802,9 +8802,8 @@ def ultrahonk_core.shplemini.compute_squares_loop.body
   then
     let i1 ← i - 1#usize
     let f ← Array.index_usize squares i1
-    let f1 ← Array.index_usize squares i1
-    let f2 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f f1
-    let a ← Array.update squares i f2
+    let f1 ← ultrahonk_core.field.Fr.square f
+    let a ← Array.update squares i f1
     let i2 ← i + 1#usize
     ok (cont (a, i2))
   else ok (done squares)
@@ -9776,8 +9775,7 @@ def ultrahonk_core.shplemini.fold_terms
   Result ((ultrahonk_core.field.Plain × ultrahonk_core.field.Plain) ×
     (ultrahonk_core.shplemini.BatchOpeningClaim P))
   := do
-  let nu_squared ←
-    Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul tp.shplonk_nu tp.shplonk_nu
+  let nu_squared ← ultrahonk_core.field.Fr.square tp.shplonk_nu
   let batching_challenge ← ultrahonk_core.field.Fr.to_plain nu_squared
   let (claim1, acc, batching_challenge1) ←
     ultrahonk_core.shplemini.fold_terms_loop corecloneCloneInst claim proof
@@ -10872,9 +10870,8 @@ def ultrahonk_core.transcript.generate_gate_challenges_loop.body
     then
       let i1 ← i - 1#usize
       let f ← Array.index_usize gate_challenges i1
-      let f1 ← Array.index_usize gate_challenges i1
-      let f2 ← Shared1Fr.Insts.CoreOpsArithMulShared0FrFr.mul f f1
-      let a ← Array.update gate_challenges i f2
+      let f1 ← ultrahonk_core.field.Fr.square f
+      let a ← Array.update gate_challenges i f1
       let i2 ← i + 1#usize
       ok (cont (a, i2))
     else ok (done gate_challenges)

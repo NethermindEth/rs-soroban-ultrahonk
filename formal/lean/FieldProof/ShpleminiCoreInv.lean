@@ -80,10 +80,8 @@ theorem squares_v (s : Scalars) (g : A9) (hg : FV g s.R) (n : Usize) (hn : n.val
     split
     · have hlt : i.val < n.val := by scalar_tac
       step as ⟨i1, hi1'⟩
-      have hs := hq i1.val (by scalar_tac)
-      step with rd_v q i1 _ (by scalar_tac) hs as ⟨f0, hf0⟩
-      step with rd_v q i1 _ (by scalar_tac) hs as ⟨f1, hf1⟩
-      step with mul_ff_ss f0 f1 _ _ hf0 hf1 as ⟨f2, hf2⟩
+      step with rd_v q i1 _ (by scalar_tac) (hq i1.val (by scalar_tac)) as ⟨f0, hf0⟩
+      step with square_v f0 _ hf0 as ⟨f2, hf2⟩
       rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
       step as ⟨i2, hi2⟩
       refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩

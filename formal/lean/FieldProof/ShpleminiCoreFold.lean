@@ -87,7 +87,7 @@ theorem fold_terms_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf 
   unfold ultrahonk_core.shplemini.fold_terms
   have hU : U s ≤ 37 := by have := mask_le s; unfold U; omega
   have hfe : foldEnd s = 3 * n.val + 1 := by unfold foldEnd; omega
-  step with mul_ff_ss _ _ _ _ hr.nu hr.nu as ⟨n2, hn2⟩
+  step with square_v _ _ hr.nu as ⟨n2, hn2⟩
   step with to_plain_v n2 _ hn2 as ⟨bc, hbc⟩
   apply spec_bind (Pₘ := fun (y : Claim × A9 × A9) => Filled s p y.1 (U s + s.n) ∧
     PV y.2.1 (ctFold s) ∧ PV y.2.2 (s.nu ^ (2 * s.n)) ∧ y.1.len = c.len)

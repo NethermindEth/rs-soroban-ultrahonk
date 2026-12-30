@@ -223,11 +223,9 @@ theorem gate_loop (G : F) (n : Usize) (hn : 1 ≤ n.val) (gc : Array (Array U32 
         have hfa : FV (a.val[i2.val]!) (G ^ (2 ^ i2.val)) := by
           have := ha i2.val (by scalar_tac); rwa [ite_eq_left (by scalar_tac)] at this
         step as ⟨f, hf2⟩
-        step as ⟨f1, hf2'⟩
-        rw [← getElem!_pos] at hf2 hf2'
+        rw [← getElem!_pos] at hf2
         rw [← hf2] at hfa
-        have hfa' : FV f1 (G ^ (2 ^ i2.val)) := by rw [hf2', ← hf2]; exact hfa
-        step with Rel.Core.mul_ff_ss f f1 _ _ hfa hfa' as ⟨f2, hf3⟩
+        step with Rel.Core.square_v f _ hfa as ⟨f2, hf3⟩
         step as ⟨a1, ha1⟩
         step as ⟨i3, hi3⟩
         refine ⟨by omega, by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
