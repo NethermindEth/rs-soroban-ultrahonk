@@ -74,6 +74,17 @@ pub fn g1<H: CurveCheck>(r: &mut Reader, b: &[u8], host: &H) -> Result<Point, Ve
     }
 }
 
+/// Puts a coordinate of a pairing point together from its two limbs:
+/// `lo + hi * 2^136`. Both limbs must have passed the width check, which
+/// leaves the low limb its last 17 bytes and the high limb its last 15.
+// bb v6.1.0: honk_contract.hpp, convertPairingPointsToG1; honk_zk_contract.hpp, convertPairingPointsToG1
+pub fn combine_limbs(lo: &Word, hi: &Word) -> Word {
+    let mut out = [0u8; FIELD_ELEMENT_SIZE];
+    out[..HIGH_LIMB_BYTES].copy_from_slice(&hi[FIELD_ELEMENT_SIZE - HIGH_LIMB_BYTES..]);
+    out[HIGH_LIMB_BYTES..].copy_from_slice(&lo[FIELD_ELEMENT_SIZE - LOW_LIMB_BYTES..]);
+    out
+}
+
 /// develop `limb[..end].iter().any(|&b| b != 0)`.
 pub fn any_nonzero(limb: &[u8; 32], end: usize) -> bool {
     let mut j = 0;
@@ -84,6 +95,47 @@ pub fn any_nonzero(limb: &[u8; 32], end: usize) -> bool {
         j += 1;
     }
     false
+}
+
+/// The two points of a pairing-point object, `P0` then `P1`, from its eight
+/// limbs as big-endian words.
+///
+/// The width of every limb is checked before either point is put together,
+/// as bb does, so a limb that is too wide is always a limb error. A limb
+/// within its width is below the scalar-field modulus, which makes it a
+/// canonical scalar as well: `U256::from_array` keeps it as it is.
+///
+/// A point at infinity is accepted here. [`load_proof`] and
+/// [`fold_pairing_points`](crate::pairing::fold_pairing_points) each apply
+/// their own rule to it.
+///
+/// # Errors
+///
+/// - [`VerifyError::LimbOutOfRange`] when a low limb is wider than 136 bits
+///   or a high limb is wider than 120.
+/// - [`VerifyError::InvalidPoint`] when a coordinate is at or above the
+///   base-field modulus or a point is not on the curve.
+// bb v6.1.0: honk_contract.hpp, loadProof, convertPairingPointsToG1; honk_zk_contract.hpp, loadProof, convertPairingPointsToG1
+pub fn pairing_points(limbs: [&Word; PAIRING_POINTS_SIZE]) -> Result<[Point; 2], VerifyError> {
+    for (i, limb) in limbs.iter().enumerate() {
+        let width = if i % 2 == 0 {
+            LOW_LIMB_BYTES
+        } else {
+            HIGH_LIMB_BYTES
+        };
+        if limb[..FIELD_ELEMENT_SIZE - width].iter().any(|&b| b != 0) {
+            return Err(VerifyError::LimbOutOfRange);
+        }
+    }
+    let point = |limbs: &[&Word; 4]| {
+        let x = combine_limbs(limbs[0], limbs[1]);
+        let y = combine_limbs(limbs[2], limbs[3]);
+        Point::try_from_xy(&x, &y).map_err(|_| VerifyError::InvalidPoint)
+    };
+    let [p0, p1] = limbs.as_chunks::<4>().0 else {
+        unreachable!("eight limbs are two chunks of four")
+    };
+    Ok([point(p0)?, point(p1)?])
 }
 
 /// develop's test `*point == &infinity`: the point's bytes are zero.
