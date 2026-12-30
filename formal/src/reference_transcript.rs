@@ -14,8 +14,16 @@
 use crate::reference::reduce;
 use crypto_bigint::U256;
 
+pub const FIELD_ELEMENT_SIZE: usize = 32;
+
 pub const GROUP_ELEMENT_SIZE: usize = 64;
+
 pub type Point = [u8; GROUP_ELEMENT_SIZE];
+
+/// Convert to 32-byte big-endian representation.
+pub fn to_bytes(&self) -> Word {
+    self.0.to_bytes().to_array()
+}
 
 /// The number that 32 big-endian bytes hold.
 pub fn be_number(word: &[u8; 32]) -> U256 {
@@ -33,4 +41,19 @@ pub fn be_number(word: &[u8; 32]) -> U256 {
 /// develop `Fr::from_array`: 32 big-endian bytes reduced modulo r.
 pub fn decode(word: &[u8; 32]) -> U256 {
     reduce(&be_number(word))
+}
+
+/// Takes the proof's words one after another and checks each as the kind of
+/// element the caller asks for.
+struct Reader<'a> {
+    env: &'a Env,
+    words: core::slice::Iter<'a, Word>,
+}
+
+impl<'a> Reader<'a> {
+    /// The length check in [`load_proof`] means the words never run out, but
+    /// if they did this would be an error and not a panic.
+    fn word(&mut self) -> Result<&'a Word, VerifyError> {
+        self.words.next().ok_or(VerifyError::ProofLength)
+    }
 }
