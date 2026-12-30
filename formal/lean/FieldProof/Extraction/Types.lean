@@ -56,4 +56,49 @@ def ultrahonk_core.field.Fr := Array Std.U32 9#usize
 @[reducible, rust_type "ultrahonk_core::field::Plain"]
 def ultrahonk_core.field.Plain := Array Std.U32 9#usize
 
+/-- [field_proof::host_log::Call]
+    Source: 'src/host_log.rs', lines 25:0-36:1
+    Visibility: public -/
+@[discriminant isize]
+inductive host_log.Call where
+| Keccak : alloc.vec.Vec Std.U8 → host_log.Call
+| G1Msm :
+  alloc.vec.Vec (Array Std.U8 64#usize) →
+  alloc.vec.Vec (Array Std.U64 4#usize) →
+  host_log.Call
+| G1Add : Array Std.U8 64#usize → Array Std.U8 64#usize → host_log.Call
+| G1Mul : Array Std.U8 64#usize → Array Std.U64 4#usize → host_log.Call
+| PairingCheck :
+  Array Std.U8 64#usize →
+  Array Std.U8 64#usize →
+  host_log.Call
+
+/-- [field_proof::host_log::Answers]
+    Source: 'src/host_log.rs', lines 41:0-46:1
+    Visibility: public -/
+structure host_log.Answers where
+  digests : Slice (Array Std.U8 32#usize)
+  inverses : Slice (Array Std.U8 32#usize)
+  points : Slice (Array Std.U8 64#usize)
+  pairings : Slice Bool
+
+/-- [field_proof::host_log::HostLog]
+    Source: 'src/host_log.rs', lines 49:0-64:1
+    Visibility: public -/
+structure host_log.HostLog where
+  bad : Slice (Array Std.U8 64#usize)
+  public_inputs : Slice Std.U8
+  answers : host_log.Answers
+  calls : alloc.vec.Vec host_log.Call
+  hints : alloc.vec.Vec (Array Std.U64 4#usize)
+  digests_used : Std.Usize
+  points_used : Std.Usize
+  pairings_used : Std.Usize
+
+/-- [field_proof::host_log::Bytes64]
+    Source: 'src/host_log.rs', lines 68:0-68:30
+    Visibility: public -/
+@[reducible]
+def host_log.Bytes64 := Array Std.U8 64#usize
+
 end field_proof
