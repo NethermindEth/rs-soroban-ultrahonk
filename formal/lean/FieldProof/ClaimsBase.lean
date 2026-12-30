@@ -1,0 +1,32 @@
+import FieldProof.Library
+import FieldProof.CarryArith
+import FieldProof.CarryWords
+import FieldProof.Products
+import FieldProof.Extraction.Funs
+/-! Constants of crypto-bigint, and arithmetic modulo `r` that the proofs share. -/
+set_option exponentiation.threshold 600
+open Aeneas Aeneas.Std Result field_proof WP
+
+namespace Claims
+
+/-- A library integer with four words. -/
+abbrev U4 := crypto_bigint.uint.Uint 4#usize
+
+theorem modEq_iff_cast (x y : ℕ) : x ≡ y [MOD r] ↔ (x : ZMod r) = y :=
+  (ZMod.natCast_eq_natCast_iff x y r).symm
+
+theorem u256_zero_of (z : U4) (h : ∀ k < 4, Library.W z.limbs k = 0) : u256 z = 0 := by
+  rw [Library.words_of_u256, h 0 (by omega), h 1 (by omega), h 2 (by omega), h 3 (by omega)]
+  rfl
+
+theorem zero_spec : crypto_bigint.uint.Uint.ZERO 4#usize ⦃ z => u256 z = 0 ⦄ :=
+  WP.spec_mono Library.uint_zero_spec (fun z hz => u256_zero_of z hz)
+
+/-- The number of a library integer built from four words. -/
+theorem u256_of_words (z : U4) (w : Array U64 4#usize) (h : ∀ k < 4, Library.W z.limbs k = Library.W w k) :
+    u256 z = ∑ i ∈ Finset.range 4, (w.val[i]!).val * 2^(64*i) := by
+  rw [Library.u256_eq]; unfold Library.wN
+  refine Finset.sum_congr rfl fun k hk => ?_
+  rw [h k (by simpa using hk)]; rfl
+
+end Claims

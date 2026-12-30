@@ -20,12 +20,12 @@ set_option maxRecDepth 2048
 
 namespace field_proof
 
-/-- [ark_ff::biginteger::BigInt]
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ark-ff-0.5.0/src/biginteger/mod.rs', lines 33:0-33:33
-    Name pattern: [ark_ff::biginteger::BigInt]
+/-- [crypto_bigint::ct_choice::CtChoice]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 9:0-9:19
+    Name pattern: [crypto_bigint::ct_choice::CtChoice]
     Visibility: public -/
-@[reducible, rust_type "ark_ff::biginteger::BigInt"]
-def ark_ff.biginteger.BigInt (N : Std.Usize) := Array Std.U64 N
+@[reducible, rust_type "crypto_bigint::ct_choice::CtChoice"]
+def crypto_bigint.ct_choice.CtChoice := Std.U64
 
 /-- [crypto_bigint::limb::Limb]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb.rs', lines 65:0-65:15
@@ -41,5 +41,19 @@ def crypto_bigint.limb.Limb := Std.U64
 @[rust_type "crypto_bigint::uint::Uint"]
 structure crypto_bigint.uint.Uint (LIMBS : Std.Usize) where
   limbs : Array crypto_bigint.limb.Limb LIMBS
+
+/-- [ultrahonk_core::field::Fr]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 25:0-25:13
+    Name pattern: [ultrahonk_core::field::Fr]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Fr"]
+def ultrahonk_core.field.Fr := Array Std.U32 9#usize
+
+/-- [ultrahonk_core::field::Plain]
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 30:0-30:16
+    Name pattern: [ultrahonk_core::field::Plain]
+    Visibility: public -/
+@[reducible, rust_type "ultrahonk_core::field::Plain"]
+def ultrahonk_core.field.Plain := Array Std.U32 9#usize
 
 end field_proof

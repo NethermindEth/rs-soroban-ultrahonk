@@ -21,19 +21,82 @@ set_option maxRecDepth 2048
 
 namespace field_proof
 
-/-- [ark_bn254::fields::fr::_::{impl ark_ff::fields::models::fp::montgomery_backend::MontConfig<4usize> for ark_bn254::fields::fr::FrConfig}::MODULUS]
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/ark-bn254-0.5.0/src/fields/fr.rs', lines 3:9-3:19
-    Name pattern: [ark_bn254::fields::fr::_::{ark_ff::fields::models::fp::montgomery_backend::MontConfig<ark_bn254::fields::fr::FrConfig, 4>}::MODULUS]
+/-- [core::num::{u64}::wrapping_neg]:
+    Source: '/rustc/library/core/src/num/uint_macros.rs', lines 2955:8-2955:47; this code is generated from a macro invocation at: '/rustc/library/core/src/num/mod.rs', lines 1331:4-1355:5
+    Name pattern: [core::num::{u64}::wrapping_neg]
+    Visibility: public -/
+@[rust_fun "core::num::{u64}::wrapping_neg"]
+def core.num.U64.wrapping_neg (self : Std.U64) : Result Std.U64 := do
+  ok (core.num.U64.wrapping_sub 0#u64 self)
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::FALSE]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 13:4-13:25
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::FALSE]
     Visibility: public -/
 @[global_simps, irreducible, rust_const
-  "ark_bn254::fields::fr::_::{ark_ff::fields::models::fp::montgomery_backend::MontConfig<ark_bn254::fields::fr::FrConfig, 4>}::MODULUS"]
-def
-  ark_bn254.fields.fr.FrConfig.Insts.Ark_ffFieldsModelsFpMontgomery_backendMontConfig4.MODULUS
-  : ark_ff.biginteger.BigInt 4#usize :=
-  Array.make 4#usize [
-    4891460686036598785#u64, 2896914383306846353#u64, 13281191951274694749#u64,
-    3486998266802970665#u64
-    ]
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::FALSE"]
+def crypto_bigint.ct_choice.CtChoice.FALSE
+  : crypto_bigint.ct_choice.CtChoice :=
+  0#u64
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::TRUE]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 16:4-16:24
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::TRUE]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::TRUE"]
+def crypto_bigint.ct_choice.CtChoice.TRUE : crypto_bigint.ct_choice.CtChoice :=
+  core.num.U64.MAX
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_mask]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 20:4-20:54
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_mask] -/
+@[rust_fun
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_mask"]
+def crypto_bigint.ct_choice.CtChoice.from_mask
+  (value : Std.U64) : Result crypto_bigint.ct_choice.CtChoice := do
+  let i := crypto_bigint.ct_choice.CtChoice.FALSE
+  if value = i
+  then ok value
+  else
+    let i1 := crypto_bigint.ct_choice.CtChoice.TRUE
+    massert (value = i1)
+    ok value
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_lsb]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 27:4-27:53
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_lsb] -/
+@[rust_fun
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::from_lsb"]
+def crypto_bigint.ct_choice.CtChoice.from_lsb
+  (value : Std.U64) : Result crypto_bigint.ct_choice.CtChoice := do
+  massert ((value = 0#u64) || (value = 1#u64))
+  let i ← core.num.U64.wrapping_neg value
+  ok i
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::select]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 62:4-62:63
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::select] -/
+@[rust_fun
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::select"]
+def crypto_bigint.ct_choice.CtChoice.select
+  (self : crypto_bigint.ct_choice.CtChoice) (a : Std.U64) (b : Std.U64) :
+  Result Std.U64
+  := do
+  let i ← lift (a ^^^ b)
+  let i1 ← lift (self &&& i)
+  ok (a ^^^ i1)
+
+/-- [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::if_true]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 67:4-67:55
+    Name pattern: [crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::if_true] -/
+@[rust_fun
+  "crypto_bigint::ct_choice::{crypto_bigint::ct_choice::CtChoice}::if_true"]
+def crypto_bigint.ct_choice.CtChoice.if_true
+  (self : crypto_bigint.ct_choice.CtChoice) (x : Std.U64) :
+  Result Std.U64
+  := do
+  ok (x &&& self)
 
 /-- [crypto_bigint::limb::{crypto_bigint::limb::Limb}::BITS]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb.rs', lines 90:4-90:25
@@ -74,6 +137,85 @@ def crypto_bigint.limb.bit_and.Limb.bitand
   := do
   let i ← lift (self &&& rhs)
   ok i
+
+/-- [crypto_bigint::limb::bit_or::{crypto_bigint::limb::Limb}::bitor]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/bit_or.rs', lines 8:4-8:47
+    Name pattern: [crypto_bigint::limb::bit_or::{crypto_bigint::limb::Limb}::bitor]
+    Visibility: public -/
+@[rust_fun "crypto_bigint::limb::bit_or::{crypto_bigint::limb::Limb}::bitor"]
+def crypto_bigint.limb.bit_or.Limb.bitor
+  (self : crypto_bigint.limb.Limb) (rhs : crypto_bigint.limb.Limb) :
+  Result crypto_bigint.limb.Limb
+  := do
+  let i ← lift (self ||| rhs)
+  ok i
+
+/-- [crypto_bigint::limb::bits::{crypto_bigint::limb::Limb}::leading_zeros]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/bits.rs', lines 10:4-10:45
+    Name pattern: [crypto_bigint::limb::bits::{crypto_bigint::limb::Limb}::leading_zeros]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::limb::bits::{crypto_bigint::limb::Limb}::leading_zeros"]
+def crypto_bigint.limb.bits.Limb.leading_zeros
+  (self : crypto_bigint.limb.Limb) : Result Std.Usize := do
+  let i ← lift (core.num.U64.leading_zeros self)
+  ok (UScalar.cast .Usize i)
+
+/-- [crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_select]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/cmp.rs', lines 30:4-30:72
+    Name pattern: [crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_select] -/
+@[rust_fun "crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_select"]
+def crypto_bigint.limb.cmp.Limb.ct_select
+  (a : crypto_bigint.limb.Limb) (b : crypto_bigint.limb.Limb)
+  (c : crypto_bigint.ct_choice.CtChoice) :
+  Result crypto_bigint.limb.Limb
+  := do
+  let i ← crypto_bigint.ct_choice.CtChoice.select c a b
+  ok i
+
+/-- [crypto_bigint::limb::HI_BIT]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb.rs', lines 57:0-57:30
+    Name pattern: [crypto_bigint::limb::HI_BIT] -/
+@[global_simps, irreducible, rust_const "crypto_bigint::limb::HI_BIT"]
+def crypto_bigint.limb.HI_BIT : Result Std.Usize :=
+  crypto_bigint.limb.Limb.BITS - 1#usize
+
+/-- [crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_is_nonzero]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/cmp.rs', lines 36:4-36:56
+    Name pattern: [crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_is_nonzero] -/
+@[rust_fun
+  "crypto_bigint::limb::cmp::{crypto_bigint::limb::Limb}::ct_is_nonzero"]
+def crypto_bigint.limb.cmp.Limb.ct_is_nonzero
+  (self : crypto_bigint.limb.Limb) :
+  Result crypto_bigint.ct_choice.CtChoice
+  := do
+  let i ← core.num.U64.wrapping_neg self
+  let i1 ← lift (self ||| i)
+  let i2 ← crypto_bigint.limb.HI_BIT
+  let i3 ← i1 >>> i2
+  crypto_bigint.ct_choice.CtChoice.from_lsb i3
+
+/-- [crypto_bigint::limb::mul::{crypto_bigint::limb::Limb}::mac]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/mul.rs', lines 10:4-10:73
+    Name pattern: [crypto_bigint::limb::mul::{crypto_bigint::limb::Limb}::mac]
+    Visibility: public -/
+@[rust_fun "crypto_bigint::limb::mul::{crypto_bigint::limb::Limb}::mac"]
+def crypto_bigint.limb.mul.Limb.mac
+  (self : crypto_bigint.limb.Limb) (b : crypto_bigint.limb.Limb)
+  (c : crypto_bigint.limb.Limb) (carry : crypto_bigint.limb.Limb) :
+  Result (crypto_bigint.limb.Limb × crypto_bigint.limb.Limb)
+  := do
+  let a ← lift (UScalar.cast .U128 self)
+  let b1 ← lift (UScalar.cast .U128 b)
+  let c1 ← lift (UScalar.cast .U128 c)
+  let carry1 ← lift (UScalar.cast .U128 carry)
+  let i ← b1 * c1
+  let i1 ← a + i
+  let ret ← i1 + carry1
+  let i2 ← lift (UScalar.cast .U64 ret)
+  let i3 ← ret >>> crypto_bigint.limb.Limb.BITS
+  let i4 ← lift (UScalar.cast .U64 i3)
+  ok (i2, i4)
 
 /-- [crypto_bigint::limb::sub::{crypto_bigint::limb::Limb}::sbb]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/limb/sub.rs', lines 10:4-10:67
@@ -381,65 +523,1801 @@ def crypto_bigint.uint.add_mod.Uint.add_mod
   let u ← crypto_bigint.uint.bit_and.Uint.bitand p mask
   crypto_bigint.uint.add.Uint.wrapping_add w1 u
 
-/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::to_words]: loop body 0:
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 130:8-133:9
-    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words]
+/-- [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<LIMBS>}::bitor]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bit_or.rs', lines 15:8-18:9
+    Name pattern: [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor]
     Visibility: public -/
 @[rust_loop_body, rust_fun
-  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words"]
-def crypto_bigint.uint.Uint.to_words_loop.body
+  "crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor"]
+def crypto_bigint.uint.bit_or.Uint.bitor_loop.body
   {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
-  (arr : Array Std.U64 LIMBS) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 LIMBS) × Std.Usize) (Array Std.U64
-    LIMBS))
+  (rhs : crypto_bigint.uint.Uint LIMBS)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
   := do
   if i < LIMBS
   then
     let l ← Array.index_usize self.limbs i
-    let a ← Array.update arr i l
+    let l1 ← Array.index_usize rhs.limbs i
+    let l2 ← crypto_bigint.limb.bit_or.Limb.bitor l l1
+    let a ← Array.update limbs i l2
     let i1 ← i + 1#usize
     ok (cont (a, i1))
-  else ok (done arr)
+  else ok (done limbs)
 
-/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::to_words]: loop 0:
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 130:8-133:9
-    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words]
+/-- [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<LIMBS>}::bitor]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bit_or.rs', lines 15:8-18:9
+    Name pattern: [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor]
     Visibility: public -/
 @[rust_loop, rust_fun
-  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words"]
-def crypto_bigint.uint.Uint.to_words_loop
+  "crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor"]
+def crypto_bigint.uint.bit_or.Uint.bitor_loop
   {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
-  (arr : Array Std.U64 LIMBS) (i : Std.Usize) :
-  Result (Array Std.U64 LIMBS)
+  (rhs : crypto_bigint.uint.Uint LIMBS)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
   := do
   loop
-    (fun (arr1, i1) => crypto_bigint.uint.Uint.to_words_loop.body self arr1 i1)
-    (arr, i)
+    (fun (limbs1, i1) => crypto_bigint.uint.bit_or.Uint.bitor_loop.body self
+      rhs limbs1 i1)
+    (limbs, i)
 
-/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::to_words]:
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 126:4-126:48
-    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words]
+/-- [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<LIMBS>}::bitor]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bit_or.rs', lines 11:4-11:49
+    Name pattern: [crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor]
     Visibility: public -/
 @[rust_fun
-  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::to_words"]
-def crypto_bigint.uint.Uint.to_words
-  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) :
-  Result (Array Std.U64 LIMBS)
+  "crypto_bigint::uint::bit_or::{crypto_bigint::uint::Uint<@LIMBS>}::bitor"]
+def crypto_bigint.uint.bit_or.Uint.bitor
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (rhs : crypto_bigint.uint.Uint LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
   := do
-  let arr := Array.repeat LIMBS 0#u64
-  crypto_bigint.uint.Uint.to_words_loop self arr 0#usize
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let limbs1 ←
+    crypto_bigint.uint.bit_or.Uint.bitor_loop self rhs limbs 0#usize
+  ok { limbs := limbs1 }
 
-/-- [field_proof::claim::MODULUS]
-    Source: 'src/claim.rs', lines 11:0-11:73 -/
+/-- [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<LIMBS>}::bits_vartime]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bits.rs', lines 20:8-22:9
+    Name pattern: [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime"]
+def crypto_bigint.uint.bits.Uint.bits_vartime_loop.body
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize ((crypto_bigint.uint.Uint LIMBS) × Std.Usize))
+  := do
+  if i > 0#usize
+  then
+    let l ← Array.index_usize self.limbs i
+    if l = 0#u64
+    then let i1 ← i - 1#usize
+         ok (cont i1)
+    else ok (done (self, i))
+  else ok (done (self, i))
+
+/-- [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<LIMBS>}::bits_vartime]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bits.rs', lines 20:8-22:9
+    Name pattern: [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime"]
+def crypto_bigint.uint.bits.Uint.bits_vartime_loop
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) (i : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × Std.Usize)
+  := do
+  loop
+    (fun i1 => crypto_bigint.uint.bits.Uint.bits_vartime_loop.body self i1)
+    i
+
+/-- [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<LIMBS>}::bits_vartime]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/bits.rs', lines 18:4-18:45
+    Name pattern: [crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::bits::{crypto_bigint::uint::Uint<@LIMBS>}::bits_vartime"]
+def crypto_bigint.uint.bits.Uint.bits_vartime
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) :
+  Result Std.Usize
+  := do
+  let i ← LIMBS - 1#usize
+  let (self1, i1) ← crypto_bigint.uint.bits.Uint.bits_vartime_loop self i
+  let limb ← Array.index_usize self1.limbs i1
+  let i2 ← i1 + 1#usize
+  let i3 ← crypto_bigint.limb.Limb.BITS * i2
+  let i4 ← crypto_bigint.limb.bits.Limb.leading_zeros limb
+  i3 - i4
+
+/-- [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<LIMBS>}::ct_select]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/cmp.rs', lines 17:8-20:9
+    Name pattern: [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select] -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select"]
+def crypto_bigint.uint.cmp.Uint.ct_select_loop.body
+  {LIMBS : Std.Usize} (a : crypto_bigint.uint.Uint LIMBS)
+  (b : crypto_bigint.uint.Uint LIMBS) (c : crypto_bigint.ct_choice.CtChoice)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
+  := do
+  if i < LIMBS
+  then
+    let l ← Array.index_usize a.limbs i
+    let l1 ← Array.index_usize b.limbs i
+    let l2 ← crypto_bigint.limb.cmp.Limb.ct_select l l1 c
+    let a1 ← Array.update limbs i l2
+    let i1 ← i + 1#usize
+    ok (cont (a1, i1))
+  else ok (done limbs)
+
+/-- [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<LIMBS>}::ct_select]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/cmp.rs', lines 17:8-20:9
+    Name pattern: [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select] -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select"]
+def crypto_bigint.uint.cmp.Uint.ct_select_loop
+  {LIMBS : Std.Usize} (a : crypto_bigint.uint.Uint LIMBS)
+  (b : crypto_bigint.uint.Uint LIMBS) (c : crypto_bigint.ct_choice.CtChoice)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
+  := do
+  loop
+    (fun (limbs1, i1) => crypto_bigint.uint.cmp.Uint.ct_select_loop.body a b c
+      limbs1 i1)
+    (limbs, i)
+
+/-- [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<LIMBS>}::ct_select]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/cmp.rs', lines 13:4-13:74
+    Name pattern: [crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select] -/
+@[rust_fun
+  "crypto_bigint::uint::cmp::{crypto_bigint::uint::Uint<@LIMBS>}::ct_select"]
+def crypto_bigint.uint.cmp.Uint.ct_select
+  {LIMBS : Std.Usize} (a : crypto_bigint.uint.Uint LIMBS)
+  (b : crypto_bigint.uint.Uint LIMBS) (c : crypto_bigint.ct_choice.CtChoice) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let limbs1 ← crypto_bigint.uint.cmp.Uint.ct_select_loop a b c limbs 0#usize
+  ok { limbs := limbs1 }
+
+/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::BITS]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 91:4-91:25
+    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::BITS]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::BITS"]
+def crypto_bigint.uint.Uint.BITS (LIMBS : Std.Usize) : Result Std.Usize :=
+  LIMBS * crypto_bigint.limb.Limb.BITS
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 61:12-64:13
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime"]
+def crypto_bigint.uint.shr.Uint.shr_vartime_loop0.body
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (full_shifts : Std.Usize) (n : Std.Usize)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
+  := do
+  if i < n
+  then
+    let i1 ← i + full_shifts
+    let l ← Array.index_usize self.limbs i1
+    let a ← Array.update limbs i l
+    let i2 ← i + 1#usize
+    ok (cont (a, i2))
+  else ok (done limbs)
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 61:12-64:13
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime"]
+def crypto_bigint.uint.shr.Uint.shr_vartime_loop0
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (full_shifts : Std.Usize) (limbs : Array crypto_bigint.limb.Limb LIMBS)
+  (n : Std.Usize) (i : Std.Usize) :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
+  := do
+  loop
+    (fun (limbs1, i1) => crypto_bigint.uint.shr.Uint.shr_vartime_loop0.body
+      self full_shifts n limbs1 i1)
+    (limbs, i)
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime]: loop body 1:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 66:12-75:13
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime"]
+def crypto_bigint.uint.shr.Uint.shr_vartime_loop1.body
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (full_shifts : Std.Usize) (small_shift : Std.Usize) (n : Std.Usize)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
+  := do
+  if i < n
+  then
+    let i1 ← i + full_shifts
+    let l ← Array.index_usize self.limbs i1
+    let lo ← l >>> small_shift
+    let i2 ← LIMBS - 1#usize
+    let i3 ← i2 - full_shifts
+    let lo1 ←
+      if i < i3
+      then
+        do
+        let i4 ← i1 + 1#usize
+        let l1 ← Array.index_usize self.limbs i4
+        let i5 ← crypto_bigint.limb.Limb.BITS - small_shift
+        let i6 ← l1 <<< i5
+        ok (lo ||| i6)
+      else ok lo
+    let a ← Array.update limbs i lo1
+    let i4 ← i + 1#usize
+    ok (cont (a, i4))
+  else ok (done limbs)
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime]: loop 1:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 66:12-75:13
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime"]
+def crypto_bigint.uint.shr.Uint.shr_vartime_loop1
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (full_shifts : Std.Usize) (small_shift : Std.Usize)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (n : Std.Usize) (i : Std.Usize)
+  :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
+  := do
+  loop
+    (fun (limbs1, i1) => crypto_bigint.uint.shr.Uint.shr_vartime_loop1.body
+      self full_shifts small_shift n limbs1 i1)
+    (limbs, i)
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 48:4-48:57
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime"]
+def crypto_bigint.uint.shr.Uint.shr_vartime
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (shift : Std.Usize) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let full_shifts ← shift / crypto_bigint.limb.Limb.BITS
+  let i ← crypto_bigint.limb.Limb.BITS - 1#usize
+  let small_shift ← lift (shift &&& i)
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let i1 ← crypto_bigint.limb.Limb.BITS * LIMBS
+  if shift > i1
+  then ok { limbs }
+  else
+    let n ← LIMBS - full_shifts
+    if small_shift = 0#usize
+    then
+      let limbs1 ←
+        crypto_bigint.uint.shr.Uint.shr_vartime_loop0 self full_shifts limbs n
+          0#usize
+      ok { limbs := limbs1 }
+    else
+      let limbs1 ←
+        crypto_bigint.uint.shr.Uint.shr_vartime_loop1 self full_shifts
+          small_shift limbs n 0#usize
+      ok { limbs := limbs1 }
+
+/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::new]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 104:4-104:50
+    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::new]
+    Visibility: public -/
+@[rust_fun "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::new"]
+def crypto_bigint.uint.Uint.new
+  {LIMBS : Std.Usize} (limbs : Array crypto_bigint.limb.Limb LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  ok { limbs }
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_limb]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 23:8-29:9
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb] -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb"]
+def crypto_bigint.uint.shl.Uint.shl_limb_loop.body
+  {LIMBS : Std.Usize} (a : Array crypto_bigint.limb.Limb LIMBS)
+  (nz : crypto_bigint.ct_choice.CtChoice) (lshift : Std.U64) (rshift : Std.U64)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
+  := do
+  if i > 0#usize
+  then
+    let l ← Array.index_usize a i
+    let limb ← l <<< lshift
+    let i1 ← i - 1#usize
+    let l1 ← Array.index_usize a i1
+    let hi ← l1 >>> rshift
+    let i2 ← crypto_bigint.ct_choice.CtChoice.if_true nz hi
+    let limb1 ← lift (limb ||| i2)
+    let a1 ← Array.update limbs i limb1
+    ok (cont (a1, i1))
+  else ok (done limbs)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_limb]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 23:8-29:9
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb] -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb"]
+def crypto_bigint.uint.shl.Uint.shl_limb_loop
+  {LIMBS : Std.Usize} (a : Array crypto_bigint.limb.Limb LIMBS)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS)
+  (nz : crypto_bigint.ct_choice.CtChoice) (lshift : Std.U64) (rshift : Std.U64)
+  (i : Std.Usize) :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
+  := do
+  loop
+    (fun (limbs1, i1) => crypto_bigint.uint.shl.Uint.shl_limb_loop.body a nz
+      lshift rshift limbs1 i1)
+    (limbs, i)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_limb]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 10:4-10:65
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb] -/
+@[rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_limb"]
+def crypto_bigint.uint.shl.Uint.shl_limb
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) (n : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × crypto_bigint.limb.Limb)
+  := do
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let i ← lift (UScalar.cast .U64 n)
+  let nz ← crypto_bigint.limb.cmp.Limb.ct_is_nonzero i
+  let lshift ← lift (UScalar.cast .U64 n)
+  let i1 ← crypto_bigint.limb.Limb.BITS - n
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let l ←
+    crypto_bigint.limb.cmp.Limb.ct_select crypto_bigint.limb.Limb.ZERO i2 nz
+  let i3 ← LIMBS - 1#usize
+  let l1 ← Array.index_usize self.limbs i3
+  let i4 ← lift (UScalar.cast .U32 n)
+  let i5 ← core.num.U64.BITS - i4
+  let i6 ← lift (core.num.U64.wrapping_shr l1 i5)
+  let carry ←
+    crypto_bigint.limb.cmp.Limb.ct_select crypto_bigint.limb.Limb.ZERO i6 nz
+  let limbs1 ←
+    crypto_bigint.uint.shl.Uint.shl_limb_loop self.limbs limbs nz lshift l i3
+  let l2 ← Array.index_usize self.limbs 0#usize
+  let i7 ← l2 <<< lshift
+  let limbs2 ← Array.update limbs1 0#usize i7
+  let u ← crypto_bigint.uint.Uint.new limbs2
+  ok (u, carry)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_vartime]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 53:8-56:9
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime"]
+def crypto_bigint.uint.shl.Uint.shl_vartime_loop.body
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (shift_num : Std.Usize) (limbs : Array crypto_bigint.limb.Limb LIMBS)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array crypto_bigint.limb.Limb LIMBS) × Std.Usize)
+    (Array crypto_bigint.limb.Limb LIMBS))
+  := do
+  if i > shift_num
+  then
+    let i1 ← i - 1#usize
+    let i2 ← i1 - shift_num
+    let l ← Array.index_usize self.limbs i2
+    let a ← Array.update limbs i1 l
+    ok (cont (a, i1))
+  else ok (done limbs)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_vartime]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 53:8-56:9
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime"]
+def crypto_bigint.uint.shl.Uint.shl_vartime_loop
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (limbs : Array crypto_bigint.limb.Limb LIMBS) (shift_num : Std.Usize)
+  (i : Std.Usize) :
+  Result (Array crypto_bigint.limb.Limb LIMBS)
+  := do
+  loop
+    (fun (limbs1, i1) => crypto_bigint.uint.shl.Uint.shl_vartime_loop.body self
+      shift_num limbs1 i1)
+    (limbs, i)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_vartime]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 42:4-42:53
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime"]
+def crypto_bigint.uint.shl.Uint.shl_vartime
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS) (n : Std.Usize) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let i ← crypto_bigint.limb.Limb.BITS * LIMBS
+  if n >= i
+  then ok { limbs }
+  else
+    let shift_num ← n / crypto_bigint.limb.Limb.BITS
+    let rem ← n % crypto_bigint.limb.Limb.BITS
+    let limbs1 ←
+      crypto_bigint.uint.shl.Uint.shl_vartime_loop self limbs shift_num LIMBS
+    let (new_lower, _) ←
+      crypto_bigint.uint.shl.Uint.shl_limb { limbs := limbs1 } rem
+    ok new_lower
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 93:8-101:9
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem"]
+def crypto_bigint.uint.div.Uint.const_rem_loop.body
+  {LIMBS : Std.Usize} (bd : Std.Usize) (rem : crypto_bigint.uint.Uint LIMBS)
+  (c : crypto_bigint.uint.Uint LIMBS) :
+  Result (ControlFlow (Std.Usize × (crypto_bigint.uint.Uint LIMBS) ×
+    (crypto_bigint.uint.Uint LIMBS)) (crypto_bigint.uint.Uint LIMBS))
+  := do
+  let (r, borrow) ←
+    crypto_bigint.uint.sub.Uint.sbb rem c crypto_bigint.limb.Limb.ZERO
+  let cc ← crypto_bigint.ct_choice.CtChoice.from_mask borrow
+  let rem1 ← crypto_bigint.uint.cmp.Uint.ct_select r rem cc
+  if bd = 0#usize
+  then ok (done rem1)
+  else
+    let bd1 ← bd - 1#usize
+    let c1 ← crypto_bigint.uint.shr.Uint.shr_vartime c 1#usize
+    ok (cont (bd1, rem1, c1))
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 93:8-101:9
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem"]
+def crypto_bigint.uint.div.Uint.const_rem_loop
+  {LIMBS : Std.Usize} (bd : Std.Usize) (rem : crypto_bigint.uint.Uint LIMBS)
+  (c : crypto_bigint.uint.Uint LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  loop
+    (fun (bd1, rem1, c1) => crypto_bigint.uint.div.Uint.const_rem_loop.body bd1
+      rem1 c1)
+    (bd, rem, c)
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 87:4-87:65
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem"]
+def crypto_bigint.uint.div.Uint.const_rem
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (rhs : crypto_bigint.uint.Uint LIMBS) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × crypto_bigint.ct_choice.CtChoice)
+  := do
+  let mb ← crypto_bigint.uint.bits.Uint.bits_vartime rhs
+  let i ← crypto_bigint.uint.Uint.BITS LIMBS
+  let bd ← i - mb
+  let c ← crypto_bigint.uint.shl.Uint.shl_vartime rhs bd
+  let rem ← crypto_bigint.uint.div.Uint.const_rem_loop bd self c
+  let i1 ← lift (UScalar.cast .U64 mb)
+  let is_some ← crypto_bigint.limb.cmp.Limb.ct_is_nonzero i1
+  ok (rem, is_some)
+
+/-- [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<LIMBS>}::from_u8]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/from.rs', lines 8:4-8:39
+    Name pattern: [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u8]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u8"]
+def crypto_bigint.uint.from.Uint.from_u8
+  (LIMBS : Std.Usize) (n : Std.U8) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  massert (LIMBS >= 1#usize)
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let i ← lift (UScalar.cast .U64 n)
+  let limbs1 ← Array.update limbs 0#usize i
+  ok { limbs := limbs1 }
+
+/-- [crypto_bigint::uint::{crypto_bigint::uint::Uint<LIMBS>}::ZERO]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint.rs', lines 80:4-80:24
+    Name pattern: [crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::ZERO]
+    Visibility: public -/
+@[global_simps, irreducible, rust_const
+  "crypto_bigint::uint::{crypto_bigint::uint::Uint<@LIMBS>}::ZERO"]
+def crypto_bigint.uint.Uint.ZERO (LIMBS : Std.Usize)
+  : Result (crypto_bigint.uint.Uint LIMBS) :=
+  crypto_bigint.uint.from.Uint.from_u8 LIMBS 0#u8
+
+/-- [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<LIMBS>}::shr_vartime_wide]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shr.rs', lines 88:4-88:86
+    Name pattern: [crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime_wide]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::shr::{crypto_bigint::uint::Uint<@LIMBS>}::shr_vartime_wide"]
+def crypto_bigint.uint.shr.Uint.shr_vartime_wide
+  {LIMBS : Std.Usize}
+  (lower_upper : ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint
+  LIMBS))) (n : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint LIMBS))
+  := do
+  let (lower, upper) := lower_upper
+  let new_upper ← crypto_bigint.uint.shr.Uint.shr_vartime upper n
+  let lower1 ← crypto_bigint.uint.shr.Uint.shr_vartime lower n
+  let i ← crypto_bigint.uint.Uint.BITS LIMBS
+  if n >= i
+  then
+    let i1 ← n - i
+    let u ← crypto_bigint.uint.shr.Uint.shr_vartime upper i1
+    let lower2 ← crypto_bigint.uint.bit_or.Uint.bitor lower1 u
+    ok (lower2, new_upper)
+  else
+    let i1 ← i - n
+    let u ← crypto_bigint.uint.shl.Uint.shl_vartime upper i1
+    let lower2 ← crypto_bigint.uint.bit_or.Uint.bitor lower1 u
+    ok (lower2, new_upper)
+
+/-- [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<LIMBS>}::shl_vartime_wide]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/shl.rs', lines 69:4-69:86
+    Name pattern: [crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime_wide]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::shl::{crypto_bigint::uint::Uint<@LIMBS>}::shl_vartime_wide"]
+def crypto_bigint.uint.shl.Uint.shl_vartime_wide
+  {LIMBS : Std.Usize}
+  (lower_upper : ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint
+  LIMBS))) (n : Std.Usize) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint LIMBS))
+  := do
+  let (lower, upper) := lower_upper
+  let new_lower ← crypto_bigint.uint.shl.Uint.shl_vartime lower n
+  let upper1 ← crypto_bigint.uint.shl.Uint.shl_vartime upper n
+  let i ← crypto_bigint.uint.Uint.BITS LIMBS
+  if n >= i
+  then
+    let i1 ← n - i
+    let u ← crypto_bigint.uint.shl.Uint.shl_vartime lower i1
+    let upper2 ← crypto_bigint.uint.bit_or.Uint.bitor upper1 u
+    ok (new_lower, upper2)
+  else
+    let i1 ← i - n
+    let u ← crypto_bigint.uint.shr.Uint.shr_vartime lower i1
+    let upper2 ← crypto_bigint.uint.bit_or.Uint.bitor upper1 u
+    ok (new_lower, upper2)
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem_wide]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 126:8-137:9
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide"]
+def crypto_bigint.uint.div.Uint.const_rem_wide_loop.body
+  {LIMBS : Std.Usize} (bd : Std.Usize) (lower : crypto_bigint.uint.Uint LIMBS)
+  (upper : crypto_bigint.uint.Uint LIMBS)
+  (c : ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint LIMBS))) :
+  Result (ControlFlow (Std.Usize × (crypto_bigint.uint.Uint LIMBS) ×
+    (crypto_bigint.uint.Uint LIMBS) × ((crypto_bigint.uint.Uint LIMBS) ×
+    (crypto_bigint.uint.Uint LIMBS))) (crypto_bigint.uint.Uint LIMBS))
+  := do
+  let (u, u1) := c
+  let (lower_sub, borrow) ←
+    crypto_bigint.uint.sub.Uint.sbb lower u crypto_bigint.limb.Limb.ZERO
+  let (upper_sub, borrow1) ← crypto_bigint.uint.sub.Uint.sbb upper u1 borrow
+  let cc ← crypto_bigint.ct_choice.CtChoice.from_mask borrow1
+  let lower1 ← crypto_bigint.uint.cmp.Uint.ct_select lower_sub lower cc
+  let upper1 ← crypto_bigint.uint.cmp.Uint.ct_select upper_sub upper cc
+  if bd = 0#usize
+  then ok (done lower1)
+  else
+    let bd1 ← bd - 1#usize
+    let c1 ← crypto_bigint.uint.shr.Uint.shr_vartime_wide c 1#usize
+    ok (cont (bd1, lower1, upper1, c1))
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem_wide]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 126:8-137:9
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide"]
+def crypto_bigint.uint.div.Uint.const_rem_wide_loop
+  {LIMBS : Std.Usize} (bd : Std.Usize) (lower : crypto_bigint.uint.Uint LIMBS)
+  (upper : crypto_bigint.uint.Uint LIMBS)
+  (c : ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint LIMBS))) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  loop
+    (fun (bd1, lower1, upper1, c1) =>
+      crypto_bigint.uint.div.Uint.const_rem_wide_loop.body bd1 lower1 upper1
+      c1)
+    (bd, lower, upper, c)
+
+/-- [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<LIMBS>}::const_rem_wide]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/div.rs', lines 114:4-114:90
+    Name pattern: [crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::div::{crypto_bigint::uint::Uint<@LIMBS>}::const_rem_wide"]
+def crypto_bigint.uint.div.Uint.const_rem_wide
+  {LIMBS : Std.Usize}
+  (lower_upper : ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint
+  LIMBS))) (rhs : crypto_bigint.uint.Uint LIMBS) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × crypto_bigint.ct_choice.CtChoice)
+  := do
+  let mb ← crypto_bigint.uint.bits.Uint.bits_vartime rhs
+  let i ← crypto_bigint.uint.Uint.BITS LIMBS
+  let i1 ← 2#usize * i
+  let bd ← i1 - mb
+  let (lower, upper) := lower_upper
+  let u ← crypto_bigint.uint.Uint.ZERO LIMBS
+  let c ← crypto_bigint.uint.shl.Uint.shl_vartime_wide (rhs, u) bd
+  let lower1 ←
+    crypto_bigint.uint.div.Uint.const_rem_wide_loop bd lower upper c
+  let i2 ← lift (UScalar.cast .U64 mb)
+  let is_some ← crypto_bigint.limb.cmp.Limb.ct_is_nonzero i2
+  ok (lower1, is_some)
+
+/-- [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<LIMBS>}::from_u32]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/from.rs', lines 27:4-27:41
+    Name pattern: [crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u32]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::from::{crypto_bigint::uint::Uint<@LIMBS>}::from_u32"]
+def crypto_bigint.uint.from.Uint.from_u32
+  (LIMBS : Std.Usize) (n : Std.U32) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  massert (LIMBS >= 1#usize)
+  let limbs := Array.repeat LIMBS crypto_bigint.limb.Limb.ZERO
+  let i ← lift (UScalar.cast .U64 n)
+  let limbs1 ← Array.update limbs 0#usize i
+  ok { limbs := limbs1 }
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]: loop body 1:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 42:12-56:13
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide"]
+def crypto_bigint.uint.mul.Uint.mul_wide_loop0_loop0.body
+  {LIMBS : Std.Usize} {HLIMBS : Std.Usize}
+  (self : crypto_bigint.uint.Uint LIMBS) (rhs : crypto_bigint.uint.Uint HLIMBS)
+  (i : Std.Usize) (lo : crypto_bigint.uint.Uint LIMBS)
+  (hi : crypto_bigint.uint.Uint HLIMBS) (j : Std.Usize)
+  (carry : crypto_bigint.limb.Limb) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint LIMBS) ×
+    (crypto_bigint.uint.Uint HLIMBS) × Std.Usize × crypto_bigint.limb.Limb)
+    ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS) ×
+    (crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS) ×
+    Std.Usize × crypto_bigint.limb.Limb))
+  := do
+  if j < HLIMBS
+  then
+    let k ← i + j
+    let (lo1, hi1, carry1) ←
+      if k >= LIMBS
+      then
+        do
+        let i1 ← k - LIMBS
+        let l ← Array.index_usize hi.limbs i1
+        let l1 ← Array.index_usize self.limbs i
+        let l2 ← Array.index_usize rhs.limbs j
+        let (n, c) ← crypto_bigint.limb.mul.Limb.mac l l1 l2 carry
+        let a ← Array.update hi.limbs i1 n
+        ok (lo, ({ limbs := a } : crypto_bigint.uint.Uint HLIMBS), c)
+      else
+        do
+        let l ← Array.index_usize lo.limbs k
+        let l1 ← Array.index_usize self.limbs i
+        let l2 ← Array.index_usize rhs.limbs j
+        let (n, c) ← crypto_bigint.limb.mul.Limb.mac l l1 l2 carry
+        let a ← Array.update lo.limbs k n
+        ok (({ limbs := a } : crypto_bigint.uint.Uint LIMBS), hi, c)
+    let j1 ← j + 1#usize
+    ok (cont (lo1, hi1, j1, carry1))
+  else ok (done (self, rhs, lo, hi, j, carry))
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]: loop 1:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 42:12-56:13
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide"]
+def crypto_bigint.uint.mul.Uint.mul_wide_loop0_loop0
+  {LIMBS : Std.Usize} {HLIMBS : Std.Usize}
+  (self : crypto_bigint.uint.Uint LIMBS) (rhs : crypto_bigint.uint.Uint HLIMBS)
+  (i : Std.Usize) (lo : crypto_bigint.uint.Uint LIMBS)
+  (hi : crypto_bigint.uint.Uint HLIMBS) (j : Std.Usize)
+  (carry : crypto_bigint.limb.Limb) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS)
+    × (crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS) ×
+    Std.Usize × crypto_bigint.limb.Limb)
+  := do
+  loop
+    (fun (lo1, hi1, j1, carry1) =>
+      crypto_bigint.uint.mul.Uint.mul_wide_loop0_loop0.body self rhs i lo1 hi1
+      j1 carry1)
+    (lo, hi, j, carry)
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]: loop body 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 38:8-64:9
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
+    Visibility: public -/
+@[rust_loop_body, rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide"]
+def crypto_bigint.uint.mul.Uint.mul_wide_loop0.body
+  {LIMBS : Std.Usize} {HLIMBS : Std.Usize}
+  (self : crypto_bigint.uint.Uint LIMBS) (rhs : crypto_bigint.uint.Uint HLIMBS)
+  (i : Std.Usize) (lo : crypto_bigint.uint.Uint LIMBS)
+  (hi : crypto_bigint.uint.Uint HLIMBS) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint LIMBS) ×
+    (crypto_bigint.uint.Uint HLIMBS) × Std.Usize × (crypto_bigint.uint.Uint
+    LIMBS) × (crypto_bigint.uint.Uint HLIMBS)) ((crypto_bigint.uint.Uint
+    LIMBS) × (crypto_bigint.uint.Uint HLIMBS)))
+  := do
+  if i < LIMBS
+  then
+    let (self1, rhs1, lo1, hi1, j, carry) ←
+      crypto_bigint.uint.mul.Uint.mul_wide_loop0_loop0 self rhs i lo hi 0#usize
+        crypto_bigint.limb.Limb.ZERO
+    let i1 ← i + j
+    let (lo2, hi2) ←
+      if i1 >= LIMBS
+      then
+        do
+        let i2 ← i1 - LIMBS
+        let a ← Array.update hi1.limbs i2 carry
+        ok (lo1, ({ limbs := a } : crypto_bigint.uint.Uint HLIMBS))
+      else
+        do
+        let a ← Array.update lo1.limbs i1 carry
+        ok (({ limbs := a } : crypto_bigint.uint.Uint LIMBS), hi1)
+    let i2 ← i + 1#usize
+    ok (cont (self1, rhs1, i2, lo2, hi2))
+  else ok (done (lo, hi))
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]: loop 0:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 38:8-64:9
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
+    Visibility: public -/
+@[rust_loop, rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide"]
+def crypto_bigint.uint.mul.Uint.mul_wide_loop0
+  {LIMBS : Std.Usize} {HLIMBS : Std.Usize}
+  (self : crypto_bigint.uint.Uint LIMBS) (rhs : crypto_bigint.uint.Uint HLIMBS)
+  (i : Std.Usize) (lo : crypto_bigint.uint.Uint LIMBS)
+  (hi : crypto_bigint.uint.Uint HLIMBS) :
+  Result ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS))
+  := do
+  loop
+    (fun (self1, rhs1, i1, lo1, hi1) =>
+      crypto_bigint.uint.mul.Uint.mul_wide_loop0.body self1 rhs1 i1 lo1 hi1)
+    (self, rhs, i, lo, hi)
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::mul_wide]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 31:4-31:97
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::mul_wide"]
+def crypto_bigint.uint.mul.Uint.mul_wide
+  {LIMBS : Std.Usize} {HLIMBS : Std.Usize}
+  (self : crypto_bigint.uint.Uint LIMBS) (rhs : crypto_bigint.uint.Uint HLIMBS)
+  :
+  Result ((crypto_bigint.uint.Uint LIMBS) × (crypto_bigint.uint.Uint HLIMBS))
+  := do
+  let lo ← crypto_bigint.uint.Uint.ZERO LIMBS
+  let hi ← crypto_bigint.uint.Uint.ZERO HLIMBS
+  crypto_bigint.uint.mul.Uint.mul_wide_loop0 self rhs 0#usize lo hi
+
+/-- [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<LIMBS>}::wrapping_mul]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/mul.rs', lines 76:4-76:75
+    Name pattern: [crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::wrapping_mul]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::mul::{crypto_bigint::uint::Uint<@LIMBS>}::wrapping_mul"]
+def crypto_bigint.uint.mul.Uint.wrapping_mul
+  {LIMBS : Std.Usize} {H : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (rhs : crypto_bigint.uint.Uint H) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let (u, _) ← crypto_bigint.uint.mul.Uint.mul_wide self rhs
+  ok u
+
+/-- [crypto_bigint::uint::sub_mod::{crypto_bigint::uint::Uint<LIMBS>}::sub_mod]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/uint/sub_mod.rs', lines 9:4-9:82
+    Name pattern: [crypto_bigint::uint::sub_mod::{crypto_bigint::uint::Uint<@LIMBS>}::sub_mod]
+    Visibility: public -/
+@[rust_fun
+  "crypto_bigint::uint::sub_mod::{crypto_bigint::uint::Uint<@LIMBS>}::sub_mod"]
+def crypto_bigint.uint.sub_mod.Uint.sub_mod
+  {LIMBS : Std.Usize} (self : crypto_bigint.uint.Uint LIMBS)
+  (rhs : crypto_bigint.uint.Uint LIMBS) (p : crypto_bigint.uint.Uint LIMBS) :
+  Result (crypto_bigint.uint.Uint LIMBS)
+  := do
+  let (out, borrow) ←
+    crypto_bigint.uint.sub.Uint.sbb self rhs crypto_bigint.limb.Limb.ZERO
+  let a := Array.repeat LIMBS borrow
+  let mask ← crypto_bigint.uint.Uint.from_words a
+  let u ← crypto_bigint.uint.bit_and.Uint.bitand p mask
+  crypto_bigint.uint.add.Uint.wrapping_add out u
+
+/-- [ultrahonk_core::field::mont::N]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 26:0-26:14
+    Name pattern: [ultrahonk_core::field::mont::N] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::N"]
+def ultrahonk_core.field.mont.N : Std.Usize := 9#usize
+
+/-- [ultrahonk_core::field::mont::W]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 27:0-27:12
+    Name pattern: [ultrahonk_core::field::mont::W] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::W"]
+def ultrahonk_core.field.mont.W : Std.U32 := 29#u32
+
+/-- [ultrahonk_core::field::mont::MASK32]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 28:0-28:17
+    Name pattern: [ultrahonk_core::field::mont::MASK32] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::MASK32"]
+def ultrahonk_core.field.mont.MASK32 : Result Std.U32 := do
+  let i ← 1#u32 <<< ultrahonk_core.field.mont.W
+  i - 1#u32
+
+/-- [ultrahonk_core::field::mont::MASK]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 29:0-29:15
+    Name pattern: [ultrahonk_core::field::mont::MASK] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::MASK"]
+def ultrahonk_core.field.mont.MASK : Result Std.U64 := do
+  let i ← ultrahonk_core.field.mont.MASK32
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::ZERO]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 31:0-31:28
+    Name pattern: [ultrahonk_core::field::mont::ZERO] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::ZERO"]
+def ultrahonk_core.field.mont.ZERO : Array Std.U32 9#usize :=
+  Array.repeat 9#usize 0#u32
+
+/-- [ultrahonk_core::field::mont::MODULUS]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 34:0-34:31
+    Name pattern: [ultrahonk_core::field::mont::MODULUS] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::MODULUS"]
+def ultrahonk_core.field.mont.MODULUS : Array Std.U32 9#usize :=
+  Array.make 9#usize [
+    268435457#u32, 521120927#u32, 240919632#u32, 131109107#u32, 361091715#u32,
+    47923392#u32, 10936641#u32, 240920116#u32, 3171406#u32
+    ]
+
+/-- [ultrahonk_core::field::mont::INV]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 47:0-47:14
+    Name pattern: [ultrahonk_core::field::mont::INV] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::INV"]
+def ultrahonk_core.field.mont.INV : Std.U64 := 268435455#u64
+
+/-- [ultrahonk_core::field::mont::R2]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 63:0-63:26
+    Name pattern: [ultrahonk_core::field::mont::R2] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::R2"]
+def ultrahonk_core.field.mont.R2 : Array Std.U32 9#usize :=
+  Array.make 9#usize [
+    95853524#u32, 102173274#u32, 34397646#u32, 498479371#u32, 240439551#u32,
+    486036963#u32, 471195907#u32, 131109217#u32, 656714#u32
+    ]
+
+/-- [ultrahonk_core::field::mont::M0]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 102:0-102:13
+    Name pattern: [ultrahonk_core::field::mont::M0] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M0"]
+def ultrahonk_core.field.mont.M0 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 0#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M1]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 103:0-103:13
+    Name pattern: [ultrahonk_core::field::mont::M1] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M1"]
+def ultrahonk_core.field.mont.M1 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 1#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M2]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 104:0-104:13
+    Name pattern: [ultrahonk_core::field::mont::M2] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M2"]
+def ultrahonk_core.field.mont.M2 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 2#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M3]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 105:0-105:13
+    Name pattern: [ultrahonk_core::field::mont::M3] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M3"]
+def ultrahonk_core.field.mont.M3 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 3#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M4]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 106:0-106:13
+    Name pattern: [ultrahonk_core::field::mont::M4] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M4"]
+def ultrahonk_core.field.mont.M4 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 4#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M5]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 107:0-107:13
+    Name pattern: [ultrahonk_core::field::mont::M5] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M5"]
+def ultrahonk_core.field.mont.M5 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 5#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M6]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 108:0-108:13
+    Name pattern: [ultrahonk_core::field::mont::M6] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M6"]
+def ultrahonk_core.field.mont.M6 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 6#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M7]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 109:0-109:13
+    Name pattern: [ultrahonk_core::field::mont::M7] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M7"]
+def ultrahonk_core.field.mont.M7 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 7#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::M8]
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 110:0-110:13
+    Name pattern: [ultrahonk_core::field::mont::M8] -/
+@[global_simps, irreducible, rust_const "ultrahonk_core::field::mont::M8"]
+def ultrahonk_core.field.mont.M8 : Result Std.U64 := do
+  let i ← Array.index_usize ultrahonk_core.field.mont.MODULUS 8#usize
+  ok (UScalar.cast .U64 i)
+
+/-- [ultrahonk_core::field::mont::from_words]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 114:0-114:53
+    Name pattern: [ultrahonk_core::field::mont::from_words] -/
+@[rust_fun "ultrahonk_core::field::mont::from_words"]
+def ultrahonk_core.field.mont.from_words
+  (w : Array Std.U64 4#usize) : Result (Array Std.U32 9#usize) := do
+  let w0 ← Array.index_usize w 0#usize
+  let w1 ← Array.index_usize w 1#usize
+  let w2 ← Array.index_usize w 2#usize
+  let w3 ← Array.index_usize w 3#usize
+  let i ← ultrahonk_core.field.mont.MASK
+  let i1 ← lift (w0 &&& i)
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let i3 ← w0 >>> 29#i32
+  let i4 ← lift (i3 &&& i)
+  let i5 ← lift (UScalar.cast .U32 i4)
+  let i6 ← w0 >>> 58#i32
+  let i7 ← w1 <<< 6#i32
+  let i8 ← lift (i6 ||| i7)
+  let i9 ← lift (i8 &&& i)
+  let i10 ← lift (UScalar.cast .U32 i9)
+  let i11 ← w1 >>> 23#i32
+  let i12 ← lift (i11 &&& i)
+  let i13 ← lift (UScalar.cast .U32 i12)
+  let i14 ← w1 >>> 52#i32
+  let i15 ← w2 <<< 12#i32
+  let i16 ← lift (i14 ||| i15)
+  let i17 ← lift (i16 &&& i)
+  let i18 ← lift (UScalar.cast .U32 i17)
+  let i19 ← w2 >>> 17#i32
+  let i20 ← lift (i19 &&& i)
+  let i21 ← lift (UScalar.cast .U32 i20)
+  let i22 ← w2 >>> 46#i32
+  let i23 ← w3 <<< 18#i32
+  let i24 ← lift (i22 ||| i23)
+  let i25 ← lift (i24 &&& i)
+  let i26 ← lift (UScalar.cast .U32 i25)
+  let i27 ← w3 >>> 11#i32
+  let i28 ← lift (i27 &&& i)
+  let i29 ← lift (UScalar.cast .U32 i28)
+  let i30 ← w3 >>> 40#i32
+  let i31 ← lift (UScalar.cast .U32 i30)
+  ok (Array.make 9#usize [ i2, i5, i10, i13, i18, i21, i26, i29, i31 ])
+
+/-- [ultrahonk_core::field::mont::widen]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 142:0-142:37
+    Name pattern: [ultrahonk_core::field::mont::widen] -/
+@[rust_fun "ultrahonk_core::field::mont::widen"]
+def ultrahonk_core.field.mont.widen
+  (a : Array Std.U32 9#usize) : Result (Array Std.U64 9#usize) := do
+  let i ← Array.index_usize a 0#usize
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← Array.index_usize a 1#usize
+  let i3 ← lift (UScalar.cast .U64 i2)
+  let i4 ← Array.index_usize a 2#usize
+  let i5 ← lift (UScalar.cast .U64 i4)
+  let i6 ← Array.index_usize a 3#usize
+  let i7 ← lift (UScalar.cast .U64 i6)
+  let i8 ← Array.index_usize a 4#usize
+  let i9 ← lift (UScalar.cast .U64 i8)
+  let i10 ← Array.index_usize a 5#usize
+  let i11 ← lift (UScalar.cast .U64 i10)
+  let i12 ← Array.index_usize a 6#usize
+  let i13 ← lift (UScalar.cast .U64 i12)
+  let i14 ← Array.index_usize a 7#usize
+  let i15 ← lift (UScalar.cast .U64 i14)
+  let i16 ← Array.index_usize a 8#usize
+  let i17 ← lift (UScalar.cast .U64 i16)
+  ok (Array.make 9#usize [ i1, i3, i5, i7, i9, i11, i13, i15, i17 ])
+
+/-- [ultrahonk_core::field::mont::to_words]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 131:0-131:51
+    Name pattern: [ultrahonk_core::field::mont::to_words] -/
+@[rust_fun "ultrahonk_core::field::mont::to_words"]
+def ultrahonk_core.field.mont.to_words
+  (a : Array Std.U32 9#usize) : Result (Array Std.U64 4#usize) := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let i ← a11 <<< 29#i32
+  let i1 ← lift (a0 ||| i)
+  let i2 ← a2 <<< 58#i32
+  let i3 ← lift (i1 ||| i2)
+  let i4 ← a2 >>> 6#i32
+  let i5 ← a3 <<< 23#i32
+  let i6 ← lift (i4 ||| i5)
+  let i7 ← a4 <<< 52#i32
+  let i8 ← lift (i6 ||| i7)
+  let i9 ← a4 >>> 12#i32
+  let i10 ← a5 <<< 17#i32
+  let i11 ← lift (i9 ||| i10)
+  let i12 ← a6 <<< 46#i32
+  let i13 ← lift (i11 ||| i12)
+  let i14 ← a6 >>> 18#i32
+  let i15 ← a7 <<< 11#i32
+  let i16 ← lift (i14 ||| i15)
+  let i17 ← a8 <<< 40#i32
+  let i18 ← lift (i16 ||| i17)
+  ok (Array.make 4#usize [ i3, i8, i13, i18 ])
+
+/-- [ultrahonk_core::field::mont::mac]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 158:0-158:45
+    Name pattern: [ultrahonk_core::field::mont::mac] -/
+@[rust_fun "ultrahonk_core::field::mont::mac"]
+def ultrahonk_core.field.mont.mac
+  (acc : Std.U64) (x : Std.U64) (y : Std.U64) : Result Std.U64 := do
+  let i ← lift (core.num.U64.wrapping_mul x y)
+  ok (core.num.U64.wrapping_add acc i)
+
+/-- [ultrahonk_core::field::mont::reduce_column]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 175:0-175:44
+    Name pattern: [ultrahonk_core::field::mont::reduce_column] -/
+@[rust_fun "ultrahonk_core::field::mont::reduce_column"]
+def ultrahonk_core.field.mont.reduce_column
+  (t : Std.U64) : Result (Std.U64 × Std.U64) := do
+  let i ← lift (core.num.U64.wrapping_mul t ultrahonk_core.field.mont.INV)
+  let i1 ← ultrahonk_core.field.mont.MASK
+  let q ← lift (i &&& i1)
+  let i2 ← ultrahonk_core.field.mont.M0
+  let i3 ← ultrahonk_core.field.mont.mac t q i2
+  let i4 ← i3 >>> ultrahonk_core.field.mont.W
+  ok (q, i4)
+
+/-- [ultrahonk_core::field::mont::split]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 182:0-182:36
+    Name pattern: [ultrahonk_core::field::mont::split] -/
+@[rust_fun "ultrahonk_core::field::mont::split"]
+def ultrahonk_core.field.mont.split
+  (t : Std.U64) : Result (Std.U32 × Std.U64) := do
+  let i ← ultrahonk_core.field.mont.MASK
+  let i1 ← lift (t &&& i)
+  let i2 ← lift (UScalar.cast .U32 i1)
+  let i3 ← t >>> ultrahonk_core.field.mont.W
+  ok (i2, i3)
+
+/-- [ultrahonk_core::field::mont::sbb]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 208:4-213:5
+    Name pattern: [ultrahonk_core::field::mont::sbb] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::mont::sbb"]
+def ultrahonk_core.field.mont.sbb_loop.body
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (d : Array Std.U32 9#usize) (borrow : Std.U32) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 9#usize) × Std.U32 × Std.Usize) ((Array
+    Std.U32 9#usize) × Std.U32))
+  := do
+  if i < ultrahonk_core.field.mont.N
+  then
+    let i1 ← Array.index_usize a i
+    let i2 ← Array.index_usize b i
+    let i3 ← lift (core.num.U32.wrapping_sub i1 i2)
+    let t ← lift (core.num.U32.wrapping_sub i3 borrow)
+    let i4 ← ultrahonk_core.field.mont.MASK32
+    let i5 ← lift (t &&& i4)
+    let a1 ← Array.update d i i5
+    let borrow1 ← t >>> 31#i32
+    let i6 ← i + 1#usize
+    ok (cont (a1, borrow1, i6))
+  else ok (done (d, borrow))
+
+/-- [ultrahonk_core::field::mont::sbb]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 208:4-213:5
+    Name pattern: [ultrahonk_core::field::mont::sbb] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::mont::sbb"]
+def ultrahonk_core.field.mont.sbb_loop
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize)
+  (d : Array Std.U32 9#usize) (borrow : Std.U32) (i : Std.Usize) :
+  Result ((Array Std.U32 9#usize) × Std.U32)
+  := do
+  loop
+    (fun (d1, borrow1, i1) => ultrahonk_core.field.mont.sbb_loop.body a b d1
+      borrow1 i1)
+    (d, borrow, i)
+
+/-- [ultrahonk_core::field::mont::sbb]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 204:0-204:61
+    Name pattern: [ultrahonk_core::field::mont::sbb] -/
+@[rust_fun "ultrahonk_core::field::mont::sbb"]
+def ultrahonk_core.field.mont.sbb
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result ((Array Std.U32 9#usize) × Std.U32)
+  := do
+  let d := Array.repeat 9#usize 0#u32
+  ultrahonk_core.field.mont.sbb_loop a b d 0#u32 0#usize
+
+/-- [ultrahonk_core::field::mont::sub_if_ge]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 219:0-219:60
+    Name pattern: [ultrahonk_core::field::mont::sub_if_ge] -/
+@[rust_fun "ultrahonk_core::field::mont::sub_if_ge"]
+def ultrahonk_core.field.mont.sub_if_ge
+  (a : Array Std.U32 9#usize) (m : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let (d, borrow) ← ultrahonk_core.field.mont.sbb a m
+  if borrow = 0#u32
+  then ok d
+  else ok a
+
+/-- [ultrahonk_core::field::mont::canonical]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 236:0-236:49
+    Name pattern: [ultrahonk_core::field::mont::canonical] -/
+@[rust_fun "ultrahonk_core::field::mont::canonical"]
+def ultrahonk_core.field.mont.canonical
+  (a : Array Std.U32 9#usize) : Result (Array Std.U32 9#usize) := do
+  ultrahonk_core.field.mont.sub_if_ge a ultrahonk_core.field.mont.MODULUS
+
+/-- [ultrahonk_core::field::mont::mont_mul_inline]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 338:0-338:66
+    Name pattern: [ultrahonk_core::field::mont::mont_mul_inline] -/
+@[rust_fun "ultrahonk_core::field::mont::mont_mul_inline"]
+def ultrahonk_core.field.mont.mont_mul_inline
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let a9 ← ultrahonk_core.field.mont.widen b
+  let b0 ← Array.index_usize a9 0#usize
+  let b1 ← Array.index_usize a9 1#usize
+  let b2 ← Array.index_usize a9 2#usize
+  let b3 ← Array.index_usize a9 3#usize
+  let b4 ← Array.index_usize a9 4#usize
+  let b5 ← Array.index_usize a9 5#usize
+  let b6 ← Array.index_usize a9 6#usize
+  let b7 ← Array.index_usize a9 7#usize
+  let b8 ← Array.index_usize a9 8#usize
+  let t ← lift (core.num.U64.wrapping_mul a0 b0)
+  let (q0, c) ← ultrahonk_core.field.mont.reduce_column t
+  let i ← ultrahonk_core.field.mont.mac c a0 b1
+  let i1 ← ultrahonk_core.field.mont.mac i a11 b0
+  let i2 ← ultrahonk_core.field.mont.M1
+  let t1 ← ultrahonk_core.field.mont.mac i1 q0 i2
+  let (q1, c1) ← ultrahonk_core.field.mont.reduce_column t1
+  let i3 ← ultrahonk_core.field.mont.mac c1 a0 b2
+  let i4 ← ultrahonk_core.field.mont.mac i3 a11 b1
+  let i5 ← ultrahonk_core.field.mont.mac i4 a2 b0
+  let i6 ← ultrahonk_core.field.mont.M2
+  let i7 ← ultrahonk_core.field.mont.mac i5 q0 i6
+  let t2 ← ultrahonk_core.field.mont.mac i7 q1 i2
+  let (q2, c2) ← ultrahonk_core.field.mont.reduce_column t2
+  let i8 ← ultrahonk_core.field.mont.mac c2 a0 b3
+  let i9 ← ultrahonk_core.field.mont.mac i8 a11 b2
+  let i10 ← ultrahonk_core.field.mont.mac i9 a2 b1
+  let i11 ← ultrahonk_core.field.mont.mac i10 a3 b0
+  let i12 ← ultrahonk_core.field.mont.M3
+  let i13 ← ultrahonk_core.field.mont.mac i11 q0 i12
+  let i14 ← ultrahonk_core.field.mont.mac i13 q1 i6
+  let t3 ← ultrahonk_core.field.mont.mac i14 q2 i2
+  let (q3, c3) ← ultrahonk_core.field.mont.reduce_column t3
+  let i15 ← ultrahonk_core.field.mont.mac c3 a0 b4
+  let i16 ← ultrahonk_core.field.mont.mac i15 a11 b3
+  let i17 ← ultrahonk_core.field.mont.mac i16 a2 b2
+  let i18 ← ultrahonk_core.field.mont.mac i17 a3 b1
+  let i19 ← ultrahonk_core.field.mont.mac i18 a4 b0
+  let i20 ← ultrahonk_core.field.mont.M4
+  let i21 ← ultrahonk_core.field.mont.mac i19 q0 i20
+  let i22 ← ultrahonk_core.field.mont.mac i21 q1 i12
+  let i23 ← ultrahonk_core.field.mont.mac i22 q2 i6
+  let t4 ← ultrahonk_core.field.mont.mac i23 q3 i2
+  let (q4, c4) ← ultrahonk_core.field.mont.reduce_column t4
+  let i24 ← ultrahonk_core.field.mont.mac c4 a0 b5
+  let i25 ← ultrahonk_core.field.mont.mac i24 a11 b4
+  let i26 ← ultrahonk_core.field.mont.mac i25 a2 b3
+  let i27 ← ultrahonk_core.field.mont.mac i26 a3 b2
+  let i28 ← ultrahonk_core.field.mont.mac i27 a4 b1
+  let i29 ← ultrahonk_core.field.mont.mac i28 a5 b0
+  let i30 ← ultrahonk_core.field.mont.M5
+  let i31 ← ultrahonk_core.field.mont.mac i29 q0 i30
+  let i32 ← ultrahonk_core.field.mont.mac i31 q1 i20
+  let i33 ← ultrahonk_core.field.mont.mac i32 q2 i12
+  let i34 ← ultrahonk_core.field.mont.mac i33 q3 i6
+  let t5 ← ultrahonk_core.field.mont.mac i34 q4 i2
+  let (q5, c5) ← ultrahonk_core.field.mont.reduce_column t5
+  let i35 ← ultrahonk_core.field.mont.mac c5 a0 b6
+  let i36 ← ultrahonk_core.field.mont.mac i35 a11 b5
+  let i37 ← ultrahonk_core.field.mont.mac i36 a2 b4
+  let i38 ← ultrahonk_core.field.mont.mac i37 a3 b3
+  let i39 ← ultrahonk_core.field.mont.mac i38 a4 b2
+  let i40 ← ultrahonk_core.field.mont.mac i39 a5 b1
+  let i41 ← ultrahonk_core.field.mont.mac i40 a6 b0
+  let i42 ← ultrahonk_core.field.mont.M6
+  let i43 ← ultrahonk_core.field.mont.mac i41 q0 i42
+  let i44 ← ultrahonk_core.field.mont.mac i43 q1 i30
+  let i45 ← ultrahonk_core.field.mont.mac i44 q2 i20
+  let i46 ← ultrahonk_core.field.mont.mac i45 q3 i12
+  let i47 ← ultrahonk_core.field.mont.mac i46 q4 i6
+  let t6 ← ultrahonk_core.field.mont.mac i47 q5 i2
+  let (q6, c6) ← ultrahonk_core.field.mont.reduce_column t6
+  let i48 ← ultrahonk_core.field.mont.mac c6 a0 b7
+  let i49 ← ultrahonk_core.field.mont.mac i48 a11 b6
+  let i50 ← ultrahonk_core.field.mont.mac i49 a2 b5
+  let i51 ← ultrahonk_core.field.mont.mac i50 a3 b4
+  let i52 ← ultrahonk_core.field.mont.mac i51 a4 b3
+  let i53 ← ultrahonk_core.field.mont.mac i52 a5 b2
+  let i54 ← ultrahonk_core.field.mont.mac i53 a6 b1
+  let i55 ← ultrahonk_core.field.mont.mac i54 a7 b0
+  let i56 ← ultrahonk_core.field.mont.M7
+  let i57 ← ultrahonk_core.field.mont.mac i55 q0 i56
+  let i58 ← ultrahonk_core.field.mont.mac i57 q1 i42
+  let i59 ← ultrahonk_core.field.mont.mac i58 q2 i30
+  let i60 ← ultrahonk_core.field.mont.mac i59 q3 i20
+  let i61 ← ultrahonk_core.field.mont.mac i60 q4 i12
+  let i62 ← ultrahonk_core.field.mont.mac i61 q5 i6
+  let t7 ← ultrahonk_core.field.mont.mac i62 q6 i2
+  let (q7, c7) ← ultrahonk_core.field.mont.reduce_column t7
+  let i63 ← ultrahonk_core.field.mont.mac c7 a0 b8
+  let i64 ← ultrahonk_core.field.mont.mac i63 a11 b7
+  let i65 ← ultrahonk_core.field.mont.mac i64 a2 b6
+  let i66 ← ultrahonk_core.field.mont.mac i65 a3 b5
+  let i67 ← ultrahonk_core.field.mont.mac i66 a4 b4
+  let i68 ← ultrahonk_core.field.mont.mac i67 a5 b3
+  let i69 ← ultrahonk_core.field.mont.mac i68 a6 b2
+  let i70 ← ultrahonk_core.field.mont.mac i69 a7 b1
+  let i71 ← ultrahonk_core.field.mont.mac i70 a8 b0
+  let i72 ← ultrahonk_core.field.mont.M8
+  let i73 ← ultrahonk_core.field.mont.mac i71 q0 i72
+  let i74 ← ultrahonk_core.field.mont.mac i73 q1 i56
+  let i75 ← ultrahonk_core.field.mont.mac i74 q2 i42
+  let i76 ← ultrahonk_core.field.mont.mac i75 q3 i30
+  let i77 ← ultrahonk_core.field.mont.mac i76 q4 i20
+  let i78 ← ultrahonk_core.field.mont.mac i77 q5 i12
+  let i79 ← ultrahonk_core.field.mont.mac i78 q6 i6
+  let t8 ← ultrahonk_core.field.mont.mac i79 q7 i2
+  let (q8, c8) ← ultrahonk_core.field.mont.reduce_column t8
+  let i80 ← ultrahonk_core.field.mont.mac c8 a11 b8
+  let i81 ← ultrahonk_core.field.mont.mac i80 a2 b7
+  let i82 ← ultrahonk_core.field.mont.mac i81 a3 b6
+  let i83 ← ultrahonk_core.field.mont.mac i82 a4 b5
+  let i84 ← ultrahonk_core.field.mont.mac i83 a5 b4
+  let i85 ← ultrahonk_core.field.mont.mac i84 a6 b3
+  let i86 ← ultrahonk_core.field.mont.mac i85 a7 b2
+  let i87 ← ultrahonk_core.field.mont.mac i86 a8 b1
+  let i88 ← ultrahonk_core.field.mont.mac i87 q1 i72
+  let i89 ← ultrahonk_core.field.mont.mac i88 q2 i56
+  let i90 ← ultrahonk_core.field.mont.mac i89 q3 i42
+  let i91 ← ultrahonk_core.field.mont.mac i90 q4 i30
+  let i92 ← ultrahonk_core.field.mont.mac i91 q5 i20
+  let i93 ← ultrahonk_core.field.mont.mac i92 q6 i12
+  let i94 ← ultrahonk_core.field.mont.mac i93 q7 i6
+  let t9 ← ultrahonk_core.field.mont.mac i94 q8 i2
+  let (o0, c9) ← ultrahonk_core.field.mont.split t9
+  let i95 ← ultrahonk_core.field.mont.mac c9 a2 b8
+  let i96 ← ultrahonk_core.field.mont.mac i95 a3 b7
+  let i97 ← ultrahonk_core.field.mont.mac i96 a4 b6
+  let i98 ← ultrahonk_core.field.mont.mac i97 a5 b5
+  let i99 ← ultrahonk_core.field.mont.mac i98 a6 b4
+  let i100 ← ultrahonk_core.field.mont.mac i99 a7 b3
+  let i101 ← ultrahonk_core.field.mont.mac i100 a8 b2
+  let i102 ← ultrahonk_core.field.mont.mac i101 q2 i72
+  let i103 ← ultrahonk_core.field.mont.mac i102 q3 i56
+  let i104 ← ultrahonk_core.field.mont.mac i103 q4 i42
+  let i105 ← ultrahonk_core.field.mont.mac i104 q5 i30
+  let i106 ← ultrahonk_core.field.mont.mac i105 q6 i20
+  let i107 ← ultrahonk_core.field.mont.mac i106 q7 i12
+  let t10 ← ultrahonk_core.field.mont.mac i107 q8 i6
+  let (o1, c10) ← ultrahonk_core.field.mont.split t10
+  let i108 ← ultrahonk_core.field.mont.mac c10 a3 b8
+  let i109 ← ultrahonk_core.field.mont.mac i108 a4 b7
+  let i110 ← ultrahonk_core.field.mont.mac i109 a5 b6
+  let i111 ← ultrahonk_core.field.mont.mac i110 a6 b5
+  let i112 ← ultrahonk_core.field.mont.mac i111 a7 b4
+  let i113 ← ultrahonk_core.field.mont.mac i112 a8 b3
+  let i114 ← ultrahonk_core.field.mont.mac i113 q3 i72
+  let i115 ← ultrahonk_core.field.mont.mac i114 q4 i56
+  let i116 ← ultrahonk_core.field.mont.mac i115 q5 i42
+  let i117 ← ultrahonk_core.field.mont.mac i116 q6 i30
+  let i118 ← ultrahonk_core.field.mont.mac i117 q7 i20
+  let t11 ← ultrahonk_core.field.mont.mac i118 q8 i12
+  let (o2, c11) ← ultrahonk_core.field.mont.split t11
+  let i119 ← ultrahonk_core.field.mont.mac c11 a4 b8
+  let i120 ← ultrahonk_core.field.mont.mac i119 a5 b7
+  let i121 ← ultrahonk_core.field.mont.mac i120 a6 b6
+  let i122 ← ultrahonk_core.field.mont.mac i121 a7 b5
+  let i123 ← ultrahonk_core.field.mont.mac i122 a8 b4
+  let i124 ← ultrahonk_core.field.mont.mac i123 q4 i72
+  let i125 ← ultrahonk_core.field.mont.mac i124 q5 i56
+  let i126 ← ultrahonk_core.field.mont.mac i125 q6 i42
+  let i127 ← ultrahonk_core.field.mont.mac i126 q7 i30
+  let t12 ← ultrahonk_core.field.mont.mac i127 q8 i20
+  let (o3, c12) ← ultrahonk_core.field.mont.split t12
+  let i128 ← ultrahonk_core.field.mont.mac c12 a5 b8
+  let i129 ← ultrahonk_core.field.mont.mac i128 a6 b7
+  let i130 ← ultrahonk_core.field.mont.mac i129 a7 b6
+  let i131 ← ultrahonk_core.field.mont.mac i130 a8 b5
+  let i132 ← ultrahonk_core.field.mont.mac i131 q5 i72
+  let i133 ← ultrahonk_core.field.mont.mac i132 q6 i56
+  let i134 ← ultrahonk_core.field.mont.mac i133 q7 i42
+  let t13 ← ultrahonk_core.field.mont.mac i134 q8 i30
+  let (o4, c13) ← ultrahonk_core.field.mont.split t13
+  let i135 ← ultrahonk_core.field.mont.mac c13 a6 b8
+  let i136 ← ultrahonk_core.field.mont.mac i135 a7 b7
+  let i137 ← ultrahonk_core.field.mont.mac i136 a8 b6
+  let i138 ← ultrahonk_core.field.mont.mac i137 q6 i72
+  let i139 ← ultrahonk_core.field.mont.mac i138 q7 i56
+  let t14 ← ultrahonk_core.field.mont.mac i139 q8 i42
+  let (o5, c14) ← ultrahonk_core.field.mont.split t14
+  let i140 ← ultrahonk_core.field.mont.mac c14 a7 b8
+  let i141 ← ultrahonk_core.field.mont.mac i140 a8 b7
+  let i142 ← ultrahonk_core.field.mont.mac i141 q7 i72
+  let t15 ← ultrahonk_core.field.mont.mac i142 q8 i56
+  let (o6, c15) ← ultrahonk_core.field.mont.split t15
+  let i143 ← ultrahonk_core.field.mont.mac c15 a8 b8
+  let t16 ← ultrahonk_core.field.mont.mac i143 q8 i72
+  let (o7, c16) ← ultrahonk_core.field.mont.split t16
+  let i144 ← lift (UScalar.cast .U32 c16)
+  ok (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i144 ])
+
+/-- [ultrahonk_core::field::mont::mont_mul]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 396:0-396:59
+    Name pattern: [ultrahonk_core::field::mont::mont_mul] -/
+@[rust_fun "ultrahonk_core::field::mont::mont_mul"]
+def ultrahonk_core.field.mont.mont_mul
+  (a : Array Std.U32 9#usize) (b : Array Std.U32 9#usize) :
+  Result (Array Std.U32 9#usize)
+  := do
+  ultrahonk_core.field.mont.mont_mul_inline a b
+
+/-- [ultrahonk_core::field::mont::to_mont]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 699:0-699:47
+    Name pattern: [ultrahonk_core::field::mont::to_mont] -/
+@[rust_fun "ultrahonk_core::field::mont::to_mont"]
+def ultrahonk_core.field.mont.to_mont
+  (a : Array Std.U32 9#usize) : Result (Array Std.U32 9#usize) := do
+  ultrahonk_core.field.mont.mont_mul a ultrahonk_core.field.mont.R2
+
+/-- [ultrahonk_core::field::mont::is_modulus]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 753:0-753:38
+    Name pattern: [ultrahonk_core::field::mont::is_modulus] -/
+@[rust_fun "ultrahonk_core::field::mont::is_modulus"]
+def ultrahonk_core.field.mont.is_modulus
+  (a : Array Std.U32 9#usize) : Result Bool := do
+  let i ← Array.index_usize a 0#usize
+  let i1 ← Array.index_usize ultrahonk_core.field.mont.MODULUS 0#usize
+  if i = i1
+  then
+    let i2 ← Array.index_usize a 1#usize
+    let i3 ← Array.index_usize ultrahonk_core.field.mont.MODULUS 1#usize
+    if i2 = i3
+    then
+      let i4 ← Array.index_usize a 2#usize
+      let i5 ← Array.index_usize ultrahonk_core.field.mont.MODULUS 2#usize
+      if i4 = i5
+      then
+        let i6 ← Array.index_usize a 3#usize
+        let i7 ← Array.index_usize ultrahonk_core.field.mont.MODULUS 3#usize
+        if i6 = i7
+        then
+          let i8 ← Array.index_usize a 4#usize
+          let i9 ←
+            Array.index_usize ultrahonk_core.field.mont.MODULUS 4#usize
+          if i8 = i9
+          then
+            let i10 ← Array.index_usize a 5#usize
+            let i11 ←
+              Array.index_usize ultrahonk_core.field.mont.MODULUS 5#usize
+            if i10 = i11
+            then
+              let i12 ← Array.index_usize a 6#usize
+              let i13 ←
+                Array.index_usize ultrahonk_core.field.mont.MODULUS 6#usize
+              if i12 = i13
+              then
+                let i14 ← Array.index_usize a 7#usize
+                let i15 ←
+                  Array.index_usize ultrahonk_core.field.mont.MODULUS 7#usize
+                if i14 = i15
+                then
+                  let i16 ← Array.index_usize a 8#usize
+                  let i17 ←
+                    Array.index_usize ultrahonk_core.field.mont.MODULUS 8#usize
+                  ok (i16 = i17)
+                else ok false
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [ultrahonk_core::field::mont::from_mont]:
+    Source: 'crates/ultrahonk-core/src/field/mont.rs', lines 706:0-706:49
+    Name pattern: [ultrahonk_core::field::mont::from_mont] -/
+@[rust_fun "ultrahonk_core::field::mont::from_mont"]
+def ultrahonk_core.field.mont.from_mont
+  (a : Array Std.U32 9#usize) : Result (Array Std.U32 9#usize) := do
+  let a1 ← ultrahonk_core.field.mont.widen a
+  let a0 ← Array.index_usize a1 0#usize
+  let a11 ← Array.index_usize a1 1#usize
+  let a2 ← Array.index_usize a1 2#usize
+  let a3 ← Array.index_usize a1 3#usize
+  let a4 ← Array.index_usize a1 4#usize
+  let a5 ← Array.index_usize a1 5#usize
+  let a6 ← Array.index_usize a1 6#usize
+  let a7 ← Array.index_usize a1 7#usize
+  let a8 ← Array.index_usize a1 8#usize
+  let (q0, c) ← ultrahonk_core.field.mont.reduce_column a0
+  let i ← lift (core.num.U64.wrapping_add a11 c)
+  let i1 ← ultrahonk_core.field.mont.M1
+  let t ← ultrahonk_core.field.mont.mac i q0 i1
+  let (q1, c1) ← ultrahonk_core.field.mont.reduce_column t
+  let i2 ← lift (core.num.U64.wrapping_add a2 c1)
+  let i3 ← ultrahonk_core.field.mont.M2
+  let i4 ← ultrahonk_core.field.mont.mac i2 q0 i3
+  let t1 ← ultrahonk_core.field.mont.mac i4 q1 i1
+  let (q2, c2) ← ultrahonk_core.field.mont.reduce_column t1
+  let i5 ← lift (core.num.U64.wrapping_add a3 c2)
+  let i6 ← ultrahonk_core.field.mont.M3
+  let i7 ← ultrahonk_core.field.mont.mac i5 q0 i6
+  let i8 ← ultrahonk_core.field.mont.mac i7 q1 i3
+  let t2 ← ultrahonk_core.field.mont.mac i8 q2 i1
+  let (q3, c3) ← ultrahonk_core.field.mont.reduce_column t2
+  let i9 ← lift (core.num.U64.wrapping_add a4 c3)
+  let i10 ← ultrahonk_core.field.mont.M4
+  let i11 ← ultrahonk_core.field.mont.mac i9 q0 i10
+  let i12 ← ultrahonk_core.field.mont.mac i11 q1 i6
+  let i13 ← ultrahonk_core.field.mont.mac i12 q2 i3
+  let t3 ← ultrahonk_core.field.mont.mac i13 q3 i1
+  let (q4, c4) ← ultrahonk_core.field.mont.reduce_column t3
+  let i14 ← lift (core.num.U64.wrapping_add a5 c4)
+  let i15 ← ultrahonk_core.field.mont.M5
+  let i16 ← ultrahonk_core.field.mont.mac i14 q0 i15
+  let i17 ← ultrahonk_core.field.mont.mac i16 q1 i10
+  let i18 ← ultrahonk_core.field.mont.mac i17 q2 i6
+  let i19 ← ultrahonk_core.field.mont.mac i18 q3 i3
+  let t4 ← ultrahonk_core.field.mont.mac i19 q4 i1
+  let (q5, c5) ← ultrahonk_core.field.mont.reduce_column t4
+  let i20 ← lift (core.num.U64.wrapping_add a6 c5)
+  let i21 ← ultrahonk_core.field.mont.M6
+  let i22 ← ultrahonk_core.field.mont.mac i20 q0 i21
+  let i23 ← ultrahonk_core.field.mont.mac i22 q1 i15
+  let i24 ← ultrahonk_core.field.mont.mac i23 q2 i10
+  let i25 ← ultrahonk_core.field.mont.mac i24 q3 i6
+  let i26 ← ultrahonk_core.field.mont.mac i25 q4 i3
+  let t5 ← ultrahonk_core.field.mont.mac i26 q5 i1
+  let (q6, c6) ← ultrahonk_core.field.mont.reduce_column t5
+  let i27 ← lift (core.num.U64.wrapping_add a7 c6)
+  let i28 ← ultrahonk_core.field.mont.M7
+  let i29 ← ultrahonk_core.field.mont.mac i27 q0 i28
+  let i30 ← ultrahonk_core.field.mont.mac i29 q1 i21
+  let i31 ← ultrahonk_core.field.mont.mac i30 q2 i15
+  let i32 ← ultrahonk_core.field.mont.mac i31 q3 i10
+  let i33 ← ultrahonk_core.field.mont.mac i32 q4 i6
+  let i34 ← ultrahonk_core.field.mont.mac i33 q5 i3
+  let t6 ← ultrahonk_core.field.mont.mac i34 q6 i1
+  let (q7, c7) ← ultrahonk_core.field.mont.reduce_column t6
+  let i35 ← lift (core.num.U64.wrapping_add a8 c7)
+  let i36 ← ultrahonk_core.field.mont.M8
+  let i37 ← ultrahonk_core.field.mont.mac i35 q0 i36
+  let i38 ← ultrahonk_core.field.mont.mac i37 q1 i28
+  let i39 ← ultrahonk_core.field.mont.mac i38 q2 i21
+  let i40 ← ultrahonk_core.field.mont.mac i39 q3 i15
+  let i41 ← ultrahonk_core.field.mont.mac i40 q4 i10
+  let i42 ← ultrahonk_core.field.mont.mac i41 q5 i6
+  let i43 ← ultrahonk_core.field.mont.mac i42 q6 i3
+  let t7 ← ultrahonk_core.field.mont.mac i43 q7 i1
+  let (q8, c8) ← ultrahonk_core.field.mont.reduce_column t7
+  let i44 ← ultrahonk_core.field.mont.mac c8 q1 i36
+  let i45 ← ultrahonk_core.field.mont.mac i44 q2 i28
+  let i46 ← ultrahonk_core.field.mont.mac i45 q3 i21
+  let i47 ← ultrahonk_core.field.mont.mac i46 q4 i15
+  let i48 ← ultrahonk_core.field.mont.mac i47 q5 i10
+  let i49 ← ultrahonk_core.field.mont.mac i48 q6 i6
+  let i50 ← ultrahonk_core.field.mont.mac i49 q7 i3
+  let t8 ← ultrahonk_core.field.mont.mac i50 q8 i1
+  let (o0, c9) ← ultrahonk_core.field.mont.split t8
+  let i51 ← ultrahonk_core.field.mont.mac c9 q2 i36
+  let i52 ← ultrahonk_core.field.mont.mac i51 q3 i28
+  let i53 ← ultrahonk_core.field.mont.mac i52 q4 i21
+  let i54 ← ultrahonk_core.field.mont.mac i53 q5 i15
+  let i55 ← ultrahonk_core.field.mont.mac i54 q6 i10
+  let i56 ← ultrahonk_core.field.mont.mac i55 q7 i6
+  let t9 ← ultrahonk_core.field.mont.mac i56 q8 i3
+  let (o1, c10) ← ultrahonk_core.field.mont.split t9
+  let i57 ← ultrahonk_core.field.mont.mac c10 q3 i36
+  let i58 ← ultrahonk_core.field.mont.mac i57 q4 i28
+  let i59 ← ultrahonk_core.field.mont.mac i58 q5 i21
+  let i60 ← ultrahonk_core.field.mont.mac i59 q6 i15
+  let i61 ← ultrahonk_core.field.mont.mac i60 q7 i10
+  let t10 ← ultrahonk_core.field.mont.mac i61 q8 i6
+  let (o2, c11) ← ultrahonk_core.field.mont.split t10
+  let i62 ← ultrahonk_core.field.mont.mac c11 q4 i36
+  let i63 ← ultrahonk_core.field.mont.mac i62 q5 i28
+  let i64 ← ultrahonk_core.field.mont.mac i63 q6 i21
+  let i65 ← ultrahonk_core.field.mont.mac i64 q7 i15
+  let t11 ← ultrahonk_core.field.mont.mac i65 q8 i10
+  let (o3, c12) ← ultrahonk_core.field.mont.split t11
+  let i66 ← ultrahonk_core.field.mont.mac c12 q5 i36
+  let i67 ← ultrahonk_core.field.mont.mac i66 q6 i28
+  let i68 ← ultrahonk_core.field.mont.mac i67 q7 i21
+  let t12 ← ultrahonk_core.field.mont.mac i68 q8 i15
+  let (o4, c13) ← ultrahonk_core.field.mont.split t12
+  let i69 ← ultrahonk_core.field.mont.mac c13 q6 i36
+  let i70 ← ultrahonk_core.field.mont.mac i69 q7 i28
+  let t13 ← ultrahonk_core.field.mont.mac i70 q8 i21
+  let (o5, c14) ← ultrahonk_core.field.mont.split t13
+  let i71 ← ultrahonk_core.field.mont.mac c14 q7 i36
+  let t14 ← ultrahonk_core.field.mont.mac i71 q8 i28
+  let (o6, c15) ← ultrahonk_core.field.mont.split t14
+  let t15 ← ultrahonk_core.field.mont.mac c15 q8 i36
+  let (o7, c16) ← ultrahonk_core.field.mont.split t15
+  let i72 ← lift (UScalar.cast .U32 c16)
+  let b ←
+    ultrahonk_core.field.mont.is_modulus
+      (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i72 ])
+  if b
+  then ok ultrahonk_core.field.mont.ZERO
+  else ok (Array.make 9#usize [ o0, o1, o2, o3, o4, o5, o6, o7, i72 ])
+
+/-- [ultrahonk_core::field::be_words]: loop body 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 37:4-50:5
+    Name pattern: [ultrahonk_core::field::be_words] -/
+@[rust_loop_body, rust_fun "ultrahonk_core::field::be_words"]
+def ultrahonk_core.field.be_words_loop.body
+  (b : Array Std.U8 32#usize) (w : Array Std.U64 4#usize) (j : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 4#usize) × Std.Usize) (Array Std.U64
+    4#usize))
+  := do
+  if j < 4#usize
+  then
+    let i ← 8#usize * j
+    let o ← 24#usize - i
+    let i1 ← Array.index_usize b o
+    let i2 ← o + 1#usize
+    let i3 ← Array.index_usize b i2
+    let i4 ← o + 2#usize
+    let i5 ← Array.index_usize b i4
+    let i6 ← o + 3#usize
+    let i7 ← Array.index_usize b i6
+    let i8 ← o + 4#usize
+    let i9 ← Array.index_usize b i8
+    let i10 ← o + 5#usize
+    let i11 ← Array.index_usize b i10
+    let i12 ← o + 6#usize
+    let i13 ← Array.index_usize b i12
+    let i14 ← o + 7#usize
+    let i15 ← Array.index_usize b i14
+    let i16 ←
+      lift (core.num.U64.from_be_bytes
+        (Array.make 8#usize [ i1, i3, i5, i7, i9, i11, i13, i15 ]))
+    let a ← Array.update w j i16
+    let j1 ← j + 1#usize
+    ok (cont (a, j1))
+  else ok (done w)
+
+/-- [ultrahonk_core::field::be_words]: loop 0:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 37:4-50:5
+    Name pattern: [ultrahonk_core::field::be_words] -/
+@[rust_loop, rust_fun "ultrahonk_core::field::be_words"]
+def ultrahonk_core.field.be_words_loop
+  (b : Array Std.U8 32#usize) (w : Array Std.U64 4#usize) (j : Std.Usize) :
+  Result (Array Std.U64 4#usize)
+  := do
+  loop
+    (fun (w1, j1) => ultrahonk_core.field.be_words_loop.body b w1 j1)
+    (w, j)
+
+/-- [ultrahonk_core::field::be_words]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 34:0-34:54
+    Name pattern: [ultrahonk_core::field::be_words] -/
+@[rust_fun "ultrahonk_core::field::be_words"]
+def ultrahonk_core.field.be_words
+  (b : Array Std.U8 32#usize) : Result (Array Std.U64 4#usize) := do
+  let w := Array.repeat 4#usize 0#u64
+  ultrahonk_core.field.be_words_loop b w 0#usize
+
+/-- [ultrahonk_core::field::from_be_bytes]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 55:0-55:45
+    Name pattern: [ultrahonk_core::field::from_be_bytes] -/
+@[rust_fun "ultrahonk_core::field::from_be_bytes"]
+def ultrahonk_core.field.from_be_bytes
+  (b : Array Std.U8 32#usize) : Result (Array Std.U32 9#usize) := do
+  let a ← ultrahonk_core.field.be_words b
+  ultrahonk_core.field.mont.from_words a
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 146:4-146:47
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::from_array"]
+def ultrahonk_core.field.Fr.from_array
+  (value : Array Std.U8 32#usize) : Result ultrahonk_core.field.Fr := do
+  let a ← ultrahonk_core.field.from_be_bytes value
+  let a1 ← ultrahonk_core.field.mont.to_mont a
+  ok a1
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_plain]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 158:4-158:35
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_plain]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Fr}::to_plain"]
+def ultrahonk_core.field.Fr.to_plain
+  (self : ultrahonk_core.field.Fr) : Result ultrahonk_core.field.Plain := do
+  let a ← ultrahonk_core.field.mont.from_mont self
+  ok a
+
+/-- [ultrahonk_core::field::{ultrahonk_core::field::Plain}::to_words]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 211:4-211:38
+    Name pattern: [ultrahonk_core::field::{ultrahonk_core::field::Plain}::to_words]
+    Visibility: public -/
+@[rust_fun "ultrahonk_core::field::{ultrahonk_core::field::Plain}::to_words"]
+def ultrahonk_core.field.Plain.to_words
+  (self : ultrahonk_core.field.Plain) : Result (Array Std.U64 4#usize) := do
+  let a ← ultrahonk_core.field.mont.canonical self
+  ultrahonk_core.field.mont.to_words a
+
+/-- [ultrahonk_core::field::{impl core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr> for ultrahonk_core::field::Fr}::mul]:
+    Source: 'crates/ultrahonk-core/src/field.rs', lines 230:12-230:47; this code is generated from a macro invocation at: 'crates/ultrahonk-core/src/field.rs', lines 239:0-239:46
+    Name pattern: [ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul]
+    Visibility: public -/
+@[rust_fun
+  "ultrahonk_core::field::{core::ops::arith::Mul<ultrahonk_core::field::Fr, ultrahonk_core::field::Fr, ultrahonk_core::field::Fr>}::mul"]
+def ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul
+  (self : ultrahonk_core.field.Fr) (rhs : ultrahonk_core.field.Fr) :
+  Result ultrahonk_core.field.Fr
+  := do
+  let a ← ultrahonk_core.field.mont.mont_mul self rhs
+  ok a
+
+/-- [field_proof::reference_transcript::be_number]: loop body 0:
+    Source: 'src/reference_transcript.rs', lines 21:4-26:5
+    Visibility: public -/
+@[rust_loop_body]
+def reference_transcript.be_number_loop.body
+  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((crypto_bigint.uint.Uint 4#usize) × Std.Usize)
+    (crypto_bigint.uint.Uint 4#usize))
+  := do
+  if i < 32#usize
+  then
+    let u ← crypto_bigint.uint.from.Uint.from_u32 4#usize 256#u32
+    let u1 ← crypto_bigint.uint.mul.Uint.wrapping_mul n u
+    let i1 ← Array.index_usize word i
+    let i2 ← lift (UScalar.cast .U32 i1)
+    let u2 ← crypto_bigint.uint.from.Uint.from_u32 4#usize i2
+    let n1 ← crypto_bigint.uint.add.Uint.wrapping_add u1 u2
+    let i3 ← i + 1#usize
+    ok (cont (n1, i3))
+  else ok (done n)
+
+/-- [field_proof::reference_transcript::be_number]: loop 0:
+    Source: 'src/reference_transcript.rs', lines 21:4-26:5
+    Visibility: public -/
+@[rust_loop]
+def reference_transcript.be_number_loop
+  (word : Array Std.U8 32#usize) (n : crypto_bigint.uint.Uint 4#usize)
+  (i : Std.Usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  loop
+    (fun (n1, i1) => reference_transcript.be_number_loop.body word n1 i1)
+    (n, i)
+
+/-- [field_proof::reference_transcript::be_number]:
+    Source: 'src/reference_transcript.rs', lines 18:0-28:1
+    Visibility: public -/
+def reference_transcript.be_number
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let n ← crypto_bigint.uint.Uint.ZERO 4#usize
+  reference_transcript.be_number_loop word n 0#usize
+
+/-- [field_proof::reference::R]
+    Source: 'src/reference.rs', lines 6:0-11:3
+    Visibility: public -/
 @[global_simps, irreducible]
-def claim.MODULUS : Array Std.U64 4#usize :=
-  let a :=
-    ark_bn254.fields.fr.FrConfig.Insts.Ark_ffFieldsModelsFpMontgomery_backendMontConfig4.MODULUS
-  a
+def reference.R : Result (crypto_bigint.uint.Uint 4#usize) :=
+  crypto_bigint.uint.Uint.from_words
+    (Array.make 4#usize [
+      4891460686036598785#u64, 2896914383306846353#u64,
+      13281191951274694749#u64, 3486998266802970665#u64
+      ])
 
-/-- [field_proof::claim::less]:
-    Source: 'src/claim.rs', lines 14:0-16:1 -/
-def claim.less
+/-- [field_proof::reference::reduce]:
+    Source: 'src/reference.rs', lines 39:0-41:1
+    Visibility: public -/
+def reference.reduce
+  (x : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference.R
+  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem x u
+  ok u1
+
+/-- [field_proof::reference_transcript::decode]:
+    Source: 'src/reference_transcript.rs', lines 31:0-33:1
+    Visibility: public -/
+def reference_transcript.decode
+  (word : Array Std.U8 32#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference_transcript.be_number word
+  reference.reduce u
+
+/-- [field_proof::reference::mul_mod]:
+    Source: 'src/reference.rs', lines 24:0-26:1
+    Visibility: public -/
+def reference.mul_mod
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let p ← crypto_bigint.uint.mul.Uint.mul_wide x y
+  let u ← reference.R
+  let (u1, _) ← crypto_bigint.uint.div.Uint.const_rem_wide p u
+  ok u1
+
+/-- [field_proof::reference::less]:
+    Source: 'src/reference.rs', lines 14:0-16:1
+    Visibility: public -/
+def reference.less
   (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
   Result Bool
   := do
@@ -447,138 +2325,53 @@ def claim.less
     crypto_bigint.uint.sub.Uint.sbb x y crypto_bigint.limb.Limb.ZERO
   ok (l != 0#u64)
 
-/-- [field_proof::fr_add::R]
-    Source: 'src/fr_add.rs', lines 9:0-14:2
+/-- [field_proof::reference::same]:
+    Source: 'src/reference.rs', lines 19:0-21:1
     Visibility: public -/
-@[global_simps, irreducible]
-def fr_add.R : Array Std.U64 4#usize :=
-  Array.make 4#usize [
-    4891460686036598785#u64, 2896914383306846353#u64, 13281191951274694749#u64,
-    3486998266802970665#u64
-    ]
-
-/-- [field_proof::fr_add::sbb]: loop body 0:
-    Source: 'src/fr_add.rs', lines 35:4-40:5 -/
-@[rust_loop_body]
-def fr_add.sbb_loop.body
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize)
-  (d : Array Std.U64 4#usize) (borrow : Std.U128) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 4#usize) × Std.U128 × Std.Usize)
-    ((Array Std.U64 4#usize) × Std.U128))
+def reference.same
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result Bool
   := do
-  if i < 4#usize
-  then
-    let i1 ← Array.index_usize a i
-    let i2 ← lift (UScalar.cast .U128 i1)
-    let i3 ← Array.index_usize b i
-    let i4 ← lift (UScalar.cast .U128 i3)
-    let i5 ← i4 + borrow
-    let t ← lift (core.num.U128.wrapping_sub i2 i5)
-    let i6 ← lift (UScalar.cast .U64 t)
-    let a1 ← Array.update d i i6
-    let borrow1 ← t >>> 127#i32
-    let i7 ← i + 1#usize
-    ok (cont (a1, borrow1, i7))
-  else ok (done (d, borrow))
+  let b ← reference.less x y
+  if b
+  then ok false
+  else let b1 ← reference.less y x
+       ok (¬ b1)
 
-/-- [field_proof::fr_add::sbb]: loop 0:
-    Source: 'src/fr_add.rs', lines 35:4-40:5 -/
-@[rust_loop]
-def fr_add.sbb_loop
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize)
-  (d : Array Std.U64 4#usize) (borrow : Std.U128) (i : Std.Usize) :
-  Result ((Array Std.U64 4#usize) × Std.U128)
-  := do
-  loop
-    (fun (d1, borrow1, i1) => fr_add.sbb_loop.body a b d1 borrow1 i1)
-    (d, borrow, i)
-
-/-- [field_proof::fr_add::sbb]:
-    Source: 'src/fr_add.rs', lines 31:0-42:1 -/
-def fr_add.sbb
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) :
-  Result ((Array Std.U64 4#usize) × Std.U128)
-  := do
-  let d := Array.repeat 4#usize 0#u64
-  fr_add.sbb_loop a b d 0#u128 0#usize
-
-/-- [field_proof::fr_add::adc]: loop body 0:
-    Source: 'src/fr_add.rs', lines 21:4-26:5 -/
-@[rust_loop_body]
-def fr_add.adc_loop.body
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize)
-  (s : Array Std.U64 4#usize) (carry : Std.U128) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 4#usize) × Std.U128 × Std.Usize) (Array
-    Std.U64 4#usize))
-  := do
-  if i < 4#usize
-  then
-    let i1 ← Array.index_usize a i
-    let i2 ← lift (UScalar.cast .U128 i1)
-    let i3 ← Array.index_usize b i
-    let i4 ← lift (UScalar.cast .U128 i3)
-    let i5 ← i2 + i4
-    let t ← i5 + carry
-    let i6 ← lift (UScalar.cast .U64 t)
-    let a1 ← Array.update s i i6
-    let carry1 ← t >>> 64#i32
-    let i7 ← i + 1#usize
-    ok (cont (a1, carry1, i7))
-  else ok (done s)
-
-/-- [field_proof::fr_add::adc]: loop 0:
-    Source: 'src/fr_add.rs', lines 21:4-26:5 -/
-@[rust_loop]
-def fr_add.adc_loop
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize)
-  (s : Array Std.U64 4#usize) (carry : Std.U128) (i : Std.Usize) :
-  Result (Array Std.U64 4#usize)
-  := do
-  loop
-    (fun (s1, carry1, i1) => fr_add.adc_loop.body a b s1 carry1 i1)
-    (s, carry, i)
-
-/-- [field_proof::fr_add::adc]:
-    Source: 'src/fr_add.rs', lines 17:0-28:1 -/
-def fr_add.adc
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) :
-  Result (Array Std.U64 4#usize)
-  := do
-  let s := Array.repeat 4#usize 0#u64
-  fr_add.adc_loop a b s 0#u128 0#usize
-
-/-- [field_proof::fr_add::add]:
-    Source: 'src/fr_add.rs', lines 45:0-54:1
+/-- [field_proof::field_checks::check_mul]:
+    Source: 'src/field_checks.rs', lines 9:0-13:1
     Visibility: public -/
-def fr_add.add
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) :
-  Result (Array Std.U64 4#usize)
-  := do
-  let s ← fr_add.adc a b
-  let (d, borrow) ← fr_add.sbb s fr_add.R
-  if borrow = 0#u128
-  then ok d
-  else ok s
+def field_checks.check_mul
+  (a : Array Std.U8 32#usize) (b : Array Std.U8 32#usize) : Result Bool := do
+  let f ← ultrahonk_core.field.Fr.from_array a
+  let f1 ← ultrahonk_core.field.Fr.from_array b
+  let ours ← ultrahonk_core.field.Fr.Insts.CoreOpsArithMulFrFr.mul f f1
+  let u ← reference_transcript.decode a
+  let u1 ← reference_transcript.decode b
+  let expected ← reference.mul_mod u u1
+  let p ← ultrahonk_core.field.Fr.to_plain ours
+  let a1 ← ultrahonk_core.field.Plain.to_words p
+  let u2 ← crypto_bigint.uint.Uint.from_words a1
+  reference.same u2 expected
 
-/-- [field_proof::claim::check_add]:
-    Source: 'src/claim.rs', lines 20:0-28:1
+/-- [field_proof::reference::add_mod]:
+    Source: 'src/reference.rs', lines 29:0-31:1
     Visibility: public -/
-def claim.check_add
-  (a : Array Std.U64 4#usize) (b : Array Std.U64 4#usize) : Result Bool := do
-  let r ← crypto_bigint.uint.Uint.from_words claim.MODULUS
-  let x ← crypto_bigint.uint.Uint.from_words a
-  let y ← crypto_bigint.uint.Uint.from_words b
-  let b1 ← claim.less x r
-  if b1
-  then
-    let b2 ← claim.less y r
-    if b2
-    then
-      let a1 ← fr_add.add a b
-      let u ← crypto_bigint.uint.add_mod.Uint.add_mod x y r
-      let a2 ← crypto_bigint.uint.Uint.to_words u
-      core.array.equality.PartialEqArray.eq core.cmp.PartialEqU64 a1 a2
-    else ok true
-  else ok true
+def reference.add_mod
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference.R
+  crypto_bigint.uint.add_mod.Uint.add_mod x y u
+
+/-- [field_proof::reference::sub_mod]:
+    Source: 'src/reference.rs', lines 34:0-36:1
+    Visibility: public -/
+def reference.sub_mod
+  (x : crypto_bigint.uint.Uint 4#usize) (y : crypto_bigint.uint.Uint 4#usize) :
+  Result (crypto_bigint.uint.Uint 4#usize)
+  := do
+  let u ← reference.R
+  crypto_bigint.uint.sub_mod.Uint.sub_mod x y u
 
 end field_proof
