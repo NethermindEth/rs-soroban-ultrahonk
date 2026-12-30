@@ -94,35 +94,45 @@ theorem squares_v (s : Scalars) (g : A9) (hg : FV g s.R) (n : Usize) (hn : n.val
   · refine ⟨by simp, by simpa using h1, ?_⟩
     exact (Pre.zero _ (sq s)).set 0#usize f (by simp) (by simp) (by simpa [sq] using hf)
 
-theorem folds_v (s : Scalars) (d : Array A9 78#usize) (q u : Array A9 25#usize) (n : Usize)
+/-- `R^(2^i) * (1 - u_i)`: entry `i` of `fold_products`. -/
+def foldProduct (s : Scalars) (i : ℕ) : F := sq s i * (1 - s.u i)
+
+theorem folds_v (s : Scalars) (d : Array A9 78#usize) (w q u : Array A9 25#usize) (n : Usize)
     (hn : n.val ≤ 25) (hs : s.n = n.val) (hd : Pre d (den s) 3) (hq : Pre q (sq s) n.val)
     (hu : Pre u s.u 25) :
-    ultrahonk_core.shplemini.fold_denominators d q u n ⦃ d' => Pre d' (den s) (3 + n.val) ⦄ := by
+    ultrahonk_core.shplemini.fold_denominators d w q u n ⦃ d' w' =>
+      Pre d' (den s) (3 + n.val) ∧ Pre w' (foldProduct s) n.val ⦄ := by
   unfold ultrahonk_core.shplemini.fold_denominators
     ultrahonk_core.shplemini.fold_denominators_loop
-  apply loop.spec_decr_nat (measure := fun x => n.val - x.2.val)
-    (inv := fun x => x.2.val ≤ n.val ∧ Pre x.1 (den s) (3 + x.2.val))
-  · rintro ⟨d, i⟩ ⟨hin, hd⟩
+  apply loop.spec_decr_nat (measure := fun x => n.val - x.2.2.val)
+    (inv := fun x => x.2.2.val ≤ n.val ∧ Pre x.1 (den s) (3 + x.2.2.val) ∧
+      Pre x.2.1 (foldProduct s) x.2.2.val)
+  · rintro ⟨d, w, i⟩ ⟨hin, hd, hw⟩
     unfold ultrahonk_core.shplemini.fold_denominators_loop.body
-    dsimp only at hin hd ⊢
+    dsimp only at hin hd hw ⊢
     split
     · have hlt : i.val < n.val := by scalar_tac
       step with rd_v q i _ (by scalar_tac) (hq i.val hlt) as ⟨f0, hf0⟩
       step with rd_v u i _ (by scalar_tac) (hu i.val (by omega)) as ⟨f1, hf1⟩
-      step with sub_ss _ f1 _ _ one_v hf1 as ⟨f2, hf2⟩
-      step with mul_ff_ss f0 f2 _ _ hf0 hf2 as ⟨f3, hf3⟩
-      step with add_os f3 f1 _ _ hf3 hf1 as ⟨f4, hf4⟩
+      step with sub_lazy_v _ f1 _ _ one_v hf1 as ⟨f2, hf2⟩
+      step with mul_fd f0 f2 hf0.1 hf2.1 as ⟨f3, hf3, ef3⟩
+      rw [hf0.2, hf2.2] at ef3
+      have hf3 : FV f3 (foldProduct s i.val) := ⟨hf3, ef3⟩
+      step with add_ss f3 f1 _ _ hf3 hf1 as ⟨f4, hf4⟩
       step as ⟨i1, hi1⟩
       rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
+      rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok]
       step as ⟨i2, hi2⟩
-      refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-      rw [show 3 + i2.val = 3 + i.val + 1 by scalar_tac]
-      exact hd.set i1 f4 (by scalar_tac) (by scalar_tac) (by
-        rw [den_fold s i.val (by omega)]; exact hf4)
+      refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
+      · rw [show 3 + i2.val = 3 + i.val + 1 by scalar_tac]
+        exact hd.set i1 f4 (by scalar_tac) (by scalar_tac) (by
+          rw [den_fold s i.val (by omega)]; exact hf4)
+      · rw [show i2.val = i.val + 1 by scalar_tac]
+        exact hw.set i f3 rfl (by scalar_tac) hf3
     · have : i.val = n.val := by scalar_tac
       simp only [spec_ok]
-      rwa [this] at hd
-  · exact ⟨by simp, by simpa using hd⟩
+      rw [this] at hd hw; exact ⟨hd, hw⟩
+  · exact ⟨by simp, by simpa using hd, by simpa using Pre.zero _ _⟩
 
 theorem pairs_v (s : Scalars) (d : Array A9 78#usize) (z : A9) (q : Array A9 25#usize)
     (n : Usize) (hn : n.val ≤ 25) (h1 : 1 ≤ n.val) (hs : s.n = n.val) (hz : FV z s.z)
@@ -438,12 +448,13 @@ theorem batchSize_le (s : Scalars) (hn : s.n ≤ 25) : batchSize s ≤ 78 := by
 
 theorem batchSize_pos (s : Scalars) : 1 ≤ batchSize s := by unfold batchSize foldEnd; omega
 
-/-- `inverted_denominators` inverts the model's denominators with one checked hint. -/
+/-- `inverted_denominators` inverts the model's denominators with one checked hint, and fills
+`fold_products` in every case. -/
 theorem inverted_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp)
-    (log : host_log.HostLog) (hh : log.hints.val.length < Usize.max) (q : Array A9 25#usize)
+    (log : host_log.HostLog) (hh : log.hints.val.length < Usize.max) (q w0 : Array A9 25#usize)
     (n : Usize) (hn : n.val ≤ 25) (h1 : 1 ≤ n.val) (hs : s.n = n.val) (hq : Pre q (sq s) n.val) :
-    ultrahonk_core.shplemini.inverted_denominators HI log s.zk tp q n ⦃ r log' =>
-      InvPost (den s) (batchSize s) log r log' ⦄ := by
+    ultrahonk_core.shplemini.inverted_denominators HI log s.zk tp q w0 n ⦃ r log' w1 =>
+      InvPost (den s) (batchSize s) log r log' ∧ Pre w1 (foldProduct s) n.val ⦄ := by
   unfold ultrahonk_core.shplemini.inverted_denominators ultrahonk_core.field.Fr.zero_array
   step with Consistency.Core.generator_o as ⟨g, hg1, hg2⟩
   have hg : FV g Consistency.g := ⟨hg1, hg2⟩
@@ -461,7 +472,7 @@ theorem inverted_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk
   have h3 := ((((Pre.zero (Array.repeat 78#usize ultrahonk_core.field.Fr.ZERO) (den s)).set
     0#usize f1 (by simp) (by simp) (by simpa [den] using hf1)).set 1#usize f2 (by simp) (by simp)
     (by simpa [den] using hf2)).set 2#usize f3 (by simp) (by simp) (by simpa [den] using hf3))
-  step with folds_v s _ q _ n hn hs h3 hq hr.u as ⟨d4, hd4⟩
+  step with folds_v s _ w0 q _ n hn hs h3 hq hr.u as ⟨d4, w1, hd4, hw1⟩
   step with pairs_v s d4 _ q n hn h1 hs hr.z hd4 hq as ⟨d5, hd5⟩
   apply spec_bind (Pₘ := fun (x : Array A9 78#usize × Usize) =>
     x.2.val = batchSize s ∧ Pre x.1 (den s) (batchSize s))
@@ -508,7 +519,7 @@ theorem inverted_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk
         apply spec_bind (Pₘ := fun x => x = core.ops.control_flow.ControlFlow.Continue ())
           ((spec_ok _).mpr rfl)
         rintro _ rfl
-        exact (spec_ok _).mpr (InvPost.good (by push Not; exact hz) hl hone hp)
+        exact (spec_ok _).mpr ⟨InvPost.good (by push Not; exact hz) hl hone hp, hw1⟩
       · exact absurd hp (by simp)
   · apply spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Err.spec (T := _) e)
     rintro _ rfl
@@ -516,6 +527,6 @@ theorem inverted_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk
       core.convert.FromSame.from, bind_tc_ok]
     apply spec_bind (Pₘ := fun x => x = core.result.Result.Err e) ((spec_ok _).mpr rfl)
     rintro _ rfl
-    exact (spec_ok _).mpr hp
+    exact (spec_ok _).mpr ⟨hp, hw1⟩
 
 end Shplemini.Core

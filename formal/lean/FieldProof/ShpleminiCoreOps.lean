@@ -140,21 +140,16 @@ theorem pzero_v : PV ultrahonk_core.field.Plain.ZERO 0 := Sumcheck.Loop.plain_ze
   step with mma_spec a b c d ha.1.1 fb.1 hc.1.1 fd.1 hB as ⟨e, he, ee⟩
   exact ⟨he, by rw [ee, ha.2, hb.2, hc.2, hd.2]⟩
 
-/-- `Fr::mul_sub` with a sum as the first factor. -/
-theorem fms_v (a b c d : A9) (x y z w : F) (ha : FV a x) (hb : SV b y) (hc : FV c z)
-    (hd : FV d w) :
-    ultrahonk_core.field.Element.mul_sub.default
+/-- `Fr::mul_add` with a sum and a difference as factors. -/
+theorem fma_sd_v (a b c d : A9) (x y z w : F) (ha : FV a x) (hb : SV b y) (hc : FV c z)
+    (hd : DV d w) :
+    ultrahonk_core.field.Element.mul_add.default
       ultrahonk_core.field.Fr.Insts.Ultrahonk_coreFieldElement
-      ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor a b c d ⦃ e =>
-        FV e (x * y - z * w) ⦄ := by
-  unfold ultrahonk_core.field.Element.mul_sub.default
-  step with sub_lazy_v _ _ 0 w zero_v hd as ⟨d1, hd1⟩
-  apply spec_mono (ma_gen ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
-    ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor
-    (fun _ => rfl) (fun _ => rfl) 4 6 (by norm_num) a b c d1 x y z
-    (0 - w) ha hc (fac_of_sum hb.1.1 hb.1.2) hd1.1 hb.2 hd1.2)
-  intro e he
-  exact FV.of_eq he (by ring)
+      ultrahonk_core.field.Sum.Insts.Ultrahonk_coreFieldFactor
+      ultrahonk_core.field.Difference.Insts.Ultrahonk_coreFieldFactor a b c d ⦃ e =>
+        FV e (x * y + z * w) ⦄ :=
+  ma_gen _ _ (fun _ => rfl) (fun _ => rfl) 4 6 (by norm_num) a b c d x y z w ha hc
+    (fac_of_sum hb.1.1 hb.1.2) hd.1 hb.2 hd.2
 
 /-- The zero test of an `Fr`. -/
 theorem fzero_v (a : A9) (x : F) (ha : FV a x) :

@@ -8,11 +8,11 @@ namespace Shplemini.Core
 open Sumcheck Sumcheck.Round Rel.Core
 
 theorem fold_pos_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp) (b : A9)
-    (hb : FV b (batched s)) (q : Array A9 25#usize) (v : Array A9 78#usize) (n : Usize)
+    (hb : FV b (batched s)) (q fp : Array A9 25#usize) (v : Array A9 78#usize) (n : Usize)
     (hn : n.val ≤ 25) (hs : s.n = n.val) (hq : Pre q (sq s) n.val)
-    (hv : Pre v (di s) (3 + n.val)) :
+    (hfp : Pre fp (foldProduct s) n.val) (hv : Pre v (di s) (3 + n.val)) :
     ultrahonk_core.shplemini.compute_fold_pos_evaluations tp.sumcheck_u_challenges b
-      pf.gemini_a_evaluations q v n ⦃ o => Pre o (acc s) n.val ⦄ := by
+      pf.gemini_a_evaluations q fp v n ⦃ o => Pre o (acc s) n.val ⦄ := by
   unfold ultrahonk_core.shplemini.compute_fold_pos_evaluations
     ultrahonk_core.field.Fr.zero_array
     ultrahonk_core.shplemini.compute_fold_pos_evaluations_loop
@@ -29,21 +29,19 @@ theorem fold_pos_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk
       have e1 : i.val = i1.val + 1 := by scalar_tac
       clear hi1
       step with rd_v q i1 _ (by scalar_tac) (hq i1.val (by omega)) as ⟨w, hw⟩
-      step with rd_v _ i1 _ (by scalar_tac) (hr.u i1.val (by omega)) as ⟨u, hu⟩
       step with add_lazy_v w w _ _ hw hw as ⟨w2, hw2⟩
       step with rd_v _ i1 _ (by scalar_tac) (hr.a i1.val (by omega)) as ⟨g, hg⟩
-      step with sub_ss _ u _ _ one_v hu as ⟨f1, hf1⟩
-      step with mul_ff_ss w f1 _ _ hw hf1 as ⟨f2, hf2⟩
-      step with sub_os f2 u _ _ hf2 hu as ⟨f3, hf3⟩
-      step with fms_v c w2 g f3 _ _ _ _ hc hw2 hg hf3 as ⟨rd, hrd⟩
+      step with rd_v _ i1 _ (by scalar_tac) (hr.u i1.val (by omega)) as ⟨u, hu⟩
+      step with rd_v fp i1 _ (by scalar_tac) (hfp i1.val (by omega)) as ⟨f2, hf2⟩
+      step with sub_lazy_v u f2 _ _ hu hf2 as ⟨f3, hf3⟩
+      step with fma_sd_v c w2 g f3 _ _ _ _ hc hw2 hg hf3 as ⟨rd, hrd⟩
       step as ⟨i2, hi2⟩
       step with rd_v v i2 _ (by scalar_tac) (hv i2.val (by omega)) as ⟨f4, hf4⟩
       step with mul_ff_os rd f4 _ _ hrd hf4 as ⟨c1, hc1⟩
       step with clone_v c1 _ hc1 as ⟨f5, hf5⟩
-      have ea : (acc s i.val * (sq s i1.val + sq s i1.val) -
-          s.a i1.val * (sq s i1.val * (1 - s.u i1.val) - s.u i1.val)) * di s i2.val =
-          acc s i1.val := by
-        rw [acc_lt s i1.val (by omega), e1, hi2]; ring
+      have ea : (acc s i.val * (sq s i1.val + sq s i1.val) +
+          s.a i1.val * (s.u i1.val - foldProduct s i1.val)) * di s i2.val = acc s i1.val := by
+        rw [acc_lt s i1.val (by omega), e1, hi2, foldProduct]; ring
       rw [ea] at hc1 hf5
       rw [update_ok _ _ _ (by scalar_tac)]; simp only [bind_ok, spec_ok]
       refine ⟨by omega, hc1, fun k hk hkn => ?_, by omega⟩

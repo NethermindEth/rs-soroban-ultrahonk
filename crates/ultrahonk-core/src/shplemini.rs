@@ -70,9 +70,11 @@ pub fn compute_squares(r: &Fr, log_n: usize) -> [Fr; CONST_PROOF_SIZE_LOG_N] {
     squares
 }
 
-/// Writes `r^(2^i) * (1 - u_i) + u_i` to `den[3 + i]` for `i < log_n`.
+/// Writes `r^(2^i) * (1 - u_i)` to `fold_products[i]`, and this plus `u_i` to `den[3 + i]`, for
+/// `i < log_n`.
 fn fold_denominators(
     den: &mut [Fr; MAX_INVERSIONS],
+    fold_products: &mut [Fr; CONST_PROOF_SIZE_LOG_N],
     squares: &[Fr; CONST_PROOF_SIZE_LOG_N],
     u: &[Fr; CONST_PROOF_SIZE_LOG_N],
     log_n: usize,
@@ -80,7 +82,9 @@ fn fold_denominators(
     let one = Fr::ONE;
     let mut i = 0;
     while i < log_n {
-        den[3 + i] = &squares[i] * &(&one - &u[i]) + &u[i];
+        let product = &squares[i] * &one.sub_lazy(&u[i]);
+        den[3 + i] = &product + &u[i];
+        fold_products[i] = product;
         i += 1;
     }
 }
@@ -152,6 +156,7 @@ fn batch_inverse<H: Host>(
 
 /// The inverses of the opening denominators in bb's order: `z - r`, `z + r`, `r`, the fold
 /// denominators, the pairs `z ∓ r^(2^(i+1))`, and for a ZK proof `z - g * r` and `z - 1`.
+/// Writes `r^(2^i) * (1 - u_i)` to `fold_products[i]` for `i < log_n`.
 ///
 /// # Errors
 ///
@@ -161,6 +166,7 @@ fn inverted_denominators<H: Host>(
     zk: bool,
     tp: &Transcript,
     squares: &[Fr; CONST_PROOF_SIZE_LOG_N],
+    fold_products: &mut [Fr; CONST_PROOF_SIZE_LOG_N],
     log_n: usize,
 ) -> Result<[Fr; MAX_INVERSIONS], CheckError> {
     let one = Fr::ONE;
@@ -170,7 +176,13 @@ fn inverted_denominators<H: Host>(
     den[0] = &tp.shplonk_z - &squares[0];
     den[1] = &tp.shplonk_z + &squares[0];
     den[2] = tp.gemini_r.clone();
-    fold_denominators(&mut den, squares, &tp.sumcheck_u_challenges, log_n);
+    fold_denominators(
+        &mut den,
+        fold_products,
+        squares,
+        &tp.sumcheck_u_challenges,
+        log_n,
+    );
     pair_denominators(&mut den, &tp.shplonk_z, squares, log_n);
     let batch_size = if zk {
         den[fold_end] = &tp.shplonk_z - &(&generator * &tp.gemini_r);
@@ -323,30 +335,29 @@ fn entity_terms<P: Clone>(
 }
 
 /// The fold-position evaluations: from round `log_n - 1` down to 0,
-/// `acc = (2 * r^(2^i) * acc - a_i * (r^(2^i) * (1 - u_i) - u_i)) * inverted[3 + i]`.
+/// `acc = (2 * r^(2^i) * acc + a_i * (u_i - fold_products[i])) * inverted[3 + i]`, where
+/// `fold_products[i]` must be `r^(2^i) * (1 - u_i)`.
 // bb v6.1.0: honk_contract.hpp and honk_zk_contract.hpp, computeFoldPosEvaluations
 fn compute_fold_pos_evaluations(
     sumcheck_u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
     batched_evaluation: Fr,
     gemini_evaluations: &[Fr; CONST_PROOF_SIZE_LOG_N],
     squares: &[Fr; CONST_PROOF_SIZE_LOG_N],
+    fold_products: &[Fr; CONST_PROOF_SIZE_LOG_N],
     inverted: &[Fr; MAX_INVERSIONS],
     log_n: usize,
 ) -> [Fr; CONST_PROOF_SIZE_LOG_N] {
-    let one = Fr::ONE;
     let mut acc = batched_evaluation;
     let mut fold_pos_evaluations = Fr::zero_array();
     let mut i = log_n;
     while i > 0 {
         i -= 1;
         let power = &squares[i];
-        let u = &sumcheck_u_challenges[i];
-        // `2 * power * acc - evaluation * (power * (1 - u) - u)`, with one reduction.
-        let round = Fr::mul_sub(
+        let round = Fr::mul_add(
             &acc,
             &power.add_lazy(power),
             &gemini_evaluations[i],
-            &(power * &(&one - u) - u),
+            &sumcheck_u_challenges[i].sub_lazy(&fold_products[i]),
         );
         acc = round * &inverted[3 + i];
         fold_pos_evaluations[i] = acc.clone();
@@ -476,7 +487,8 @@ pub fn batch_opening_claim<H: Host>(
     let zk = proof.zk.is_some();
     let unshifted = number_unshifted(zk);
     let squares = compute_squares(&tp.gemini_r, log_n);
-    let inverted = inverted_denominators(host, zk, tp, &squares, log_n)?;
+    let mut fold_products = Fr::zero_array();
+    let inverted = inverted_denominators(host, zk, tp, &squares, &mut fold_products, log_n)?;
     let mut claim = BatchOpeningClaim {
         commitments: repeat(generator.clone()),
         scalars: repeat(Plain::ZERO),
@@ -488,6 +500,7 @@ pub fn batch_opening_claim<H: Host>(
         batched_evaluation,
         &proof.gemini_a_evaluations,
         &squares,
+        &fold_products,
         &inverted,
         log_n,
     );

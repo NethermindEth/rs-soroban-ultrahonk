@@ -158,8 +158,10 @@ theorem claim_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp
   rw [← hr.zk]
   step with number_unshifted_v s as ⟨un, hun⟩
   step with squares_v s _ hr.R n hn25' h1 as ⟨q, hq⟩
-  apply spec_bind (inverted_v s p pf vk tp hr log hh q n hn25' h1 hsn hq)
-  rintro ⟨r1, log1⟩ hinv
+  unfold ultrahonk_core.field.Fr.zero_array
+  simp only [bind_ok]
+  apply spec_bind (inverted_v s p pf vk tp hr log hh q _ n hn25' h1 hsn hq)
+  rintro ⟨r1, log1, w⟩ ⟨hinv, hw⟩
   have hinv : InvPost (den s) (batchSize s) log r1 log1 := hinv
   rcases r1 with v | e
   swap
@@ -222,7 +224,8 @@ theorem claim_v (s : Scalars) (p : Points) (pf) (vk) (tp) (hr : Rep s p pf vk tp
   apply spec_bind (entity_v s p pf vk tp hr _ v (hv.mono (by omega)))
   rintro ⟨be, c⟩ ⟨hbe, hc, hcl⟩
   dsimp only at hbe hc hcl ⊢
-  step with fold_pos_v s p pf vk tp hr be hbe q v n hn25' hsn hq (hv.mono (by omega)) as ⟨fp, hfp⟩
+  step with fold_pos_v s p pf vk tp hr be hbe q w v n hn25' hsn hq hw (hv.mono (by omega))
+    as ⟨fp, hfp⟩
   step with rd_v fp 0#usize _ (by simp) (hfp 0 (by omega)) as ⟨f, hf⟩
   step with rd_v v 0#usize _ (by simp) (hv 0 (by omega)) as ⟨f1, hf1⟩
   step with mul_ff_ss f f1 _ _ hf hf1 as ⟨f2, hf2⟩
