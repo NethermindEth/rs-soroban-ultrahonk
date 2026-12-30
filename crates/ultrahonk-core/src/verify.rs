@@ -2,6 +2,7 @@
 
 use crate::field::{Fr, Plain};
 use crate::host::Host;
+use crate::pairing::fold_and_check_pairing;
 use crate::point::negate_y;
 use crate::proof::{load_proof, Proof, ProofError, Word};
 use crate::public_inputs::{
@@ -149,7 +150,7 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
 
     sumcheck(&proof, &tp, log_n)?;
     let generator = host.point_from_bytes(&generator_bytes());
-    let _p0 = verify_shplemini(
+    let p0 = verify_shplemini(
         host,
         &proof,
         vk.log_circuit_size,
@@ -157,6 +158,10 @@ pub fn verify<H: Host + Keccak + PublicInputs>(
         &tp,
         &generator,
     )?;
-    let _p1 = negate(host, &proof.kzg_quotient);
-    Ok(())
+    let p1 = negate(host, &proof.kzg_quotient);
+    if fold_and_check_pairing(host, &proof.pairing_point_object, &p0, &p1)? {
+        Ok(())
+    } else {
+        Err(VerifyError::ShpleminiFailed)
+    }
 }
