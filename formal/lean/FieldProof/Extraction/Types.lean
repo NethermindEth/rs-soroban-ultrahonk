@@ -20,6 +20,33 @@ set_option maxRecDepth 2048
 
 namespace field_proof
 
+/-- Trait declaration: [core::ops::arith::Add]
+    Source: '/rustc/library/core/src/ops/arith.rs', lines 76:0-76:31
+    Name pattern: [core::ops::arith::Add]
+    Visibility: public -/
+@[rust_trait "core::ops::arith::Add"]
+structure core.ops.arith.Add (Self : Type _) (Rhs : Type _) (Self_Output :
+  Type _) where
+  add : Self → Rhs → Result Self_Output
+
+/-- Trait declaration: [core::ops::arith::Sub]
+    Source: '/rustc/library/core/src/ops/arith.rs', lines 188:0-188:31
+    Name pattern: [core::ops::arith::Sub]
+    Visibility: public -/
+@[rust_trait "core::ops::arith::Sub"]
+structure core.ops.arith.Sub (Self : Type _) (Rhs : Type _) (Self_Output :
+  Type _) where
+  sub : Self → Rhs → Result Self_Output
+
+/-- Trait declaration: [core::ops::arith::Mul]
+    Source: '/rustc/library/core/src/ops/arith.rs', lines 322:0-322:31
+    Name pattern: [core::ops::arith::Mul]
+    Visibility: public -/
+@[rust_trait "core::ops::arith::Mul"]
+structure core.ops.arith.Mul (Self : Type _) (Rhs : Type _) (Self_Output :
+  Type _) where
+  mul : Self → Rhs → Result Self_Output
+
 /-- [crypto_bigint::ct_choice::CtChoice]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/crypto-bigint-0.5.5/src/ct_choice.rs', lines 9:0-9:19
     Name pattern: [crypto_bigint::ct_choice::CtChoice]
@@ -453,6 +480,22 @@ structure reference_public_inputs.Products where
   denominator : crypto_bigint.uint.Uint 4#usize
   numerator_acc : crypto_bigint.uint.Uint 4#usize
   denominator_acc : crypto_bigint.uint.Uint 4#usize
+
+/-- [field_proof::reference_relations::Zr]
+    Source: 'src/reference_relations.rs', lines 22:0-22:24
+    Visibility: public -/
+@[reducible]
+def reference_relations.Zr := crypto_bigint.uint.Uint 4#usize
+
+/-- [field_proof::reference_relations::RelationParameters]
+    Source: 'src/reference_relations.rs', lines 146:0-152:1
+    Visibility: public -/
+structure reference_relations.RelationParameters where
+  eta : reference_relations.Zr
+  rom_logup_gamma : reference_relations.Zr
+  beta : reference_relations.Zr
+  gamma : reference_relations.Zr
+  public_inputs_delta : reference_relations.Zr
 
 /-- [field_proof::reference_transcript::Round]
     Source: 'src/reference_transcript.rs', lines 167:0-170:1
