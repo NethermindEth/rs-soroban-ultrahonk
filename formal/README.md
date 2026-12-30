@@ -13,6 +13,7 @@ claim. It is the only claim, and the stages of the verifier are lemmas under it.
 - loads, stores and reloads the key
 - parses the proof
 - checks the public inputs
+- computes the transcript challenges
 
 and then accepts. The claim covers the host calls and the errors of those stages. The value that a
 stage returns is covered once a later stage uses it. `check_verify` itself does not change when a
@@ -93,6 +94,7 @@ field of integers modulo r.
 | Key load, store and reload | `Vk*`, `KeyParseStage` |
 | Proof parser | `Parser*`, `ClaimsParser` |
 | Public inputs | `PublicInputs*` |
+| Transcript | `Transcript*` |
 | All stages together | `TopOutline`, `StageRels`, `StageFields`, `TopCheck`, `ClaimsVerify` |
 
 `lean/gen_products.py` and `lean/gen_steps.py` write the `Products*` files after a change to the
@@ -142,7 +144,7 @@ A reviewer reads these files and trusts these tools. Every other Lean file is ch
 |---|---|
 | `src/reference.rs` | Each wrapper is the crypto-bigint call it names. |
 | `src/reference_public_inputs.rs` | It is develop's check of the public inputs. |
-| `src/reference_transcript.rs` | It has develop's types and constants. |
+| `src/reference_transcript.rs` | It is develop's `generate_transcript`, with the types and constants it uses. |
 | `src/reference_proof.rs` | It behaves as develop's `load_proof`, `pairing_points` and `G1Point::try_from_xy`. It is a rewrite by hand, not a copy: [this table](#how-the-reference-differs-from-develop) lists each difference. |
 | `src/verify_checks.rs` | `check_verify` runs both verifiers on the same input, each on its own log: load the key, store it, reload it, verify. It returns `true` only if the calls are equal and both accept or both give the error of the same name, or, after a wrong inverse, if the optimised side rejects the proof. Its only exception is more than 2^31 public-input bytes. |
 | `src/reference_verify.rs` | It is develop's `UltraHonkVerifier::verify` up to the last stage listed at the top of this file: the same stages in the same order with the same errors. Its module doc says which `reference_*` module holds each develop file, and `// differs:` marks each other change. |

@@ -30,7 +30,7 @@ use crate::host_log::HostLog;
 use crate::reference_error::VerifyError;
 use crate::reference_proof::load_proof;
 use crate::reference_public_inputs::public_inputs_valid;
-use crate::reference_transcript::FIELD_ELEMENT_SIZE;
+use crate::reference_transcript::{generate_transcript, FIELD_ELEMENT_SIZE};
 use crate::reference_vk::Verifier;
 
 /// develop's `usize::try_from(x)`: `None` when `x` does not fit.
@@ -70,7 +70,10 @@ pub fn verify(
         Some(log_n) => log_n,
         None => return Err(VerifyError::ProofLength),
     };
-    let _proof = load_proof(host, zk, log_n, proof_bytes)?;
+    let proof = load_proof(host, zk, log_n, proof_bytes)?;
     public_inputs_valid(public_inputs_bytes, vk)?;
+
+    let _transcript =
+        generate_transcript(host, &proof, public_inputs_bytes, &verifier.vk_hash, log_n);
     Ok(())
 }
