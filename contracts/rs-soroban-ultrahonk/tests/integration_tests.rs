@@ -409,6 +409,10 @@ fn batch_rejects_invalid_items_at_either_position() {
         raw.set(1, 1u32.into_val(&env));
         let malformed = soroban_sdk::Vec::<BatchItem>::try_from_val(&env, raw.as_val()).unwrap();
         assert_eq!(
+            client.try_verify_batch(&malformed.slice(1..)),
+            Err(Ok(VerifyError::InvalidBatch))
+        );
+        assert_eq!(
             client.try_verify_batch(&malformed),
             Err(Ok(VerifyError::InvalidBatch))
         );

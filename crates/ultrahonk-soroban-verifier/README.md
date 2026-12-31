@@ -70,13 +70,16 @@ because the proofs share one pairing check. A batch of one proof makes the same
 checks as `verify`. An empty batch or an element that cannot be decoded as a
 `BatchItem` returns `VerifyError::InvalidBatch`.
 
-For two or more proofs, the verifier hashes all the folded pairing points
-to derive the weights for one shared check. Valid pairs always pass.
-For a batch of `n` pairs with at least one invalid pair, a uniform challenge
-gives an upper bound of `(n - 1) / r` on the chance of acceptance per distinct
-batch, where `r` is the scalar-field modulus. The verifier reduces a Keccak-256
-digest modulo `r`, so the bound is approximate in practice. A single proof
-uses no batch weights.
+The verifier derives the weights for the shared check from the key hash,
+flavour, batch size and ordered proofs with their public inputs. Each proof
+includes its KZG quotient. A single proof uses no batch weights.
+
+Valid pairs always pass. For `n` pairs with at least one invalid pair, a
+uniform field challenge gives a false acceptance bound of `(n - 1) / r`,
+where `r` is the scalar-field modulus. With Keccak-256 modelled as a random
+oracle, reducing the digest gives a bound of `6 * (n - 1) / 2^256` per
+distinct root query, assuming no key or item hash collisions. See the
+[encoding and assumptions](DEVIATIONS.md#batch-challenge-encoding).
 
 **This combination has not been reviewed by a cryptographer.** The argument for
 it is in the documentation of `PairingBatch` in

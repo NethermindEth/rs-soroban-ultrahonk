@@ -34,8 +34,28 @@ fn for_each_word<E>(bytes: &Bytes, mut f: impl FnMut(&Word) -> Result<(), E>) ->
     Ok(())
 }
 
-/// Checks the public inputs against the key before anything is computed from
-/// them.
+/// Check the byte count before copying public inputs into a batch hash.
+pub(crate) fn check_public_inputs_length(
+    public_inputs: &Bytes,
+    vk: &VerificationKey,
+) -> Result<(), VerifyError> {
+    let word = FIELD_ELEMENT_SIZE as u32;
+    if !public_inputs.len().is_multiple_of(word) {
+        return Err(VerifyError::PublicInputsLength);
+    }
+    // The key loader rejects a count below eight, so the subtraction cannot
+    // fail for a key it has loaded.
+    let expected = vk
+        .num_public_inputs
+        .checked_sub(PAIRING_POINTS_SIZE as u64)
+        .ok_or(VerifyError::PublicInputsLength)?;
+    if u64::from(public_inputs.len() / word) != expected {
+        return Err(VerifyError::PublicInputsLength);
+    }
+    Ok(())
+}
+
+/// Checks the public inputs before the per-proof transcript and delta use them.
 ///
 /// bb takes the inputs as a `bytes32[]`, compares their count with the key's
 /// in `verify`, and checks each against the scalar-field modulus while it
@@ -54,19 +74,7 @@ pub(crate) fn check_public_inputs(
     public_inputs: &Bytes,
     vk: &VerificationKey,
 ) -> Result<(), VerifyError> {
-    let word = FIELD_ELEMENT_SIZE as u32;
-    if !public_inputs.len().is_multiple_of(word) {
-        return Err(VerifyError::PublicInputsLength);
-    }
-    // The key loader rejects a count below eight, so the subtraction cannot
-    // fail for a key it has loaded.
-    let expected = vk
-        .num_public_inputs
-        .checked_sub(PAIRING_POINTS_SIZE as u64)
-        .ok_or(VerifyError::PublicInputsLength)?;
-    if u64::from(public_inputs.len() / word) != expected {
-        return Err(VerifyError::PublicInputsLength);
-    }
+    check_public_inputs_length(public_inputs, vk)?;
     for_each_word(public_inputs, |input| {
         if fr_is_canonical(input) {
             Ok(())

@@ -16,6 +16,7 @@
 //! `verifier` modules).
 
 mod bb_values;
+pub mod corpus;
 mod fixture;
 mod harness;
 mod layout;

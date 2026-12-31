@@ -34,6 +34,20 @@ const LOW_LIMB_BYTES: usize = 17;
 /// Bytes a high limb of the pairing-point object may use: 120 bits.
 const HIGH_LIMB_BYTES: usize = 15;
 
+/// Check the byte count before copying a proof into a batch hash or parsing it.
+pub(crate) fn check_proof_length(
+    flavour: Flavour,
+    log_n: usize,
+    proof_bytes: &Bytes,
+) -> Result<(), VerifyError> {
+    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n)
+        || proof_bytes.len() as usize != flavour.proof_bytes(log_n)
+    {
+        return Err(VerifyError::ProofLength);
+    }
+    Ok(())
+}
+
 /// Parse a proof of the given flavour for a circuit with `log_n` sumcheck
 /// rounds.
 ///
@@ -66,11 +80,7 @@ pub(crate) fn load_proof(
     log_n: usize,
     proof_bytes: &Bytes,
 ) -> Result<Proof, VerifyError> {
-    if !(1..=CONST_PROOF_SIZE_LOG_N).contains(&log_n)
-        || proof_bytes.len() as usize != flavour.proof_bytes(log_n)
-    {
-        return Err(VerifyError::ProofLength);
-    }
+    check_proof_length(flavour, log_n, proof_bytes)?;
     // One host call copies the proof; everything after reads guest memory.
     let mut buf = [0u8; MAX_PROOF_BYTES];
     let data = &mut buf[..flavour.proof_bytes(log_n)];

@@ -11,6 +11,10 @@
   flavour combinations, this saved an average of 5.4% of CPU instructions
   for a single proof and 6.0% for a batch of two. When no points can be
   skipped, the extra comparisons slightly increase the cost.
+- Batch verification now derives the pairing weights from the key hash,
+  flavour, batch size and ordered proofs with their public inputs. This adds
+  one hash per proof for batches of two or more. A single proof goes through
+  `verify` directly.
 
 ## 0.2.0-beta.1 (2026-12-22)
 

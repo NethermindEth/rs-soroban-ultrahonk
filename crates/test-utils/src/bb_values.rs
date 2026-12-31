@@ -56,7 +56,7 @@ pub struct BbValues {
 impl BbValues {
     /// Parses a reference file and checks it against the inputs it is loaded
     /// with. Panics with the reason when a check fails.
-    pub(crate) fn parse(
+    pub fn parse(
         circuit: &str,
         flavour: Flavour,
         proof: &[u8],

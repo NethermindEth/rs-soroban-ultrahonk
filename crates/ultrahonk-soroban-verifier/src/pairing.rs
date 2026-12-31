@@ -16,7 +16,7 @@
 
 use crate::ec::{LHS_G2_BYTES, RHS_G2_BYTES};
 use crate::field::Fr;
-use crate::hash::{hash32, hash_to_fr};
+use crate::hash::hash32;
 use crate::proof::pairing_points;
 use crate::types::{G1Point, GROUP_ELEMENT_SIZE, PAIRING_POINTS_SIZE};
 use crate::verifier::VerifyError;
@@ -152,54 +152,47 @@ pub(crate) fn fold_and_check_pairing(
     }
 }
 
-/// The folded pairs of several proofs, which one pairing check covers.
+/// One folded pair per proof, with weights fixed before the opening MSMs.
 ///
-/// Call a pair `(P0, P1)` valid when `e(P0, [1]) * e(P1, [x]) == 1`. A single
-/// pair is checked as it is, without a challenge, so the check is exact. For two
-/// or more pairs `(P0_i, P1_i)`, with `i` counted from 0, [`Self::check`] draws
-/// one challenge `c` and checks that `(Σ c^i * P0_i, Σ c^i * P1_i)` is valid.
-/// The rest of this argument is about that case.
+/// A pair is valid when `e(P0, [1]) * e(P1, [x]) == 1`. Both G2 points are
+/// fixed, and the proof and key loaders check the G1 inputs. The curve group
+/// G1 and the pairing target group both have prime order `r`.
 ///
-/// If every pair is valid, so is the combination. For the other direction,
-/// write the pairing product of pair `i` as `g^(d_i)`, where `g` generates the
-/// target group, whose order is the scalar-field modulus `r`. The pair is
-/// valid only if `d_i` is 0. The combination is valid only if `Σ d_i * c^i` is
-/// 0. With an invalid pair among `n`, that sum is a nonzero polynomial in `c`
-/// of degree at most `n - 1`, so at most `n - 1` of the `r` possible challenges
-/// let it pass.
+/// Write the pairing product for pair `i` as `g^d_i` for a generator `g` of
+/// the target group. Bilinearity gives the combined product exponent
+/// `sum(d_i * c^i)`. Valid pairs have zero exponents. If any pair is invalid,
+/// this is a nonzero polynomial of degree at most `n - 1`, with at most
+/// `n - 1` roots. Each recursive fold happens within one proof, so it still
+/// contributes just one coefficient.
 ///
-/// This holds only if the pairs are fixed before `c` is known, so `c` is the
-/// hash of all of them. The transcripts' challenges could not replace it: they
-/// are drawn before the prover sends the KZG quotient, which is in both points
-/// of the pair. Two copies of a proof with the quotients `Q + D` and `Q - D`
-/// have the same transcript and opposite errors, which cancel out unless the
-/// weights depend on the quotients.
+/// The key, flavour, public inputs and full proof determine each folded pair
+/// without using `c`. The batch hash binds them in order, including the KZG
+/// quotient that comes after the last per-proof transcript challenge.
+/// This fixes the coefficients before the random-oracle response for that
+/// batch, assuming binding key and item hashes.
 ///
-/// The argument assumes that:
-///
-/// - Keccak-256 behaves like a random function, as every other challenge of the
-///   verifier already does. A uniform field challenge gives a bound of
-///   `(n - 1) / r` per distinct batch of pairs. Reducing a 256-bit digest
-///   modulo `r` gives a slightly uneven distribution, so this fraction is
-///   an estimate for the implementation.
-/// - Every point is on the curve. `load_proof` checks the points of the proof,
-///   and the others are results of the host's curve operations. G1 has the prime
-///   order `r`, so a point on the curve is also in the group.
-/// - `[1]` and `[x]` are the two fixed G2 points of the pairing check, so a caller
-///   cannot choose them.
-///
-/// It covers only the step from the pairs to one check. That each pair is valid
-/// only for a valid proof rests on the rest of the verifier, as in `verify`.
+/// A uniform field challenge gives probability at most `(n - 1) / r`.
+/// Each residue has at most `ceil(2^256 / r) = 6` preimages, so reduction
+/// of a random Keccak-256 digest gives at most `6 * (n - 1) / 2^256`.
+/// Sum this bound over distinct root queries, including the verifier's,
+/// and add the probability of a key or leaf hash collision. This argument
+/// covers only batching. Each proof still relies on the single verifier.
 pub(crate) struct PairingBatch {
     p0s: Vec<Bn254G1Affine>,
     p1s: Vec<Bn254G1Affine>,
+    weights: Vec<Bn254Fr>,
+    challenge: Fr,
+    last_weight: Option<Fr>,
 }
 
 impl PairingBatch {
-    pub(crate) fn new(env: &Env) -> Self {
+    pub(crate) fn new(env: &Env, challenge: Fr) -> Self {
         Self {
             p0s: Vec::new(env),
             p1s: Vec::new(env),
+            weights: Vec::new(env),
+            challenge,
+            last_weight: None,
         }
     }
 
@@ -217,56 +210,32 @@ impl PairingBatch {
         p1: &G1Point,
     ) -> Result<(), VerifyError> {
         let (p0, p1) = fold_pairing_points(env, pairing_point_object, p0, p1)?;
+        let weight = match &self.last_weight {
+            None => Fr::one(env),
+            Some(previous) => previous * &self.challenge,
+        };
         self.p0s.push_back(p0.0);
         self.p1s.push_back(p1.0);
+        self.weights.push_back(weight.0.clone());
+        self.last_weight = Some(weight);
         Ok(())
     }
 
-    /// The Keccak hash of every pair in the batch, each as `P0` then `P1` and
-    /// each point as `x || y`, reduced modulo the scalar-field modulus. The
-    /// input's length gives the number of pairs.
-    fn challenge(&self, env: &Env) -> Fr {
-        let mut pairs = Bytes::new(env);
-        for (p0, p1) in self.p0s.iter().zip(self.p1s.iter()) {
-            pairs.append(p0.as_bytes().as_ref());
-            pairs.append(p1.as_bytes().as_ref());
+    /// Both weighted sums, in the order the pairing check takes them.
+    pub(crate) fn aggregate(self, env: &Env) -> Result<(G1Point, G1Point), VerifyError> {
+        if self.last_weight.is_none() {
+            return Err(VerifyError::InvalidBatch);
         }
-        hash_to_fr(&pairs)
+        let bn254 = env.crypto().bn254();
+        Ok((
+            G1Point(bn254.g1_msm(self.p0s, self.weights.clone())),
+            G1Point(bn254.g1_msm(self.p1s, self.weights)),
+        ))
     }
 
-    #[inline(always)]
-    fn weights(&self, env: &Env) -> Vec<Bn254Fr> {
-        let challenge = self.challenge(env);
-        let mut weight = Fr::one(env);
-        let mut weights: Vec<Bn254Fr> = Vec::new(env);
-        for _ in 0..self.p0s.len() {
-            weights.push_back(weight.0.clone());
-            weight = weight * &challenge;
-        }
-        weights
-    }
-
-    /// Runs one pairing check that covers every pair in the batch.
-    ///
-    /// # Errors
-    ///
-    /// [`VerifyError::InvalidBatch`] when no pair was added, and
-    /// [`VerifyError::ShpleminiFailed`] when a pair is invalid.
     pub(crate) fn check(self, env: &Env) -> Result<(), VerifyError> {
-        let (p0, p1) = match (self.p0s.first(), self.p1s.first()) {
-            // One pair needs no weight, which makes its check the one `verify` runs.
-            (Some(p0), Some(p1)) if self.p0s.len() == 1 => (p0, p1),
-            (Some(_), Some(_)) => {
-                let weights = self.weights(env);
-                let bn254 = env.crypto().bn254();
-                (
-                    bn254.g1_msm(self.p0s, weights.clone()),
-                    bn254.g1_msm(self.p1s, weights),
-                )
-            }
-            _ => return Err(VerifyError::InvalidBatch),
-        };
-        if pairing_check(env, &p0, &p1) {
+        let (p0, p1) = self.aggregate(env)?;
+        if pairing_check(env, p0.as_bn254(), p1.as_bn254()) {
             Ok(())
         } else {
             Err(VerifyError::ShpleminiFailed)
@@ -749,7 +718,7 @@ mod tests {
 
     /// `pairs` in a batch, none of which carries pairing points.
     fn batch(env: &Env, pairs: &[(G1Point, G1Point)]) -> PairingBatch {
-        let mut batch = PairingBatch::new(env);
+        let mut batch = PairingBatch::new(env, Fr::from_u64(env, 7));
         for (p0, p1) in pairs {
             batch
                 .push(env, &Fr::zero_array(env), p0, p1)
@@ -792,8 +761,8 @@ mod tests {
         let env = &harness.env;
         let pairs = valid_pairs(&harness, 4);
         let batch = batch(env, &pairs);
-        let challenge = batch.challenge(env);
-        let weights = batch.weights(env);
+        let challenge = Fr::from_u64(env, 7);
+        let weights = &batch.weights;
         assert_eq!(weights.len() as usize, pairs.len());
         for (i, weight) in weights.iter().enumerate() {
             assert_eq!(weight, challenge.pow(i as u64).0, "weight {i}");
@@ -816,7 +785,7 @@ mod tests {
             let before = (pairings(), hashes(env));
             assert_eq!(batch.check(env), Ok(()), "{n}");
             assert_eq!(pairings() - before.0, 1, "{n}");
-            assert_eq!(hashes(env) - before.1, u64::from(n > 1), "{n}");
+            assert_eq!(hashes(env) - before.1, 0, "{n}");
         }
         assert_eq!(batch(env, &[]).check(env), Err(VerifyError::InvalidBatch));
     }
@@ -859,48 +828,18 @@ mod tests {
         }
     }
 
-    /// The attack that a point missing from the hash would allow. One pair is
-    /// invalid from the start. The attacker reads the challenge and then changes
-    /// one point of another pair so that the errors cancel out under it. The batch
-    /// is safe only because that last change gives a new challenge, so each point
-    /// of the batch takes a turn as the one that is changed last.
     #[test]
-    fn an_error_fitted_to_the_challenge_is_rejected() {
+    fn both_aggregates_match_individual_multiplications() {
         let harness = Harness::default(Flavour::NonZk.into());
         let env = &harness.env;
-        let generator = G1Point::generator(env);
-        for (i, j, second) in two_positions() {
-            for (fixed, fitted) in [(i, j), (j, i)] {
-                let mut pairs = valid_pairs(&harness, 3);
-                shift(&mut pairs[fixed], second, &generator);
-                let seen = batch(env, &pairs).challenge(env);
-                let ratio = seen.pow(fixed as u64) * seen.pow(fitted as u64).inverse();
-                let cancelling = scaled(env, &generator, &-ratio);
-                shift(&mut pairs[fitted], second, &cancelling);
-                assert!(pairing_holds(env, &combined(env, &pairs, &seen)));
-                assert_eq!(
-                    batch(env, &pairs).check(env),
-                    Err(VerifyError::ShpleminiFailed),
-                    "fixed {fixed}, fitted {fitted}, P1: {second}"
-                );
-            }
+        let pairs = valid_pairs(&harness, 4);
+        for n in 2..=pairs.len() {
+            let pairs = &pairs[..n];
+            assert_eq!(
+                batch(env, pairs).aggregate(env).unwrap(),
+                combined(env, pairs, &Fr::from_u64(env, 7))
+            );
         }
-    }
-
-    #[test]
-    fn the_batch_challenge_hashes_every_point_in_order() {
-        let harness = Harness::default(Flavour::NonZk.into());
-        let env = &harness.env;
-        let pairs = valid_pairs(&harness, 3);
-        let bytes: std::vec::Vec<u8> = pairs
-            .iter()
-            .flat_map(|(p0, p1)| [p0.to_bytes(), p1.to_bytes()].concat())
-            .collect();
-        assert_eq!(bytes.len(), 3 * 2 * GROUP_ELEMENT_SIZE);
-        assert_eq!(
-            batch(env, &pairs).challenge(env),
-            hash_to_fr(&Bytes::from_slice(env, &bytes))
-        );
     }
 
     /// A batch folds the pair a recursive proof carries, as `verify` does.
@@ -911,7 +850,7 @@ mod tests {
             let flavour = case.harness.verifier.flavour();
             let (p0, p1) = &case.before;
             let check = |object: &[Fr; PAIRING_POINTS_SIZE]| {
-                let mut batch = PairingBatch::new(env);
+                let mut batch = PairingBatch::new(env, Fr::from_u64(env, 7));
                 batch.push(env, &case.object, p0, p1)?;
                 batch.push(env, object, p0, p1)?;
                 batch.check(env)
