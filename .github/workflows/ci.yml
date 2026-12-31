@@ -191,6 +191,12 @@ jobs:
       - name: Test verifier with all features
         run: cargo test -p ultrahonk_soroban_verifier --locked --all-features
 
+      - name: Keep the contract folded when only the verifier feature is enabled
+        run: >-
+          cargo test -p rs-soroban-ultrahonk --locked
+          --features ultrahonk_soroban_verifier/experimental-recursive-batch
+          --test integration_tests native_batch_uses_the_contract_feature
+
       - name: Test tornado contracts with testutils
         run: cargo test -p tornado_classic_contracts --locked --features testutils
 

@@ -11,10 +11,12 @@ uses Soroban SDK 30.0.0. The contracts require Stellar protocol 30 or newer.
 | `UltraKeccakFlavor` | `evm-no-zk` | `PROOF_FLAVOUR=non_zk` (default) | No |
 | `UltraKeccakZKFlavor` | `evm` | `PROOF_FLAVOUR=zk` | Yes |
 
-Both flavours support recursive proofs. When you call `verify_batch`, the
-default build folds each proof's carried pairing points into its opening.
-The opt-in [experimental schedule](crates/ultrahonk-soroban-verifier/README.md#recursive-batches)
-changes how the batch checks those points and awaits independent review.
+Both flavours support recursive proofs. The library's `verify_batch` always
+folds each proof's carried pairing points into its opening. The
+[experimental method](crates/ultrahonk-soroban-verifier/README.md#recursive-batches)
+`verify_batch_separate_pairs` weights them separately and awaits independent
+review. The contract selects this method only when built with its own
+`experimental-recursive-batch` feature.
 
 **The default proof does not hide the witness.** A private circuit input can
 still influence data visible in the proof on-chain. Use `zk` when the witness

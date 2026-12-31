@@ -16,10 +16,12 @@
   this reduced CPU instructions by 13.3% for two proofs and 20.7% for the
   fourth proof. By default, a batch with any carried pair keeps separate
   openings.
-- Added the opt-in `experimental-recursive-batch` feature to the verifier
-  and contract. It shares the opening MSM across recursive and mixed batches
-  by giving each carried pair a separate weight. The new schedule uses its
-  own hash domain and awaits independent review. Single proofs are unchanged.
+- The `experimental-recursive-batch` feature adds `verify_batch_separate_pairs`
+  to the verifier. It shares the opening MSM across recursive and mixed
+  batches by weighting each carried pair separately. The library's
+  `verify_batch` keeps the recursive fold. The contract calls the new method
+  only when its own feature is enabled. The experimental schedule awaits
+  independent review.
 
 ## 0.2.0-beta.1 (2026-12-22)
 

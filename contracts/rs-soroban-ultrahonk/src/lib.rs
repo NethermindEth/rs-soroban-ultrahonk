@@ -83,10 +83,10 @@ impl UltraHonkVerifierContract {
     /// succeeds only if every proof is valid for its own public inputs.
     ///
     /// Two or more proofs share one pairing check. By default, each proof
-    /// folds in any pairing points it carries. The opt-in Cargo feature
-    /// `experimental-recursive-batch` weights each carried pair separately.
-    /// See [`UltraHonkVerifier::verify_batch`] for the bounds on false
-    /// acceptance. A batch of one uses the same checks as `verify_proof`.
+    /// folds in any pairing points it carries. Building this contract with
+    /// `experimental-recursive-batch` selects `verify_batch_separate_pairs`,
+    /// which weights each carried pair separately. A batch of one uses
+    /// the same checks as `verify_proof`.
     ///
     /// # Errors
     ///
@@ -94,6 +94,10 @@ impl UltraHonkVerifierContract {
     /// that fails to decode as a [`BatchItem`]. An invalid proof returns its
     /// verification error. If several items are invalid, the error is unspecified.
     pub fn verify_batch(env: Env, items: soroban_sdk::Vec<BatchItem>) -> Result<(), VerifyError> {
-        Self::verifier(&env).verify_batch(&items)
+        let verifier = Self::verifier(&env);
+        #[cfg(feature = "experimental-recursive-batch")]
+        return verifier.verify_batch_separate_pairs(&items);
+        #[cfg(not(feature = "experimental-recursive-batch"))]
+        verifier.verify_batch(&items)
     }
 }

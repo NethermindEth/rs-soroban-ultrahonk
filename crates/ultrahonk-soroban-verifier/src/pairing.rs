@@ -11,10 +11,10 @@
 //! A circuit that verifies no proof has an object of eight zero limbs, and
 //! there is nothing to fold.
 //!
-//! By default, [`PairingBatch`] combines folded pairs when any proof in
-//! a batch carries pairing points. With `experimental-recursive-batch`,
-//! [`crate::shplemini::OpeningBatch`] weights each opening and each carried
-//! pair separately. Single proofs always use the fold.
+//! For recursive batches, `verify_batch` uses [`PairingBatch`] to combine
+//! folded pairs. The experimental `verify_batch_separate_pairs` method uses
+//! [`crate::shplemini::OpeningBatch`] to weight openings and carried pairs
+//! separately. Single proofs always use the fold.
 
 use crate::ec::{LHS_G2_BYTES, RHS_G2_BYTES};
 use crate::field::Fr;
@@ -27,8 +27,21 @@ use soroban_sdk::{
     Bytes, Env, Vec,
 };
 
-// Only batches that give carried pairs their own weights use version 2.
-pub(crate) const DIRECT_RECURSION: bool = cfg!(feature = "experimental-recursive-batch");
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Schedule {
+    Folded,
+    #[cfg(feature = "experimental-recursive-batch")]
+    Separate,
+}
+
+#[cfg(test)]
+impl Schedule {
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::Folded,
+        #[cfg(feature = "experimental-recursive-batch")]
+        Self::Separate,
+    ];
+}
 
 /// Whether the pairing-point object is the default one, eight zero limbs,
 /// which a proof has when its circuit verifies no other proof.
@@ -876,7 +889,7 @@ mod tests {
                 point("shplemini.fold.P1Other"),
             );
             for mask in 0..8 {
-                let mut batch = OpeningBatch::new(env, &vk, &c);
+                let mut batch = OpeningBatch::new(env, &vk, &c, Schedule::Separate);
                 let mut equations = std::vec::Vec::new();
                 for i in 0..3 {
                     equations.push(case.before.clone());
@@ -908,7 +921,7 @@ mod tests {
             let mut proof = h.proof();
             let c = Fr::from_u64(env, 7);
             for bad in 0..3 {
-                let mut batch = OpeningBatch::new(env, &vk, &c);
+                let mut batch = OpeningBatch::new(env, &vk, &c, Schedule::Separate);
                 for i in 0..3 {
                     proof.pairing_point_object = case.object.clone();
                     if i == bad {
@@ -919,6 +932,31 @@ mod tests {
                 assert_eq!(
                     check_pair(env, batch.aggregate().unwrap()),
                     Err(VerifyError::ShpleminiFailed)
+                );
+            }
+        }
+    }
+
+    #[cfg(feature = "experimental-recursive-batch")]
+    #[test]
+    fn shared_openings_reject_either_carried_point_at_infinity() {
+        use crate::shplemini::OpeningBatch;
+
+        for case in recursive_cases() {
+            let h = &case.harness;
+            let vk = h.vk();
+            let tp = h.transcript();
+            let challenge = Fr::from_u64(&h.env, 7);
+            for start in [0, 4] {
+                let mut proof = h.proof();
+                proof.pairing_point_object[start..start + 4].fill(Fr::zero(&h.env));
+                let mut batch = OpeningBatch::new(&h.env, &vk, &challenge, Schedule::Separate);
+                assert_eq!(
+                    batch.push(&proof, &tp),
+                    Err(VerifyError::PointAtInfinity),
+                    "{:?} point {}",
+                    h.verifier.flavour(),
+                    start / 4
                 );
             }
         }

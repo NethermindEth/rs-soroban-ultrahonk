@@ -1,6 +1,6 @@
 //! Check the private batch challenge and both sums before the pairing check.
 
-use super::{BatchItem, Flavour, Fr, G1Point, HostVec, UltraHonkVerifier};
+use super::{BatchItem, Flavour, Fr, G1Point, HostVec, Schedule, UltraHonkVerifier};
 use ruint::aliases::U256;
 use sha3::{Digest, Keccak256};
 use soroban_sdk::Bytes;
@@ -14,7 +14,13 @@ fn reduce(hash: Keccak256) -> [u8; 32] {
     (U256::from_be_slice(&hash.finalize()) % BN254_FR_MODULUS).to_be_bytes()
 }
 
-fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> bool {
+fn check_batch(
+    circuit: &str,
+    flavour: Flavour,
+    vk: &[u8],
+    paths: &[&Path],
+    schedule: Schedule,
+) -> bool {
     let env = test_env();
     let bytes = |data: &[u8]| Bytes::from_slice(&env, data);
     let verifier = UltraHonkVerifier::new(&env, flavour, &bytes(vk)).unwrap();
@@ -42,8 +48,8 @@ fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> b
             &read(&path.with_extension("reference.json")),
         );
         let pair = |p0, p1| [reference.point(p0), reference.point(p1)];
-        let direct = cfg!(feature = "experimental-recursive-batch")
-            && !reference.flag("shplemini.pairingPointsDefault");
+        let direct =
+            schedule != Schedule::Folded && !reference.flag("shplemini.pairingPointsDefault");
         equations.push(if direct {
             vec![
                 pair("shplemini.fold.P0BeforeFold", "shplemini.fold.P1BeforeFold"),
@@ -74,9 +80,9 @@ fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> b
     }
     let challenge = Fr::from_array(&env, &reduce(root));
     assert_eq!(
-        verifier.prepare_batch(&items).unwrap().challenge,
+        verifier.prepare_batch(&items, schedule).unwrap().challenge,
         challenge,
-        "{paths:?}"
+        "{schedule:?} {paths:?}"
     );
 
     let mut sums = [G1Point::infinity(&env), G1Point::infinity(&env)];
@@ -88,8 +94,8 @@ fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> b
             sum.0 = sum.0.clone() + term;
         }
     }
-    let (p0, p1) = verifier.batch_points(&items).unwrap();
-    assert_eq!([p0, p1], sums, "{paths:?}");
+    let (p0, p1) = verifier.batch_points(&items, schedule).unwrap();
+    assert_eq!([p0, p1], sums, "{schedule:?} {paths:?}");
     equations.iter().any(|pairs| pairs != &equations[0])
 }
 
@@ -110,10 +116,12 @@ fn batch_points_match_generated_references() {
                 order.resize(4, order[0]);
             }
             for _ in 0..2 {
-                if check_batch(circuit, group.flavour.into(), &vk, &order) {
-                    distinct += 1;
+                for &schedule in Schedule::ALL {
+                    if check_batch(circuit, group.flavour.into(), &vk, &order, schedule) {
+                        distinct += 1;
+                    }
+                    batches += 1;
                 }
-                batches += 1;
                 order.reverse();
             }
         }

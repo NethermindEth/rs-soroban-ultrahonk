@@ -5,7 +5,7 @@
 use super::{batch_opening_claim, MAX_MSM_SIZE};
 use crate::{
     field::Fr,
-    pairing::{carried_pair, pairing_points_are_default, DIRECT_RECURSION},
+    pairing::{carried_pair, pairing_points_are_default, Schedule},
     types::{G1Point, Proof, Transcript, VerificationKey, NUMBER_OF_PRECOMPUTED_ENTITIES},
     VerifyError,
 };
@@ -22,6 +22,7 @@ pub(crate) struct OpeningBatch<'a> {
     env: &'a Env,
     vk: &'a VerificationKey,
     challenge: &'a Fr,
+    schedule: Schedule,
     weight: Fr,
     infinity: G1Point,
     shared: [Fr; SHARED],
@@ -30,11 +31,17 @@ pub(crate) struct OpeningBatch<'a> {
 }
 
 impl<'a> OpeningBatch<'a> {
-    pub(crate) fn new(env: &'a Env, vk: &'a VerificationKey, challenge: &'a Fr) -> Self {
+    pub(crate) fn new(
+        env: &'a Env,
+        vk: &'a VerificationKey,
+        challenge: &'a Fr,
+        schedule: Schedule,
+    ) -> Self {
         Self {
             env,
             vk,
             challenge,
+            schedule,
             weight: Fr::one(env),
             infinity: G1Point::infinity(env),
             shared: Fr::zero_array(env),
@@ -45,7 +52,7 @@ impl<'a> OpeningBatch<'a> {
 
     pub(crate) fn push(&mut self, proof: &Proof, tp: &Transcript) -> Result<(), VerifyError> {
         let has_pair = !pairing_points_are_default(&proof.pairing_point_object);
-        if has_pair && !DIRECT_RECURSION {
+        if has_pair && self.schedule == Schedule::Folded {
             // The default verifier must send the entire batch through the fold.
             return Err(VerifyError::InvalidBatch);
         }
@@ -258,7 +265,7 @@ mod tests {
                     if n < 2 {
                         continue;
                     }
-                    let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+                    let mut batch = OpeningBatch::new(&env, &vk, &challenge, Schedule::Folded);
                     for (proof, tp) in &inputs[..n] {
                         batch.push(proof, tp).unwrap();
                     }
@@ -275,15 +282,17 @@ mod tests {
             let h = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
             let vk = h.vk();
             let challenge = Fr::one(&h.env);
-            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
-            let result = batch.push(&h.proof(), &h.transcript());
-            if cfg!(feature = "experimental-recursive-batch") {
-                assert_eq!(result, Ok(()));
-            } else {
-                assert_eq!(result, Err(VerifyError::InvalidBatch));
+            for &schedule in Schedule::ALL {
+                let mut batch = OpeningBatch::new(&h.env, &vk, &challenge, schedule);
+                let result = batch.push(&h.proof(), &h.transcript());
+                if schedule == Schedule::Folded {
+                    assert_eq!(result, Err(VerifyError::InvalidBatch));
+                } else {
+                    assert_eq!(result, Ok(()));
+                }
+                let empty = OpeningBatch::new(&h.env, &vk, &challenge, schedule);
+                assert_eq!(empty.aggregate(), Err(VerifyError::InvalidBatch));
             }
-            let empty = OpeningBatch::new(&h.env, &vk, &challenge);
-            assert_eq!(empty.aggregate(), Err(VerifyError::InvalidBatch));
         }
     }
 
@@ -323,7 +332,7 @@ mod tests {
         // Shplonk Q is at infinity with scalar one.
         proof.w1 = G1Point::generator(&env);
         let challenge = Fr::one(&env);
-        let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+        let mut batch = OpeningBatch::new(&env, &vk, &challenge, Schedule::Folded);
         batch.push(&proof, &tp).unwrap();
         batch.push(&proof, &tp).unwrap();
         assert!(batch.p0_terms.is_empty());
@@ -339,7 +348,7 @@ mod tests {
             let proof = h.proof();
             let transcript = h.transcript();
             let challenge = Fr::minus_one(&h.env);
-            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
+            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge, Schedule::Folded);
             let infinity = G1Point::infinity(&h.env);
             batch.push(&proof, &transcript).unwrap();
             for (i, point) in vk.commitments.iter().enumerate() {

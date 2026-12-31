@@ -77,23 +77,25 @@ that it stored itself.
 bb's Solidity verifiers check one proof at a time. `verify_batch` rejects an
 empty batch and calls `verify` for a single item. For two or more items, it
 derives the weights before evaluating any opening and checks one pairing
-for the batch. The default build shares the opening MSM when every proof
-starts with eight zero limbs. The opt-in `experimental-recursive-batch`
-feature also shares it when any proof carries pairing points.
+for the batch. `verify_batch` shares the opening MSM when every proof
+starts with eight zero limbs. The `experimental-recursive-batch` feature
+adds `verify_batch_separate_pairs`, which can also share the MSM when
+proofs carry pairing points. The method the caller chooses determines
+the schedule and root tag, even when another dependency enables the feature.
 
 | Where | bb 6.1 | This crate | What justifies the change | Test |
 | --- | --- | --- | --- | --- |
 | Batch weights | bb's recursive `aggregate_multiple` in [pairing_points.hpp](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenberg/cpp/src/barretenberg/stdlib/primitives/pairing_points.hpp#L94) derives separate 128-bit challenges from all the pairs. | `prepare_batch` hashes the ordered inputs that determine the pairs. Both paths use successive powers of the result. | The full proof binds the KZG quotient, which comes after the last challenge of the per-proof transcript. The argument below assumes a random oracle. | `batch_challenge_matches_independent_vectors`, `batch_challenge_binds_the_key_and_ordered_items` and `an_error_fitted_to_the_challenge_is_rejected` in `src/verifier.rs` |
 | Shared opening | Each proof has its own `batchMul`. | `OpeningBatch` combines coefficients for the key commitments and generator. One MSM gives the weighted sum of the first points. | Distributivity gives the same sum for both flavours. The opening claim still checks ZK consistency. | `distinct_openings_match_in_both_orders` in `src/verifier.rs`, `shared_openings_match_individual_sums_at_every_log_n` and `opposite_weights_cancel_the_shared_coefficients` in `src/shplemini/batch.rs` |
-| Pairing check | Each proof ends with its own `pairing(P0, P1)`. | By default, if any proof carries pairing points, each proof keeps its own opening and fold. Two MSMs combine the resulting pairs with the same weights on both sides. | Bilinearity preserves every valid batch. The bound below covers an invalid pair. | `batch_points_match_bbs_equations_in_order` in `src/verifier.rs`, `both_aggregates_match_individual_multiplications` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs` |
+| Pairing check | Each proof ends with its own `pairing(P0, P1)`. | In `verify_batch`, if any proof carries pairing points, each proof keeps its own opening and fold. Two MSMs combine the resulting pairs with the same weights on both sides. | Bilinearity preserves every valid batch. The bound below covers an invalid pair. | `batch_points_match_bbs_equations_in_order` in `src/verifier.rs`, `both_aggregates_match_individual_multiplications` and `a_batch_checks_the_carried_pairs` in `src/pairing.rs` |
 | Experimental recursive batch | The recursion separator depends on the evaluated opening. | Each non-default carried pair contributes a separate equation immediately after its opening. | The new domain fixes the equation order before weighting. The argument below awaits independent review. | `shared_openings_include_each_carried_equation_in_order` and `shared_openings_reject_a_bad_carried_pair_at_each_position` in `src/pairing.rs` |
 | Error order | Not applicable. | The first pass decodes items and checks lengths before hashing each item. The second pass runs all per-proof checks. A failed final pairing returns `ShpleminiFailed`. | A malformed proof still takes precedence over a public-input length error in the same item. When several items are invalid, the first error can differ from verifying them in sequence. | `a_bad_length_stops_the_batch_before_any_opening` and `an_invalid_proof_is_rejected_at_every_position` in `tests/it/batch.rs` |
 
 ### Shared opening
 
 The first pass checks proof lengths before inspecting the eight leading
-limbs. By default, any nonzero byte selects separate openings for the
-entire batch. Both builds parse each proof in full, validate the limbs
+limbs. In `verify_batch`, any nonzero byte selects separate openings for
+the entire batch. Both methods parse each proof in full, validate the limbs
 and points, and check the transcript, sumcheck and opening claim.
 An object with just one point at infinity is invalid.
 
@@ -127,8 +129,8 @@ and [ZK](https://github.com/AztecProtocol/aztec-packages/blob/v6.1.0/barretenber
 verification. The default batch therefore needs each opening before it
 can fold in the carried pair.
 
-With `experimental-recursive-batch`, a batch of at least two proofs
-assigns the next power of `c` to each opening and one more to each
+For batches of at least two proofs, `verify_batch_separate_pairs` assigns
+the next power of `c` to each opening and one more to each
 non-default carried pair. For example, if only the middle proof of
 three carries a pair, the four terms on each side are
 
@@ -160,8 +162,8 @@ weight[j] = c^j, for equation j = 0, ..., m-1
 
 | Schedule | Root tag | Equations |
 | --- | --- | --- |
-| Default build, or no carried pairs in either build | `UH-OPEN-BATCH-1` | `m = n`, one pair per proof after any fold |
-| Experimental build with `k > 0` carried pairs | `UH-OPEN-BATCH-2` | `m = n + k`, each carried pair follows its opening |
+| `verify_batch`, or either method with no carried pairs | `UH-OPEN-BATCH-1` | `m = n`, one pair per proof after any fold |
+| `verify_batch_separate_pairs` with `k > 0` carried pairs | `UH-OPEN-BATCH-2` | `m = n + k`, each carried pair follows its opening |
 
 The public-input length fixes the boundary with the proof. Each proof
 includes all eight pairing limbs and the final KZG quotient. The root

@@ -62,10 +62,10 @@
 //!
 //! # Cargo features
 //!
-//! `experimental-recursive-batch` is off by default. For batches of two or
-//! more proofs, it lets [`UltraHonkVerifier::verify_batch`] share the opening
-//! MSM by giving each carried pair its own weight. Single proofs keep the
-//! recursive fold. The experimental schedule awaits independent review.
+//! `experimental-recursive-batch` adds `UltraHonkVerifier::verify_batch_separate_pairs`.
+//! Call it explicitly to give each carried pair its own weight in batches
+//! of two or more proofs. [`UltraHonkVerifier::verify_batch`] always folds
+//! carried pairs. The experimental method awaits independent review.
 
 mod ec;
 mod field;

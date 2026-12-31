@@ -71,9 +71,9 @@ cannot be decoded as a `BatchItem` returns `VerifyError::InvalidBatch`.
 Two or more proofs share a pairing check. If no proof carries pairing
 points, they also share the opening multi-scalar multiplication (MSM).
 The verifier combines the coefficients for each key commitment and the
-generator across proofs. By default, a batch with any carried pair needs
-separate openings. The verifier uses each recursive proof's opening to
-derive its recursion separator before combining the pairs.
+generator across proofs. When any proof carries a pair, `verify_batch`
+evaluates the openings separately. It uses each recursive proof's
+opening to derive its recursion separator before combining the pairs.
 
 The verifier derives the weights for the shared check from the key hash,
 flavour, batch size and ordered proofs with their public inputs. Each proof
@@ -81,17 +81,22 @@ includes its KZG quotient. A single proof uses no batch weights.
 
 ### Recursive batches
 
-By default a batch of `n` proofs checks `m = n` pairing equations after
-folding. The opt-in Cargo feature `experimental-recursive-batch` lets the
-verifier share the opening MSM across recursive and mixed batches too.
-Each proof contributes its opening, followed immediately by its carried
-pair if present. With `k` carried pairs the batch checks `m = n + k`
-equations. A batch of one always uses the original recursive fold.
+The library's `verify_batch` always folds carried pairs into their openings.
+A batch of `n` proofs checks `m = n` pairing equations. Enabling
+`experimental-recursive-batch` anywhere in the dependency graph leaves
+this method unchanged.
+
+To share the opening MSM across recursive and mixed batches, enable the
+feature and call `verify_batch_separate_pairs`. For two or more proofs,
+each opening is followed by its carried pair, if present. With `k` carried
+pairs the batch checks `m = n + k` equations. Both methods call `verify`
+for a single proof.
 
 **Batch verification awaits independent cryptographic review.**
-Enabling the feature on the contract forwards it to the verifier.
-An all-features build enables it too. Leave it off to keep the default
-fold. The build determines how the verifier handles carried pairs.
+The Soroban contract exposes one `verify_batch` entry point. It calls the
+experimental method only when the contract's own
+`experimental-recursive-batch` feature is enabled, including in an
+all-features build.
 
 For `m` fixed equations with at least one invalid equation, a uniform
 field challenge gives a false acceptance bound of `(m - 1) / r`, where

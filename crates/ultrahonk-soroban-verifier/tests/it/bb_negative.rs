@@ -1,6 +1,6 @@
 //! bb v6.1.0's negative tests, as mutations of the fixtures.
 
-use super::batch::{verify_batch, Item};
+use super::batch::{batch_items, Item, METHODS};
 use ruint::{aliases::U256, uint};
 use soroban_sdk::crypto::bn254::Bn254G1Affine;
 use std::{fs, path::Path, process::Command};
@@ -259,13 +259,16 @@ fn batches_reject_each_mutant_with_the_single_proof_error() {
             }
             let bad: Item = (&mutant.proof, &mutant.public_inputs);
             for items in [&[valid, bad][..], &[bad, valid, valid][..]] {
-                assert_eq!(
-                    verify_batch(&h, items),
-                    Err(case.err),
-                    "{flavour:?} {} in a batch of {}",
-                    case.bb_test,
-                    items.len()
-                );
+                let batch = batch_items(&h, items);
+                for &(verify, separate) in METHODS {
+                    assert_eq!(
+                        verify(&h.verifier, &batch),
+                        Err(case.err),
+                        "{flavour:?} {} in a batch of {} separate={separate}",
+                        case.bb_test,
+                        items.len()
+                    );
+                }
             }
         }
     }
