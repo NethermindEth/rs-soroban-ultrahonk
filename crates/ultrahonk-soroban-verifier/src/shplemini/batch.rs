@@ -168,8 +168,113 @@ impl MsmTerms {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{test_support::HarnessExt, Flavour};
-    use ultrahonk_test_utils::{test_env, Harness};
+    use crate::{
+        shplemini::verify_shplemini,
+        test_support::{zero_inputs, HarnessExt},
+        types::{Wire, CONST_PROOF_SIZE_LOG_N},
+        Flavour,
+    };
+    use ultrahonk_test_utils::{test_env, Harness, RECURSIVE_CIRCUIT};
+
+    // Give each commitment a distinct multiple of G so that assigning a
+    // proof's scalar to a shared base changes the result.
+    fn distinct_openings(
+        env: &Env,
+        flavour: Flavour,
+        log_n: usize,
+    ) -> (VerificationKey, std::vec::Vec<(Proof, Transcript)>) {
+        let (mut proof, mut tp, mut vk) = zero_inputs(env, flavour, log_n);
+        let g = G1Point::generator(env);
+        let mut point = g.clone();
+        let mut next_point = || {
+            point.0 = env.crypto().bn254().g1_add(&point.0, &g.0);
+            point.clone()
+        };
+        let mut k = 1;
+        let mut next_scalar = || {
+            k += 1;
+            Fr::from_u64(env, k)
+        };
+        vk.commitments.fill_with(&mut next_point);
+        vk.commitments[Wire::QLookup.index()] = G1Point::infinity(env);
+
+        let mut inputs = std::vec::Vec::new();
+        for _ in 0..4 {
+            proof.w1 = next_point();
+            proof.w2 = next_point();
+            proof.w3 = next_point();
+            proof.w4 = next_point();
+            proof.z_perm = next_point();
+            proof.lookup_inverses = next_point();
+            proof.lookup_read_counts = next_point();
+            proof.lookup_read_tags = next_point();
+            proof.gemini_fold_comms[..log_n - 1].fill_with(&mut next_point);
+            proof.shplonk_q = next_point();
+            proof.kzg_quotient = next_point();
+            proof.sumcheck_evaluations.fill_with(&mut next_scalar);
+            proof.gemini_a_evaluations[..log_n].fill_with(&mut next_scalar);
+            if let Some(zk) = &mut proof.zk {
+                zk.gemini_masking_poly = next_point();
+                zk.gemini_masking_eval = next_scalar();
+                zk.libra_commitments.fill_with(&mut next_point);
+                // With libra_evaluation also zero, the consistency check holds.
+                zk.libra_poly_evals = Fr::zero_array(env);
+            }
+            tp.sumcheck_u_challenges[..log_n].fill_with(&mut next_scalar);
+            tp.rho = next_scalar();
+            tp.gemini_r = next_scalar();
+            tp.shplonk_nu = next_scalar();
+            tp.shplonk_z = next_scalar();
+            inputs.push((proof.clone(), tp.clone()));
+        }
+        (vk, inputs)
+    }
+
+    #[test]
+    fn shared_openings_match_individual_sums_at_every_log_n() {
+        for flavour in Flavour::all() {
+            for log_n in 1..=CONST_PROOF_SIZE_LOG_N {
+                let env = test_env();
+                let (vk, inputs) = distinct_openings(&env, flavour, log_n);
+                let challenge = Fr::from_u64(&env, 7);
+                let bn = env.crypto().bn254();
+                let mut sums = [G1Point::infinity(&env), G1Point::infinity(&env)];
+                for (i, (proof, tp)) in inputs.iter().enumerate() {
+                    let (p0, p1) = verify_shplemini(&env, proof, &vk, tp).unwrap();
+                    let weight = challenge.pow(i as u64);
+                    for (sum, point) in sums.iter_mut().zip([p0, p1]) {
+                        sum.0 = bn.g1_add(&sum.0, &bn.g1_mul(&point.0, &weight.0));
+                    }
+                    let n = i + 1;
+                    if n < 2 {
+                        continue;
+                    }
+                    let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+                    for (proof, tp) in &inputs[..n] {
+                        batch.push(proof, tp).unwrap();
+                    }
+                    let (p0, p1) = batch.aggregate().unwrap();
+                    assert_eq!([p0, p1], sums, "{flavour:?} log_n={log_n} n={n}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn shared_openings_reject_carried_pairs_and_empty_batches() {
+        for flavour in Flavour::all() {
+            let h = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
+            let vk = h.vk();
+            let challenge = Fr::one(&h.env);
+            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
+            assert_eq!(
+                batch.push(&h.proof(), &h.transcript()),
+                Err(VerifyError::InvalidBatch)
+            );
+            let empty = OpeningBatch::new(&h.env, &vk, &challenge);
+            assert_eq!(empty.aggregate(), Err(VerifyError::InvalidBatch));
+        }
+    }
 
     #[test]
     fn chunks_preserve_point_and_scalar_order_across_boundaries() {
