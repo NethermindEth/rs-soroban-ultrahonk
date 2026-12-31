@@ -90,12 +90,12 @@ struct ConsistencyEvals {
     lagrange_last: Fr,
 }
 
-// One round contributes sum_j u^j / e_j. Starting at the highest power,
-// each Horner step replaces n/m with 1/e + u*n/m = (m + u*n*e)/(m*e).
-fn round_fraction(one: &Fr, u: &Fr, denominators: &[Fr; LIBRA_UNIVARIATES_LENGTH]) -> (Fr, Fr) {
-    let [rest @ .., last] = denominators;
-    let mut n = one.clone();
-    let mut m = last.clone();
+// Evaluate sum_j u^j / e_j. Start with 1/e7 + u/e8, then each Horner
+// step replaces n/m with 1/e + u*n/m = (m + u*n*e)/(m*e).
+fn round_fraction(u: &Fr, denominators: &[Fr; LIBRA_UNIVARIATES_LENGTH]) -> (Fr, Fr) {
+    let [rest @ .., e7, e8] = denominators;
+    let mut n = e8 + &(u * e7);
+    let mut m = e7 * e8;
     for e in rest.iter().rev() {
         n = &m + &(u * &n * e);
         m = m * e;
@@ -123,23 +123,34 @@ fn consistency_evals(
         return Err(VerifyError::GeminiChallengeInSubgroup);
     }
 
+    let generator = Fr::from_array(env, &SUBGROUP_GENERATOR);
     let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
+    let round_step = generator_inverse.pow(LIBRA_UNIVARIATES_LENGTH as u64);
+    let mut powers = Fr::zero_array::<LIBRA_UNIVARIATES_LENGTH>(env);
+    powers[0] = one.clone();
+    powers[1] = generator.clone();
+    for j in 2..LIBRA_UNIVARIATES_LENGTH {
+        powers[j] = &powers[j - 1] * &generator;
+    }
+
+    // In round i, y = r * g^-(1+9i). Multiplying numerator and denominator
+    // by g^j gives (u*g)^j / (y - g^j), so every round uses the same powers.
+    let fraction = |y: &Fr, u: &Fr| {
+        let round = array::from_fn(|j| y - &powers[j]);
+        round_fraction(&(u * &generator), &round)
+    };
     let first = gemini_r - &one;
-    let mut root_power = gemini_r.clone();
-    let mut sum_num = Fr::zero(env);
-    let mut sum_den = one.clone();
-    for u in u_challenges.iter().take(squares.len()) {
-        let round = array::from_fn(|_| {
-            root_power = &root_power * &generator_inverse;
-            &root_power - &one
-        });
-        let (n, m) = round_fraction(&one, u, &round);
+    let mut y = gemini_r * &generator_inverse;
+    let (mut sum_num, mut sum_den) = fraction(&y, &u_challenges[0]);
+    for u in u_challenges.iter().take(squares.len()).skip(1) {
+        y = y * &round_step;
+        let (n, m) = fraction(&y, u);
         sum_num = sum_num * &m + &(n * &sum_den);
         sum_den = sum_den * &m;
     }
 
     // g^(-255) = g. The first and last inverses also give the two boundary evaluations.
-    let last = Fr::from_array(env, &SUBGROUP_GENERATOR) * gemini_r - &one;
+    let last = &generator * gemini_r - &one;
     let mut inverted = Fr::zero_array::<3>(env);
     batch_inverse(&[first, sum_den, last], &mut inverted)
         .map_err(|_| VerifyError::ConsistencyCheckFailed)?;
