@@ -7,6 +7,10 @@
 - Added `VerifyError::InvalidBatch` (9212) for empty batches and elements that
   cannot be decoded as `BatchItem`. Downstream code that matches `VerifyError`
   exhaustively needs a new arm.
+- The opening check now skips points at infinity. Across 19 circuit and
+  flavour combinations, this saved an average of 5.4% of CPU instructions
+  for a single proof and 6.0% for a batch of two. When no points can be
+  skipped, the extra comparisons slightly increase the cost.
 - Batch verification now derives the pairing weights from the key hash,
   flavour, batch size and ordered proofs with their public inputs. This adds
   one hash per proof for batches of two or more. A single proof goes through
