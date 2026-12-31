@@ -13,18 +13,25 @@ env:
   CARGO_INCREMENTAL: 0
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   testnet-e2e:
-    name: Testnet E2E (nightly)
+    name: Testnet E2E (${{ matrix.ref || github.ref_name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # An empty ref keeps manual runs on the commit selected at dispatch.
+        ref: ${{ fromJSON(github.event_name == 'schedule' && '["main", "experimental-optimizations"]' || '[""]') }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.ref }}
 
       - name: Install Rust toolchain
         run: |
