@@ -103,14 +103,16 @@ fn round_fraction(u: &Fr, denominators: &[Fr; LIBRA_UNIVARIATES_LENGTH]) -> (Fr,
     (n, m)
 }
 
-/// Computes the evaluations at `gemini_r`. Rejects a `gemini_r` in the subgroup, so no
-/// denominator is zero.
+/// Evaluates at `gemini_r` and rejects subgroup elements before forming denominators.
+/// Pass exactly the first `log_n` entries of `compute_squares`. The slice length
+/// determines how many rounds to read, and its first entry is `gemini_r`.
 // bb v6.1.0: honk_zk_contract.hpp, checkEvalsConsistency, up to lagrangeLast
 fn consistency_evals(
     env: &Env,
     squares: &[Fr],
     u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
 ) -> Result<ConsistencyEvals, VerifyError> {
+    debug_assert!((1..=CONST_PROOF_SIZE_LOG_N).contains(&squares.len()));
     let gemini_r = &squares[0];
     let one = Fr::one(env);
     // Only the first log_n squares are populated. The ninth is r^256.
@@ -174,7 +176,6 @@ fn check_evals_consistency(
     u_challenges: &[Fr; CONST_PROOF_SIZE_LOG_N],
     libra_eval: &Fr,
 ) -> Result<(), VerifyError> {
-    let gemini_r = &squares[0];
     let ConsistencyEvals {
         vanishing_poly_eval,
         challenge_poly_eval,
@@ -182,6 +183,7 @@ fn check_evals_consistency(
         lagrange_last,
     } = consistency_evals(env, squares, u_challenges)?;
 
+    let gemini_r = &squares[0];
     let generator_inverse = Fr::from_array(env, &SUBGROUP_GENERATOR_INVERSE);
     let mut diff = &lagrange_first * &libra_poly_evals[2];
     diff = diff
@@ -1117,20 +1119,18 @@ mod tests {
         env.cost_estimate().budget().reset_unlimited();
         let g = Fr::from_array(&env, &SUBGROUP_GENERATOR);
         let zero = Fr::zero_array(&env);
-        // With log n 5 the check leaves out the denominators of most of these.
+        let u = Fr::zero_array(&env);
         for i in 0..SUBGROUP_SIZE {
             let r = g.pow(i as u64);
-            assert_eq!(
-                check_evals_consistency(
-                    &env,
-                    &zero,
-                    &compute_squares(&env, &r, 5)[..5],
-                    &Fr::zero_array(&env),
-                    &zero[0]
-                ),
-                Err(VerifyError::GeminiChallengeInSubgroup),
-                "r = g^{i}"
-            );
+            // At log n 9 the check can first reuse squares[8] instead of computing r^256.
+            for log_n in [1, 8, 9, CONST_PROOF_SIZE_LOG_N] {
+                let squares = compute_squares(&env, &r, log_n);
+                assert_eq!(
+                    check_evals_consistency(&env, &zero, &squares[..log_n], &u, &zero[0]),
+                    Err(VerifyError::GeminiChallengeInSubgroup),
+                    "log n {log_n}, r = g^{i}"
+                );
+            }
         }
     }
 
