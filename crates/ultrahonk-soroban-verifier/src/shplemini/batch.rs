@@ -174,6 +174,7 @@ mod tests {
         types::{Wire, CONST_PROOF_SIZE_LOG_N},
         Flavour,
     };
+    use soroban_sdk::xdr::ContractCostType;
     use ultrahonk_test_utils::{test_env, Harness, RECURSIVE_CIRCUIT};
 
     // Give each commitment a distinct multiple of G so that assigning a
@@ -288,6 +289,10 @@ mod tests {
                 terms.push(&env, &point, &scalar.0);
             }
             assert!(!terms.is_empty());
+            let buffered = n % MAX_MSM_SIZE;
+            assert_eq!(terms.used, buffered);
+            assert_eq!(terms.points.len() as usize, n - buffered);
+            assert_eq!(terms.scalars.len() as usize, n - buffered);
             let (points, scalars) = terms.finish(&env);
             assert_eq!(points.len(), n as u32);
             assert_eq!(scalars.len(), n as u32);
@@ -299,6 +304,24 @@ mod tests {
     }
 
     #[test]
+    fn zero_scalars_and_infinity_points_leave_the_opening_empty() {
+        let env = test_env();
+        let (mut proof, mut tp, vk) = zero_inputs(&env, Flavour::NonZk, 1);
+        tp.gemini_r = Fr::from_u64(&env, 3);
+        tp.shplonk_z = Fr::from_u64(&env, 5);
+        // W1 is finite with a zero scalar because rho is zero.
+        // Shplonk Q is at infinity with scalar one.
+        proof.w1 = G1Point::generator(&env);
+        let challenge = Fr::one(&env);
+        let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+        batch.push(&proof, &tp).unwrap();
+        batch.push(&proof, &tp).unwrap();
+        assert!(batch.opening.is_empty());
+        let infinity = G1Point::infinity(&env);
+        assert_eq!(batch.aggregate(), Ok((infinity.clone(), infinity)));
+    }
+
+    #[test]
     fn opposite_weights_cancel_the_shared_coefficients() {
         for flavour in Flavour::all() {
             let h = Harness::default(flavour.into());
@@ -307,12 +330,26 @@ mod tests {
             let transcript = h.transcript();
             let challenge = Fr::minus_one(&h.env);
             let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
-            for _ in 0..2 {
-                batch.push(&proof, &transcript).unwrap();
-            }
-            assert!(batch.shared.iter().all(Fr::is_zero));
             let infinity = G1Point::infinity(&h.env);
+            batch.push(&proof, &transcript).unwrap();
+            for (i, point) in vk.commitments.iter().enumerate() {
+                assert_eq!(
+                    batch.shared[i].is_zero(),
+                    *point == infinity,
+                    "{flavour:?} key {i}"
+                );
+            }
+            assert!(!batch.shared[NUMBER_OF_PRECOMPUTED_ENTITIES].is_zero());
+
+            batch.push(&proof, &transcript).unwrap();
+            assert!(batch.shared.iter().all(Fr::is_zero));
+            // Cancelled slots must not reach the host MSM.
+            let unshared_terms = batch.opening.points.len() as u64 + batch.opening.used as u64;
+            let budget = h.env.cost_estimate().budget();
+            let inputs = || budget.tracker(ContractCostType::Bn254G1Msm).inputs.unwrap();
+            let before = inputs();
             assert_eq!(batch.aggregate(), Ok((infinity.clone(), infinity)));
+            assert_eq!(inputs() - before, unshared_terms, "{flavour:?}");
         }
     }
 }
