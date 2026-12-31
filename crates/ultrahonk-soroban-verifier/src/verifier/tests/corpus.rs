@@ -1,6 +1,6 @@
 //! Check the private batch challenge and both sums before the pairing check.
 
-use super::{batch_points, BatchItem, Flavour, Fr, G1Point, HostVec, UltraHonkVerifier};
+use super::{BatchItem, Flavour, Fr, G1Point, HostVec, UltraHonkVerifier};
 use ruint::aliases::U256;
 use sha3::{Digest, Keccak256};
 use soroban_sdk::Bytes;
@@ -59,7 +59,7 @@ fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> b
     }
     let challenge = Fr::from_array(&env, &reduce(root));
     assert_eq!(
-        verifier.batch_challenge(&items).unwrap(),
+        verifier.prepare_batch(&items).unwrap().challenge,
         challenge,
         "{paths:?}"
     );
@@ -73,7 +73,7 @@ fn check_batch(circuit: &str, flavour: Flavour, vk: &[u8], paths: &[&Path]) -> b
             sum.0 = sum.0.clone() + term;
         }
     }
-    let (p0, p1) = batch_points(&verifier, &items);
+    let (p0, p1) = verifier.batch_points(&items).unwrap();
     assert_eq!([p0, p1], sums, "{paths:?}");
     pairs.iter().any(|pair| pair != &pairs[0])
 }

@@ -1,5 +1,6 @@
 //! bb v6.1.0's negative tests, as mutations of the fixtures.
 
+use super::batch::{verify_batch, Item};
 use ruint::{aliases::U256, uint};
 use soroban_sdk::crypto::bn254::Bn254G1Affine;
 use std::{fs, path::Path, process::Command};
@@ -241,6 +242,30 @@ fn every_case_is_rejected() {
             for (case, mutant) in mutants(&harness.fixture, flavour) {
                 let got = harness.verify(&mutant.proof, &mutant.public_inputs);
                 assert_eq!(got, Err(case.err), "{name} {flavour:?} {}", case.bb_test);
+            }
+        }
+    }
+}
+
+#[test]
+fn batches_reject_each_mutant_with_the_single_proof_error() {
+    for flavour in Flavour::all() {
+        let h = Harness::default(flavour);
+        let valid: Item = (&h.fixture.proof, &h.fixture.public_inputs);
+        for (case, mutant) in mutants(&h.fixture, flavour) {
+            // The batch length checks have their own error-order tests.
+            if matches!(case.err, ProofLength | PublicInputsLength) {
+                continue;
+            }
+            let bad: Item = (&mutant.proof, &mutant.public_inputs);
+            for items in [&[valid, bad][..], &[bad, valid, valid][..]] {
+                assert_eq!(
+                    verify_batch(&h, items),
+                    Err(case.err),
+                    "{flavour:?} {} in a batch of {}",
+                    case.bb_test,
+                    items.len()
+                );
             }
         }
     }

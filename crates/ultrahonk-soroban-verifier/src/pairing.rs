@@ -11,8 +11,10 @@
 //! A circuit that verifies no proof has an object of eight zero limbs, and
 //! there is nothing to fold.
 //!
-//! [`PairingBatch`] carries the same idea across proofs: each proof ends with
-//! one folded pair, and one pairing check covers a random combination of them.
+//! One pairing check covers the weighted sum of all pairs in a batch. If
+//! any proof carries pairing points, [`PairingBatch`] combines the pairs
+//! after folding. Otherwise [`crate::shplemini::OpeningBatch`] computes the
+//! same two sums directly from the opening claims.
 
 use crate::ec::{LHS_G2_BYTES, RHS_G2_BYTES};
 use crate::field::Fr;
@@ -144,7 +146,10 @@ pub(crate) fn fold_and_check_pairing(
     p0: &G1Point,
     p1: &G1Point,
 ) -> Result<(), VerifyError> {
-    let (p0, p1) = fold_pairing_points(env, pairing_point_object, p0, p1)?;
+    check_pair(env, fold_pairing_points(env, pairing_point_object, p0, p1)?)
+}
+
+pub(crate) fn check_pair(env: &Env, (p0, p1): (G1Point, G1Point)) -> Result<(), VerifyError> {
     if pairing_check(env, p0.as_bn254(), p1.as_bn254()) {
         Ok(())
     } else {
@@ -233,13 +238,9 @@ impl PairingBatch {
         ))
     }
 
-    pub(crate) fn check(self, env: &Env) -> Result<(), VerifyError> {
-        let (p0, p1) = self.aggregate(env)?;
-        if pairing_check(env, p0.as_bn254(), p1.as_bn254()) {
-            Ok(())
-        } else {
-            Err(VerifyError::ShpleminiFailed)
-        }
+    #[cfg(test)]
+    fn check(self, env: &Env) -> Result<(), VerifyError> {
+        check_pair(env, self.aggregate(env)?)
     }
 }
 

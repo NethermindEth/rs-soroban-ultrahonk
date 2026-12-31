@@ -4,13 +4,14 @@ use soroban_sdk::{crypto::bn254::Bn254G1Affine, xdr::ContractCostType, Vec as Ho
 use std::{fs, path::Path};
 use ultrahonk_soroban_verifier::{BatchItem, Flavour, VerifyError};
 use ultrahonk_test_utils::{
-    circuits, with_bytes, Harness, Region, DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT,
+    circuits, with_bytes, Harness, Region, DEFAULT_CIRCUIT, NUMBER_OF_PRECOMPUTED_ENTITIES,
+    RECURSIVE_CIRCUIT,
 };
 
 /// A proof and its public inputs.
-type Item<'a> = (&'a [u8], &'a [u8]);
+pub(super) type Item<'a> = (&'a [u8], &'a [u8]);
 
-fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
+pub(super) fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
     let mut batch = HostVec::new(&harness.env);
     for (proof, public_inputs) in items {
         batch.push_back(BatchItem {
@@ -46,21 +47,82 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
             let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
-            let pairings = || {
-                harness
-                    .env
-                    .cost_estimate()
-                    .budget()
-                    .tracker(ContractCostType::Bn254Pairing)
-                    .iterations
-            };
-            let before = pairings();
+            let calls = |ty| harness.env.cost_estimate().budget().tracker(ty).iterations;
+            let before = calls(ContractCostType::Bn254Pairing);
+            let msms = calls(ContractCostType::Bn254G1Msm);
             assert_eq!(
                 verify_batch(&harness, &[item; 3]),
                 Ok(()),
                 "{name} {flavour:?}"
             );
-            assert_eq!(pairings() - before, 1, "{name} {flavour:?}");
+            assert_eq!(
+                calls(ContractCostType::Bn254Pairing) - before,
+                1,
+                "{name} {flavour:?}"
+            );
+            let expected = if name == RECURSIVE_CIRCUIT { 5 } else { 2 };
+            assert_eq!(
+                calls(ContractCostType::Bn254G1Msm) - msms,
+                expected,
+                "{name} {flavour:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn two_ordinary_proofs_use_one_msm_and_one_quotient_multiplication() {
+    use ContractCostType::{Bn254G1Add, Bn254G1Msm, Bn254G1Mul, Bn254Pairing};
+    for flavour in Flavour::all() {
+        let h = Harness::default(flavour);
+        let item: Item = (&h.fixture.proof, &h.fixture.public_inputs);
+        let counts = || {
+            [Bn254G1Msm, Bn254G1Mul, Bn254G1Add, Bn254Pairing]
+                .map(|ty| h.env.cost_estimate().budget().tracker(ty).iterations)
+        };
+        let before = counts();
+        assert_eq!(verify_batch(&h, &[item; 2]), Ok(()));
+        assert_eq!(counts(), before.map(|n| n + 1));
+    }
+}
+
+#[test]
+fn ordinary_batches_pay_for_the_key_and_generator_only_once() {
+    for flavour in Flavour::all() {
+        let h = Harness::default(flavour);
+        let item: Item = (&h.fixture.proof, &h.fixture.public_inputs);
+        let points = h.fixture.bb_values.points("shplemini.commitments");
+        let scalars = h.fixture.bb_values.words("shplemini.scalars");
+        assert_eq!(points.len(), scalars.len());
+        let start = 1 + usize::from(flavour.is_zk());
+        let key = start..start + NUMBER_OF_PRECOMPUTED_ENTITIES;
+        let generator = points.len() - 2;
+        let mut shared = 0;
+        let mut per_proof = 0;
+        for (i, (point, scalar)) in points.iter().zip(&scalars).enumerate() {
+            if *point == [0; 64] || *scalar == [0; 32] {
+                continue;
+            }
+            if key.contains(&i) || i == generator {
+                shared += 1;
+            } else {
+                per_proof += 1;
+            }
+        }
+
+        let budget = h.env.cost_estimate().budget();
+        let inputs = || budget.tracker(ContractCostType::Bn254G1Msm).inputs.unwrap();
+        // Repeating this proof leaves every active shared coefficient nonzero.
+        // Only the batch of three uses a second MSM for the quotients.
+        let items = [item; 3];
+        for (n, quotients) in [(2, 0), (3, 3)] {
+            let before = inputs();
+            assert_eq!(verify_batch(&h, &items[..n]), Ok(()));
+            assert_eq!(
+                inputs() - before,
+                shared + n as u64 * per_proof + quotients,
+                "{flavour:?} batch of {n}"
+            );
         }
     }
 }

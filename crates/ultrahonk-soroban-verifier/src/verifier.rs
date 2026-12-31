@@ -3,15 +3,17 @@
 use crate::field::Fr;
 use crate::flavour::Flavour;
 use crate::hash::{hash32, hash_to_fr};
-use crate::pairing::{fold_and_check_pairing, PairingBatch};
+use crate::pairing::{check_pair, fold_and_check_pairing, PairingBatch};
 use crate::proof::{check_proof_length, load_proof};
 use crate::public_inputs::{
     check_public_inputs, check_public_inputs_length, compute_public_input_delta,
 };
-use crate::shplemini::verify_shplemini;
+use crate::shplemini::{verify_shplemini, OpeningBatch};
 use crate::sumcheck::verify_sumcheck;
 use crate::transcript::generate_transcript;
-use crate::types::{G1Point, VerificationKey, PAIRING_POINTS_SIZE};
+use crate::types::{
+    G1Point, Proof, Transcript, VerificationKey, FIELD_ELEMENT_SIZE, PAIRING_POINTS_SIZE,
+};
 use crate::vk;
 use soroban_sdk::crypto::bn254::Bn254Fr;
 use soroban_sdk::{
@@ -135,6 +137,11 @@ impl BatchItem {
     }
 }
 
+struct BatchPlan {
+    challenge: Fr,
+    has_carried_pair: bool,
+}
+
 /// A verifier bound to a Soroban environment, a proof flavour and a validated
 /// verification key.
 ///
@@ -211,11 +218,15 @@ impl UltraHonkVerifier {
     ///
     /// A single proof goes through [`Self::verify`]. For `n >= 2`, the verifier
     /// hashes the ordered proofs and public inputs with the key hash, flavour
-    /// and count to weight one shared pairing check. For fixed pairs with at
-    /// least one invalid pair, a uniform challenge gives a false acceptance
-    /// bound of `(n - 1) / r`. Reducing a random 256-bit digest modulo the
-    /// scalar-field order `r` gives a bound of `6 * (n - 1) / 2^256` per
-    /// distinct batch hash input, assuming no collisions in the inputs' hashes.
+    /// and count to weight one shared pairing check. The proofs also share
+    /// the opening MSM unless any of them carries pairing points. In that
+    /// case the verifier evaluates every opening separately before folding.
+    ///
+    /// For fixed pairs with at least one invalid pair, a uniform challenge
+    /// bounds false acceptance by `(n - 1) / r`. Reducing a random digest
+    /// of 256 bits modulo the scalar-field order `r` gives a bound of
+    /// `6 * (n - 1) / 2^256` per distinct batch hash input, assuming no
+    /// collisions in the inputs' hashes.
     ///
     /// # Errors
     ///
@@ -233,12 +244,15 @@ impl UltraHonkVerifier {
                     .map_err(|_| VerifyError::InvalidBatch)?;
                 self.verify(&item.proof, &item.public_inputs)
             }
-            _ => self.batch_pairs(items)?.check(&self.env),
+            _ => check_pair(&self.env, self.batch_points(items)?),
         }
     }
 
     /// Bind the complete ordered batch before evaluating any opening.
-    fn batch_challenge(&self, items: &HostVec<BatchItem>) -> Result<Fr, VerifyError> {
+    fn prepare_batch(&self, items: &HostVec<BatchItem>) -> Result<BatchPlan, VerifyError> {
+        const PAIR_BYTES: usize = PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE;
+        let default_pair = Bytes::from_array(&self.env, &[0; PAIR_BYTES]);
+        let mut has_carried_pair = false;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
         let mut root = Bytes::from_slice(&self.env, b"UH-OPEN-BATCH-1");
@@ -253,13 +267,42 @@ impl UltraHonkVerifier {
                 load_proof(&self.env, self.flavour, log_n, &item.proof)?;
                 return Err(error);
             }
+            // Eight zero limbs are the default. This only selects a path.
+            // Both paths still parse and validate every proof in full.
+            if !has_carried_pair {
+                has_carried_pair = item.proof.slice(..PAIR_BYTES as u32) != default_pair;
+            }
             root.append(item.digest().as_ref());
         }
-        Ok(hash_to_fr(&root))
+        Ok(BatchPlan {
+            challenge: hash_to_fr(&root),
+            has_carried_pair,
+        })
     }
 
-    fn batch_pairs(&self, items: &HostVec<BatchItem>) -> Result<PairingBatch, VerifyError> {
-        let challenge = self.batch_challenge(items)?;
+    fn batch_points(&self, items: &HostVec<BatchItem>) -> Result<(G1Point, G1Point), VerifyError> {
+        let plan = self.prepare_batch(items)?;
+        if plan.has_carried_pair {
+            return self.evaluated_batch_points(items, plan.challenge);
+        }
+
+        let mut batch = OpeningBatch::new(&self.env, &self.vk, &plan.challenge);
+        for item in items.try_iter() {
+            let item = item.map_err(|_| VerifyError::InvalidBatch)?;
+            let (proof, transcript) =
+                self.verify_through_sumcheck(&item.proof, &item.public_inputs)?;
+            batch.push(&proof, &transcript)?;
+        }
+        batch.aggregate()
+    }
+
+    // Recursion needs each opening pair before the fold. This also gives
+    // the reference result for the shared opening in tests.
+    fn evaluated_batch_points(
+        &self,
+        items: &HostVec<BatchItem>,
+        challenge: Fr,
+    ) -> Result<(G1Point, G1Point), VerifyError> {
         let mut batch = PairingBatch::new(&self.env, challenge);
         for item in items.try_iter() {
             let item = item.map_err(|_| VerifyError::InvalidBatch)?;
@@ -267,7 +310,7 @@ impl UltraHonkVerifier {
                 self.verify_to_pair(&item.proof, &item.public_inputs)?;
             batch.push(&self.env, &pairing_point_object, &p0, &p1)?;
         }
-        Ok(batch)
+        batch.aggregate(&self.env)
     }
 
     /// Verify a proof against the loaded key.
@@ -307,6 +350,16 @@ impl UltraHonkVerifier {
         proof_bytes: &Bytes,
         public_inputs_bytes: &Bytes,
     ) -> Result<([Fr; PAIRING_POINTS_SIZE], G1Point, G1Point), VerifyError> {
+        let (proof, transcript) = self.verify_through_sumcheck(proof_bytes, public_inputs_bytes)?;
+        let (p0, p1) = verify_shplemini(&self.env, &proof, &self.vk, &transcript)?;
+        Ok((proof.pairing_point_object, p0, p1))
+    }
+
+    fn verify_through_sumcheck(
+        &self,
+        proof_bytes: &Bytes,
+        public_inputs_bytes: &Bytes,
+    ) -> Result<(Proof, Transcript), VerifyError> {
         let env = &self.env;
         let log_n =
             usize::try_from(self.vk.log_circuit_size).map_err(|_| VerifyError::ProofLength)?;
@@ -325,8 +378,7 @@ impl UltraHonkVerifier {
         )?;
 
         verify_sumcheck(env, &proof, &transcript, &self.vk)?;
-        let (p0, p1) = verify_shplemini(env, &proof, &self.vk, &transcript)?;
-        Ok((proof.pairing_point_object, p0, p1))
+        Ok((proof, transcript))
     }
 }
 
@@ -459,7 +511,7 @@ mod tests {
             assert_eq!(hex::encode(other.digest().to_array()), second);
             let items = HostVec::from_array(&h.env, [item, other]);
             assert_eq!(
-                hex::encode(v.batch_challenge(&items).unwrap().to_bytes()),
+                hex::encode(v.prepare_batch(&items).unwrap().challenge.to_bytes()),
                 challenge
             );
         }
@@ -471,8 +523,9 @@ mod tests {
             let h = Harness::default(flavour.into());
             let (v, item) = batch_fixture(&h);
             let digest = |items: &[BatchItem]| {
-                v.batch_challenge(&HostVec::from_slice(&h.env, items))
+                v.prepare_batch(&HostVec::from_slice(&h.env, items))
                     .unwrap()
+                    .challenge
             };
             let copies = [item.clone(), item.clone(), item.clone()];
             let original = digest(&copies);
@@ -482,8 +535,9 @@ mod tests {
             assert_ne!(
                 original,
                 other
-                    .batch_challenge(&HostVec::from_slice(&h.env, &copies))
+                    .prepare_batch(&HostVec::from_slice(&h.env, &copies))
                     .unwrap()
+                    .challenge
             );
 
             for change in [Region::W1, Region::Kzg] {
@@ -501,9 +555,16 @@ mod tests {
         }
     }
 
-    // Keep this path as a reference for implementations that share opening MSMs.
-    fn batch_points(v: &UltraHonkVerifier, items: &HostVec<BatchItem>) -> (G1Point, G1Point) {
-        v.batch_pairs(items).unwrap().aggregate(&v.env).unwrap()
+    // Evaluate each opening independently, then weight the two sides.
+    fn compare_batch_points(
+        v: &UltraHonkVerifier,
+        items: &HostVec<BatchItem>,
+    ) -> (G1Point, G1Point) {
+        let c = v.prepare_batch(items).unwrap().challenge;
+        let reference = v.evaluated_batch_points(items, c).unwrap();
+        let actual = v.batch_points(items).unwrap();
+        assert_eq!(actual, reference);
+        actual
     }
 
     #[test]
@@ -513,7 +574,7 @@ mod tests {
                 let h = Harness::of(name, flavour.into());
                 let (v, item) = batch_fixture(&h);
                 let items = HostVec::from_array(&h.env, [item.clone(), item.clone(), item]);
-                let c = v.batch_challenge(&items).unwrap();
+                let c = v.prepare_batch(&items).unwrap().challenge;
                 let total = Fr::one(&h.env) + &c + c.pow(2);
                 let weighted = |path| {
                     let point =
@@ -521,10 +582,74 @@ mod tests {
                     G1Point(h.env.crypto().bn254().g1_mul(&point.0, &total.0))
                 };
                 assert_eq!(
-                    batch_points(&v, &items),
+                    compare_batch_points(&v, &items),
                     (weighted("shplemini.P0"), weighted("shplemini.P1")),
                     "{name} {flavour:?}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn distinct_openings_match_in_both_orders() {
+        let h = Harness::of("tornado", Flavour::Zk.into());
+        let (v, first) = batch_fixture(&h);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../circuits/tornado/fixtures/e2e");
+        let read = |file: &str| h.bytes(&std::fs::read(dir.join(file)).unwrap());
+        let second = BatchItem {
+            proof: read("zk.proof"),
+            public_inputs: read("public_inputs"),
+        };
+        for (a, b) in [(&first, &second), (&second, &first)] {
+            let mut items = HostVec::from_array(&h.env, [a.clone(), b.clone()]);
+            compare_batch_points(&v, &items);
+            items.push_back(a.clone());
+            compare_batch_points(&v, &items);
+        }
+
+        let mut a = first;
+        let mut b = second;
+        let k = h.layout().offset(Region::Kzg, 0) as u32;
+        let tail = a.proof.slice(k..);
+        a.proof = a.proof.slice(..k);
+        a.proof.append(&b.proof.slice(k..));
+        b.proof = b.proof.slice(..k);
+        b.proof.append(&tail);
+        let swapped = HostVec::from_array(&h.env, [a, b]);
+        compare_batch_points(&v, &swapped);
+        assert_eq!(v.verify_batch(&swapped), Err(VerifyError::ShpleminiFailed));
+    }
+
+    #[test]
+    fn a_carried_pair_anywhere_selects_the_fallback_and_is_validated() {
+        let size = PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE;
+        for flavour in Flavour::all() {
+            let h = Harness::default(flavour.into());
+            let (v, ordinary) = batch_fixture(&h);
+            let recursive = ultrahonk_test_utils::Fixture::load(RECURSIVE_CIRCUIT, flavour.into());
+            let mut carried = ordinary.clone();
+            carried.proof.copy_from_slice(0, &recursive.proof[..size]);
+            let mut infinity = carried.clone();
+            infinity
+                .proof
+                .copy_from_slice(0, &[0; PAIRING_POINTS_SIZE * FIELD_ELEMENT_SIZE / 2]);
+            let mut malformed = ordinary.clone();
+            malformed.proof.set(0, 0xff);
+            let plain = HostVec::from_array(&h.env, [ordinary.clone(), ordinary.clone(), ordinary]);
+            assert!(!v.prepare_batch(&plain).unwrap().has_carried_pair);
+            for i in 0..plain.len() {
+                for (item, error) in [
+                    // Splicing in a well-formed pair changes the transcript.
+                    (&carried, VerifyError::SumcheckFailed),
+                    (&infinity, VerifyError::PointAtInfinity),
+                    (&malformed, VerifyError::LimbOutOfRange),
+                ] {
+                    let mut items = plain.clone();
+                    items.set(i, item.clone());
+                    assert!(v.prepare_batch(&items).unwrap().has_carried_pair);
+                    assert_eq!(v.verify_batch(&items), Err(error));
+                }
             }
         }
     }
@@ -552,17 +677,13 @@ mod tests {
         for (fixed, fitted) in [(0, 1), (1, 0), (0, 2), (2, 0), (1, 2), (2, 1)] {
             let mut items = HostVec::from_array(env, [item.clone(), item.clone(), item.clone()]);
             items.set(fixed, shifted(Fr::one(env)));
-            let seen = v.batch_challenge(&items).unwrap();
+            let seen = v.prepare_batch(&items).unwrap().challenge;
             let ratio = seen.pow(fixed.into()) * seen.pow(fitted.into()).inverse();
             items.set(fitted, shifted(-ratio));
 
-            let mut stale = PairingBatch::new(env, seen.clone());
-            for t in items.iter() {
-                let (object, p0, p1) = v.verify_to_pair(&t.proof, &t.public_inputs).unwrap();
-                stale.push(env, &object, &p0, &p1).unwrap();
-            }
-            assert_eq!(stale.check(env), Ok(()));
-            assert_ne!(v.batch_challenge(&items).unwrap(), seen);
+            let stale = v.evaluated_batch_points(&items, seen.clone()).unwrap();
+            assert_eq!(check_pair(env, stale), Ok(()));
+            assert_ne!(v.prepare_batch(&items).unwrap().challenge, seen);
             assert_eq!(v.verify_batch(&items), Err(VerifyError::ShpleminiFailed));
         }
     }

@@ -65,10 +65,15 @@ your own errors.
 
 `UltraHonkVerifier::verify_batch` takes several proofs for the same key and
 flavour, each with its own public inputs, and succeeds only if all of them are
-valid. With two or more proofs it costs less than calling `verify` for each,
-because the proofs share one pairing check. A batch of one proof makes the same
-checks as `verify`. An empty batch or an element that cannot be decoded as a
-`BatchItem` returns `VerifyError::InvalidBatch`.
+valid. A batch of one calls `verify`. An empty batch or an element that
+cannot be decoded as a `BatchItem` returns `VerifyError::InvalidBatch`.
+
+Two or more proofs share a pairing check. If no proof carries pairing
+points, they also share the opening multi-scalar multiplication (MSM).
+The verifier combines the coefficients for each key commitment and the
+generator across proofs. If any proof carries a pair, the verifier computes
+each opening separately so it can derive the recursion separator before
+combining the pairs.
 
 The verifier derives the weights for the shared check from the key hash,
 flavour, batch size and ordered proofs with their public inputs. Each proof

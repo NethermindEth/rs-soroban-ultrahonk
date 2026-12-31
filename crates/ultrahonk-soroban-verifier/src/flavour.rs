@@ -91,8 +91,8 @@ impl Flavour {
         self.proof_fields(log_n) * FIELD_ELEMENT_SIZE
     }
 
-    /// Number of points in the multi-scalar multiplication of the opening
-    /// check.
+    /// Number of terms in one opening claim before filtering or combining
+    /// coefficients across proofs.
     ///
     /// BB: the length of `scalars` in `verifyShplemini` (`honk_contract.hpp`)
     /// and `$MSMSize` (`honk_zk_contract.hpp`).
