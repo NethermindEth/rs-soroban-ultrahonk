@@ -2,7 +2,7 @@ name: bb negative cases
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [main, experimental-optimizations]
 
 permissions:
   contents: read
