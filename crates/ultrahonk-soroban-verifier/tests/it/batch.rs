@@ -9,9 +9,9 @@ use ultrahonk_test_utils::{
 };
 
 /// A proof and its public inputs.
-type Item<'a> = (&'a [u8], &'a [u8]);
+pub(super) type Item<'a> = (&'a [u8], &'a [u8]);
 
-fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
+pub(super) fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
     let mut batch = HostVec::new(&harness.env);
     for (proof, public_inputs) in items {
         batch.push_back(BatchItem {
