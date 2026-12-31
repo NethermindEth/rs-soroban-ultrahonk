@@ -1,11 +1,11 @@
-//! Evaluate the weighted sum of ordinary openings without materializing
-//! each proof's P0. A carried pair needs P0 for its recursion separator,
-//! so the verifier sends the entire batch through PairingBatch in that case.
+//! Evaluate the weighted openings without materializing each proof's P0.
+//! The experimental schedule gives a carried pair the power immediately
+//! after its opening. Both sides advance together, once per equation.
 
 use super::{batch_opening_claim, MAX_MSM_SIZE};
 use crate::{
     field::Fr,
-    pairing::pairing_points_are_default,
+    pairing::{carried_pair, pairing_points_are_default, Schedule},
     types::{G1Point, Proof, Transcript, VerificationKey, NUMBER_OF_PRECOMPUTED_ENTITIES},
     VerifyError,
 };
@@ -22,34 +22,42 @@ pub(crate) struct OpeningBatch<'a> {
     env: &'a Env,
     vk: &'a VerificationKey,
     challenge: &'a Fr,
+    schedule: Schedule,
     weight: Fr,
     infinity: G1Point,
     shared: [Fr; SHARED],
-    opening: MsmTerms,
-    quotients: MsmTerms,
+    p0_terms: MsmTerms,
+    p1_terms: MsmTerms,
 }
 
 impl<'a> OpeningBatch<'a> {
-    pub(crate) fn new(env: &'a Env, vk: &'a VerificationKey, challenge: &'a Fr) -> Self {
+    pub(crate) fn new(
+        env: &'a Env,
+        vk: &'a VerificationKey,
+        challenge: &'a Fr,
+        schedule: Schedule,
+    ) -> Self {
         Self {
             env,
             vk,
             challenge,
+            schedule,
             weight: Fr::one(env),
             infinity: G1Point::infinity(env),
             shared: Fr::zero_array(env),
-            opening: MsmTerms::new(env),
-            quotients: MsmTerms::new(env),
+            p0_terms: MsmTerms::new(env),
+            p1_terms: MsmTerms::new(env),
         }
     }
 
     pub(crate) fn push(&mut self, proof: &Proof, tp: &Transcript) -> Result<(), VerifyError> {
-        // Never discard a pairing obligation, even if the first pass changes.
-        if !pairing_points_are_default(&proof.pairing_point_object) {
+        let has_pair = !pairing_points_are_default(&proof.pairing_point_object);
+        if has_pair && self.schedule == Schedule::Folded {
+            // The default verifier must send the entire batch through the fold.
             return Err(VerifyError::InvalidBatch);
         }
         let claim = batch_opening_claim(self.env, proof, self.vk, tp)?;
-        let first = self.quotients.is_empty();
+        let first = self.p1_terms.is_empty();
         if !first {
             self.weight = &self.weight * self.challenge;
         }
@@ -70,7 +78,7 @@ impl<'a> OpeningBatch<'a> {
             } else if i == claim.len - 2 {
                 NUMBER_OF_PRECOMPUTED_ENTITIES
             } else {
-                self.opening.push(self.env, &point.0, &weighted.0);
+                self.p0_terms.push(self.env, &point.0, &weighted.0);
                 continue;
             };
             self.shared[slot] = if first {
@@ -80,31 +88,38 @@ impl<'a> OpeningBatch<'a> {
             };
         }
         let negated = -&proof.kzg_quotient.0;
-        self.quotients.push(self.env, &negated, &self.weight.0);
+        self.p1_terms.push(self.env, &negated, &self.weight.0);
+
+        if has_pair {
+            let (p0, p1) = carried_pair(self.env, &proof.pairing_point_object)?;
+            self.weight = &self.weight * self.challenge;
+            self.p0_terms.push(self.env, &p0.0, &self.weight.0);
+            self.p1_terms.push(self.env, &p1.0, &self.weight.0);
+        }
         Ok(())
     }
 
     pub(crate) fn aggregate(mut self) -> Result<(G1Point, G1Point), VerifyError> {
-        if self.quotients.is_empty() {
+        if self.p1_terms.is_empty() {
             return Err(VerifyError::InvalidBatch);
         }
         let generator = G1Point::generator(self.env);
         let bases = self.vk.commitments.iter().chain([&generator]);
         for (point, scalar) in bases.zip(self.shared) {
             if !scalar.is_zero() {
-                self.opening.push(self.env, &point.0, &scalar.0);
+                self.p0_terms.push(self.env, &point.0, &scalar.0);
             }
         }
         let bn = self.env.crypto().bn254();
-        let p0 = if self.opening.is_empty() {
+        let p0 = if self.p0_terms.is_empty() {
             self.infinity
         } else {
-            let (points, scalars) = self.opening.finish(self.env);
+            let (points, scalars) = self.p0_terms.finish(self.env);
             G1Point(bn.g1_msm(points, scalars))
         };
-        let (points, weights) = self.quotients.finish(self.env);
+        let (points, weights) = self.p1_terms.finish(self.env);
         let p1 = if points.len() == 2 {
-            // The first weight is one. Both quotients are already negated.
+            // Two equations have weights one and c, regardless of their source.
             let second = bn.g1_mul(&points.get_unchecked(1), &self.challenge.0);
             bn.g1_add(&points.get_unchecked(0), &second)
         } else {
@@ -250,7 +265,7 @@ mod tests {
                     if n < 2 {
                         continue;
                     }
-                    let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+                    let mut batch = OpeningBatch::new(&env, &vk, &challenge, Schedule::Folded);
                     for (proof, tp) in &inputs[..n] {
                         batch.push(proof, tp).unwrap();
                     }
@@ -262,18 +277,22 @@ mod tests {
     }
 
     #[test]
-    fn shared_openings_reject_carried_pairs_and_empty_batches() {
+    fn shared_openings_check_carried_pairs_and_reject_empty_batches() {
         for flavour in Flavour::all() {
             let h = Harness::of(RECURSIVE_CIRCUIT, flavour.into());
             let vk = h.vk();
             let challenge = Fr::one(&h.env);
-            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
-            assert_eq!(
-                batch.push(&h.proof(), &h.transcript()),
-                Err(VerifyError::InvalidBatch)
-            );
-            let empty = OpeningBatch::new(&h.env, &vk, &challenge);
-            assert_eq!(empty.aggregate(), Err(VerifyError::InvalidBatch));
+            for &schedule in Schedule::ALL {
+                let mut batch = OpeningBatch::new(&h.env, &vk, &challenge, schedule);
+                let result = batch.push(&h.proof(), &h.transcript());
+                if schedule == Schedule::Folded {
+                    assert_eq!(result, Err(VerifyError::InvalidBatch));
+                } else {
+                    assert_eq!(result, Ok(()));
+                }
+                let empty = OpeningBatch::new(&h.env, &vk, &challenge, schedule);
+                assert_eq!(empty.aggregate(), Err(VerifyError::InvalidBatch));
+            }
         }
     }
 
@@ -313,10 +332,10 @@ mod tests {
         // Shplonk Q is at infinity with scalar one.
         proof.w1 = G1Point::generator(&env);
         let challenge = Fr::one(&env);
-        let mut batch = OpeningBatch::new(&env, &vk, &challenge);
+        let mut batch = OpeningBatch::new(&env, &vk, &challenge, Schedule::Folded);
         batch.push(&proof, &tp).unwrap();
         batch.push(&proof, &tp).unwrap();
-        assert!(batch.opening.is_empty());
+        assert!(batch.p0_terms.is_empty());
         let infinity = G1Point::infinity(&env);
         assert_eq!(batch.aggregate(), Ok((infinity.clone(), infinity)));
     }
@@ -329,7 +348,7 @@ mod tests {
             let proof = h.proof();
             let transcript = h.transcript();
             let challenge = Fr::minus_one(&h.env);
-            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge);
+            let mut batch = OpeningBatch::new(&h.env, &vk, &challenge, Schedule::Folded);
             let infinity = G1Point::infinity(&h.env);
             batch.push(&proof, &transcript).unwrap();
             for (i, point) in vk.commitments.iter().enumerate() {
@@ -344,7 +363,7 @@ mod tests {
             batch.push(&proof, &transcript).unwrap();
             assert!(batch.shared.iter().all(Fr::is_zero));
             // Cancelled slots must not reach the host MSM.
-            let unshared_terms = batch.opening.points.len() as u64 + batch.opening.used as u64;
+            let unshared_terms = batch.p0_terms.points.len() as u64 + batch.p0_terms.used as u64;
             let budget = h.env.cost_estimate().budget();
             let inputs = || budget.tracker(ContractCostType::Bn254G1Msm).inputs.unwrap();
             let before = inputs();

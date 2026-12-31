@@ -2,16 +2,29 @@
 
 use soroban_sdk::{crypto::bn254::Bn254G1Affine, xdr::ContractCostType, Vec as HostVec};
 use std::{fs, path::Path};
-use ultrahonk_soroban_verifier::{BatchItem, Flavour, VerifyError};
+use ultrahonk_soroban_verifier::{BatchItem, Flavour, UltraHonkVerifier, VerifyError};
 use ultrahonk_test_utils::{
     circuits, with_bytes, Harness, Region, DEFAULT_CIRCUIT, NUMBER_OF_PRECOMPUTED_ENTITIES,
     RECURSIVE_CIRCUIT,
 };
 
+type BatchMethod = fn(&UltraHonkVerifier, &HostVec<BatchItem>) -> Result<(), VerifyError>;
+
+// Each public method and whether it weights carried pairs separately.
+pub(super) const METHODS: &[(BatchMethod, bool)] = &[
+    (UltraHonkVerifier::verify_batch, false),
+    #[cfg(feature = "experimental-recursive-batch")]
+    (UltraHonkVerifier::verify_batch_separate_pairs, true),
+];
+
 /// A proof and its public inputs.
 pub(super) type Item<'a> = (&'a [u8], &'a [u8]);
 
-pub(super) fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
+fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), VerifyError> {
+    harness.verifier.verify_batch(&batch_items(harness, items))
+}
+
+pub(super) fn batch_items(harness: &Harness, items: &[Item]) -> HostVec<BatchItem> {
     let mut batch = HostVec::new(&harness.env);
     for (proof, public_inputs) in items {
         batch.push_back(BatchItem {
@@ -19,7 +32,7 @@ pub(super) fn verify_batch(harness: &Harness, items: &[Item]) -> Result<(), Veri
             public_inputs: harness.bytes(public_inputs),
         });
     }
-    harness.verifier.verify_batch(&batch)
+    batch
 }
 
 /// The fixture's proof with `k` times the generator added to its KZG quotient.
@@ -48,24 +61,31 @@ fn a_batch_of_every_circuit_passes_with_one_pairing_check() {
             let harness = Harness::of(name, flavour);
             let item: Item = (&harness.fixture.proof, &harness.fixture.public_inputs);
             let calls = |ty| harness.env.cost_estimate().budget().tracker(ty).iterations;
-            let before = calls(ContractCostType::Bn254Pairing);
-            let msms = calls(ContractCostType::Bn254G1Msm);
-            assert_eq!(
-                verify_batch(&harness, &[item; 3]),
-                Ok(()),
-                "{name} {flavour:?}"
-            );
-            assert_eq!(
-                calls(ContractCostType::Bn254Pairing) - before,
-                1,
-                "{name} {flavour:?}"
-            );
-            let expected = if name == RECURSIVE_CIRCUIT { 5 } else { 2 };
-            assert_eq!(
-                calls(ContractCostType::Bn254G1Msm) - msms,
-                expected,
-                "{name} {flavour:?}"
-            );
+            let items = batch_items(&harness, &[item; 3]);
+            for &(verify, separate) in METHODS {
+                let before = calls(ContractCostType::Bn254Pairing);
+                let msms = calls(ContractCostType::Bn254G1Msm);
+                assert_eq!(
+                    verify(&harness.verifier, &items),
+                    Ok(()),
+                    "{name} {flavour:?}"
+                );
+                assert_eq!(
+                    calls(ContractCostType::Bn254Pairing) - before,
+                    1,
+                    "{name} {flavour:?}"
+                );
+                let expected = if name == RECURSIVE_CIRCUIT && !separate {
+                    5
+                } else {
+                    2
+                };
+                assert_eq!(
+                    calls(ContractCostType::Bn254G1Msm) - msms,
+                    expected,
+                    "{name} {flavour:?} separate={separate}"
+                );
+            }
         }
     }
 }
@@ -127,10 +147,10 @@ fn ordinary_batches_pay_for_the_key_and_generator_only_once() {
     }
 }
 
-// A recursive proof needs a hash for its fold even when verified in a batch.
+// Only the folded schedule hashes a recursion separator in a multi-proof batch.
 // A multi-proof batch adds one hash per item and one for the root.
 #[test]
-fn a_batch_preserves_each_proofs_hashes() {
+fn a_batch_hashes_the_transcripts_and_the_selected_schedule() {
     for name in [DEFAULT_CIRCUIT, RECURSIVE_CIRCUIT] {
         for flavour in Flavour::all() {
             let harness = Harness::of(name, flavour);
@@ -152,22 +172,32 @@ fn a_batch_preserves_each_proofs_hashes() {
 
             let items = [item; 3];
             for n in 1..=items.len() {
-                let before = hashes();
-                assert_eq!(verify_batch(&harness, &items[..n]), Ok(()));
-                let after = hashes();
-                let n = n as u64;
-                let (count, bytes) = if n == 1 {
-                    (0, 0)
-                } else {
-                    let leaf = 9 + 4 + u64::from(inputs.len()) + u64::from(proof.len());
-                    let root = 15 + 32 + 1 + 4 + 32 * n;
-                    (n + 1, n * leaf + root)
-                };
-                assert_eq!(
-                    (after.0 - before.0, after.1 - before.1),
-                    (n * single.0 + count, n * single.1 + bytes),
-                    "{name} {flavour:?} batch of {n}"
-                );
+                let batch = batch_items(&harness, &items[..n]);
+                for &(verify, separate) in METHODS {
+                    let before = hashes();
+                    assert_eq!(verify(&harness.verifier, &batch), Ok(()));
+                    let after = hashes();
+                    let n = n as u64;
+                    let skips_fold = n > 1 && name == RECURSIVE_CIRCUIT && separate;
+                    let (per_proof, input_bytes) = if skips_fold {
+                        // A separator hashes four uncompressed G1 points.
+                        (single.0 - 1, single.1 - 4 * 64)
+                    } else {
+                        single
+                    };
+                    let (count, bytes) = if n == 1 {
+                        (0, 0)
+                    } else {
+                        let leaf = 9 + 4 + u64::from(inputs.len()) + u64::from(proof.len());
+                        let root = 15 + 32 + 1 + 4 + 32 * n;
+                        (n + 1, n * leaf + root)
+                    };
+                    assert_eq!(
+                        (after.0 - before.0, after.1 - before.1),
+                        (n * per_proof + count, n * input_bytes + bytes),
+                        "{name} {flavour:?} batch of {n} separate={separate}"
+                    );
+                }
             }
         }
     }

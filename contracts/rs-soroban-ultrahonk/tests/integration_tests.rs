@@ -9,7 +9,9 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::LazyLock;
 use ultrahonk_soroban_verifier::BatchItem;
-use ultrahonk_test_utils::{circuits, Fixture, Flavour, Harness, VerifyError, WORD};
+use ultrahonk_test_utils::{
+    circuits, Fixture, Flavour, Harness, VerifyError, RECURSIVE_CIRCUIT, WORD,
+};
 
 fn register_client<'a>(
     env: &'a Env,
@@ -31,6 +33,11 @@ static WASM: LazyLock<Vec<u8>> = LazyLock::new(|| {
             "--package",
             "rs-soroban-ultrahonk",
         ])
+        .args(if cfg!(feature = "experimental-recursive-batch") {
+            &["--features", "experimental-recursive-batch"][..]
+        } else {
+            &[]
+        })
         .arg("--out-dir")
         .arg(&out_dir)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -369,6 +376,57 @@ fn verify_proof_with_mutated_proof_fails() {
 #[test]
 fn verify_proof_with_mutated_zk_proof_fails() {
     assert_mutated_proof_fails(Flavour::Zk);
+}
+
+#[test]
+fn recursive_batch_uses_the_selected_schedule_in_wasm() {
+    check_recursive_batch_schedule(true);
+}
+
+#[test]
+fn native_batch_uses_the_contract_feature() {
+    // Native tests share Cargo's dependency graph with the verifier.
+    check_recursive_batch_schedule(false);
+}
+
+fn check_recursive_batch_schedule(wasm: bool) {
+    // Both schedules accept the same fixture. The MSM count distinguishes
+    // two shared sums from two individual openings followed by two sums.
+    let expected_msms = if cfg!(feature = "experimental-recursive-batch") {
+        2
+    } else {
+        4
+    };
+    for flavour in Flavour::all() {
+        let env = Env::default();
+        env.cost_estimate()
+            .enforce_resource_limits(InvocationResourceLimits::mainnet());
+        let (proof, vk, public_inputs) = Fixture::load(RECURSIVE_CIRCUIT, flavour).into_bytes(&env);
+        let client = if wasm {
+            let id = env.register(WASM.as_slice(), (vk, flavour));
+            UltraHonkVerifierContractClient::new(&env, &id)
+        } else {
+            register_client(&env, &vk, flavour)
+        };
+        let item = BatchItem {
+            proof,
+            public_inputs,
+        };
+        client.verify_batch(&soroban_sdk::Vec::from_array(&env, [item.clone(), item]));
+
+        let calls = |ty| env.cost_estimate().budget().tracker(ty).iterations;
+        assert_eq!(
+            calls(ContractCostType::WasmInsnExec) > 0,
+            wasm,
+            "{flavour:?}"
+        );
+        assert_eq!(
+            calls(ContractCostType::Bn254G1Msm),
+            expected_msms,
+            "{flavour:?}"
+        );
+        assert_eq!(calls(ContractCostType::Bn254Pairing), 1, "{flavour:?}");
+    }
 }
 
 #[test]

@@ -8,6 +8,9 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+experimental-recursive-batch = ["ultrahonk_soroban_verifier/experimental-recursive-batch"]
+
 [dependencies]
 soroban-sdk = { workspace = true, features = ["alloc"] }
 ultrahonk_soroban_verifier = { path = "../../crates/ultrahonk-soroban-verifier", default-features = false }
